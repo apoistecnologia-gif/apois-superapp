@@ -1,0 +1,83 @@
+name: Corridas localized regional search source QA
+on:
+  push:
+    branches: [hml/restore-official-build-baselines-20261128]
+    paths: ['.github/workflows/corridas-regional-adapter-source-qa.yml','scripts/hml-map-migration/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apois-regional-search-source-qa
+  cancel-in-progress: false
+jobs:
+  source-qa:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/restore-official-build-baselines-20261128'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+      CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
+      APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+      APOIS_LAUNCH_MODE: corridas_only
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: migration
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: c96395de164e78109c0153d33b1276560a506771
+          persist-credentials: false
+          path: baseline
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/say-hello-buddy-23-84b5dcbf
+          ref: 81ba01c1fc82f40b7129cd22c4c66c2ab725655b
+          persist-credentials: false
+          path: transport
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Test search adapter contracts
+        run: node --test migration/scripts/hml-map-migration/*.test.mjs
+      - name: Restore actual official client source
+        working-directory: baseline
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = c96395de164e78109c0153d33b1276560a506771
+          git submodule update --init --depth 1 -- sources/apois-corridas-passageiro
+          test "$(git -C sources/apois-corridas-passageiro rev-parse HEAD)" = 7b047f75a1a919a5336c0df6e0d60b14b02f2618
+          for host in tbbzkrfupmqdywnzgnms.supabase.co vqtucstyduxrqjgyigfk.supabase.co ptgkwyyolrdgnqketkjj.supabase.co sbvhdgyuuperszlsllji.supabase.co maps.googleapis.com routes.googleapis.com places.googleapis.com apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          node scripts/build-isolated-module.mjs corridas
+          find .work/corridas/src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/official-before.sha256"
+      - name: Apply localized search adapter and verify exact source changes only
+        run: |
+          set -euo pipefail
+          test "$(git -C transport rev-parse HEAD)" = 81ba01c1fc82f40b7129cd22c4c66c2ab725655b
+          node migration/scripts/hml-map-migration/apply-passenger-regional-search.mjs baseline/.work/corridas transport
+          cd baseline
+          find .work/corridas/src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/official-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('official-before.sha256');b=read('official-after.sha256')
+          prefix='.work/corridas/'
+          changed={k.removeprefix(prefix) for k in a if a[k]!=b.get(k)}
+          added={k.removeprefix(prefix) for k in b.keys()-a.keys()}
+          assert changed=={'src/services/places/places-service.ts','src/types/places.ts','src/types/rides/stops.ts','src/routes/_authenticated.buscar-destino.tsx'},changed
+          assert added=={'src/services/places/regional-places-core.mjs','src/services/places/regional-places-core.d.mts','src/lib/hml-mobile-transport.ts','src/lib/hml-regional-assets.ts'},added
+          assert not a.keys()-b.keys()
+          print('PASSENGER_OFFICIAL_UNRELATED_SOURCE_BYTE_IDENTICAL')
+          PY
+          cd .work/corridas
+          bun run typecheck
+          echo PASSENGER_OFFICIAL_SEARCH_TYPECHECK_OK
+          echo SOURCE_QA_ONLY_NO_APK_NO_RUNTIME_RELEASE
