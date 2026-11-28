@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {confirmedOnline,confirmedOffline,pendingPresence,finalPresence,failedPresence} from "./hml-presence-state.ts";
+const s={generation:"g",sequence:2,closed:false,owned:true,online:true};
+test("online requires the local generation, ownership and server online",()=>{assert.equal(confirmedOnline(s,"g"),true);for(const [v,g] of [[s,null],[s,"old"],[{...s,owned:false},"g"],[{...s,online:false},"g"],[{...s,closed:true},"g"]])assert.equal(confirmedOnline(v,g),false)});
+test("offline requires a closed or absent generation, not merely a missing GPS fix",()=>{assert.equal(confirmedOffline({...s,online:false}),false);assert.equal(confirmedOffline({...s,online:false,closed:true}),true);assert.equal(confirmedOffline({...s,generation:null,online:false,closed:true,owned:false,sequence:0}),true);assert.equal(confirmedOffline({...s,owned:false}),false)});
+test("pending and failure cannot present a confirmed state",()=>{for(const v of [pendingPresence(true),pendingPresence(false),failedPresence()]){assert.equal(v.known,false);assert.equal(v.online,false)}assert.deepEqual(finalPresence(true),{online:true,pending:false,known:true,desired:true,failed:false})});
