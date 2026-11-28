@@ -8,7 +8,7 @@ export type RegionalRouteResult={distanceMeters:number;durationSeconds:number;en
 type Session={access_token:string;user:{id:string}};
 const object=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const finite=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v);
-const point=(v:unknown):v is Point=>object(v)&&finite(v.lat)&&finite(v.lng)&&v.lat>=-18.6&&v.lat<=-1&&v.lng>=-46.8&&v.lng<=-34.5;
+const point=(v:unknown):v is Point & Record<string,unknown>=>object(v)&&finite(v['lat'])&&finite(v['lng'])&&v['lat']>=-18.6&&v['lat']<=-1&&v['lng']>=-46.8&&v['lng']<=-34.5;
 const positive=(v:unknown):v is number=>finite(v)&&v>0;
 const fail=():never=>{throw Error("regional_route_invalid");};
 const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v);
@@ -31,17 +31,17 @@ export function decodeRegionalRoute(value:string):Point[]{
 }
 export function parseRegionalRoute(raw:unknown,request:RegionalRouteRequest):RegionalRouteResult{
  const req=normalizeRegionalRequest(request);
- if(!object(raw)||!exact(raw,["ok","provider","distanceMeters","distanceKm","durationSeconds","durationMinutes","encodedPolyline","steps"])||raw.ok!==true||raw.provider!=="valhalla"||!positive(raw.distanceMeters)||!positive(raw.distanceKm)||!positive(raw.durationSeconds)||!positive(raw.durationMinutes)||typeof raw.encodedPolyline!=="string"||!Array.isArray(raw.steps)||raw.steps.length>10000)return fail();
- if(Math.abs(raw.distanceMeters-raw.distanceKm*1000)>0.01||Math.abs(raw.durationSeconds-raw.durationMinutes*60)>0.01)return fail();
- const points=decodeRegionalRoute(raw.encodedPolyline);
+ if(!object(raw)||!exact(raw,["ok","provider","distanceMeters","distanceKm","durationSeconds","durationMinutes","encodedPolyline","steps"])||raw['ok']!==true||raw['provider']!=="valhalla"||!positive(raw['distanceMeters'])||!positive(raw['distanceKm'])||!positive(raw['durationSeconds'])||!positive(raw['durationMinutes'])||typeof raw['encodedPolyline']!=="string"||!Array.isArray(raw['steps'])||raw['steps'].length>10000)return fail();
+ if(Math.abs(raw['distanceMeters']-raw['distanceKm']*1000)>0.01||Math.abs(raw['durationSeconds']-raw['durationMinutes']*60)>0.01)return fail();
+ const points=decodeRegionalRoute(raw['encodedPolyline']);
  if(meters(points[0]!,req.origin)>155||meters(points[points.length-1]!,req.destination)>155)return fail();
  let cursor=0;
  for(const stop of req.stops){while(cursor<points.length&&meters(points[cursor]!,stop)>155)cursor++;if(cursor>=points.length)return fail();cursor++;}
- const steps=raw.steps.map((step:unknown)=>{
-  if(!object(step)||!exact(step,["lat","lng","distanceMeters","instruction"])||!point(step)||!finite(step.distanceMeters)||step.distanceMeters<0||typeof step.instruction!=="string"||!step.instruction.trim()||step.instruction.length>1000)return fail();
-  return {lat:step.lat,lng:step.lng,distanceMeters:step.distanceMeters,instruction:step.instruction};
+ const steps=raw['steps'].map((step:unknown)=>{
+  if(!object(step)||!exact(step,["lat","lng","distanceMeters","instruction"])||!point(step)||!finite(step['distanceMeters'])||step['distanceMeters']<0||typeof step['instruction']!=="string"||!step['instruction'].trim()||step['instruction'].length>1000)return fail();
+  return {lat:step.lat,lng:step.lng,distanceMeters:step['distanceMeters'],instruction:step['instruction']};
  });
- return {distanceMeters:raw.distanceMeters,durationSeconds:raw.durationSeconds,encodedPolyline:raw.encodedPolyline,provider:"valhalla",steps};
+ return {distanceMeters:raw['distanceMeters'],durationSeconds:raw['durationSeconds'],encodedPolyline:raw['encodedPolyline'],provider:"valhalla",steps};
 }
 function validSession(s:Session|null):s is Session{return !!s&&uuid(s.user.id)&&typeof s.access_token==="string"&&s.access_token.length<=4096&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(s.access_token);}
 export function createRegionalRouteClient({origin,session,send=fetch,timeoutMs=11000}:{origin:string;session:()=>Promise<Session|null>;send?:typeof fetch;timeoutMs?:number}){
