@@ -39,12 +39,12 @@ edit("services/rides/active-ride-service.ts",s=>{
  assert.ok(start>=0&&end>start);
  s=s.slice(0,start)+`    const result = await readPassengerRide(userId, rideId);
     if (!result) throw new Error("not_found");
-    return { ...this.normalizeRide(result.ride), assignment_generation: result.generation };
+    return { ...this.normalizeRide(result.ride), ...(result.generation ? { assignment_generation: result.generation } : {}) };
   }
 
   public async getActiveRide(userId: string): Promise<ActiveRide | null> {
     const result = await readPassengerRide(userId);
-    return result ? { ...this.normalizeRide(result.ride), assignment_generation: result.generation } : null;
+    return result ? { ...this.normalizeRide(result.ride), ...(result.generation ? { assignment_generation: result.generation } : {}) } : null;
   }
 `+s.slice(end);
  // Reuse existing authoritative polling rather than a legacy WebSocket.
