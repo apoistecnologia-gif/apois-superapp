@@ -14,7 +14,7 @@ type Archive=InstanceType<typeof import("pmtiles").PMTiles>;
 type Owner={archive:Archive;alive:()=>boolean;markTile:()=>void};
 const owners=new Map<string,Owner>();
 let serial=0,registered=false;
-function register(lib:typeof import("maplibre-gl").default,owner:Owner){
+function register(lib:Pick<typeof import("maplibre-gl"),"addProtocol"|"removeProtocol">,owner:Owner){
  const id="view"+(++serial);
  if(!registered){
   lib.addProtocol(protocol,async(params,abort)=>{
