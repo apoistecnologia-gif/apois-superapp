@@ -60,7 +60,7 @@ if(role==="passenger"){
   return s;
  });
 }else{
- edit("lib/driverRoutes.mobile.ts","1a754364e70666a54b57069235943404b524c3a3d9c40972fa7f78f76ad902",()=>[
+ edit("lib/driverRoutes.mobile.ts","1a754364e70666a54b57069235943404b524c3a3a3d9c40972fa7f78f76ad902",()=>[
  'import {computeHmlRegionalRoute} from "@/lib/hml-regional-route";',
  'export type DriverRouteStep={lat:number;lng:number;distanceMeters:number;instruction:string;maneuver?:string|null};',
  'type Point={lat:number;lng:number};',
