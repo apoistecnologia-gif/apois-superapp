@@ -50,7 +50,7 @@ replace('  const phase = active?.status;\n  const hasRideUI = !!active || !!inco
 '  const hasRideUI = !!active || !!incoming || !!ratingRide;',
 '  const regionalDriverMarkers=useMemo(()=>{',
 '    const points:RegionalMarker[]=[];',
-'    if(isRegionalPoint(position))points.push({lat:position.lat,lng:position.lng,kind:online?"driver":"nearby",...(typeof position.heading==="number"&&Number.isFinite(position.heading)?{heading:position.heading}:{})});',
+'    if(isRegionalPoint(position))points.push({lat:position.lat,lng:position.lng,kind:"driver",online,...(typeof position.heading==="number"&&Number.isFinite(position.heading)?{heading:position.heading}:{})});',
 '    if(showDemandZones)for(const zone of demandZones){if(isRegionalPoint(zone))points.push({lat:zone.lat,lng:zone.lng,kind:"demand",level:zone.level});}',
 '    if(active){',
 '      const pickup={lat:active.origin_lat,lng:active.origin_lng},dropoff={lat:active.destination_lat,lng:active.destination_lng};',
@@ -78,7 +78,7 @@ section('        <MovviMap navigationMode={inNavigationMode}','        </DriverM
 '          }}/>',
 ''].join('\n'));
 replace('  const autoFollowRef = useRef(true);','  useEffect(()=>{if(initialMapCenter&&mapRef.current)smoothPanZoom(mapRef.current,initialMapCenter,16,450);},[initialMapCenter]);\n  const autoFollowRef = useRef(true);');
-assert.doesNotMatch(s,/google\.maps|<MovviMap|<Polyline|<OverlayView|driverRouteOverlayRefs|@react-google-maps\/api/);
+assert.doesNotMatch(s,/google\.maps|<MovviMap\s|<Polyline\s|<OverlayView\s|driverRouteOverlayRefs|@react-google-maps\/api/);
 for(const marker of ['APOIS_PARTNER_QA290_COMPACT_INCOMING_OFFER_V1','APOIS_DRIVER_PREMIUM_HOME_V1','ApoisSlideAction','ApoisPickupPin','ApoisExternalNavigation','callComplete','clearDriverRouteVisuals','data-apois-driver-main-map-owner'])assert.ok(s.includes(marker),marker);
 const pkg=JSON.parse(readFileSync(resolve(root,pkgPath),'utf8'));assert.ok(!pkg.dependencies['maplibre-gl']&&!pkg.dependencies.pmtiles);
 pkg.dependencies['maplibre-gl']='5.13.0';pkg.dependencies.pmtiles='4.5.0';

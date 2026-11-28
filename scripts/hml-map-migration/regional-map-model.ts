@@ -1,7 +1,7 @@
 // Shared cartographic data contract; never generate a straight-line trip or replace GPS.
 export type RegionalPoint = {lat:number;lng:number};
 export type RegionalMarkerKind = "pickup" | "destination" | "stop" | "driver" | "nearby" | "demand";
-export type RegionalMarker = RegionalPoint & {kind:RegionalMarkerKind;heading?:number;level?:string;order?:number};
+export type RegionalMarker = RegionalPoint & {kind:RegionalMarkerKind;heading?:number;level?:string;order?:number;online?:boolean};
 export const REGION = {west:-46.8,south:-18.6,east:-34.5,north:-1} as const;
 export const REGIONAL_DEFAULT_CENTER:RegionalPoint = {lat:-9.3891,lng:-40.5031};
 export const isRegionalPoint=(p:RegionalPoint|null|undefined):p is RegionalPoint=>!!p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=REGION.south&&p.lat<=REGION.north&&p.lng>=REGION.west&&p.lng<=REGION.east;
@@ -16,7 +16,7 @@ export function markerGeometry(markers:readonly RegionalMarker[]|null|undefined)
   const safe=(markers??[]).slice(0,256).filter(p=>isRegionalPoint(p)&&kinds.has(p.kind));
   return {type:"FeatureCollection" as const,features:safe.map(p=>({
     type:"Feature" as const,
-    properties:{kind:p.kind,heading:typeof p.heading==="number"&&Number.isFinite(p.heading)?((p.heading%360)+360)%360:0,
+    properties:{kind:p.kind,online:p.online===true,heading:typeof p.heading==="number"&&Number.isFinite(p.heading)?((p.heading%360)+360)%360:0,
       order:typeof p.order==="number"&&Number.isInteger(p.order)&&p.order>=1&&p.order<=3?String(p.order):"",
       level:p.level==="muito_alta"?"muito_alta":p.level==="alta"?"alta":"normal"},
     geometry:{type:"Point" as const,coordinates:lngLat(p)}

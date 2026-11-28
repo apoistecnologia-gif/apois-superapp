@@ -35,7 +35,7 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
   for(const [i,stop] of orderedStops.entries()){
    const p={lat:stop.latitude,lng:stop.longitude};if(isRegionalPoint(p))result.push({...p,kind:"stop",order:i+1});
   }
-  if(isRegionalPoint(driverLocation))result.push({...driverLocation,kind:"driver"});
+  if(isRegionalPoint(driverLocation))result.push({...driverLocation,kind:"driver",online:true});
   for(const p of nearbyDrivers??[])if(isRegionalPoint(p))result.push({...p,kind:"nearby"});
   return result;
  },[selectionMode,origin,destination,orderedStops,driverLocation,nearbyDrivers]);
