@@ -39,6 +39,7 @@ s=s.replace('import { useAuth } from "@/hooks/use-auth";\n',"").replace('import 
 s=s.replace("RideRequestPayload, RideRequestResponse","RideRequestResponse").replace(", useLayoutEffect","");
 s=s.replace("  const { user } = useAuth();\n","").replace("  const { checkout } = useCheckoutPreparation();\n","").replace("  const { stops: confirmedStops } = useRideStops();\n","").replace("  const { address: pickupAddress, pickupLabel, pickupShortLabel, pickupPlaceId } = usePickupAddress();\n","").replace("  const { destination } = useDestination();\n","");
 a=s.indexOf("  const activeSubmissionRef");b=s.indexOf("  const initiateReview",a);assert.ok(a>=0&&b>a);s=s.slice(0,a)+s.slice(b);
+s=s.replace("    activeSubmissionRef.current = null;\n","");
 assert.doesNotMatch(s,/supabase\.functions|invokeRequestRideWithTimeout|activeSubmissionRef|liveConfirmRef/);
 write("hooks/rides/use-ride-request.tsx",s);
 s=read("services/pricing/pricing-service.ts");
