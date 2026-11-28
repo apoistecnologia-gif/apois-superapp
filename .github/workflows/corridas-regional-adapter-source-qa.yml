@@ -180,3 +180,28 @@ jobs:
           grep -R -Fq '/maps/v1/route' dist/assets
           grep -R -Fq 'data-apois-reference-home-v2' dist/assets
           echo PASSENGER_REGIONAL_ROUTE_BUNDLE_OK_SOURCE_QA_ONLY_ENDPOINT_NOT_DEPLOYED
+      - name: Integrate regional approximate reverse address without authorizing ride creation
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types --test migration/scripts/hml-map-migration/hml-regional-reverse-client.test.mjs
+          cd baseline/.work/corridas
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/reverse-before.sha256"
+          node ../../../migration/scripts/hml-map-migration/apply-passenger-regional-reverse.mjs .
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/reverse-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('reverse-before.sha256');b=read('reverse-after.sha256')
+          assert {k for k in a if a[k]!=b.get(k)}=={'src/services/geocoding/geocoding-service.ts','src/hooks/use-pickup-address.tsx','src/lib/geocoding.ts','src/routes/_authenticated.buscar-destino.tsx','src/hooks/use-checkout-preparation.tsx'}
+          assert b.keys()-a.keys()=={'src/lib/hml-regional-reverse-client.ts'}
+          assert not a.keys()-b.keys()
+          print('PASSENGER_REVERSE_UNRELATED_SOURCE_BYTE_IDENTICAL')
+          PY
+          bun run typecheck
+          VITE_SUPABASE_URL=https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY= VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
+          grep -R -Fq '/maps/v1/reverse' dist/assets
+          grep -R -Fq 'data-apois-reference-home-v2' dist/assets
+          grep -R -Fq 'hml_address_and_ride_creation_not_authorized' dist/assets
+          echo PASSENGER_REGIONAL_REVERSE_BUNDLE_OK_SOURCE_QA_ONLY
