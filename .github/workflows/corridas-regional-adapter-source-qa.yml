@@ -205,3 +205,27 @@ jobs:
           grep -R -Fq 'data-apois-reference-home-v2' dist/assets
           grep -R -Fq 'hml_address_and_ride_creation_not_authorized' dist/assets
           echo PASSENGER_REGIONAL_REVERSE_BUNDLE_OK_SOURCE_QA_ONLY
+      - name: Prevent legacy passenger requests or unapproved fare fallback
+        run: |
+          set -euo pipefail
+          cd baseline/.work/corridas
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/request-before.sha256"
+          node ../../../migration/scripts/hml-map-migration/apply-passenger-creation-interlock.mjs .
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/request-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('request-before.sha256');b=read('request-after.sha256')
+          assert a.keys()==b.keys()
+          assert {k for k in a if a[k]!=b[k]}=={'src/hooks/rides/use-ride-request.tsx','src/services/rides/ride-request-service.ts','src/services/pricing/pricing-service.ts'}
+          print('PASSENGER_CREATION_INTERLOCK_UNRELATED_SOURCE_BYTE_IDENTICAL')
+          PY
+          bun run typecheck
+          VITE_SUPABASE_URL=https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY= VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
+          grep -R -Fq 'data-apois-reference-home-v2' dist/assets
+          ! grep -Fq 'supabase.functions.invoke' src/hooks/rides/use-ride-request.tsx
+          ! grep -Fq 'request-ride"' src/services/rides/ride-request-service.ts
+          ! grep -Fq 'passenger-pricing-estimate' src/services/pricing/pricing-service.ts
+          echo PASSENGER_CREATION_INTERLOCK_BUILD_OK_NO_RIDE_CREATE_ENABLED
