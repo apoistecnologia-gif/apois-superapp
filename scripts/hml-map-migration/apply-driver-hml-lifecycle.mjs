@@ -155,8 +155,8 @@ edit("routes/motorista.app.tsx",s=>{
 edit("components/ApoisAvailableCalls.tsx",s=>{
  // The broad claim RPC is NOT part of the pilot dispatch contract. Keep the
  // existing dialog, state and visual shell; do not touch Entregas behavior.
- s=once(s,'    if(!online||!open){setCalls([]);return;}','    if(!online||!open){setCalls([]);return;}\n    if(role==="motorista"){setCalls([]);setLoading(false);setMessage("As ofertas autorizadas aparecem na tela principal nesta homologação.");return;}');
- return once(s,'    if(claiming||!online||isStale||remaining(call)===0)return;','    if(role==="motorista"||claiming||!online||isStale||remaining(call)===0)return;');
+ s=once(s,'    if(!online||!open){setCalls([]);return;}','    if(!online||!open){setCalls([]);return;}\n    if(String(role)==="motorista"){setCalls([]);setLoading(false);setMessage("As ofertas autorizadas aparecem na tela principal nesta homologação.");return;}');
+ return once(s,'    if(claiming||!online||isStale||remaining(call)===0)return;','    if(String(role)==="motorista"||claiming||!online||isStale||remaining(call)===0)return;');
 });
 for(const [p,s] of changes)fs.writeFileSync(dest(p),s);
 console.log("DRIVER_SCOPED_OPERATIONAL_UI_SOURCE_ONLY");
