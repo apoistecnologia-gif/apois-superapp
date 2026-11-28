@@ -2,7 +2,7 @@ name: Corridas QA290 localized driver map source QA
 on:
   push:
     branches: [hml/restore-official-build-baselines-20261128]
-    paths: ['.github/workflows/corridas-regional-driver-source-qa.yml','scripts/hml-map-migration/apply-driver-regional-renderer.mjs','scripts/hml-map-migration/RegionalMapSurface.tsx','scripts/hml-map-migration/regional-map-model.ts','scripts/hml-map-migration/hml-auth-boundary*','scripts/hml-map-migration/apply-official-hml-auth-boundary.mjs','scripts/hml-map-migration/hml-driver-read*','scripts/hml-map-migration/apply-driver-scoped-read.mjs','scripts/hml-map-migration/apply-driver-hml-presence.mjs','scripts/hml-map-migration/hml-presence-state*','scripts/hml-map-migration/hml-driver-presence-controller.ts','scripts/hml-map-migration/HmlDriverPresenceKeeper.tsx','scripts/hml-map-migration/apply-driver-hml-native.mjs','scripts/hml-map-migration/hml-regional-route*','scripts/hml-map-migration/apply-official-regional-route.mjs']
+    paths: ['.github/workflows/corridas-regional-driver-source-qa.yml','scripts/hml-map-migration/apply-driver-regional-renderer.mjs','scripts/hml-map-migration/RegionalMapSurface.tsx','scripts/hml-map-migration/regional-map-model.ts','scripts/hml-map-migration/hml-auth-boundary*','scripts/hml-map-migration/apply-official-hml-auth-boundary.mjs','scripts/hml-map-migration/hml-driver-read*','scripts/hml-map-migration/apply-driver-scoped-read.mjs','scripts/hml-map-migration/apply-driver-hml-presence.mjs','scripts/hml-map-migration/hml-presence-state*','scripts/hml-map-migration/hml-driver-presence-controller.ts','scripts/hml-map-migration/HmlDriverPresenceKeeper.tsx','scripts/hml-map-migration/apply-driver-hml-native.mjs','scripts/hml-map-migration/hml-regional-route*','scripts/hml-map-migration/apply-official-regional-route.mjs','scripts/hml-map-migration/hml-driver-lifecycle*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -199,6 +199,8 @@ jobs:
           fi
           grep -R -Fq 'data-apois-premium-driver-header' dist/client/assets
           echo DRIVER_REGIONAL_ROUTE_BUNDLE_OK_SOURCE_QA_ONLY_ENDPOINT_NOT_DEPLOYED
+      - name: Test operational dispatch lifecycle and uncertain-response reconciliation
+        run: node --experimental-strip-types --test migration/scripts/hml-map-migration/hml-driver-lifecycle-core.test.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
