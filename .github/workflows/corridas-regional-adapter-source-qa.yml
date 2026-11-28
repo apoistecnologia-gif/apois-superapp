@@ -1,4 +1,4 @@
-name: Corridas localized regional search source QA
+name: Corridas localized regional map and search source QA
 on:
   push:
     branches: [hml/restore-official-build-baselines-20261128]
@@ -42,8 +42,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.14'
-      - name: Test search adapter contracts
-        run: node --test migration/scripts/hml-map-migration/*.test.mjs
+      - name: Test map and search adapter contracts
+        run: node --experimental-strip-types --test migration/scripts/hml-map-migration/*.test.mjs
       - name: Restore actual official client source
         working-directory: baseline
         run: |
@@ -80,4 +80,33 @@ jobs:
           cd .work/corridas
           bun run typecheck
           echo PASSENGER_OFFICIAL_SEARCH_TYPECHECK_OK
+      - name: Replace only original map provider and validate full client source
+        run: |
+          set -euo pipefail
+          node migration/scripts/hml-map-migration/apply-passenger-regional-renderer.mjs baseline/.work/corridas transport
+          cd baseline
+          find .work/corridas/src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/official-map-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('official-after.sha256');b=read('official-map-after.sha256')
+          prefix='.work/corridas/'
+          changed={k.removeprefix(prefix) for k in a if a[k]!=b.get(k)}
+          added={k.removeprefix(prefix) for k in b.keys()-a.keys()}
+          assert changed=={'src/components/map/PassengerMap.tsx'},changed
+          assert added=={'src/components/maps/RegionalMapSurface.tsx','src/components/maps/regional-map-model.ts','src/lib/hml-regional-tile-source.ts'},added
+          assert not a.keys()-b.keys()
+          print('PASSENGER_OFFICIAL_MAP_UNRELATED_SOURCE_BYTE_IDENTICAL')
+          PY
+          cd .work/corridas
+          bun install --lockfile-only --ignore-scripts
+          bun install --frozen-lockfile
+          bun run typecheck
+          echo PASSENGER_OFFICIAL_MAP_TYPECHECK_OK
+          VITE_SUPABASE_URL=https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY= VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run build:capacitor
+          grep -R -Fq 'data-apois-regional-provider' dist/assets
+          grep -R -Fq 'data-apois-reference-home-v2' dist/assets
+          echo PASSENGER_OFFICIAL_MAP_BUNDLE_OK
           echo SOURCE_QA_ONLY_NO_APK_NO_RUNTIME_RELEASE
