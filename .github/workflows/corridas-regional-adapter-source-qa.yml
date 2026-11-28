@@ -156,3 +156,27 @@ jobs:
           VITE_SUPABASE_URL=https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY= VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
           grep -R -Fq 'data-apois-reference-home-v2' dist/assets
           echo PASSENGER_SCOPED_READ_TYPECHECK_AND_BUNDLE_OK_SOURCE_QA_ONLY
+      - name: Integrate authenticated Valhalla route adapter, preserve original screens
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types --test migration/scripts/hml-map-migration/hml-regional-route-client.test.mjs
+          cd baseline/.work/corridas
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/route-before.sha256"
+          node ../../../migration/scripts/hml-map-migration/apply-official-regional-route.mjs passenger .
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/route-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('route-before.sha256');b=read('route-after.sha256')
+          assert {k for k in a if a[k]!=b.get(k)}=={'src/services/routes/route-service.ts','src/hooks/rides/use-passenger-arrival-estimate.ts','src/components/rides/active/ApoisTripInProgressPremium.tsx'}
+          assert b.keys()-a.keys()=={'src/lib/hml-regional-route-client.ts','src/lib/hml-regional-route.ts'}
+          assert not a.keys()-b.keys()
+          print('PASSENGER_REGIONAL_ROUTE_UNRELATED_SOURCE_BYTE_IDENTICAL')
+          PY
+          bun run typecheck
+          VITE_SUPABASE_URL=https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY= VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY= VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
+          grep -R -Fq '/maps/v1/route' dist/assets
+          grep -R -Fq 'data-apois-reference-home-v2' dist/assets
+          echo PASSENGER_REGIONAL_ROUTE_BUNDLE_OK_SOURCE_QA_ONLY_ENDPOINT_NOT_DEPLOYED
