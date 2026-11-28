@@ -2,7 +2,7 @@ name: Corridas QA290 localized driver map source QA
 on:
   push:
     branches: [hml/restore-official-build-baselines-20261128]
-    paths: ['.github/workflows/corridas-regional-driver-source-qa.yml','scripts/hml-map-migration/apply-driver-regional-renderer.mjs','scripts/hml-map-migration/RegionalMapSurface.tsx','scripts/hml-map-migration/regional-map-model.ts']
+    paths: ['.github/workflows/corridas-regional-driver-source-qa.yml','scripts/hml-map-migration/apply-driver-regional-renderer.mjs','scripts/hml-map-migration/RegionalMapSurface.tsx','scripts/hml-map-migration/regional-map-model.ts','scripts/hml-map-migration/hml-auth-boundary*','scripts/hml-map-migration/apply-official-hml-auth-boundary.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -94,3 +94,27 @@ jobs:
           grep -R -Fq 'data-apois-premium-driver-header' dist/client/assets
           echo DRIVER_OFFICIAL_MAP_BUNDLE_OK
           echo SOURCE_QA_ONLY_NO_APK_NO_RUNTIME_RELEASE
+      - name: Integrate official HML auth boundary and verify source scope
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types --test migration/scripts/hml-map-migration/hml-auth-boundary.test.mjs
+          cd baseline/.work/partner-motorista
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/auth-before.sha256"
+          node ../../../migration/scripts/hml-map-migration/apply-official-hml-auth-boundary.mjs driver .
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/auth-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('auth-before.sha256');b=read('auth-after.sha256')
+          assert {k for k in a if a[k]!=b.get(k)}=={'src/integrations/supabase/client.ts','src/lib/driverLocalSignOut.ts'}
+          assert b.keys()-a.keys()=={'src/integrations/supabase/hml-auth-boundary.ts'}
+          assert not a.keys()-b.keys()
+          print('DRIVER_OFFICIAL_AUTH_UNRELATED_SOURCE_BYTE_IDENTICAL')
+          PY
+          bun run typecheck
+          VITE_SUPABASE_URL=https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY= VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:motorista
+          grep -R -Fq 'data-apois-regional-provider' dist/client/assets
+          grep -R -Fq 'data-apois-premium-driver-header' dist/client/assets
+          echo DRIVER_OFFICIAL_HML_AUTH_TYPECHECK_AND_BUNDLE_OK_SOURCE_QA_ONLY
