@@ -1,0 +1,164 @@
+import {useEffect,useRef,useState} from "react";
+import type {Map as LibreMap,GeoJSONSource,StyleSpecification} from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import {supabase} from "@/integrations/supabase/client";
+import {HML_ORIGIN,uuid} from "@/lib/hml-mobile-transport";
+import {createHmlRegionalAssets} from "@/lib/hml-regional-assets";
+import {createRegionalTileSource} from "@/lib/hml-regional-tile-source";
+import {REGION,REGIONAL_DEFAULT_CENTER,isRegionalPoint,lngLat,markerGeometry,routeGeometry,type RegionalMarker,type RegionalPoint} from "./regional-map-model";
+export type {RegionalPoint,RegionalMarker};
+const protocol="apoisregional";
+const baseLayers=["green","water","waterway","buildings","roads","place-label","road-label"];
+const markerSource="apois-markers",routeSource="apois-route";
+type Archive=InstanceType<typeof import("pmtiles").PMTiles>;
+type Owner={archive:Archive;alive:()=>boolean;markTile:()=>void};
+const owners=new Map<string,Owner>();
+let serial=0,registered=false;
+function register(lib:typeof import("maplibre-gl").default,owner:Owner){
+ const id="view"+(++serial);
+ if(!registered){
+  lib.addProtocol(protocol,async(params,abort)=>{
+   const match=/^apoisregional:\/\/(view[0-9]+)\/(\d{1,2})\/(\d{1,5})\/(\d{1,5})$/.exec(params.url);
+   if(!match||abort.signal.aborted)throw Error("regional_cancelled");
+   const target=owners.get(match[1]!);
+   const z=Number(match[2]),x=Number(match[3]),y=Number(match[4]);
+   if(!target?.alive()||z<6||z>15||x<0||y<0||x>=2**z||y>=2**z)throw Error("regional_tile_denied");
+   let tile;
+   try{tile=await target.archive.getZxy(z,x,y,abort.signal);}
+   catch(e){
+    // A refresh may invalidate an in-flight read. Retry once under the same owner and archive guard.
+    if(!target.alive()||abort.signal.aborted||!(e instanceof Error)||e.message!=="hml_session_changed")throw e;
+    tile=await target.archive.getZxy(z,x,y,abort.signal);
+   }
+   if(!target.alive()||abort.signal.aborted)throw Error("regional_cancelled");
+   if(tile?.data.byteLength)target.markTile();
+   return {data:tile?.data??new ArrayBuffer(0)};
+  });
+  registered=true;
+ }
+ owners.set(id,owner);
+ return {id,dispose:()=>{
+  owners.delete(id);
+  if(owners.size===0&&registered){lib.removeProtocol(protocol);registered=false;}
+ }};
+}
+function makeStyle(id:string):StyleSpecification{
+ return {version:8,name:"APOIS — cartografia regional",sources:{
+  regional:{type:"vector",tiles:[protocol+"://"+id+"/{z}/{x}/{y}"],bounds:[REGION.west,REGION.south,REGION.east,REGION.north],minzoom:6,maxzoom:15,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'},
+  [routeSource]:{type:"geojson",data:routeGeometry([])},[markerSource]:{type:"geojson",data:markerGeometry([])}
+ },layers:[
+  {id:"background",type:"background",paint:{"background-color":"#F4F2ED"}},
+  {id:"green",type:"fill",source:"regional","source-layer":"green",paint:{"fill-color":"#DDE9D8"}},
+  {id:"water",type:"fill",source:"regional","source-layer":"water",paint:{"fill-color":"#B2D8E5"}},
+  {id:"waterway",type:"line",source:"regional","source-layer":"waterway",paint:{"line-color":"#A5CDD9","line-width":1.4}},
+  {id:"buildings",type:"fill",source:"regional","source-layer":"buildings",minzoom:14,paint:{"fill-color":"#E5E1DB","fill-opacity":0.85}},
+  {id:"roads-outline",type:"line",source:"regional","source-layer":"roads",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#C2BDB6","line-width":["interpolate",["linear"],["zoom"],8,1.4,12,3,15,8,18,20]}},
+  {id:"roads",type:"line",source:"regional","source-layer":"roads",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":["match",["get","class"],["motorway","trunk","primary"],"#F8D8AA","#FFFFFF"],"line-width":["interpolate",["linear"],["zoom"],8,0.8,12,2,15,6,18,17]}},
+  // No glyph URL: MapLibre 5.13 rasterizes local glyphs with TinySDF.
+  {id:"place-label",type:"symbol",source:"regional","source-layer":"places",minzoom:9,filter:["has","name"],layout:{"text-field":["get","name"],"text-font":["sans-serif"],"text-size":12,"text-max-width":8},paint:{"text-color":"#34383C","text-halo-color":"#F4F2ED","text-halo-width":1.4}},
+  {id:"road-label",type:"symbol",source:"regional","source-layer":"roads",minzoom:13,filter:["has","name"],layout:{"symbol-placement":"line","text-field":["get","name"],"text-font":["sans-serif"],"text-size":11,"text-keep-upright":true},paint:{"text-color":"#53575A","text-halo-color":"#FFFFFF","text-halo-width":1.3}},
+  {id:"apois-route-halo",type:"line",source:routeSource,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#FFFFFF","line-width":11}},
+  {id:"apois-route-line",type:"line",source:routeSource,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#E51B23","line-width":7}},
+  {id:"apois-map-points",type:"circle",source:markerSource,paint:{"circle-radius":["match",["get","kind"],"driver",10,"nearby",5,"demand",9,8],"circle-color":["match",["get","kind"],"pickup","#2563EB","destination","#E51B23","driver","#E51B23","nearby","#64748B","demand","#F87171","#E51B23"],"circle-stroke-width":2,"circle-stroke-color":"#FFFFFF"}},
+  {id:"apois-stop-labels",type:"symbol",source:markerSource,filter:["==",["get","kind"],"stop"],layout:{"text-field":["get","order"],"text-font":["sans-serif"],"text-size":10,"text-allow-overlap":true},paint:{"text-color":"#FFFFFF"}},
+  {id:"apois-driver-heading",type:"symbol",source:markerSource,filter:["==",["get","kind"],"driver"],layout:{"text-field":"▲","text-font":["sans-serif"],"text-size":12,"text-rotate":["get","heading"],"text-rotation-alignment":"map","text-allow-overlap":true},paint:{"text-color":"#FFFFFF"}}
+ ]};
+}
+type Props={
+ center?:RegionalPoint|null;zoom?:number;markers?:readonly RegionalMarker[];route?:readonly RegionalPoint[];
+ isStatic?:boolean;selectionMode?:boolean;selectionOrigin?:RegionalPoint|null;
+ onSelectionCenterChange?:(p:RegionalPoint|null)=>void;onMapChange?:(m:LibreMap|null)=>void;
+};
+async function currentSession(){
+ if(import.meta.env["VITE_SUPABASE_URL"]!==HML_ORIGIN)return null;
+ const {data,error}=await supabase.auth.getSession();
+ return error||!data.session||!uuid(data.session.user.id)?null:data.session;
+}
+/** Provider surface only. No ride mutation or production JWT forwarding. */
+export function RegionalMapSurface(props:Props){
+ const hostRef=useRef<HTMLDivElement>(null),ref=useRef<LibreMap|null>(null);
+ const latest=useRef(props);latest.current=props;
+ const [account,setAccount]=useState<string|null>(null),[attempt,setAttempt]=useState(0);
+ const [loaded,setLoaded]=useState(false),[state,setState]=useState<"auth"|"loading"|"ready"|"empty"|"error">("auth");
+ useEffect(()=>{
+  if(import.meta.env["VITE_SUPABASE_URL"]!==HML_ORIGIN){setAccount(null);return;}
+  let live=true,epoch=0;
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,s)=>{
+   epoch++;if(live)setAccount(uuid(s?.user.id)?s.user.id:null);
+  });
+  const e=epoch;
+  void currentSession().then(s=>{if(live&&epoch===e)setAccount(s?.user.id??null);}).catch(()=>{if(live&&epoch===e)setAccount(null);});
+  return()=>{live=false;subscription.unsubscribe();};
+ },[]);
+ useEffect(()=>{
+  const host=hostRef.current;
+  if(!host||!account){setState("auth");setLoaded(false);return;}
+  let alive=true,nonempty=false,gesture=false,failed=false,disposed=false;
+  let map:LibreMap|undefined,unregister:(()=>void)|undefined,observer:ResizeObserver|undefined,timeout:number|undefined;
+  const source=createRegionalTileSource(createHmlRegionalAssets({origin:HML_ORIGIN,account,session:currentSession}));
+  const publishSelection=(p:RegionalPoint|null)=>latest.current.onSelectionCenterChange?.(p);
+  const cleanup=()=>{
+   if(disposed)return;disposed=true;alive=false;
+   if(timeout!==undefined)window.clearTimeout(timeout);
+   observer?.disconnect();latest.current.onMapChange?.(null);publishSelection(null);
+   source.dispose();map?.remove();map=undefined;ref.current=null;unregister?.();
+  };
+  setLoaded(false);setState("loading");publishSelection(null);
+  void(async()=>{
+   const [{default:lib},{PMTiles}]=await Promise.all([import("maplibre-gl"),import("pmtiles")]);
+   if(!alive)return;
+   const archive=new PMTiles(source),header=await archive.getHeader();
+   if(!alive)return;
+   if(header.tileType!==1||header.minZoom!==6||header.maxZoom!==15)throw Error("regional_archive_contract");
+   const owner=register(lib,{archive,alive:()=>alive,markTile:()=>{nonempty=true;}});
+   unregister=owner.dispose;
+   const p=latest.current,initial=isRegionalPoint(p.center)?p.center:REGIONAL_DEFAULT_CENTER;
+   map=new lib.Map({container:host,style:makeStyle(owner.id),center:lngLat(initial),
+    zoom:Math.max(6,Math.min(17,p.zoom??(isRegionalPoint(p.center)?15:11))),minZoom:6,maxZoom:17,
+    maxBounds:[[REGION.west,REGION.south],[REGION.east,REGION.north]],attributionControl:{compact:true},
+    renderWorldCopies:false,dragRotate:false,pitchWithRotate:false,maxTileCacheSize:48,
+    transformRequest:url=>{if(!url.startsWith(protocol+"://"+owner.id+"/"))throw Error("regional_external_resource_denied");return {url};}});
+   ref.current=map;
+   observer=new ResizeObserver(()=>{if(alive)map?.resize();});observer.observe(host);
+   timeout=window.setTimeout(()=>{if(alive){failed=true;setState("error");publishSelection(null);}},20000);
+   map.on("movestart",e=>{if(e.originalEvent)gesture=true;if(latest.current.selectionMode)publishSelection(null);});
+   map.on("error",e=>{
+    if(!alive||/abort|cancelled/i.test(e.error?.message??""))return;
+    failed=true;setState("error");publishSelection(null);
+   });
+   map.once("load",()=>{if(alive&&map){setLoaded(true);latest.current.onMapChange?.(map);}});
+   map.on("idle",()=>{
+    if(!alive||!map||failed||!map.isStyleLoaded())return;
+    const visible=nonempty&&map.queryRenderedFeatures({layers:baseLayers}).length>0;
+    if(timeout!==undefined){window.clearTimeout(timeout);timeout=undefined;}
+    setState(visible?"ready":"empty");
+    if(latest.current.selectionMode){
+     const c=map.getCenter(),point={lat:c.lat,lng:c.lng};
+     publishSelection(visible&&(gesture||isRegionalPoint(latest.current.selectionOrigin))&&isRegionalPoint(point)?point:null);
+    }
+   });
+  })().catch(()=>{if(alive){cleanup();setLoaded(false);setState("error");}});
+  return()=>{cleanup();host.replaceChildren();};
+ },[account,attempt]);
+ useEffect(()=>{
+  const map=ref.current;if(!loaded||!map)return;
+  (map.getSource(markerSource) as GeoJSONSource|undefined)?.setData(markerGeometry(props.markers));
+  (map.getSource(routeSource) as GeoJSONSource|undefined)?.setData(routeGeometry(props.route));
+ },[loaded,props.markers,props.route]);
+ useEffect(()=>{
+  const map=ref.current;if(!map||!loaded)return;
+  if(props.isStatic){map.dragPan.disable();map.scrollZoom.disable();map.doubleClickZoom.disable();map.touchZoomRotate.disable();map.boxZoom.disable();map.keyboard.disable();}
+  else{map.dragPan.enable();map.scrollZoom.enable();map.doubleClickZoom.enable();map.touchZoomRotate.enable();map.boxZoom.enable();map.keyboard.enable();map.touchZoomRotate.disableRotation();}
+ },[loaded,props.isStatic]);
+ return <div className="relative h-full min-h-0 w-full overflow-hidden bg-[#F4F2ED]" data-apois-regional-provider="maplibre-pmtiles">
+  <div ref={hostRef} className="absolute inset-0" aria-label="Mapa APOIS"/>
+  {(state==="loading"||state==="auth"||state==="error")&&<div role={state==="error"?"alert":"status"} className="absolute inset-x-3 top-[18%] z-10 rounded-[20px] border border-[#E2E4E8] bg-white/95 p-4 text-center text-sm font-semibold text-[#111827] shadow-lg">
+   {state==="loading"?"Carregando mapa…":state==="auth"?"Mapa disponível apenas com sessão válida de homologação.":"Não foi possível carregar os dados do mapa."}
+   {state==="error"&&<button type="button" onClick={()=>setAttempt(n=>n+1)} className="mx-auto mt-3 block min-h-11 rounded-xl bg-[#E51B23] px-4 font-bold text-white">Tentar novamente</button>}
+  </div>}
+  {((props.center&&!isRegionalPoint(props.center))||state==="empty")&&<div role="status" className="pointer-events-none absolute inset-x-3 top-[18%] z-10 rounded-xl bg-white/95 px-3 py-2 text-center text-xs font-semibold text-[#374151] shadow">
+   {props.center&&!isRegionalPoint(props.center)?"Localização fora da cobertura cartográfica de teste.":"Nenhuma feição cartográfica visível nesta área. Mova ou aproxime o mapa."}
+  </div>}
+ </div>;
+}
+export function clearRegionalRoute(map:LibreMap|null){(map?.getSource(routeSource) as GeoJSONSource|undefined)?.setData(routeGeometry([]));}
