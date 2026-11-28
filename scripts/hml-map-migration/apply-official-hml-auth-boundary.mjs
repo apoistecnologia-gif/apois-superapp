@@ -35,7 +35,7 @@ if(kind==="passenger"){
   edit("hooks/use-auth.tsx",s=>{
     // A snapshot is not verified authentication. Let the SDK restore the isolated HML session.
     s=once(s,'const SUPERAPP_CORRIDAS_AUTH_STORAGE_KEY = "apois-superapp-corridas-auth-v1";','import { HML_PASSENGER_STORAGE_KEY } from "@/integrations/supabase/hml-auth-boundary";\nconst SUPERAPP_CORRIDAS_AUTH_STORAGE_KEY = HML_PASSENGER_STORAGE_KEY;');
-    s=once(s,'const persistedBootSession = typeof window !== "undefined" ? readPersistedSessionSnapshot() : null;','const persistedBootSession: Session | null = null;');
+    s=once(s,'const persistedBootSession = typeof window !== "undefined" ? readPersistedSessionSnapshot() : null;','const persistedBootSession: Session | null = (() : Session | null => null)();');
     // remove now-unused snapshot reader (no pre-auth trust in local storage)
     const start=s.indexOf("const readPersistedSessionSnapshot");
     const end=s.indexOf("const persistedBootSession",start);
