@@ -1,0 +1,185 @@
+name: Corridas official baseline reconstruction (source QA only)
+on:
+  push:
+    branches: [hml/restore-official-build-baselines-20261128]
+    paths: ['.github/workflows/corridas-official-baseline-source-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apois-official-baseline-source-qa
+  cancel-in-progress: false
+jobs:
+  baseline:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/restore-official-build-baselines-20261128'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: passageiro
+            ref: c96395de164e78109c0153d33b1276560a506771
+            source: sources/apois-corridas-passageiro
+            pin: 7b047f75a1a919a5336c0df6e0d60b14b02f2618
+            workspace: .work/corridas
+          - role: motorista
+            ref: 6b0d31dcad5be9b7c7b9a8c651deeca98104b65f
+            source: sources/apois-corridas-motorista-admin
+            pin: 9fc171050d8b5703540c49d19a8f1e9f5162775f
+            workspace: .work/partner-motorista
+    env:
+      ROLE: ${{ matrix.role }}
+      BASE: ${{ matrix.ref }}
+      PIN: ${{ matrix.pin }}
+      SOURCE: ${{ matrix.source }}
+      WORKSPACE: ${{ matrix.workspace }}
+      # Values for source/build validation only. No real production keys or secrets.
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+      CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
+      APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+      APOIS_LAUNCH_MODE: corridas_only
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+          submodules: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Load immutable official source pins, no deploy or production credentials
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          git submodule update --init --depth 1 -- "$SOURCE"
+          test "$(git -C "$SOURCE" rev-parse HEAD)" = "$PIN"
+          if [[ "$ROLE" == motorista ]]; then
+            # The original release preflight reads the other pinned modules and
+            # stages a disposable courier directory before the driver section.
+            # No courier build, upload, source modification or deployment.
+            git submodule update --init --depth 1 -- sources/apois-corridas-passageiro sources/apois-entregas
+          fi
+          # Canonical production URLs exist as strings in legacy source checks,
+          # but must not be reachable during baseline materialization.
+          for host in tbbzkrfupmqdywnzgnms.supabase.co vqtucstyduxrqjgyigfk.supabase.co ptgkwyyolrdgnqketkjj.supabase.co sbvhdgyuuperszlsllji.supabase.co maps.googleapis.com routes.googleapis.com places.googleapis.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          echo OFFLINE_BASELINE_SOURCE_PINS_VERIFIED
+      - name: Reproduce official accumulated transformations and compile reference web source only
+        run: |
+          set -euo pipefail
+          if [[ "$ROLE" == passageiro ]]; then
+            node scripts/build-isolated-module.mjs corridas
+            node superapp/shell/build.mjs
+            test -s superapp/shell/dist/index.html
+            grep -Fq 'data-apois-approved-branded-car-v2' superapp/shell/dist/index.html
+            test ! -e superapp/shell/dist/modules/entregas
+          else
+            # Run the unchanged driver section from the pinned QA290 builder.
+            # Stop at the exact courier boundary, before any courier build.
+            python3 - <<'PY'
+          from pathlib import Path
+          s=Path('scripts/build-partner-release.sh').read_text()
+          boundary='# ---------------- Entregador ----------------'
+          assert s.count(boundary)==1 and '# ---------------- Motorista ----------------' in s
+          part=s.split(boundary,1)[0]
+          assert 'fix-partner-qa290-compact-offer-v1.mjs' in part and 'npm run build:motorista' in part
+          Path('.baseline-driver-only.sh').write_text(part)
+          PY
+            bash .baseline-driver-only.sh
+            test -s "$WORKSPACE/dist/client/index.html"
+          fi
+          test -z "$(git -C "$SOURCE" status --porcelain)"
+          test -z "$(git diff --name-only -- sources)"
+          if find .work -type f -name '*.apk' -not -path '*/node_modules/*' -print -quit | grep -q .; then
+            echo '::error::Baseline QA must not create an APK'
+            exit 1
+          fi
+          echo OFFICIAL_BASELINE_MATERIALIZED
+      - name: Inventory full screens and provider boundaries; encrypt generated source for private review
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/baseline-result"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          export REPORT="$RUNNER_TEMP/baseline-result/$ROLE-inventory.json"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,re
+          root=pathlib.Path(os.environ['WORKSPACE'])
+          src=root/'src'
+          source=pathlib.Path(os.environ['SOURCE'])/'src'
+          assert src.is_dir() and source.is_dir()
+          def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+          files={}
+          for p in sorted(src.rglob('*')):
+              if not p.is_file() or p.is_symlink(): continue
+              rel=p.relative_to(src).as_posix()
+              old=source/rel
+              files[rel]={'sha256':sha(p),'changed_by_official_builder':not old.is_file() or sha(old)!=sha(p)}
+          routes=sorted(k for k in files if k.startswith('routes/') and k.endswith(('.tsx','.ts')))
+          patterns={'map':r'google\.maps|@capacitor/google-maps|PassengerMap|ActiveRideMap|MovviMap|MapLibre',
+                    'search':r'AutocompleteService|places\.googleapis|places:autocomplete|geocod|photon',
+                    'routing':r'DirectionsService|computeRoutes|routes\.googleapis|encodedPolyline|Valhalla',
+                    'auth':r'supabase\.auth|AuthGuard|useAuth',
+                    'backend':r'supabase\.(from|rpc|functions|channel)\b'}
+          surfaces={k:[] for k in patterns}
+          for rel in files:
+              p=src/rel
+              if p.suffix not in ('.ts','.tsx','.mjs','.js','.jsx'): continue
+              s=p.read_text(errors='replace')
+              for k,pattern in patterns.items():
+                  if re.search(pattern,s,re.I): surfaces[k].append(rel)
+          report={'role':os.environ['ROLE'],'baseline':os.environ['BASE'],'source_pin':os.environ['PIN'],'routes':routes,'source_files':files,'provider_surfaces':surfaces,'scope':'SOURCE_QA_ONLY_NO_DEVICE_BUILD_NO_PRODUCTION_CREDENTIALS'}
+          pathlib.Path(os.environ['REPORT']).write_text(json.dumps(report,indent=2)+'\n')
+          print('OFFICIAL_BASELINE_ROUTE_COUNT='+str(len(routes)))
+          print('OFFICIAL_BASELINE_SOURCE_COUNT='+str(len(files)))
+          print('OFFICIAL_BASELINE_TRANSFORMED_COUNT='+str(sum(x['changed_by_official_builder'] for x in files.values())))
+          PY
+          cat > "$tmp/recipient.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEOTCCAqGgAwIBAgIUSTyvWrP/k0f/jfzcbiGLm+kqp1YwDQYJKoZIhvcNAQEL
+          BQAwLDEqMCgGA1UEAwwhQVBPSVMgcHJpdmF0ZSBITUwgQVBLIHRyYW5zZmVyIHYx
+          MB4XDTI2MTEyODE4NDcyN1oXDTI3MDIyNjE4NDcyN1owLDEqMCgGA1UEAwwhQVBP
+          SVMgcHJpdmF0ZSBITUwgQVBLIHRyYW5zZmVyIHYxMIIBojANBgkqhkiG9w0BAQEF
+          AAOCAY8AMIIBigKCAYEApGmvWSk16GS0eaiDP+BFlTEUolnp78uVIAb3S8BfJ0PG
+          NnYLGt/Afd2yQPgYLUnWbTeKOpbCIMuuzWkBW8/298tPgywmwQNTZqmhc9Wwha5R
+          KCnvfuG5t1rcYmqdVRklvWIyvl8NQqL8eW82RK6Qe/WjGOP9pnzz6ifE53eIXgB6
+          y1XD07z5oCHQqMtDHreih+huzpOC3r7/PyopTFjD9HPhaTgKv7CBb0anwyVAiS0C
+          Fk94kfAXo9pQ1Un+mOER3zs8STKwy3gKo+IS+wGiE5ekJk9eSGVIqhsQPZtU+NOi
+          UbMHDFVa52T3pFEESwUVdLXa4N43gs7LrseqPK7DdGSuo+CbAbEW71KYurFs28Vd
+          GLZ5U/9XSQfzEo4XTiCJ+xPgxN6ZwaucflISxcVoGD1V35L/CSLPXAkTzMy/32ED
+          P9RjHGWdTRYSPp0Q1aDAQLW9ivDPe2rl9r32JFKCr89xYasKJwnCCHy5KKzq4+HV
+          Tq8FSxcj2rQR6zNe9XyjAgMBAAGjUzBRMB0GA1UdDgQWBBT3RVJkGFuVKTtRMowu
+          6VmbwCiGeDAfBgNVHSMEGDAWgBT3RVJkGFuVKTtRMowu6VmbwCiGeDAPBgNVHRMB
+          Af8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQBPPOpX4Wsos/iB7WRKrvVaHY49
+          3Kugd6ZpqCPgABn0LG7HdYpllIiK5Hzxe6524c6KIJ05jL61siVEuzDPsRldBnaR
+          GHncMYyLwmvZ7c28AtrnBypqZhjzrswNW+ySzbiI2klHe7qRUxl1a0Fj9beu9o3x
+          YVx3Dm2e5qiLTiF39s7ZMnCZMCQ6px5AYcEBLyTgkNSbIFn1eJUVbnahayuIRP0v
+          i18PLuy3PiuYeHX+PJ8guprZiL5heLeYGz2fBl3VDewRdpxpZpblPuBloUbBH53T
+          ko5EQcVEpj5yiQ2vFq7XUK+fGMxxAOu2D0B1VSM+vMy+hV7pYmmjWXbikpoR8Iva
+          Rj1eAp5MelzH/4EXt3VElfE6zdJ3yYDyb8hcsjtZcE909B5f/9Fpvd249ZeXwqma
+          yUtgPzai1KBGjQ9wE88PdTqPjEZUZU8kmtaheuj5qWqE/agKDzMKLlr/6nJBluOM
+          97ZH1r5ZhE525VDTI65des5V5PnnksIFCsacyfA=
+          -----END CERTIFICATE-----
+          PEM
+          test "$(openssl x509 -in "$tmp/recipient.pem" -noout -fingerprint -sha256)" = 'sha256 Fingerprint=12:55:5F:63:55:CA:2A:36:C4:C1:8B:B2:7F:47:B2:56:CE:79:86:43:EF:84:EB:A3:4C:DC:42:E0:2B:73:EB:1A'
+          # Do not archive env files, native signing materials, git metadata, node_modules or compiled executables.
+          test -s "$WORKSPACE/package.json"
+          test -s "$WORKSPACE/bun.lock"
+          tar -C "$WORKSPACE" -cf "$tmp/source.tar" --exclude='*.env' --exclude='.env*' --exclude='*.pem' --exclude='*.key' --exclude='*.jks' src package.json bun.lock
+          openssl cms -encrypt -binary -aes-256-gcm -in "$tmp/source.tar" -outform DER -out "$RUNNER_TEMP/baseline-result/$ROLE-source.cms" "$tmp/recipient.pem"
+          echo OFFICIAL_BASELINE_SOURCE_ENCRYPTED
+      - name: Export baseline inventory and encrypted source only
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-baseline-${{ matrix.role }}
+          path: ${{ runner.temp }}/baseline-result/
+          if-no-files-found: error
+          retention-days: 3
