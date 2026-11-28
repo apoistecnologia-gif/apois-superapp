@@ -250,6 +250,42 @@ jobs:
           p.write_text(s[:a]+'// HML: Firebase disabled\n')
           PY
           rm -f android/app/google-services.json
+      - name: Restore official native branding and prevent permanent splash overlay
+        working-directory: baseline/.work/corridas
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64,struct,re
+          brand=base64.b64decode(Path('../../superapp/branding/apois-client-red-logo.b64').read_text().strip(),validate=True)
+          assert brand[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>II',brand[16:24])==(128,128) and len(brand)>4096
+          config=Path('capacitor.config.ts');s=config.read_text()
+          assert s.count('launchAutoHide: false')==1
+          config.write_text(s.replace('launchAutoHide: false','launchAutoHide: true').replace('launchShowDuration: 2000','launchShowDuration: 1000'))
+          res=Path('android/app/src/main/res')
+          for directory in res.iterdir():
+              if directory.is_dir() and (directory.name.startswith('mipmap') or directory.name.startswith('drawable')):
+                  for f in directory.iterdir():
+                      if f.is_file() and (re.fullmatch(r'ic_launcher(?:_round|_foreground|_background|_monochrome)?\.(?:png|webp|jpg|jpeg|xml)',f.name) or re.fullmatch(r'splash\.(?:png|webp|jpg|jpeg|xml)',f.name)):
+                          f.unlink()
+          for density in ('mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi'):
+              d=res/('mipmap-'+density);d.mkdir(exist_ok=True)
+              for name in ('ic_launcher.png','ic_launcher_round.png','ic_launcher_foreground.png'):
+                  (d/name).write_bytes(brand)
+          d=res/'drawable';d.mkdir(exist_ok=True)
+          (d/'apois_launcher_background.xml').write_text('<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#FFFFFF" /></shape>')
+          (d/'splash.xml').write_text('<layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item android:drawable="@android:color/white" /><item android:gravity="center" android:width="112dp" android:height="112dp" android:drawable="@mipmap/ic_launcher_foreground" /></layer-list>')
+          adaptive=res/'mipmap-anydpi-v26';adaptive.mkdir(exist_ok=True)
+          for name in ('ic_launcher.xml','ic_launcher_round.xml'):
+              (adaptive/name).write_text('<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/apois_launcher_background" /><foreground android:drawable="@mipmap/ic_launcher_foreground" /></adaptive-icon>')
+          manifest=Path('android/app/src/main/AndroidManifest.xml');m=manifest.read_text()
+          assert 'android:icon="@mipmap/ic_launcher"' in m and 'android:roundIcon="@mipmap/ic_launcher_round"' in m
+          assert m.count('android:allowBackup="true"')==1
+          m=m.replace('android:allowBackup="true"','android:allowBackup="false"')
+          if 'android:usesCleartextTraffic=' not in m: m=m.replace('android:allowBackup="false"','android:allowBackup="false" android:usesCleartextTraffic="false"')
+          manifest.write_text(m)
+          print('PASSENGER_OFFICIAL_NATIVE_BRAND_AND_SPLASH_AUTOHIDE_OK')
+          PY
       - name: Build final HML web assets with tested public identifier
         working-directory: baseline/.work/corridas
         env:
@@ -274,6 +310,16 @@ jobs:
           rm -f android/app/google-services.json
           grep -Fq 'applicationIdSuffix ".hml"' android/app/build.gradle
           test -s android/app/src/main/assets/public/index.html
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('android/app/src/main/assets/capacitor.config.json')
+          c=json.loads(p.read_text())
+          assert c['plugins']['SplashScreen']['launchAutoHide'] is True
+          assert c['plugins']['SplashScreen']['launchShowDuration']==1000
+          assert not c.get('server',{}).get('url')
+          print('PASSENGER_PACKAGED_NATIVE_CONFIG_AUTOHIDE_OK')
+          PY
       - name: Assemble and verify isolated signed debug APK
         working-directory: baseline/.work/corridas/android
         run: |
@@ -285,6 +331,17 @@ jobs:
           aapt=$(find "${ANDROID_HOME:?}/build-tools" -name aapt -type f | sort -V | tail -1)
           "$aapt" dump badging "$apk" | grep -F "package: name='com.apois.passageiro.hml'"
           "${aapt%/*}/apksigner" verify "$apk"
+          python3 - "$apk" <<'PY'
+          import json,sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.testzip() is None
+              c=json.loads(z.read('assets/capacitor.config.json'))
+              assert c['plugins']['SplashScreen']['launchAutoHide'] is True
+              assert c['plugins']['SplashScreen']['launchShowDuration']==1000
+              assert len([n for n in z.namelist() if n.endswith('ic_launcher.png')])>=5
+              assert 'assets/public/index.html' in z.namelist()
+          print('PASSENGER_APK_AUTOHIDE_AND_LAUNCHER_RESOURCES_VERIFIED')
+          PY
           out="$RUNNER_TEMP/official-passageiro"
           mkdir -p "$out"
           cp "$apk" "$out/APOIS-passageiro-HML-debug.apk"
