@@ -2,7 +2,7 @@ name: Corridas QA290 localized driver map source QA
 on:
   push:
     branches: [hml/restore-official-build-baselines-20261128]
-    paths: ['.github/workflows/corridas-regional-driver-source-qa.yml','scripts/hml-map-migration/apply-driver-regional-renderer.mjs','scripts/hml-map-migration/RegionalMapSurface.tsx','scripts/hml-map-migration/regional-map-model.ts','scripts/hml-map-migration/hml-auth-boundary*','scripts/hml-map-migration/apply-official-hml-auth-boundary.mjs','scripts/hml-map-migration/hml-driver-read*','scripts/hml-map-migration/apply-driver-scoped-read.mjs','scripts/hml-map-migration/apply-driver-hml-presence.mjs','scripts/hml-map-migration/hml-presence-state*','scripts/hml-map-migration/hml-driver-presence-controller.ts','scripts/hml-map-migration/HmlDriverPresenceKeeper.tsx']
+    paths: ['.github/workflows/corridas-regional-driver-source-qa.yml','scripts/hml-map-migration/apply-driver-regional-renderer.mjs','scripts/hml-map-migration/RegionalMapSurface.tsx','scripts/hml-map-migration/regional-map-model.ts','scripts/hml-map-migration/hml-auth-boundary*','scripts/hml-map-migration/apply-official-hml-auth-boundary.mjs','scripts/hml-map-migration/hml-driver-read*','scripts/hml-map-migration/apply-driver-scoped-read.mjs','scripts/hml-map-migration/apply-driver-hml-presence.mjs','scripts/hml-map-migration/hml-presence-state*','scripts/hml-map-migration/hml-driver-presence-controller.ts','scripts/hml-map-migration/HmlDriverPresenceKeeper.tsx','scripts/hml-map-migration/apply-driver-hml-native.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -166,3 +166,34 @@ jobs:
           grep -R -Fq 'presence_status' dist/client/assets
           grep -R -Fq 'Cancelar disponibilidade' dist/client/assets
           echo DRIVER_HML_PRESENCE_WEB_BUNDLE_OK_NATIVE_GATE_PENDING
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile native HML role bridge without creating or publishing an APK
+        run: |
+          set -euo pipefail
+          cd baseline/.work/partner-motorista
+          find android-motorista -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/native-before.sha256"
+          node ../../../migration/scripts/hml-map-migration/apply-driver-hml-native.mjs . ../../../transport
+          find android-motorista -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/native-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('native-before.sha256');b=read('native-after.sha256')
+          assert {k for k in a if a[k]!=b.get(k)}=={'android-motorista/app/build.gradle','android-motorista/app/src/main/AndroidManifest.xml','android-motorista/app/src/main/java/com/apois/motorista/DriverLocationPlugin.java'}
+          assert b.keys()-a.keys()=={'android-motorista/app/src/main/java/com/apois/motorista/HmlDriverLocationService.java'}
+          assert not a.keys()-b.keys()
+          print('DRIVER_HML_NATIVE_UNRELATED_FILES_AND_BRAND_BYTE_IDENTICAL')
+          PY
+          VITE_SUPABASE_URL=https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE VITE_ENABLE_NATIVE_PUSH=false bun run sync:motorista
+          test "$(cat android/.movvi-role)" = motorista
+          grep -Fq 'applicationIdSuffix ".hml"' android/app/build.gradle
+          grep -Fq 'android:enabled="false"' android/app/src/main/AndroidManifest.xml
+          grep -Fq 'android:name=".HmlDriverLocationService"' android/app/src/main/AndroidManifest.xml
+          cd android
+          chmod +x gradlew
+          ./gradlew :app:compileDebugJavaWithJavac --no-daemon --stacktrace
+          echo DRIVER_HML_NATIVE_ROLE_JAVA_COMPILED_NO_APK_NO_DEVICE_APPROVAL
