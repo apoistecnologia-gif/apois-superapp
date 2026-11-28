@@ -34,7 +34,7 @@ edit("hooks/use-auth.tsx",s=>{
 });
 edit("types/rides/active-ride.ts",s=>once(s,"  security_code?: string;","  security_code?: string;\n  assignment_generation?: string;"));
 edit("services/rides/active-ride-service.ts",s=>{
- s=once(s,'import { supabase } from "@/integrations/supabase/client";','import { supabase } from "@/integrations/supabase/client";\nimport { readPassengerRide } from "@/lib/hml-passenger-read";');
+ s=once(s,'import { supabase } from "@/integrations/supabase/client";','import { readPassengerRide } from "@/lib/hml-passenger-read";');
  const start=s.indexOf("    const { data, error } = await supabase.from",s.indexOf("public async getRideById")),end=s.indexOf("\n  public subscribeToRide",start);
  assert.ok(start>=0&&end>start);
  s=s.slice(0,start)+`    const result = await readPassengerRide(userId, rideId);
@@ -47,17 +47,16 @@ edit("services/rides/active-ride-service.ts",s=>{
     return result ? { ...this.normalizeRide(result.ride), assignment_generation: result.generation } : null;
   }
 `+s.slice(end);
- // Reuse existing 4-second authenticated polling. Do not open old Realtime channels.
- const begin=s.indexOf("    this.channel = supabase"),finish=s.indexOf("\n  }\n\n  public async unsubscribe",begin);
+ // Reuse existing authoritative polling rather than a legacy WebSocket.
+ const begin=s.indexOf("  public subscribeToRide("),finish=s.indexOf("  private normalizeRide(",begin);
  assert.ok(begin>=0&&finish>begin);
- s=s.slice(0,begin)+`    // The HML gateway deliberately has no generic Realtime publication.
-    void rideId; void onUpdate;
-    onConnectionChange?.(false);
-    return null;`+s.slice(finish);
- s=once(s,"): RealtimeChannel {","): RealtimeChannel | null {");
- s=s.replace(/const ACTIVE_STATUSES:[\s\S]*?\n\];\n\n/,"");
- // Keep the original unsubscribe interface for existing callers; no channel is allocated.
- s=s.replace(/const STATUS_ORDER:[\s\S]*?\n};/m,m=>m);
+ s=s.slice(0,begin)+`  // No subscription is allocated in HML.
+  public async unsubscribe(): Promise<void> {}
+
+`+s.slice(finish);
+ s=once(s,'import type { RealtimeChannel, RealtimeChannelSendResponse } from "@supabase/supabase-js";\n',"");
+ s=once(s,"  private channel: RealtimeChannel | null = null;\n  private lastUpdateTimestamp = 0;\n  private lastStatus: RideStatus | null = null;\n","");
+ s=s.replace(/const ACTIVE_STATUSES:[\\s\\S]*?\\n\\];\\n\\n/,"");
  return s;
 });
 edit("hooks/rides/use-active-ride.tsx",s=>{
@@ -69,7 +68,23 @@ edit("hooks/rides/use-active-ride.tsx",s=>{
  // Stale poll responses from a previous account or ride cannot mutate new state.
  s=once(s,"    const rideId = currentRideIdRef.current;\n    const polling", "    const rideId = currentRideIdRef.current;\n    const sequence = requestSequenceRef.current;\n    const polling");
  s=once(s,"        if (currentRideIdRef.current !== rideId) return;\n        handleUpdate(latestRide, true);","        if (currentRideIdRef.current !== rideId || sequence !== requestSequenceRef.current) return;\n        handleUpdate(latestRide, true);");
- s=once(s,"        const message = readErrorMessage(caughtError);\n        if (message", "        if (sequence !== requestSequenceRef.current) return;\n        const message = readErrorMessage(caughtError);\n        if (message");
+ s=once(s,"        const message = readErrorMessage(caughtError);\n        if (message", "        if (sequence !== requestSequenceRef.current) return;\n        setIsRealtimeConnected(false);\n        const message = readErrorMessage(caughtError);\n        if (message");
+ // The existing UI field name is retained for compatibility, but reflects the
+ // status transport (successful authenticated polling), not a WebSocket.
+ s=once(s,"          activeRideService.subscribeToRide(rideId, handleUpdate, setIsRealtimeConnected);","          setIsRealtimeConnected(true);");
+ s=once(s,"          if (!isRealtimeConnected) {\n            activeRideService.subscribeToRide(\n              activeRide.id,\n              handleUpdate,\n              setIsRealtimeConnected,\n            );\n          }","          setIsRealtimeConnected(true);");
+ s=once(s,"        handleUpdate(latestRide, true);","        setIsRealtimeConnected(true);\n        handleUpdate(latestRide, true);");
+ s=once(s,"  }, [handleUpdate, isRealtimeConnected, loadRide, ride?.id, userId]);","  }, [handleUpdate, loadRide, ride?.id, userId]);");
+ s=once(s,"        console.error(\"[useActiveRide] Recovery error:\", caughtError);","        setIsRealtimeConnected(false);\n        console.error(\"[useActiveRide] Recovery error:\", caughtError);");
+ // Use a separate recovery epoch: loadRide advances requestSequenceRef itself.
+ s=once(s,"  const recoveryPromiseRef = useRef<Promise<string | null> | null>(null);","  const recoveryPromiseRef = useRef<Promise<string | null> | null>(null);\n  const recoveryEpochRef = useRef(0);");
+ s=once(s,"    recoveryPromiseRef.current = null;\n    pollingPromiseRef.current = null;","    recoveryEpochRef.current += 1;\n    recoveryPromiseRef.current = null;\n    pollingPromiseRef.current = null;");
+ s=once(s,"    const recovery = (async () => {","    const epoch = recoveryEpochRef.current;\n    const recovery = (async () => {");
+ s=once(s,"        const activeRide = await activeRideService.getActiveRide(userId);","        const activeRide = await activeRideService.getActiveRide(userId);\n        if (epoch !== recoveryEpochRef.current) return null;");
+ s=once(s,"        return activeRide.id;","        return epoch === recoveryEpochRef.current ? activeRide.id : null;");
+ s=once(s,"        setIsRealtimeConnected(false);\n        console.error(\"[useActiveRide] Recovery error:\", caughtError);","        if (epoch !== recoveryEpochRef.current) return null;\n        setIsRealtimeConnected(false);\n        console.error(\"[useActiveRide] Recovery error:\", caughtError);");
+ s=once(s,"        setIsRecovering(false);\n        recoveryPromiseRef.current = null;","        if (epoch === recoveryEpochRef.current) { setIsRecovering(false); recoveryPromiseRef.current = null; }");
+ s=once(s,"      requestSequenceRef.current += 1;\n      void activeRideService.unsubscribe();","      requestSequenceRef.current += 1;\n      recoveryEpochRef.current += 1;\n      void activeRideService.unsubscribe();");
  return s;
 });
 edit("routes/_authenticated.corrida.$rideId.tsx",s=>{
