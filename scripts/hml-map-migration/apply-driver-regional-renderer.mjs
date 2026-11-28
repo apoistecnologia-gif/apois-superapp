@@ -1,0 +1,90 @@
+// Provider-only patch bound to exact generated QA290 Motorista source.
+import {readFileSync,writeFileSync,existsSync,copyFileSync,realpathSync,mkdirSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {resolve,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';
+const [workArg,transportArg]=process.argv.slice(2);
+assert.ok(workArg&&transportArg);
+const root=realpathSync(workArg),transport=realpathSync(transportArg),here=dirname(fileURLToPath(import.meta.url));
+assert.ok(root.replaceAll('\\','/').endsWith('/.work/partner-motorista'));
+const route='src/routes/motorista.app.tsx',pkgPath='package.json';
+const hash=p=>createHash('sha256').update(readFileSync(resolve(root,p))).digest('hex');
+assert.equal(hash(route),'f937342f696db44edb929d276366317198c0885506aa366ca8bb431b35fda3ba','QA290 driver screen drift');
+assert.equal(hash(pkgPath),'3af6f6455f278aa7bb178b9fd996654c4d8a53de855e66f7835e914b4901608d','QA290 package drift');
+const added=['src/components/maps/RegionalMapSurface.tsx','src/components/maps/regional-map-model.ts','src/lib/hml-mobile-transport.ts','src/lib/hml-regional-assets.ts','src/lib/hml-regional-tile-source.ts'];
+for(const p of added)assert.ok(!existsSync(resolve(root,p)),p);
+for(const p of added.slice(2))assert.ok(existsSync(resolve(transport,p)),p);
+let s=readFileSync(resolve(root,route),'utf8');
+function replace(old,after){assert.equal(s.split(old).length,2,'driver anchor drift: '+old.slice(0,100));s=s.replace(old,after);}
+function section(start,end,replacement){const i=s.indexOf(start),j=s.indexOf(end,i+start.length);assert.ok(i>=0&&j>i&&s.indexOf(start,i+1)===-1,'driver section drift: '+start);s=s.slice(0,i)+replacement+s.slice(j);}
+replace('import { Marker, Polyline, OverlayView } from "@react-google-maps/api";','import type { Map as LibreMap } from "maplibre-gl";');
+replace('import { MovviMap } from "@/components/MovviMap";','import { RegionalMapSurface, clearRegionalRoute, type RegionalMarker } from "@/components/maps/RegionalMapSurface";\nimport { isRegionalPoint, lngLat, regionalBounds, boundedPadding, REGIONAL_DEFAULT_CENTER } from "@/components/maps/regional-map-model";');
+replace('import {\n  InterpolatedDriverMarker,\n  PlacePinMarker,\n} from "@/components/mapMarkers";\nimport { smoothPanZoom } from "@/lib/mapCamera";','');
+replace('  BRAZIL_CENTER,\n  isBrazilCoordinate,\n  purgeForeignMapCache,\n  safePoint,\n  safeSymbol,','  isBrazilCoordinate,\n  purgeForeignMapCache,');
+replace('const driverCameraHistory = new WeakMap<google.maps.Map, {origin: LatLng; heading: number | null; at: number}>();\nconst driverRasterWarningHistory = new WeakSet<google.maps.Map>();','const driverCameraHistory = new WeakMap<LibreMap, {origin: LatLng; heading: number | null; at: number}>();\nfunction smoothPanZoom(map:LibreMap,point:LatLng,zoom:number,duration:number){if(isRegionalPoint(point))map.easeTo({center:lngLat(point),zoom,duration});}');
+replace('  map: google.maps.Map,\n  position: LatLng & {heading?: number | null},','  map: LibreMap,\n  position: LatLng & {heading?: number | null},');
+section('  const actualRenderer=map.getRenderingType?.();','\n}\ntype RequestRemovalReason',[
+'  // Preserve QA235 external navigation ownership and stable north-up Android camera.',
+'  if(!isRegionalPoint(position))return;',
+'  const native=Capacitor.isNativePlatform();',
+'  try {',
+'    const target=native||!isRegionalPoint(center)?position:center;',
+'    map.jumpTo({center:lngLat(target),zoom:NAVIGATION_ZOOM,bearing:native?0:heading??0,pitch:native||nearDestination?0:25});',
+'    driverCameraHistory.set(map,{origin:{lat:position.lat,lng:position.lng},heading,at:now});',
+'  } catch { map.panTo(lngLat(position)); }'].join('\n'));
+replace('  const mapRef = useRef<google.maps.Map | null>(null);','  const mapRef = useRef<LibreMap | null>(null);');
+replace('  const driverRouteOverlayRefs = useRef<Set<google.maps.Polyline>>(new Set());\n  function clearDriverRouteVisuals() {\n    driverRouteOverlayRefs.current.forEach((line) => line.setMap(null));\n    driverRouteOverlayRefs.current.clear();','  function clearDriverRouteVisuals() {\n    clearRegionalRoute(mapRef.current);');
+replace('if (!initialMapCenter && position && isBrazilCoordinate(position.lat, position.lng))','if (!initialMapCenter && isRegionalPoint(position))');
+replace('() => initialMapCenter ?? BRAZIL_CENTER,','() => initialMapCenter ?? REGIONAL_DEFAULT_CENTER,');
+replace('    const listener = google.maps.event.addListener(map, "dragstart", onDragStart);\n    return () => { google.maps.event.removeListener(listener); };\n  }, [initialMapCenter]);','    map.on("dragstart",onDragStart);\n    return () => { map.off("dragstart",onDragStart); };\n  }, [initialMapCenter,mapReadyNonce]);');
+replace('haversineKm({ lat: center.lat(), lng: center.lng() }, position)','haversineKm({ lat: center.lat, lng: center.lng }, position)');
+replace('    mapRef.current.panTo(position);','    if(isRegionalPoint(position))mapRef.current.panTo(lngLat(position));');
+replace('    const navMap = map as google.maps.Map & { setHeading?: (heading: number) => void; setTilt?: (tilt: number) => void };\n','');
+replace('      navMap.setHeading?.(0);\n      navMap.setTilt?.(0);','      map.setBearing(0);\n      map.setPitch(0);');
+replace('      const b = new google.maps.LatLngBounds();\n      b.extend(pos);\n      b.extend(dest);\n      points.forEach((p) => b.extend(p));\n      map.fitBounds(b, { top: 110, bottom: Math.round(window.innerHeight * 0.62), left: 56, right: 56 });','      const b=regionalBounds([pos,dest,...points]);\n      if(b){const el=map.getContainer();map.fitBounds(b,{padding:boundedPadding(el.clientWidth,el.clientHeight,{top:110,bottom:Math.round(window.innerHeight*0.62),left:56,right:56}),maxZoom:16,duration:450});}');
+replace('            const b=new google.maps.LatLngBounds();\n            b.extend(position);\n            b.extend({lat:active.destination_lat,lng:active.destination_lng});\n            polyline.forEach((p)=>b.extend(p));','            const b=regionalBounds([position,{lat:active.destination_lat,lng:active.destination_lng},...polyline]);\n            if(!b)return;');
+replace('            m.fitBounds(b,{top:155,right:32,bottom:220,left:32});','            const el=m.getContainer();m.fitBounds(b,{padding:boundedPadding(el.clientWidth,el.clientHeight,{top:155,right:32,bottom:220,left:32}),maxZoom:16,duration:450});');
+replace('  const phase = active?.status;\n  const hasRideUI = !!active || !!incoming || !!ratingRide;',[
+'  const phase = active?.status;',
+'  const hasRideUI = !!active || !!incoming || !!ratingRide;',
+'  const regionalDriverMarkers=useMemo(()=>{',
+'    const points:RegionalMarker[]=[];',
+'    if(isRegionalPoint(position))points.push({lat:position.lat,lng:position.lng,kind:online?"driver":"nearby",...(typeof position.heading==="number"&&Number.isFinite(position.heading)?{heading:position.heading}:{})});',
+'    if(showDemandZones)for(const zone of demandZones){if(isRegionalPoint(zone))points.push({lat:zone.lat,lng:zone.lng,kind:"demand",level:zone.level});}',
+'    if(active){',
+'      const pickup={lat:active.origin_lat,lng:active.origin_lng},dropoff={lat:active.destination_lat,lng:active.destination_lng};',
+'      if(isRegionalPoint(pickup))points.push({...pickup,kind:"pickup"});',
+'      if(isRegionalPoint(dropoff))points.push({...dropoff,kind:"destination"});',
+'    }',
+'    return points;',
+'  },[position,online,showDemandZones,demandZones,active]);'].join('\n'));
+section('        <MovviMap navigationMode={inNavigationMode}','        </DriverMapErrorBoundary>',[
+'        <RegionalMapSurface center={initialMapCenter??stableMapCenter} zoom={stableMapZoom}',
+'          markers={regionalDriverMarkers} route={active?polyline:EMPTY_ROUTE}',
+'          onMapChange={(m)=>{',
+'            if(mapRef.current===m)return;',
+'            mapRef.current=m;',
+'            if(!m)return;',
+'            setMapReadyNonce(n=>n+1);',
+'            if(isRegionalPoint(position)){',
+'              if(inNavigationMode){',
+'                autoFollowRef.current=true;',
+'                navigationModeKeyRef.current=String(active?.id??"ride")+"-"+String(active?.status??"status");',
+'                lastNavigationPositionRef.current={lat:position.lat,lng:position.lng};',
+'                applyNavigationCamera(m,position,polyline,activeNavigationDestination,true);',
+'              }else smoothPanZoom(m,position,16,450);',
+'            }',
+'          }}/>',
+''].join('\n'));
+replace('  const autoFollowRef = useRef(true);','  useEffect(()=>{if(initialMapCenter&&mapRef.current)smoothPanZoom(mapRef.current,initialMapCenter,16,450);},[initialMapCenter]);\n  const autoFollowRef = useRef(true);');
+assert.doesNotMatch(s,/google\.maps|<MovviMap|<Polyline|<OverlayView|driverRouteOverlayRefs|@react-google-maps\/api/);
+for(const marker of ['APOIS_PARTNER_QA290_COMPACT_INCOMING_OFFER_V1','APOIS_DRIVER_PREMIUM_HOME_V1','ApoisSlideAction','ApoisPickupPin','ApoisExternalNavigation','callComplete','clearDriverRouteVisuals','data-apois-driver-main-map-owner'])assert.ok(s.includes(marker),marker);
+const pkg=JSON.parse(readFileSync(resolve(root,pkgPath),'utf8'));assert.ok(!pkg.dependencies['maplibre-gl']&&!pkg.dependencies.pmtiles);
+pkg.dependencies['maplibre-gl']='5.13.0';pkg.dependencies.pmtiles='4.5.0';
+mkdirSync(resolve(root,'src/components/maps'),{recursive:true});
+for(const p of added.slice(0,2))copyFileSync(resolve(here,p.split('/').at(-1)),resolve(root,p));
+for(const p of added.slice(2))copyFileSync(resolve(transport,p),resolve(root,p));
+writeFileSync(resolve(root,route),s);
+writeFileSync(resolve(root,pkgPath),JSON.stringify(pkg,null,2)+'\n');
+console.log('DRIVER_OFFICIAL_MAP_PROVIDER_PATCH_APPLIED_SOURCE_QA_ONLY');
