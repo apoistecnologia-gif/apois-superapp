@@ -39,3 +39,12 @@ do $$ begin
 end $$;
 reset role;
 select 'APOIS_V21_PRIVATE_SESSION_PROOF_OK';
+
+do $$ begin
+ if has_function_privilege('authenticated','public.apois_nav_lab_driver_target_recheck_v21(uuid,uuid,uuid,text)','execute') or has_function_privilege('anon','public.apois_nav_lab_driver_target_recheck_v21(uuid,uuid,uuid,text)','execute') or not has_function_privilege('service_role','public.apois_nav_lab_driver_target_recheck_v21(uuid,uuid,uuid,text)','execute') then raise exception 'Bound target ACL incorrect'; end if;
+end $$;
+set role service_role;
+do $$ begin
+ if public.apois_nav_lab_driver_target_recheck_v21('00000000-0000-4000-8000-000000000061','00000000-0000-4000-8000-000000000801','00000000-0000-4000-8000-000000000982','TRIP') is distinct from '{"sessionCurrent":false,"proof":null}'::jsonb then raise exception 'Deleted session proof leaked'; end if;
+end $$;
+reset role;

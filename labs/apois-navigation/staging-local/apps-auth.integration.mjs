@@ -71,6 +71,7 @@ const control=createNavigationControl({confirmationEnabled:true,recoveryEnabled:
  verifySession:t=>verify(t,AbortSignal.timeout(3000)),allowPilot:u=>u===passenger.id,rpc})
 let dispatch=0,creates=0
 const driverControl=createDirectLocalDriverEdge({enabled:true,verifySession:verify,allowPilot:u=>u===driver.id||u===other.id,
+ sessionIssuer:issuer,recheckBound:(input,signal)=>rpc('apois_nav_lab_driver_target_recheck_v21',{p_auth_user:input.authUserId,p_session:input.sessionId,p_ride:input.rideId,p_phase:input.phase},signal),
  readLimited:(input,signal)=>rpc('apois_nav_lab_driver_target_limited_v21',{p_auth_user:input.authUserId,p_ride:input.rideId,p_phase:input.phase},signal)})
 const server=createServer(async(req,res)=>{
  const send=(status,body)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(body))}
@@ -132,8 +133,14 @@ try{
  assert.equal((await driverCall(driver,'TRIP','permit')).status,409)
  const denied=await passenger.client.rpc('apois_nav_lab_driver_target_limited_v21',{p_auth_user:driver.id,p_ride:ride,p_phase:'TRIP'});assert.ok(denied.error,'client direct service-only RPC must be denied')
  const sessionId=JSON.parse(Buffer.from(driver.token.split('.')[1],'base64url')).session_id
+ const boundArgs={p_auth_user:driver.id,p_session:sessionId,p_ride:ride,p_phase:'TRIP'}
+ const bound=await rpc('apois_nav_lab_driver_target_recheck_v21',boundArgs)
+ assert.equal(bound.sessionCurrent,true);assert.equal(bound.proof.rideId,ride)
+ assert.ok((await passenger.client.rpc('apois_nav_lab_driver_target_recheck_v21',boundArgs)).error,'bound proof remains service-only')
+ assert.equal((await rpc('apois_nav_lab_driver_target_recheck_v21',{...boundArgs,p_session:randomUUID()})).sessionCurrent,false)
  sql('delete from auth.sessions where id='+lit(sessionId)+' and user_id='+lit(driver.id))
  assert.equal((await driverCall(driver,'TRIP')).status,401)
+ assert.deepEqual(await rpc('apois_nav_lab_driver_target_recheck_v21',boundArgs),{sessionCurrent:false,proof:null})
  sql("update public.rides set status='finalizada',completed_at=clock_timestamp() where id="+lit(ride))
  assert.ok(await next.recover());assert.equal(record,null);assert.equal(creates,1)
  if(quoteTls)assert.equal(quoteTls.stats().metricRequests,2)

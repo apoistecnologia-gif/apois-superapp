@@ -30,3 +30,13 @@ returns boolean language sql stable security invoker set search_path='' as $$
 $$;
 revoke all on function public.apois_nav_lab_session_exists_v21(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.apois_nav_lab_session_exists_v21(uuid,uuid) to service_role;
+
+-- Final target read binds session and ride in the same statement snapshot.
+-- Service-only, no quota increment, no GPS or JWT, no production migration.
+create function public.apois_nav_lab_driver_target_recheck_v21(p_auth_user uuid,p_session uuid,p_ride uuid,p_phase text)
+returns jsonb language sql stable security invoker set search_path='' as $$
+ with binding as materialized (select apois_nav_lab.session_exists_v21(p_auth_user,p_session) as ok)
+ select jsonb_build_object('sessionCurrent',ok,'proof',case when ok and p_phase in ('PICKUP','TRIP') then apois_nav_lab.read_driver_proof_v21(p_auth_user,p_ride,p_phase) else null end) from binding
+$$;
+revoke all on function public.apois_nav_lab_driver_target_recheck_v21(uuid,uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.apois_nav_lab_driver_target_recheck_v21(uuid,uuid,uuid,text) to service_role;

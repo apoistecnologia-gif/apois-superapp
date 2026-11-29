@@ -22,6 +22,13 @@ function configure(){
  if(directLocal){
   if(!localOnly)throw Error("Direct target reads require local-only routing");
   return createDirectLocalDriverEdge({enabled,verifySession,allowPilot:id=>pilots.has(id.toLowerCase()),
+   sessionIssuer:new URL('/auth/v1',url).href,
+   recheckBound:async(input,signal)=>{
+    const {data,error}=await privateClient.rpc("apois_nav_lab_driver_target_recheck_v21",{
+     p_auth_user:input.authUserId,p_session:input.sessionId,p_ride:input.rideId,p_phase:input.phase}).abortSignal(signal);
+    if(error)throw Error("Bound driver target unavailable");
+    return data;
+   },
    readLimited:async(input,signal)=>{
     const {data,error}=await privateClient.rpc("apois_nav_lab_driver_target_limited_v21",{
      p_auth_user:input.authUserId,p_ride:input.rideId,p_phase:input.phase}).abortSignal(signal);

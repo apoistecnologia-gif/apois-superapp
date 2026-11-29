@@ -15,6 +15,14 @@ function claims(token,issuer,seconds){
   return {authUserId:c.sub,sessionId:c.session_id,exp:c.exp}
  }catch{return null}
 }
+// This parser is NOT authentication. Only consume after successful exact-token
+// Auth verification. The final database statement binds the same session ID.
+export function verifiedDriverSessionReference(token,issuer,actor,now=Date.now()){
+ const seconds=Math.floor(now/1000)
+ if(!Number.isSafeInteger(seconds))return null
+ const p=claims(token,issuer,seconds)
+ return p&&p.authUserId===actor?Object.freeze(p):null
+}
 export function createLocalDriverSessionVerifier({projectUrl,...options}={}){
  if(typeof projectUrl!=='string'||!/^https:\/\/[a-z0-9]{20}\.supabase\.co\/?$/.test(projectUrl))throw Error('Invalid local session policy')
  return boundVerifier(new URL('/auth/v1',projectUrl).href,options)

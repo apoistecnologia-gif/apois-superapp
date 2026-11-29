@@ -70,3 +70,18 @@ test('denied final pilot policy cannot release coordinates',async()=>{
  assert.equal(reply.status,403)
  assert.equal(Object.hasOwn(await reply.json(),'target'),false)
 })
+
+const issuer='https://fixture.invalid/auth/v1',sessionId=id(10)
+const signedFixtureToken=()=>{const t=Math.floor(Date.now()/1000);return 'e30.'+Buffer.from(JSON.stringify({iss:issuer,sub:actor,session_id:sessionId,aud:'authenticated',role:'authenticated',iat:t-1,exp:t+120})).toString('base64url')+'.synthetic'}
+test('final bound snapshot rejects revoked session or changed route evidence',async()=>{
+ for(const [last,status] of [[{sessionCurrent:false,proof:null},401],[{sessionCurrent:true,proof:null},403],[{sessionCurrent:true,proof:{...proof(),targetEvidence:{...proof().targetEvidence,version:2}}},403],[{sessionCurrent:true,proof:proof()},200]]){
+  const t=signedFixtureToken();let reads=0,finalReads=0,checks=0
+  const handle=createDirectLocalDriverEdge({...options,verifySession:async token=>{assert.equal(token,t);checks++;return actor},sessionIssuer:issuer,readLimited:async()=>{reads++;return {limited:false,proof:proof()}},recheckBound:async input=>{finalReads++;assert.deepEqual(input,{authUserId:actor,sessionId,rideId:ride,phase:'PICKUP'});return last}})
+  const response=await handle(request(body,t));assert.equal(response.status,status);assert.equal(Object.hasOwn(await response.json(),'target'),status===200);assert.equal(reads,1);assert.equal(finalReads,1);assert.equal(checks,2)
+ }
+})
+test('invalid reference or missing final policy cannot authorize target',async()=>{
+ assert.throws(()=>createDirectLocalDriverEdge({...options,sessionIssuer:issuer}))
+ const handle=createDirectLocalDriverEdge({...options,sessionIssuer:issuer,recheckBound:async()=>assert.fail('malformed reference must not reach DB')})
+ assert.equal((await handle(request())).status,401)
+})

@@ -42,6 +42,21 @@ export function createDirectLocalDriverEdge({enabled=false,verifySession,allowPi
     if(signal.aborted)return deny(503)
     const target=trustedTarget(value.proof,request.rideId,request.phase,now())
     if(!target||target.identity.authUserId!==actor)return deny(403)
+    // Final read checks the exact Auth session and ride authority in ONE
+    // PostgreSQL statement snapshot. Do not spend a second quota hit.
+    // The first admitted proof must still match; a changed leg is not a retry.
+    if(recheckBound){
+     const binding=verifiedDriverSessionReference(token,sessionIssuer,actor,now())
+     if(!binding)return deny(401)
+     const last=await recheckBound({authUserId:actor,sessionId:binding.sessionId,rideId:request.rideId,phase:request.phase},signal)
+     if(signal.aborted)return deny(503)
+     if(!verifiedDriverSessionReference(token,sessionIssuer,actor,now()))return deny(401)
+     if(!last||typeof last!=='object'||Object.keys(last).length!==2||typeof last.sessionCurrent!=='boolean'||!Object.hasOwn(last,'proof'))return deny(503)
+     if(!last.sessionCurrent)return deny(401)
+     const fresh=trustedTarget(last.proof,request.rideId,request.phase,now())
+     if(!fresh||JSON.stringify(fresh)!==JSON.stringify(target))return deny(403)
+     return json(200,{ok:true,target:fresh})
+    }
     return json(200,{ok:true,target})
    }catch{return deny(503)}
   })()
