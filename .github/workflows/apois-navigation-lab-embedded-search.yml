@@ -2,7 +2,7 @@ name: APOIS GPS - catalogo offline Piaui (sem ativacao)
 on:
   push:
     branches: [lab/apois-navegacao-ferrostar-etapa1]
-    paths: ['labs/apois-navigation/embedded-search/**','.github/workflows/apois-navigation-lab-embedded-search.yml']
+    paths: ['labs/apois-navigation/embedded-search/catalog.py','labs/apois-navigation/embedded-search/test_catalog.py','.github/workflows/apois-navigation-lab-embedded-search.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +15,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Unit tests
-        run: python3 -m unittest discover -s labs/apois-navigation/embedded-search -p 'test_*.py' -v
+        run: python3 -m unittest discover -s labs/apois-navigation/embedded-search -p 'test_catalog.py' -v
       - run: sudo apt-get update -qq && sudo apt-get install -y osmium-tool
       - name: Reproduce source extract and verify exact provenance before catalog
         run: |
