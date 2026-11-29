@@ -1,0 +1,22 @@
+name: HML passenger Places single-flight regression
+on:
+  push:
+    branches: [hml/google-original-passenger-20261129]
+    paths: ['.github/workflows/google-original-places-single-flight.yml','scripts/hml/places-single-flight.test.mjs','scripts/harden-corridas-destination-search-runtime.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/google-original-passenger-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test exact generated service with mock Edge and no network calls
+        run: node --test scripts/hml/places-single-flight.test.mjs

@@ -35,6 +35,7 @@ class PlacesService {
   private static instance: PlacesService;
   private cache: Map<string, { data: PlaceSuggestion[]; timestamp: number }> = new Map();
   private lastRequestId = 0;
+  private pendingPredictions = new Map<string, Promise<any>>();
 
   private constructor() {}
 
@@ -77,6 +78,7 @@ class PlacesService {
     locationBias?: { lat: number; lng: number },
   ): Promise<PlaceSuggestion[]> {
     const normalizedQuery = query.trim();
+    const requestId = ++this.lastRequestId;
     if (normalizedQuery.length < PLACES_CONFIG.MIN_CHARS) return [];
 
     const biasKey = locationBias
@@ -88,13 +90,26 @@ class PlacesService {
       return cached.data;
     }
 
-    const requestId = ++this.lastRequestId;
     try {
-      const data = await this.invokeMaps({
-        action: "autocomplete",
-        input: normalizedQuery,
-        ...(locationBias ? { lat: locationBias.lat, lng: locationBias.lng } : {}),
-      });
+      // APOIS_HML_PLACES_SINGLE_FLIGHT_V1: identical in-flight search
+      // shares only the transport. Each consumer still owns its sequence.
+      // Do not merge different queries or cache provider failures.
+      let pending = this.pendingPredictions.get(cacheKey);
+      if (!pending) {
+        pending = this.invokeMaps({
+          action: "autocomplete",
+          input: normalizedQuery,
+          ...(locationBias ? { lat: locationBias.lat, lng: locationBias.lng } : {}),
+        });
+        this.pendingPredictions.set(cacheKey, pending);
+        const release = () => {
+          if (this.pendingPredictions.get(cacheKey) === pending) {
+            this.pendingPredictions.delete(cacheKey);
+          }
+        };
+        void pending.then(release, release);
+      }
+      const data = await pending;
 
       if (requestId !== this.lastRequestId) throw this.normalizeError("places_cancelled");
 
@@ -211,6 +226,7 @@ class PlacesService {
 
   public dispose(): void {
     this.clearCache();
+    this.pendingPredictions.clear();
     this.lastRequestId += 1;
   }
 
