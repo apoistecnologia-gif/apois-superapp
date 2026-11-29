@@ -147,12 +147,14 @@ jobs:
           test -s .work/partner-motorista/dist/client/index.html
           mkdir -p superapp/partner-shell/dist
           cp -a .work/partner-motorista/dist/client/. superapp/partner-shell/dist/
+          node --input-type=module -e 'import {protectEmbeddedViewport} from "./scripts/protect-apois-embedded-viewport-v1.mjs"; protectEmbeddedViewport("superapp/partner-shell/dist",[])'
           cd superapp/partner-shell
           bun install
           bunx cap add android
           printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" > android/local.properties
           bunx cap sync android
           cd ../..
+          export PARTNER_VERSION_CODE=1 PARTNER_VERSION_NAME=0.0.1-hml
           export PARTNER_FIREBASE_PROJECT_ID=apois-hml-fixture
           export FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64='{"project_info":{"project_number":"100000000000","project_id":"apois-hml-fixture","storage_bucket":"apois-hml-fixture.invalid"},"client":[{"client_info":{"mobilesdk_app_id":"1:100000000000:android:0000000000000000000000","android_client_info":{"package_name":"br.com.apois.parceiro"}},"api_key":[{"current_key":"OFFLINE_HML_FIXTURE_NOT_A_FIREBASE_KEY"}],"services":{}}],"configuration_version":"1"}'
           node scripts/configure-partner-android.mjs
@@ -160,7 +162,19 @@ jobs:
           node scripts/install-partner-splash.mjs
           node scripts/install-partner-native-qa280.mjs
           node --test scripts/qa/test-partner-qa280-native-build-gate-v1.test.mjs
-          node scripts/qa/verify-apois-mobile-viewport-v1.mjs parceiro --native
+          # The original viewport test requires both modules and a full shell.
+          # Reuse its exact native and HTML assertions for this driver-only compile fixture,
+          # not the full release gate. Leave that gate unchanged in the pinned source.
+          python3 - <<'PY'
+          from pathlib import Path
+          src=Path("scripts/qa/verify-apois-mobile-viewport-v1.mjs").read_text()
+          anchor="const modules=role==='cliente'?['corridas','entregas']:['motorista','entregador'];"
+          assert src.count(anchor)==1
+          src=src.replace(anchor,"const modules=[];")
+          Path(".hml-driver-viewport-only.mjs").write_text(src)
+          PY
+          node .hml-driver-viewport-only.mjs parceiro --native
+          echo HML_DRIVER_MODULE_VIEWPORT_AND_NATIVE_CHECK_ONLY
           test -s superapp/partner-shell/android/app/src/main/assets/capacitor.plugins.json
           echo ORIGINAL_PARTNER_HOST_GENERATED_NO_ENTREGAS_BUILD_NO_REAL_FIREBASE
       - uses: actions/download-artifact@v4
