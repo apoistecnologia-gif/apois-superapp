@@ -27,6 +27,7 @@ writeFileSync(session,`// New dedicated map origin. Not the old HML auth/dispatc
 export const MAPS_ORIGIN="https://apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com";
 export const ORIGINAL_SUPABASE="https://tbbzkrfupmqdywnzgnms.supabase.co";
 export const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v);
+export const record=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 export function isOriginalSession(s:{access_token:string;user:{id:string}}|null):boolean{
  if(import.meta.env["VITE_SUPABASE_URL"]!==ORIGINAL_SUPABASE||!s||!uuid(s.user.id))return false;
  try{const p=s.access_token.split(".")[1];if(!p)return false;const c=JSON.parse(atob(p.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(p.length/4)*4,"=")));
