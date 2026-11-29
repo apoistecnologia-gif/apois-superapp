@@ -108,3 +108,30 @@ jobs:
           grep -R -Fq 'tbbzkrfupmqdywnzgnms.supabase.co' '${{ matrix.dist }}'
           grep -R -Fq 'Continuar com Google' '${{ matrix.dist }}'
           echo RENDERER_ONLY_SOURCE_QA_NO_REAL_KEY_NO_APK_NO_NETWORK_TEST
+      - name: Integrate route and ETA without modifying original pricing or dispatch
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types --test migration/scripts/hml-map-migration/hml-regional-route-client.test.mjs
+          node migration/scripts/cartography-only/apply-route-only.mjs '${{ matrix.role }}' 'baseline/${{ matrix.workspace }}'
+          cd baseline
+          find '${{ matrix.workspace }}/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/routes.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('after.sha256');b=read('routes.sha256');role='${{ matrix.role }}'
+          prefix='${{ matrix.workspace }}/'
+          changed={k.removeprefix(prefix) for k in a if a[k]!=b.get(k)}
+          added={k.removeprefix(prefix) for k in b.keys()-a.keys()}
+          assert changed==({'src/services/routes/route-service.ts','src/hooks/rides/use-passenger-arrival-estimate.ts','src/components/rides/active/ApoisTripInProgressPremium.tsx'} if role=='passenger' else {'src/lib/driverRoutes.mobile.ts'}),changed
+          assert added=={'src/lib/hml-regional-route-client.ts','src/lib/hml-regional-route.ts'},added
+          assert not a.keys()-b.keys()
+          print('ORIGINAL_PRICING_DISPATCH_AUTH_NATIVE_SOURCE_UNCHANGED_BY_ROUTE_PATCH')
+          PY
+          cd '${{ matrix.workspace }}'
+          bun run typecheck
+          VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY=OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run '${{ matrix.build }}'
+          grep -R -Fq '/maps/v1/route' '${{ matrix.dist }}'
+          grep -R -Fq 'Continuar com Google' '${{ matrix.dist }}'
+          echo ROUTE_ONLY_SOURCE_QA_NO_APK_NO_LIVE_ACCOUNT_TEST
