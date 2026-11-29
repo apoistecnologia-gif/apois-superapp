@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 const [role,work]=process.argv.slice(2);
-assert.ok(['passenger','driver'].includes(role)&&work);
+assert.ok(role==='passenger'&&work,'QA307 driver retains external navigation; do not reintroduce internal routing');
 const root=realpathSync(work),here=dirname(fileURLToPath(import.meta.url));
 assert.ok(root.replaceAll('\\','/').endsWith(role==='passenger'?'/.work/corridas':'/.work/partner-motorista'));
 const read=p=>readFileSync(resolve(root,'src/lib',p),'utf8');
