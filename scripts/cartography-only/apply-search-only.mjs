@@ -30,6 +30,16 @@ ui=once(ui,'const address = await geocodingService.resolvePickupAddress(point);'
         if(!fallback)throw error;
         return fallback;
       });`);
+// Preserve the original retry and map-selection actions. Explain incomplete
+// coverage without claiming the requested street does not exist.
+ui=once(ui,'Nenhum endereço encontrado. Experimente o nome de uma rua ou do estabelecimento.','Não encontramos esse endereço na base disponível. Tente incluir o município ou CEP, ou escolha o local no mapa.');
+// Original cards used a single truncated secondary line. A distant homonym's
+// actual context and straight-line distance must remain readable.
+const secondary=/<p className="([^"]*)">\{suggestion\.secondaryText\}<\/p>/g;
+const matches=[...ui.matchAll(secondary)];
+assert.equal(matches.length,1,'search result context markup drift');
+const classes=matches[0][1].split(/\s+/).filter(c=>c!=='truncate'&&!c.startsWith('line-clamp-')&&c!=='whitespace-nowrap');
+ui=ui.replace(matches[0][0],'<p className="'+[...classes,'whitespace-normal','break-words','leading-snug'].join(' ')+'">{suggestion.secondaryText}</p>');
 let adapter=readFileSync(resolve(old,'places-service.ts'),'utf8');
 adapter=once(adapter,'import { HML_ORIGIN, uuid } from "../../lib/hml-mobile-transport";','import { MAPS_ORIGIN, isOriginalSession } from "../../lib/cartography-session";');
 adapter=once(adapter,'  // Never forward a session from the previous production project to HML.\n  if (import.meta.env["VITE_SUPABASE_URL"] !== HML_ORIGIN) return null;\n  const {data,error}=await supabase.auth.getSession();\n  return error || !data.session || !uuid(data.session.user.id) ? null : data.session;','  const {data,error}=await supabase.auth.getSession();\n  return error || !isOriginalSession(data.session) ? null : data.session;');
