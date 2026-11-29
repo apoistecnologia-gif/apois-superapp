@@ -1,4 +1,5 @@
 name: APOIS original driver cartography Android QA
+# HML rebuild after real Chromium vector render QA, run 46274223533.
 on:
   push:
     branches: [hml/restore-official-build-baselines-20261128]

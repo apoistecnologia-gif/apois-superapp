@@ -1,4 +1,5 @@
 name: APOIS original passenger cartography Android QA
+# HML build after renderer and native lifecycle source QA, run 46274223533.
 on:
   push:
     branches: [hml/restore-official-build-baselines-20261128]
@@ -240,6 +241,18 @@ jobs:
           expected={'src/components/map/PassengerMap.tsx','src/services/routes/route-service.ts','src/hooks/rides/use-passenger-arrival-estimate.ts','src/components/rides/active/ApoisTripInProgressPremium.tsx','src/types/places.ts','src/routes/_authenticated.buscar-destino.tsx','src/services/places/places-service.ts','src/services/geocoding/geocoding-service.ts','src/hooks/use-pickup-address.tsx','src/lib/geocoding.ts'}
           assert changed==expected,changed
           print('ORIGINAL_NON_CARTOGRAPHY_SOURCE_BYTE_IDENTICAL')
+          PY
+          node ../migration/scripts/cartography-only/apply-passenger-native-lifecycle.mjs '.work/corridas'
+          find '.work/corridas/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/native-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('cartography-after.sha256');b=read('native-after.sha256')
+          assert a.keys()==b.keys()
+          assert {k.removeprefix('.work/corridas/') for k in a if a[k]!=b[k]}=={'src/services/push/push-service.ts','src/hooks/use-location.tsx'}
+          print('NATIVE_LIFECYCLE_ONLY_SOURCE_CHANGES_VERIFIED')
           PY
           cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
           cd '.work/corridas'
