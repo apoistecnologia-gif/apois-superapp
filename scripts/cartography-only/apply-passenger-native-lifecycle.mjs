@@ -9,7 +9,12 @@ export function patchPush(s){
  s=one(s,'return mod.PushNotifications;','// APOIS_NATIVE_PUSH_PROXY_WRAPPER_V1: never resolve a Promise with the Capacitor proxy itself.\n  return { plugin: mod.PushNotifications };');
  const anchor='const PushNotifications = await loadPlugin();';
  assert.equal(s.split(anchor).length-1,3,'push loader consumers drift');
- return s.replaceAll(anchor,'const { plugin: PushNotifications } = await loadPlugin();');
+ s=s.replaceAll(anchor,'const { plugin: PushNotifications } = await loadPlugin();');
+ // The original superapp explicitly disables the module's ride push registration.
+ // With the proxy repaired, register() would otherwise reach native Firebase.
+ s=one(s,'export const initializePush = async (): Promise<PushState> => {',
+  'export const initializePush = async (): Promise<PushState> => {\n  if (import.meta.env["VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED"] === "0") {\n    setState({ status: "unsupported", token: null, lastError: null });\n    return state;\n  }');
+ return s;
 }
 export function patchGps(s){
  const start='  useEffect(() => {\n    mountedRef.current = true;';

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {patchPush,patchGps} from './apply-passenger-native-lifecycle.mjs';
 test('proxy is never returned from async loader; all three callers unwrap only the plain wrapper',async()=>{
- const src='const loadPlugin = async () => { const mod = await import("x"); return mod.PushNotifications; };\n'+Array(3).fill('const PushNotifications = await loadPlugin();').join('\n');
+ const src='const loadPlugin = async () => { const mod = await import("x"); return mod.PushNotifications; };\n'+Array(3).fill('const PushNotifications = await loadPlugin();').join('\n')+'\nexport const initializePush = async (): Promise<PushState> => { return state; };';
  const out=patchPush(src);
  assert.equal(out.split('const { plugin: PushNotifications } = await loadPlugin();').length-1,3);
  const fn=out.slice(0,out.indexOf(';\n')+1).replace('await import("x")','{PushNotifications:proxy}');
@@ -34,4 +34,13 @@ test('late GPS registration is cleared rather than replacing the new generation'
  cleanups[1]();await tick();
  assert.deepEqual(cleared,['old','new']);
  assert.equal(watch.current,null);
+});
+
+test('explicit original shell push disable prevents any native plugin registration',async()=>{
+ const src='const loadPlugin = async () => { const mod = await import("x"); return mod.PushNotifications; };\n'+Array(3).fill('const PushNotifications = await loadPlugin();').join('\n')+'\nexport const initializePush = async (): Promise<PushState> => { calls++; return state; };';
+ const patched=patchPush(src);
+ const guard=patched.slice(patched.indexOf('export const initializePush')).replace('export const initializePush = async (): Promise<PushState>','const initializePush = async ()').replace('import.meta.env["VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED"]','flag');
+ const create=new Function('flag','let calls=0;let state={status:"idle",token:null,lastError:null};const setState=patch=>Object.assign(state,patch);'+guard+'return {initializePush,count:()=>calls};');
+ const disabled=create("0"); assert.equal((await disabled.initializePush()).status,"unsupported"); assert.equal(disabled.count(),0);
+ for(const flag of ["1",undefined]){const enabled=create(flag);await enabled.initializePush();assert.equal(enabled.count(),1);}
 });
