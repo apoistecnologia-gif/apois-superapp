@@ -65,6 +65,23 @@ jobs:
           test "$(git -C sources/apois-corridas-motorista-admin rev-parse HEAD)" = 9fc171050d8b5703540c49d19a8f1e9f5162775f
           python3 - <<'PY'
           from pathlib import Path
+          import os
+          # The recovered reconciliation includes an older login renderer. Derive a
+          # disposable variant that leaves login/CSS to the newer original builder.
+          recovery=Path(os.environ["APOIS_CURRENT_ROOT"])/"scripts"
+          source=(recovery/"reconcile-motorista-qa290-visual.mjs").read_text()
+          start="const loginPath='src/routes/motorista.login.tsx';"
+          stop="for(const [p,m] of "
+          assert source.count(start)==1 and source.count(stop)==1
+          i=source.index(start)
+          j=source.index(stop,i)
+          removed=source[i:j]
+          assert "patchLogin(oldLogin)" in removed and "write('src/styles.css',read('src/styles.css')+style)" in removed
+          assert "fix-motorista-ride-video-audit" not in removed
+          candidate=source[:i]+source[j:]
+          candidate=candidate.replace("directional map and approved login with historical auth notices.", "directional map; login left to restored builder.")
+          (recovery/"reconcile-motorista-qa290-navigation-only.mjs").write_text(candidate)
+
           s=Path("scripts/build-partner-release.sh").read_text()
           boundary="# ---------------- Entregador ----------------"
           assert s.count(boundary)==1
@@ -76,7 +93,7 @@ jobs:
           # before the newer approved welcome/login patch. Keep strict historical guards.
           recovery_anchor='APOIS_MOTORISTA_WORKSPACE="$MOTORISTA" node "$ROOT/scripts/apply-driver-welcome-login-v1.mjs"'
           assert s.count(recovery_anchor)==1
-          s=s.replace(recovery_anchor,'APOIS_MOTORISTA_WORKSPACE="$MOTORISTA" node "$APOIS_CURRENT_ROOT/scripts/reconcile-motorista-qa290-visual.mjs"\n'+recovery_anchor)
+          s=s.replace(recovery_anchor,'APOIS_MOTORISTA_WORKSPACE="$MOTORISTA" node "$APOIS_CURRENT_ROOT/scripts/reconcile-motorista-qa290-navigation-only.mjs"\n'+recovery_anchor)
           s=s.replace(anchor,anchor+addition)
           assert 'npm run build:entregador' not in s
           assert 'npm run build:motorista' in s
@@ -87,6 +104,17 @@ jobs:
           test -s .work/partner-motorista/dist/client/index.html
           test ! -e .work/partner-entregador/dist/client/index.html
           grep -F 'const EXPERIMENTAL_INTERNAL_NAVIGATION:boolean=false' .work/partner-motorista/src/lib/apois-navigation-lab/host.ts
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path(".work/partner-motorista/src")
+          login=(root/"routes/motorista.login.tsx").read_text()
+          css=(root/"styles.css").read_text()
+          assert login.count("data-apois-driver-approved-login-v1")==1
+          assert css.count("APOIS_DRIVER_APPROVED_AUTH_V1")==1
+          for token in ("supabase.auth.signInWithPassword","<DriverGoogleLoginButton />","data-apois-driver-password-updated-v2","registrationNotice && !error && !passwordUpdatedNotice"):
+              assert token in login,token
+          print("SINGLE_APPROVED_LOGIN_PRESERVED")
+          PY
           test -z "$(git diff --name-only -- sources)"
           test -z "$(find superapp -name '*.apk' -print -quit)"
           node "$APOIS_NAV_LAB/labs/apois-navigation/host-compat/audit-qa290-web.mjs" "$stage/.work/partner-motorista" "$RUNNER_TEMP/ferrostar-web-audit.json"
