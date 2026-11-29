@@ -27,10 +27,12 @@ function distance(a,b) {
 function context(row,meters=Infinity) {
   const city=clean(row.city), neighborhood=clean(row.neighborhood);
   const parts=[neighborhood,city].filter((v,i,a)=>v&&a.findIndex(x=>comparable(x)===comparable(v))===i);
-  if(parts.length)return parts.join(' · ');
   const kind=row.kind==='place'?'Localidade OSM':'Endereço OSM';
-  const distanceLabel=Number.isFinite(meters)?(meters<1000?meters+' m':(meters/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' km')+' de você':null;
-  return [kind,'município não identificado',distanceLabel].filter(Boolean).join(' · ');
+  const distanceLabel=Number.isFinite(meters)?(meters<1000?meters+' m':(meters/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' km')+' de você (linha reta)':null;
+  // A neighbourhood is not a municipality; keep the lack of city explicit.
+  // Distance must also appear for known-context candidates, so an exact
+  // distant homonym cannot look like a nearby address.
+  return [...(parts.length?parts:[kind]),...(!city?['município não identificado']:[]),distanceLabel].filter(Boolean).join(' · ');
 }
 export function regionalSuggestions(rows,query,bias) {
   if(!Array.isArray(rows)||rows.length>20||!rows.every(valid)) throw Error('places_invalid_response');
