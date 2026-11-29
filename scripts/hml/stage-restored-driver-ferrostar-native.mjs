@@ -25,6 +25,7 @@ assert.match(vars,/minSdkVersion\s*=\s*24/);
 cpSync(join(lab,'android/probe'),module,{recursive:true});
 const {execFileSync}=await import('node:child_process');
 execFileSync(process.execPath,[join(dirname(new URL(import.meta.url).pathname),'stage-restored-driver-finish-controls.mjs'),module],{stdio:'inherit'});
+execFileSync(process.execPath,[join(dirname(new URL(import.meta.url).pathname),'stage-restored-driver-voice-proof.mjs'),module],{stdio:'inherit'});
 let mg=read(join(module,'build.gradle'));
 mg=once(mg,"id 'com.android.library' version '9.0.1'","id 'com.android.library'");
 mg=once(mg,"id 'org.jetbrains.kotlin.plugin.compose' version '2.3.20'","id 'org.jetbrains.kotlin.android' version '2.3.20'\n id 'org.jetbrains.kotlin.plugin.compose' version '2.3.20'");
@@ -65,7 +66,8 @@ assert.ok([...data.values()].reduce((n,b)=>n+b.length,0)<=32*1024*1024);
 for(const [name,b] of data){const dest=join(app,'assets',name);mkdirSync(dirname(dest),{recursive:true});writeFileSync(dest,b,{flag:'wx'});}
 const {confirmedOnlyPlugin}=await import(pathToFileURL(join(lab,'host-compat/confirmed-only-plugin.mjs')).href);
 const rename=s=>once(s,'package br.com.apois.navigation.compat.lab;','package br.com.apois.parceiro;');
-writeFileSync(join(j,'ApoisConfirmedNavigationPlugin.java'),rename(confirmedOnlyPlugin(read(join(lab,'host-compat/ApoisNavigationLabPlugin.java')))),{flag:'wx'});
+const confirmedPlugin=once(rename(confirmedOnlyPlugin(read(join(lab,'host-compat/ApoisNavigationLabPlugin.java')))), '}, () -> call.reject("Confirmed navigation opening not acknowledged"));','}, () -> call.reject("Confirmed navigation opening not acknowledged"),getBridge().getWebView());');
+writeFileSync(join(j,'ApoisConfirmedNavigationPlugin.java'),confirmedPlugin,{flag:'wx'});
 writeFileSync(join(j,'ConfirmedNavigationRequest.java'),rename(read(join(lab,'host-compat/ConfirmedNavigationRequest.java'))),{flag:'wx'});
 const mainPath=join(j,'MainActivity.java');let main=read(mainPath);
 assert.ok(!main.includes('void onDestroy('));
