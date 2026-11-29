@@ -1,0 +1,36 @@
+name: APOIS Vale CNEFE aggregate coverage inactive
+on:
+  push:
+    branches: [lab/apois-navegacao-ferrostar-etapa1]
+    paths: ['labs/apois-navigation/region-data/cnefe_coverage.py','.github/workflows/apois-navigation-lab-vale-cnefe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Review public census aggregate coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = apoistecnologia-gif/apois-superapp
+          test "$GITHUB_REF" = refs/heads/lab/apois-navegacao-ferrostar-etapa1
+          B=https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/Censo_Demografico_2022/Arquivos_CNEFE/CSV/Municipio
+          curl --fail --location --retry 2 --connect-timeout 20 --max-time 180 "$B/26_PE/2611101_PETROLINA.zip" -o "$RUNNER_TEMP/petrolina.zip"
+          curl --fail --location --retry 2 --connect-timeout 20 --max-time 180 "$B/29_BA/2918407_JUAZEIRO.zip" -o "$RUNNER_TEMP/juazeiro.zip"
+          python labs/apois-navigation/region-data/cnefe_coverage.py "$RUNNER_TEMP/petrolina.zip" "$RUNNER_TEMP/juazeiro.zip" "$RUNNER_TEMP/cnefe-aggregate.json"
+          rm "$RUNNER_TEMP/petrolina.zip" "$RUNNER_TEMP/juazeiro.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apois-vale-cnefe-aggregate-inactive
+          path: ${{ runner.temp }}/cnefe-aggregate.json
+          retention-days: 14
+          if-no-files-found: error
