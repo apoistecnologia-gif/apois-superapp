@@ -72,7 +72,7 @@ import org.json.JSONTokener
 
 // One instance per native opening ticket. Never read another WebView, origin,
 // account, scope or navigation document. Timeouts intentionally yield silence.
-internal class LocalWebVoiceProof(view:WebView,private val hostCurrent:()->Boolean,private val onRevoked:()->Unit):AutoCloseable{
+internal class LocalWebVoiceProof(view:WebView,private val rideId:String,private val phase:String,private val hostCurrent:()->Boolean,private val onRevoked:()->Unit):AutoCloseable{
     private val web=WeakReference(view)
     private val url=view.url
     private val stamp=NativeDriverReadSource.stamp()
@@ -106,7 +106,9 @@ internal class LocalWebVoiceProof(view:WebView,private val hostCurrent:()->Boole
                 if(closed||ticket!=sequence||!pending)return@evaluateJavascript
                 pending=false
                 val value=runCatching{JSONTokener(raw).nextValue() as? String}.getOrNull()
-                if(!valid()||!lease.observe(value,began)){close();return@evaluateJavascript}
+                val parts=value?.split('|')
+                val scope=parts?.takeIf{it.size==3&&it[1]==rideId&&it[2]==phase}?.get(0)
+                if(!valid()||!lease.observe(scope,began)){close();return@evaluateJavascript}
                 main.postDelayed(tick,500L)
             }
         }catch(_:Exception){close()}
@@ -123,7 +125,7 @@ const host=join(base,'NativeConfirmedHost.kt');let h=readFileSync(host,'utf8');
 h=once(h,'    fun open(activity:Activity,id:String,phase:String,revision:Long,listener: BooleanSupplier,','    @JvmOverloads fun open(activity:Activity,id:String,phase:String,revision:Long,listener: BooleanSupplier,');
 h=once(h,'events:Consumer<JSONObject>,opened:Consumer<String?>,uncertain:Runnable){','events:Consumer<JSONObject>,opened:Consumer<String?>,uncertain:Runnable,webView:android.webkit.WebView?=null){');
 h=once(h,'            var unusedGrant:NativeHostGrant?=null','            var unusedGrant:NativeHostGrant?=null\\n            var voiceProof:LocalWebVoiceProof?=null'.replace('\\n','\n'));
-h=once(h,'                if(!available())return@launch\n                // Verify map BEFORE','                if(!available())return@launch\n                voiceProof=webView?.let{LocalWebVoiceProof(it,{configuration===config&&!activity.isFinishing&&!activity.isDestroyed&&runCatching{listener.asBoolean}.getOrDefault(false)}){session?.let(ConfirmedLiveNavigationBridge::checkVoice)}}\n                voiceProof?.start()\n                // Verify map BEFORE');
+h=once(h,'                if(!available())return@launch\n                // Verify map BEFORE','                if(!available())return@launch\n                voiceProof=webView?.let{LocalWebVoiceProof(it,req.rideId,req.phase.name,{configuration===config&&!activity.isFinishing&&!activity.isDestroyed&&runCatching{listener.asBoolean}.getOrDefault(false)}){session?.let(ConfirmedLiveNavigationBridge::checkVoice)}}\n                voiceProof?.start()\n                // Verify map BEFORE');
 h=once(h,'config.online,grant.audioAuthorization,grant.verifyEvidence,grant.localFactory)','config.online,voiceProof?.let{proof->{proof.current()}}?:grant.audioAuthorization,grant.verifyEvidence,grant.localFactory)');
 h=once(h,'session=ConfirmedLiveNavigationBridge.openPrepared(activity,id,phase,revision,events)','session=ConfirmedLiveNavigationBridge.openPrepared(activity,id,phase,revision,Consumer{event->\n                    if(event.optString("action")=="SESSION_CLOSED")voiceProof?.close()\n                    events.accept(event)\n                })');
 h=once(h,'                if(ambiguous)uncertain.run() else opened.accept(session)','                if(session==null)voiceProof?.close()\n                if(ambiguous)uncertain.run() else opened.accept(session)');
