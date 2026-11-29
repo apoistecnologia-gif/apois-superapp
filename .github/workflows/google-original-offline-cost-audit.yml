@@ -1,4 +1,4 @@
-name: Original Google baselines offline cost audit
+name: Original Google baselines and ETA HML build audit
 on:
   push:
     branches: [hml/google-original-passenger-20261129]
@@ -19,7 +19,7 @@ jobs:
       matrix:
         include:
           - role: passenger
-            revision: c96395de164e78109c0153d33b1276560a506771
+            revision: b05b740249d1cc6f49451d317d20018a6fa3c6fb
             workspace: .work/corridas
           - role: driver
             revision: 328172f7a14101300de6adba8159436899c2ddd9
@@ -87,7 +87,7 @@ jobs:
             'route_api':r'passenger-routes-compute|computeRoutes|routes\.googleapis\.com',
             'autocomplete':r'fetchAutocompleteSuggestions|AutocompleteService|places:autocomplete',
             'place_details':r'fetchFields\s*\(|places\.googleapis\.com/v1/places/',
-            'reverse_geocode':r'passenger-geocode-reverse|\.geocode\s*\(|maps/api/geocode',
+            'reverse_geocode':r'google-maps-address|reverse_geocode|passenger-geocode-reverse|\.geocode\s*\(|maps/api/geocode',
             'google_map_renderer':r'new\s+(?:google\.maps\.|maps\.)Map\s*\(|GoogleMap\.create',
             'external_only':r'qa239ExternalOnly\s*=\s*\(\)\s*:\s*boolean\s*=>\s*true',
             'native_gps':r'Geolocation\.watchPosition\s*\(',
