@@ -15,7 +15,7 @@ writeFileSync(join(dir,'legacy-create.ts'),`import {supabase} from "@/integratio
 import {createPilotRuntime} from "./pilot-runtime.mjs";
 // Do not turn this on: experimental UI, server interlock, and physical
 // WebView storage/lock tests are separate required gates.
-const PILOT_INSTALLED:boolean=false;
+export const PILOT_INSTALLED:boolean=false;
 const runtime=createPilotRuntime({installed:PILOT_INSTALLED,auth:supabase.auth,
  invoke:(name:string,options:Parameters<typeof supabase.functions.invoke>[1])=>supabase.functions.invoke(name,options)});
 export function invokeConventionalRide(body:object){

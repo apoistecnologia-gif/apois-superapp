@@ -2,10 +2,11 @@ name: HML passenger Places optimized web build
 on:
   push:
     branches: [hml/google-original-passenger-20261129]
-    paths: ['.github/workflows/google-original-passenger-places-build.yml','scripts/harden-corridas-destination-search-runtime.mjs','scripts/hml/audit-passenger-creation-boundary.mjs','scripts/hml/prepare-passenger-creation-interlock.mjs']
+    paths: ['.github/workflows/google-original-passenger-places-build.yml','scripts/harden-corridas-destination-search-runtime.mjs','scripts/hml/audit-passenger-creation-boundary.mjs','scripts/hml/prepare-passenger-creation-interlock.mjs','scripts/hml/prepare-passenger-independent-host.mjs']
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/google-original-passenger-20261129'
@@ -23,7 +24,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 70b78af0208a167e8eac1b82c30b83b86cc74c1b
+          ref: c385500a7be246c67cb86ee31b0332d8045ba986
           path: navigation-lab
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -32,6 +33,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.14'
+      - uses: actions/download-artifact@v4
+        with:
+          name: apois-vale-runtime-assets-inactive
+          run-id: 45750844751
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/apois-vale-assets
       - name: Compile restored passenger with exact tested generator
         shell: bash
         run: |
@@ -45,7 +52,10 @@ jobs:
           node scripts/build-isolated-module.mjs corridas
           node scripts/hml/audit-passenger-creation-boundary.mjs .work/corridas "$RUNNER_TEMP/apois-passenger-creation-inventory.json"
           node scripts/hml/prepare-passenger-creation-interlock.mjs .work/corridas "$GITHUB_WORKSPACE/navigation-lab"
+          (cd .work/corridas && bun add --exact maplibre-gl@4.7.1 pmtiles@3.2.0)
+          node scripts/hml/prepare-passenger-independent-host.mjs .work/corridas "$GITHUB_WORKSPACE/navigation-lab" "$RUNNER_TEMP/apois-vale-assets/apois-regional"
           (cd .work/corridas && bun run build && bun run typecheck)
+          grep -F 'export const PILOT_INSTALLED:boolean=false;' .work/corridas/src/services/navigation/apois-hml/legacy-create.ts
           node superapp/shell/build.mjs
           test -s superapp/shell/dist/modules/corridas/index.html
           test ! -e superapp/shell/dist/modules/entregas

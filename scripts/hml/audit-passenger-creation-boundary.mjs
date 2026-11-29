@@ -29,7 +29,7 @@ function scan(dir){
    if(ts.isCallExpression(n)&&ts.isPropertyAccessExpression(n.expression)&&['invoke','rpc'].includes(n.expression.name.text)){
     const method=n.expression.name.text,name=lit(n.arguments[0]);
     if(method==='invoke'&&name==='request-ride')calls.push({...location(n),action:action(n.arguments[1]),sha256:sha(raw)});
-    else if(name===null)dynamic.push({...location(n),method});
+    else if(name===null)dynamic.push({...location(n),method,callee:n.expression.getText(unit),argument:n.arguments[0]?.getText(unit).slice(0,160)??null});
     else if(method==='rpc'&&/ride.*(create|request)|(create|request).*ride/i.test(name))calls.push({...location(n),action:'rpc:'+name,sha256:sha(raw)});
    }
    if((ts.isStringLiteral(n)||ts.isNoSubstitutionTemplateLiteral(n))&&n.text==='request-ride')references.push(location(n));
