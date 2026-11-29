@@ -99,15 +99,18 @@ export function RegionalMapSurface(props:Props){
   const report=(code:string)=>{if(!alive||diagnostics.has(code)||diagnostics.size>=24)return;diagnostics.add(code);setDiagnosticCodes(Array.from(diagnostics));console.warn("[APOIS_MAP]",code);};
   const category=(e:unknown)=>{const m=e instanceof Error?e.message:"";return /^hml_(regional_(invalid_range_response|version_changed|truncated|oversized|busy|upstream_busy|timeout|queue_full|assets_unavailable|cancelled|redirect)|session_(required|changed))$/.test(m)||/^regional_(archive_contract|tile_denied|external_resource_denied|cancelled)$/.test(m)?m:"maplibre_or_archive_error";};
   let map:LibreMap|undefined,unregister:(()=>void)|undefined,observer:ResizeObserver|undefined,timeout:number|undefined;
+  let removeCanvasListeners:(()=>void)|undefined;
   const source=createRegionalTileSource(createHmlRegionalAssets({origin:HML_ORIGIN,account,session:currentSession}));
   const publishSelection=(p:RegionalPoint|null)=>latest.current.onSelectionCenterChange?.(p);
   const cleanup=()=>{
    if(disposed)return;disposed=true;alive=false;
    if(timeout!==undefined)window.clearTimeout(timeout);
-   observer?.disconnect();latest.current.onMapChange?.(null);publishSelection(null);
+   observer?.disconnect();removeCanvasListeners?.();latest.current.onMapChange?.(null);publishSelection(null);
    source.dispose();map?.remove();map=undefined;ref.current=null;unregister?.();
   };
   setDiagnosticCodes([]);setLoaded(false);setState("loading");publishSelection(null);
+  // Bound the whole initialization, including module imports and the first archive read.
+  timeout=window.setTimeout(()=>{if(alive){report("initial_render_timeout");setState("error");publishSelection(null);}},30000);
   void(async()=>{
    report("renderer_import");
    const [{default:lib},{PMTiles}]=await Promise.all([import("maplibre-gl"),import("pmtiles")]);
@@ -127,8 +130,15 @@ export function RegionalMapSurface(props:Props){
     transformRequest:url=>{if(!url.startsWith(protocol+"://"+owner.id+"/"))throw Error("regional_external_resource_denied");return {url};}});
    ref.current=map;
    report("map_created");
-   observer=new ResizeObserver(()=>{if(alive)map?.resize();});observer.observe(host);
-   timeout=window.setTimeout(()=>{if(alive){report("initial_render_timeout");setState("error");publishSelection(null);}},20000);
+   const canvas=map.getCanvas();
+   const checkLayout=()=>{if(!alive||!map)return;const h=host.getBoundingClientRect(),c=canvas.getBoundingClientRect();if(h.width<1||h.height<1||c.width<1||c.height<1){report("map_zero_size");return;}report("map_layout_valid");};
+   const pointer=()=>report("map_pointer_received");
+   const lost=()=>{if(alive){report("webgl_context_lost");setState("error");publishSelection(null);}};
+   const restored=()=>{if(alive){report("webgl_context_restored");map?.resize();map?.triggerRepaint();}};
+   canvas.addEventListener("pointerdown",pointer,{passive:true});
+   canvas.addEventListener("webglcontextlost",lost);canvas.addEventListener("webglcontextrestored",restored);
+   removeCanvasListeners=()=>{canvas.removeEventListener("pointerdown",pointer);canvas.removeEventListener("webglcontextlost",lost);canvas.removeEventListener("webglcontextrestored",restored);};
+   observer=new ResizeObserver(()=>{if(alive){map?.resize();checkLayout();}});observer.observe(host);checkLayout();
    map.on("movestart",e=>{if(e.originalEvent)gesture=true;if(latest.current.selectionMode)publishSelection(null);});
    map.on("error",e=>{
     if(!alive||/abort|cancelled/i.test(e.error?.message??""))return;
@@ -137,7 +147,10 @@ export function RegionalMapSurface(props:Props){
    map.once("load",()=>{if(alive&&map){report("map_load");setLoaded(true);latest.current.onMapChange?.(map);}});
    map.on("idle",()=>{
     if(!alive||!map||!map.isStyleLoaded())return;
-    const visible=nonempty&&map.queryRenderedFeatures({layers:baseLayers}).length>0;
+    const bounds=map.getCanvas().getBoundingClientRect();
+    if(bounds.width<1||bounds.height<1){report("map_zero_size");return;}
+    let visible=false;
+    try{visible=nonempty&&map.queryRenderedFeatures({layers:baseLayers}).length>0;}catch{report("map_feature_query_failed");setState("error");publishSelection(null);return;}
     if(timeout!==undefined){window.clearTimeout(timeout);timeout=undefined;}
     report(visible?"visible_features":"no_visible_features");
     setState(visible?"ready":"empty");
@@ -161,14 +174,15 @@ export function RegionalMapSurface(props:Props){
  },[loaded,props.isStatic]);
  return <div className="relative h-full min-h-0 w-full overflow-hidden bg-[#F4F2ED]" data-apois-regional-provider="maplibre-pmtiles">
   <div ref={hostRef} className="absolute inset-0" aria-label="Mapa APOIS"/>
-  {(state==="loading"||state==="auth"||state==="error")&&<div role={state==="error"?"alert":"status"} className={`absolute inset-x-3 ${state==="error"?"top-[40%]":"top-[18%]"} z-10 rounded-[20px] border border-[#E2E4E8] bg-white/95 p-4 text-center text-sm font-semibold text-[#111827] shadow-lg`}>
-   {state==="loading"?"Carregando mapa…":state==="auth"?"Mapa disponível apenas com sessão válida de homologação.":"Não foi possível carregar os dados do mapa."}
-   {state==="error"&&<><div data-apois-map-diagnostic="v1" className="mt-2 break-words text-xs font-normal text-[#374151]">Diagnóstico: {diagnosticCodes.join(" · ")||"initialization_pending"}</div><button type="button" onClick={()=>setAttempt(n=>n+1)} className="mx-auto mt-3 block min-h-11 rounded-xl bg-[#E51B23] px-4 font-bold text-white">Tentar novamente</button></>}
-  </div>}
-  {((props.center&&!isRegionalPoint(props.center))||state==="empty")&&<div role="status" className="absolute inset-x-3 top-[18%] z-10 rounded-xl bg-white/95 px-3 py-2 text-center text-xs font-semibold text-[#374151] shadow">
-   {props.center&&!isRegionalPoint(props.center)?"Localização fora da cobertura cartográfica de teste.":"Nenhuma feição cartográfica visível nesta área. Mova ou aproxime o mapa."}
-   {state==="empty"&&<><div data-apois-map-diagnostic="v1" className="mt-2 break-words text-xs font-normal">{diagnosticCodes.join(" · ")}</div><button type="button" onClick={()=>setAttempt(n=>n+1)} className="mx-auto mt-2 block min-h-11 rounded-xl bg-[#E51B23] px-4 font-bold text-white">Recarregar mapa</button></>}
-  </div>}
+  {state!=="ready"&&<div role={state==="error"?"alert":"status"} data-apois-map-state={state}
+    style={{position:"absolute",left:12,right:12,top:"40%",transform:"translateY(-50%)",zIndex:20}}
+    className="rounded-[20px] border border-[#E2E4E8] bg-white/95 p-3 text-center text-sm font-semibold text-[#111827] shadow-lg">
+    {state==="loading"?"Carregando mapa…":state==="auth"?"Mapa disponível apenas com sessão válida de homologação.":state==="empty"?"Nenhuma feição cartográfica visível nesta área. Mova ou aproxime o mapa.":"Não foi possível carregar os dados do mapa."}
+    <div data-apois-map-diagnostic="v1" className="mt-2 break-words text-xs font-normal text-[#374151]">Diagnóstico: {diagnosticCodes.join(" · ")||"initialization_pending"}</div>
+    {(state==="error"||state==="empty")&&<button type="button" onClick={()=>setAttempt(n=>n+1)} className="mx-auto mt-2 block min-h-11 rounded-xl bg-[#E51B23] px-4 font-bold text-white">{state==="empty"?"Recarregar mapa":"Tentar novamente"}</button>}
+   </div>}
+  {state==="ready"&&<div data-apois-map-state="ready" data-apois-map-diagnostic="v1" style={{position:"absolute",left:12,top:"40%",zIndex:20,pointerEvents:"none",maxWidth:"80%"}} className="rounded bg-white/90 px-2 py-1 text-[10px] text-[#374151] shadow">Mapa ativo · {diagnosticCodes.includes("map_pointer_received")?"toque recebido":"aguardando toque"}</div>}
+  {props.center&&!isRegionalPoint(props.center)&&<div role="status" className="absolute inset-x-3 top-[28%] z-10 rounded-xl bg-white/95 px-3 py-2 text-center text-xs font-semibold text-[#374151] shadow">Localização fora da cobertura cartográfica de teste.</div>}
  </div>;
 }
 export function clearRegionalRoute(map:LibreMap|null){(map?.getSource(routeSource) as GeoJSONSource|undefined)?.setData(routeGeometry([]));}

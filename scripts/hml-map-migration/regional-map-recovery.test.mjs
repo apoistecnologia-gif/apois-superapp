@@ -20,6 +20,14 @@ test('physical map failure displays bounded categorical phases and no raw error 
  assert.match(source,/setDiagnosticCodes\(Array\.from\(diagnostics\)\)/);
  assert.match(source,/report\("archive_header_request"\)/);
  assert.match(source,/report\("map_created"\)/);
- assert.match(source,/state==="error"\?"top-\[40%\]"/);
+ assert.match(source,/top:"40%"/);
+ assert.match(source,/state!=="ready"/);
+ assert.match(source,/data-apois-map-state="ready"/);
  assert.doesNotMatch(source,/diagnosticCodes\.push\(|setDiagnosticCodes\([^\n]*\.message/);
+});
+
+test('all initialization phases have a deadline and layout/context/pointer diagnostics',()=>{
+ assert.ok(source.indexOf('report("initial_render_timeout")')<source.indexOf('report("renderer_import")'));
+ for(const code of ['map_zero_size','map_layout_valid','map_pointer_received','webgl_context_lost','webgl_context_restored','map_feature_query_failed'])assert.ok(source.includes(code),code);
+ assert.match(source,/removeCanvasListeners\?\.\(\)/);
 });

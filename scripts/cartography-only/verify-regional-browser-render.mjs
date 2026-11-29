@@ -116,6 +116,17 @@ try{
  }
  console.log('REGIONAL_BROWSER_RESULT',JSON.stringify(result??{}));
  assert.ok(result?.ready&&result.features>0&&result.ranges>=2&&result.unexpected===0&&result.width>0&&result.height>0,'real MapLibre failed to render synthetic regional MVT');
+ const before=await call('Runtime.evaluate',{expression:'document.querySelector(".maplibregl-canvas")?.getBoundingClientRect().toJSON()',returnByValue:true});
+ const rect=before.result?.value;
+ assert.ok(rect&&rect.width>100&&rect.height>100,'map canvas has no interactive area');
+ const x=Math.round(rect.x+rect.width/2),y=Math.round(rect.y+rect.height/2);
+ await call('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
+ await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:x+70,y:y+20,button:'left',buttons:1});
+ await call('Input.dispatchMouseEvent',{type:'mouseReleased',x:x+70,y:y+20,button:'left',clickCount:1});
+ await sleep(1000);
+ const interaction=(await call('Runtime.evaluate',{expression:'window.__result',returnByValue:true})).result?.value;
+ assert.ok(interaction?.seen.includes('map_pointer_received')&&interaction.seen.includes('map_layout_valid'),'map canvas did not receive pointer');
+ console.log('REGIONAL_BROWSER_INTERACTIVE_CANVAS_OK');
  console.log('REGIONAL_BROWSER_PMTILES_VECTOR_RENDER_OK');
 }finally{
  ws?.close();chrome?.kill();server?.kill();await sleep(500);rmSync(dir,{recursive:true,force:true});rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});
