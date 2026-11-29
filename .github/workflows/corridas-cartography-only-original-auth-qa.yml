@@ -59,6 +59,10 @@ jobs:
       - name: Check renderer recovery regression
         working-directory: migration
         run: node --test scripts/hml-map-migration/regional-map-recovery.test.mjs
+      - name: Test native lifecycle fixes without Android or real notification tokens
+        if: matrix.role == 'passenger'
+        working-directory: migration
+        run: node --test scripts/cartography-only/passenger-native-lifecycle.test.mjs
       - name: Reproduce exact original source with all non-map behavior intact
         working-directory: baseline
         run: |
@@ -210,3 +214,25 @@ jobs:
           grep -R -Fq '/maps/v1/reverse' '${{ matrix.dist }}'
           grep -R -Fq 'APOISNativeGeocoder' '${{ matrix.dist }}'
           echo REGIONAL_REVERSE_AND_NATIVE_RECOVERY_SOURCE_QA_ONLY
+      - name: Apply isolated passenger GPS and push lifecycle fixes after cartography checks
+        if: matrix.role == 'passenger'
+        run: |
+          set -euo pipefail
+          node migration/scripts/cartography-only/apply-passenger-native-lifecycle.mjs 'baseline/${{ matrix.workspace }}'
+          cd baseline
+          find '${{ matrix.workspace }}/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/native.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('reverse.sha256');b=read('native.sha256')
+          prefix='${{ matrix.workspace }}/'
+          assert a.keys()==b.keys()
+          assert {k.removeprefix(prefix) for k in a if a[k]!=b[k]}=={'src/services/push/push-service.ts','src/hooks/use-location.tsx'}
+          print('NATIVE_LIFECYCLE_ONLY_SOURCE_CHANGES_VERIFIED')
+          PY
+          cd '${{ matrix.workspace }}'
+          bun run typecheck
+          VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY=OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run '${{ matrix.build }}'
+          echo PASSENGER_NATIVE_LIFECYCLE_TYPECHECK_AND_BUNDLE_OK
