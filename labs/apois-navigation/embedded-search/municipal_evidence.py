@@ -1,20 +1,24 @@
 """Offline IBGE municipal evidence for the pinned Vale V2 candidate; never activates it."""
 import collections, hashlib, json, math, pathlib, sys
 import geopandas as gpd
-from shapely import Point
+from shapely import Point, box
 from shapely.strtree import STRtree
 from catalog_v2 import search_v2, QUERIES, BOUNDS, EXTRACT
 from catalog import key
 
 PIN="c6b06b54cccfc5319e4fdba7f441f556c1a0fb438d6d0787bb98b89afc86cd8c"
+BOUNDARY_PINS={"PE":"534bc4d7a146a37c579d688bf75f5b19250070531d675c575a40943ede0d2cb8","BA":"cac0d02febfaaf1da20d0d5c1fe5d6289377ffaa745c8334ec9b7d85a413956f"}
 BASE="https://geoftp.ibge.gov.br/organizacao_do_territorio/malhas_territoriais/malhas_municipais/municipio_2025/UFs/"
 def sha(p):
     with p.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
 def read_boundaries(path,uf):
-    g=gpd.read_file("zip://"+str(path.resolve()),bbox=BOUNDS)
+    if sha(path)!=BOUNDARY_PINS[uf]:raise ValueError("IBGE municipal archive differs from reviewed snapshot")
+    g=gpd.read_file("zip://"+str(path.resolve()))
     if g.crs is None or not {"CD_MUN","NM_MUN","SIGLA_UF"}.issubset(g.columns):
         raise ValueError("unexpected IBGE schema")
+    # Filter only after explicit CRS transformation; do not assume the source CRS.
     g=g.to_crs(4326)
+    g=g[g.geometry.intersects(box(*BOUNDS))]
     records=[]
     for _,r in g.iterrows():
         code,name,state=str(r.CD_MUN),str(r.NM_MUN),str(r.SIGLA_UF)
@@ -59,7 +63,7 @@ def main(src,pe,ba,out):
         "rows":len(rows),"statuses":dict(collections.Counter(r["municipalityStatus"] for r in rows)),
         "municipalities":dict(collections.Counter(r["municipality"]["name"]+"-"+r["municipality"]["uf"] for r in rows if r["municipalityStatus"]=="ibge_polygon")),
         "scopedQueries":[{"query":q,"city":name,"results":scoped(rows,q,code)} for q in QUERIES for code,(name,uf) in expected.items()],
-        "limitations":"Point within unsimplified official municipal polygon, not proof of house number, entrance or routing. Border, overlaps and conflicts remain unresolved for use. Original OSM labels and coordinates unchanged. IBGE hashes recorded from HTTPS downloads, not pre-pinned. No release."}
+        "limitations":"Point within unsimplified official municipal polygon, not proof of house number, entrance or routing. Border, overlaps and conflicts remain unresolved for use. Original OSM labels and coordinates unchanged. IBGE archive hashes pinned from reviewed successful acquisition; no claim of publisher-signed checksum. No release."}
     out.mkdir(parents=True,exist_ok=False)
     pack={**data,"schema":3,"active":False,"municipalitySource":"IBGE 2025","rows":rows}
     raw=(json.dumps(pack,ensure_ascii=False,separators=(",",":"))+"\n").encode()
