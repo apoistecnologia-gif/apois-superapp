@@ -2,7 +2,7 @@ name: APOIS Vale CNEFE aggregate coverage inactive
 on:
   push:
     branches: [lab/apois-navegacao-ferrostar-etapa1]
-    paths: ['labs/apois-navigation/region-data/cnefe_coverage.py','.github/workflows/apois-navigation-lab-vale-cnefe.yml']
+    paths: ['labs/apois-navigation/region-data/cnefe_coverage.py','labs/apois-navigation/region-data/test_cnefe_coverage.py','.github/workflows/apois-navigation-lab-vale-cnefe.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: python -m unittest discover -s labs/apois-navigation/region-data -p 'test_cnefe_coverage.py' -v
       - name: Review public census aggregate coverage
         shell: bash
         run: |
