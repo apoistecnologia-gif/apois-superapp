@@ -15,7 +15,7 @@ p=once(p,'row.status!==phaseStatus[phase]','!phaseStatus[phase].includes(row.sta
 write(proof,p);
 const policy=join(lib,'confirmed-navigation-launch.mjs');
 let s=read(policy);
-s=once(s,'#manualFinish=null;','#manualFinish=null; #pinHandoff=null;');
+s=once(s,'#finishAttempts=new Map(); #manualFinish=null;','#finishAttempts=new Map(); #manualFinish=null; #pinHandoff=null;');
 s=once(s,'canOpenNative,handleFinish})','canOpenNative,handleFinish,handlePin})');
 s=once(s,'this.handleFinish=handleFinish;','this.handleFinish=handleFinish;this.handlePin=handlePin;');
 s=once(s,'    if(!this.#enabled||!n||!n.dispatcher||event?.action!=="FINISH"||','    if(event?.action==="OPEN_PIN")return this.#openOriginalPin(event,n);\n    if(!this.#enabled||!n||!n.dispatcher||event?.action!=="FINISH"||');
