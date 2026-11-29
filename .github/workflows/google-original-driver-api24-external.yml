@@ -1,0 +1,200 @@
+name: HML original Partner Android API 24 external fallback compile
+on:
+  push:
+    branches: [hml/google-original-driver-20261129]
+    paths: ['.github/workflows/google-original-driver-api24-external.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: hml-restored-driver-api24-external
+  cancel-in-progress: false
+jobs:
+  compatibility:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/google-original-driver-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      APOIS_LAUNCH_MODE: corridas_only
+      APOIS_MOTORISTA_ONLY: '1'
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+      CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
+      APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+      VITE_APOIS_PARTNER_CLOUD_STYLE_VERIFIED: 'false'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 328172f7a14101300de6adba8159436899c2ddd9
+          persist-credentials: false
+          path: original
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a19fc0bc8e68c94dae0f1d48ff7cef2dba8ad94d
+          persist-credentials: false
+          path: recovered-qa290
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Rebuild restored driver with original external navigation only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C original rev-parse HEAD)" = 328172f7a14101300de6adba8159436899c2ddd9
+          for host in tbbzkrfupmqdywnzgnms.supabase.co vqtucstyduxrqjgyigfk.supabase.co ptgkwyyolrdgnqketkjj.supabase.co sbvhdgyuuperszlsllji.supabase.co maps.googleapis.com routes.googleapis.com places.googleapis.com geocode.googleapis.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          export APOIS_CURRENT_ROOT="$GITHUB_WORKSPACE/recovered-qa290"
+          test "$(git -C "$APOIS_CURRENT_ROOT" rev-parse HEAD)" = a19fc0bc8e68c94dae0f1d48ff7cef2dba8ad94d
+          test "$(git -C "$APOIS_CURRENT_ROOT" hash-object scripts/reconcile-motorista-qa290-visual.mjs)" = 9619c4af8b3e81c18e0102b402dad60f154bb8ae
+          test "$(git -C "$APOIS_CURRENT_ROOT" hash-object scripts/fix-motorista-ride-video-audit-v1.mjs)" = 527dec7061b3ca6bf0062cbc9204e86094af7536
+          stage="$RUNNER_TEMP/apois-qa290-web"
+          mv original "$stage"
+          cd "$stage"
+          git submodule update --init --depth 1 -- sources/apois-corridas-passageiro sources/apois-corridas-motorista-admin sources/apois-entregas
+          test "$(git -C sources/apois-corridas-motorista-admin rev-parse HEAD)" = 9fc171050d8b5703540c49d19a8f1e9f5162775f
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          # The recovered reconciliation includes an older login renderer. Derive a
+          # disposable variant that leaves login/CSS to the newer original builder.
+          recovery=Path(os.environ["APOIS_CURRENT_ROOT"])/"scripts"
+          source=(recovery/"reconcile-motorista-qa290-visual.mjs").read_text()
+          start="const loginPath='src/routes/motorista.login.tsx';"
+          stop="for(const [p,m] of "
+          assert source.count(start)==1 and source.count(stop)==1
+          i=source.index(start)
+          j=source.index(stop,i)
+          removed=source[i:j]
+          assert "patchLogin(oldLogin)" in removed and "write('src/styles.css',read('src/styles.css')+style)" in removed
+          assert "fix-motorista-ride-video-audit" not in removed
+          candidate=source[:i]+source[j:]
+          candidate=candidate.replace("directional map and approved login with historical auth notices.", "directional map; login left to restored builder.")
+          (recovery/"reconcile-motorista-qa290-navigation-only.mjs").write_text(candidate)
+
+          s=Path("scripts/build-partner-release.sh").read_text()
+          boundary="# ---------------- Entregador ----------------"
+          assert s.count(boundary)==1
+          s=s.split(boundary,1)[0]
+          anchor='(cd "$ROOT" && node "$ROOT/scripts/verify-report05-motorista-security-v1.mjs")'
+          assert s.count(anchor)==1
+          # Apply the previously reviewed reconciliation only to the generated workspace,
+          # before the newer approved welcome/login patch. Keep strict historical guards.
+          recovery_anchor='APOIS_MOTORISTA_WORKSPACE="$MOTORISTA" node "$ROOT/scripts/apply-driver-welcome-login-v1.mjs"'
+          assert s.count(recovery_anchor)==1
+          s=s.replace(recovery_anchor,'APOIS_MOTORISTA_WORKSPACE="$MOTORISTA" node "$APOIS_CURRENT_ROOT/scripts/reconcile-motorista-qa290-navigation-only.mjs"\n'+recovery_anchor)
+          assert 'npm run build:entregador' not in s
+          assert 'npm run build:motorista' in s
+          Path(".hml-ferrostar-driver.sh").write_text(s)
+          PY
+          bash -n .hml-ferrostar-driver.sh
+          bash .hml-ferrostar-driver.sh
+          test -s .work/partner-motorista/dist/client/index.html
+          test ! -e .work/partner-entregador/dist/client/index.html
+          test ! -e .work/partner-motorista/src/lib/apois-navigation-lab
+          grep -F 'launchApoisNavigationAfterRideStart' .work/partner-motorista/src/routes/motorista.app.tsx
+          test -s .work/partner-motorista/src/components/ApoisExternalNavigation.tsx
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path(".work/partner-motorista/src")
+          login=(root/"routes/motorista.login.tsx").read_text()
+          css=(root/"styles.css").read_text()
+          assert login.count("data-apois-driver-approved-login-v1")==1
+          assert css.count("APOIS_DRIVER_APPROVED_AUTH_V1")==1
+          for token in ("supabase.auth.signInWithPassword","<DriverGoogleLoginButton />","data-apois-driver-password-updated-v2","registrationNotice && !error && !passwordUpdatedNotice"):
+              assert token in login,token
+          print("SINGLE_APPROVED_LOGIN_PRESERVED")
+          PY
+          test -z "$(git diff --name-only -- sources)"
+          test -z "$(find superapp -name '*.apk' -print -quit)"
+          echo RESTORED_DRIVER_ORIGINAL_EXTERNAL_WEB_OK_NO_APK_NO_DEPLOY
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Prepare SDK and original Partner Android host with nonfunctional Firebase fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" >/dev/null
+          stage="$RUNNER_TEMP/apois-qa290-web"
+          cd "$stage"
+          # Use the actual compiled driver module as native compile input only.
+          # Not an official shell bundle: do not build Entregas or create an APK.
+          test -s .work/partner-motorista/dist/client/index.html
+          mkdir -p superapp/partner-shell/dist
+          cp -a .work/partner-motorista/dist/client/. superapp/partner-shell/dist/
+          node --input-type=module -e 'import {protectEmbeddedViewport} from "./scripts/protect-apois-embedded-viewport-v1.mjs"; protectEmbeddedViewport("superapp/partner-shell/dist",[])'
+          cd superapp/partner-shell
+          bun install
+          bunx cap add android
+          printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" > android/local.properties
+          bunx cap sync android
+          cd ../..
+          export PARTNER_VERSION_CODE=1 PARTNER_VERSION_NAME=0.0.1-hml
+          export PARTNER_FIREBASE_PROJECT_ID=apois-hml-fixture
+          export FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64='{"project_info":{"project_number":"100000000000","project_id":"apois-hml-fixture","storage_bucket":"apois-hml-fixture.invalid"},"client":[{"client_info":{"mobilesdk_app_id":"1:100000000000:android:0000000000000000000000","android_client_info":{"package_name":"br.com.apois.parceiro"}},"api_key":[{"current_key":"OFFLINE_HML_FIXTURE_NOT_A_FIREBASE_KEY"}],"services":{}}],"configuration_version":"1"}'
+          node scripts/configure-partner-android.mjs
+          node scripts/install-partner-launcher.mjs
+          node scripts/install-partner-splash.mjs
+          node scripts/install-partner-native-qa280.mjs
+          node --test scripts/qa/test-partner-qa280-native-build-gate-v1.test.mjs
+          # The original viewport test requires both modules and a full shell.
+          # Reuse its exact native and HTML assertions for this driver-only compile fixture,
+          # not the full release gate. Leave that gate unchanged in the pinned source.
+          python3 - <<'PY'
+          from pathlib import Path
+          src=Path("scripts/qa/verify-apois-mobile-viewport-v1.mjs").read_text()
+          anchor="const modules=role==='cliente'?['corridas','entregas']:['motorista','entregador'];"
+          assert src.count(anchor)==1
+          src=src.replace(anchor,"const modules=[];")
+          Path(".hml-driver-viewport-only.mjs").write_text(src)
+          PY
+          node .hml-driver-viewport-only.mjs parceiro --native
+          echo HML_DRIVER_MODULE_VIEWPORT_AND_NATIVE_CHECK_ONLY
+          test -s superapp/partner-shell/android/app/src/main/assets/capacitor.plugins.json
+          echo ORIGINAL_PARTNER_HOST_GENERATED_NO_ENTREGAS_BUILD_NO_REAL_FIREBASE
+      - name: Compile actual original Partner API 24 host with Google and Waze fallback
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/apois-qa290-web"
+          node scripts/verify-partner-native-plugins.mjs
+          git diff --exit-code -- sources
+          cd superapp/partner-shell/android
+          test ! -e navigation-probe
+          gradle :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac --no-daemon --stacktrace
+          gradle :app:dependencies --configuration debugRuntimeClasspath --no-daemon > "$RUNNER_TEMP/apois-api24-original-deps.log"
+          if grep -Ei 'ferrostar|maplibre|navigation-probe|FAILED' "$RUNNER_TEMP/apois-api24-original-deps.log"; then exit 1; fi
+          python3 - <<'PY'
+          import pathlib,xml.etree.ElementTree as ET
+          ns='{http://schemas.android.com/apk/res/android}'
+          manifests=list(pathlib.Path('app/build/intermediates/merged_manifest').rglob('AndroidManifest.xml'))
+          assert manifests
+          for p in manifests:
+              xml=p.read_text()
+              root=ET.fromstring(xml)
+              assert root.find('uses-sdk').get(ns+'minSdkVersion')=='24',p
+              app=root.find('application')
+              assert not any(v in xml.lower() for v in ('overridelibrary','ferrostar','maplibre','confirmedlivenavigation','labnavigationactivity')),p
+              for service in ('DriverLocationService','CourierLocationService'):
+                  matches=[x for x in app.findall('service') if x.get(ns+'name','').endswith('.'+service)]
+                  assert len(matches)==1 and matches[0].get(ns+'exported')=='false',service
+              print('ORIGINAL_PARTNER_API24_MANIFEST_OK')
+          j=pathlib.Path('app/src/main/java/br/com/apois/parceiro')
+          external=(j/'APOISExternalNavigationPlugin.java').read_text()
+          assert 'com.google.android.apps.maps' in external and 'com.waze' in external
+          assert 'ApoisConfirmedNavigationPlugin' not in (j/'MainActivity.java').read_text()
+          PY
+          test -z "$(find . -name '*.apk' -o -name '*.aab' | head -n 1)"
+          echo ORIGINAL_PARTNER_API24_EXTERNAL_COMPILE_OK_NO_APK_NO_DEPLOY
