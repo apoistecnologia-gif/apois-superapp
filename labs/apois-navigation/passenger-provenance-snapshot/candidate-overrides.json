@@ -1,0 +1,30 @@
+{
+  "format": "APOIS-PASSENGER-SNAPSHOT-OVERRIDES-v1",
+  "upstreamCommit": "e294a96e25f468c4a4202a3bd83db7d549ccf369",
+  "files": [
+    {
+      "path": "experimental/apois-navigation/ui/verified-host-transport.mjs",
+      "upstreamSha": "a9a85805af9ceecb3b6a117047168795bad8f067",
+      "candidateSha": "f8d29c9c94e0237f7e240957e93d1b151f8c1a6d",
+      "reason": "Exact session/token continuity in local candidate; original upstream snapshot preserved."
+    },
+    {
+      "path": "experimental/apois-navigation/ui/verified-host-transport.test.mjs",
+      "upstreamSha": "f77f019168355b5ead5abe89458e0c1d2416a39c",
+      "candidateSha": "f96597c71af4c7e3945be3ac4b27ae84fd9c2ca2",
+      "reason": "Exact session/token continuity in local candidate; original upstream snapshot preserved."
+    },
+    {
+      "path": "experimental/apois-navigation/ui/pilot-runtime.mjs",
+      "upstreamSha": "a692cd04d2dc5eb666868749ec6c6aea351783a6",
+      "candidateSha": "c431c80c848f95cb82292e6ca712f4f5826a78ae",
+      "reason": "Exact session/token continuity in local candidate; original upstream snapshot preserved."
+    },
+    {
+      "path": "experimental/apois-navigation/ui/pilot-runtime.test.mjs",
+      "upstreamSha": "eff3a8999d2ede35f63ce01c59055559398b60a1",
+      "candidateSha": "56f82e5d93bd1bb6c8fc4525f5296a88a84798ee",
+      "reason": "Exact session/token continuity in local candidate; original upstream snapshot preserved."
+    }
+  ]
+}
