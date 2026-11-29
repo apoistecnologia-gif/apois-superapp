@@ -6,10 +6,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   range-source:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,3 +20,21 @@ jobs:
         with:
           node-version: '24'
       - run: node --test labs/apois-navigation/map-delivery/range-source.test.mjs labs/apois-navigation/map-delivery/verified-range-source.test.mjs labs/apois-navigation/map-delivery/build-chunk-manifest.test.mjs labs/apois-navigation/map-delivery/tile-scheduler.test.mjs
+      - run: node --test labs/apois-navigation/map-delivery/audit-vale-address-quality.test.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: apois-vale-runtime-assets-inactive
+          run-id: 45750844751
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/apois-vale-address-audit
+      - run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/apois-vale-audit-reports"
+          node labs/apois-navigation/map-delivery/prepare-vale-release-inventory.mjs "$RUNNER_TEMP/apois-vale-address-audit" "$RUNNER_TEMP/apois-vale-audit-reports"
+          node labs/apois-navigation/map-delivery/audit-vale-address-quality.mjs "$RUNNER_TEMP/apois-vale-address-audit/apois-vale-data/search.json" "$RUNNER_TEMP/apois-vale-audit-reports/vale-address-quality.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apois-vale-address-quality-inactive
+          path: ${{ runner.temp }}/apois-vale-audit-reports/
+          retention-days: 14
+          if-no-files-found: error
