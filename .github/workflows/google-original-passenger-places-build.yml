@@ -1,0 +1,48 @@
+name: HML passenger Places optimized web build
+on:
+  push:
+    branches: [hml/google-original-passenger-20261129]
+    paths: ['.github/workflows/google-original-passenger-places-build.yml','scripts/harden-corridas-destination-search-runtime.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/google-original-passenger-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      APOIS_LAUNCH_MODE: corridas_only
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+      CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
+      APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Compile restored passenger with exact tested generator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          for host in tbbzkrfupmqdywnzgnms.supabase.co vqtucstyduxrqjgyigfk.supabase.co ptgkwyyolrdgnqketkjj.supabase.co sbvhdgyuuperszlsllji.supabase.co maps.googleapis.com routes.googleapis.com places.googleapis.com geocode.googleapis.com apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          git submodule update --init --depth 1 -- sources/apois-corridas-passageiro
+          test "$(git -C sources/apois-corridas-passageiro rev-parse HEAD)" = 7b047f75a1a919a5336c0df6e0d60b14b02f2618
+          node scripts/build-isolated-module.mjs corridas
+          node superapp/shell/build.mjs
+          test -s superapp/shell/dist/modules/corridas/index.html
+          test ! -e superapp/shell/dist/modules/entregas
+          grep -F 'APOIS_HML_PLACES_SINGLE_FLIGHT_V1' .work/corridas/src/services/places/places-service.ts
+          grep -F 'this.pendingPredictions.get(transportKey)' .work/corridas/src/services/places/places-service.ts
+          test -z "$(git diff --name-only -- sources)"
+          test -z "$(find superapp -name '*.apk' -o -name '*.aab')"
+          echo PASSENGER_PLACES_WEB_BUILD_OK_NO_APK_NO_DEPLOY

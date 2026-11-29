@@ -48,6 +48,13 @@ try {
   assert.equal(calls.length,3);complete(2,'Rua B');assert.equal((await c)[0].primaryText,'Rua B');
   complete(0);complete(1);await old;await older;
  });
+ await test('different exact GPS bias in same rounded cache cell is not coalesced',async()=>{
+  clear();
+  const a=s.searchPredictions('Rua teste',{lat:-9.4001,lng:-40.5001});
+  const old=assert.rejects(a,{code:'places_cancelled'});
+  const b=s.searchPredictions('Rua teste',{lat:-9.4002,lng:-40.5002});
+  assert.equal(calls.length,2);complete(1);await b;complete(0);await old;
+ });
  await test('cached search supersedes an earlier different pending search',async()=>{
   clear();
   const cache=s.searchPredictions('Rua cache');complete(0);await cache;

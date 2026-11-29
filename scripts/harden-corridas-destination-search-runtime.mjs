@@ -94,17 +94,18 @@ class PlacesService {
       // APOIS_HML_PLACES_SINGLE_FLIGHT_V1: identical in-flight search
       // shares only the transport. Each consumer still owns its sequence.
       // Do not merge different queries or cache provider failures.
-      let pending = this.pendingPredictions.get(cacheKey);
+      const transportKey = JSON.stringify([normalizedQuery, locationBias?.lat ?? null, locationBias?.lng ?? null]);
+      let pending = this.pendingPredictions.get(transportKey);
       if (!pending) {
         pending = this.invokeMaps({
           action: "autocomplete",
           input: normalizedQuery,
           ...(locationBias ? { lat: locationBias.lat, lng: locationBias.lng } : {}),
         });
-        this.pendingPredictions.set(cacheKey, pending);
+        this.pendingPredictions.set(transportKey, pending);
         const release = () => {
-          if (this.pendingPredictions.get(cacheKey) === pending) {
-            this.pendingPredictions.delete(cacheKey);
+          if (this.pendingPredictions.get(transportKey) === pending) {
+            this.pendingPredictions.delete(transportKey);
           }
         };
         void pending.then(release, release);
