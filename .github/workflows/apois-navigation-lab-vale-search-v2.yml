@@ -1,0 +1,38 @@
+name: APOIS Vale - catalogo candidato v2 POI (inativo)
+on:
+  push:
+    branches: [lab/apois-navegacao-ferrostar-etapa1]
+    paths: ['labs/apois-navigation/embedded-search/catalog_v2.py','labs/apois-navigation/embedded-search/test_catalog_v2.py','.github/workflows/apois-navigation-lab-vale-search-v2.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/lab/apois-navegacao-ferrostar-etapa1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s labs/apois-navigation/embedded-search -p 'test_catalog_v2.py' -v
+      - run: sudo apt-get update -qq && sudo apt-get install -y osmium-tool
+      - uses: actions/cache/restore@v4
+        with:
+          path: labs/apois-navigation/valhalla/.regional-cache
+          key: apois-valhalla-petrolina-juazeiro-bbox-v1-2026-11
+      - name: Produce separate inactive candidate from pinned source
+        run: |
+          set -euo pipefail
+          C=labs/apois-navigation/valhalla/.regional-cache
+          (cd "$C" && echo 'c50dd021ab11518b230c191bc9fa85f683c9b82810f605476532c16172f55238  vale.osm.pbf' | sha256sum -c -)
+          python labs/apois-navigation/embedded-search/catalog_v2.py "$C/vale.osm.pbf" "$RUNNER_TEMP/apois-vale-search-v2"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apois-vale-search-v2-inactive
+          path: ${{ runner.temp }}/apois-vale-search-v2/
+          retention-days: 14
+          if-no-files-found: error
