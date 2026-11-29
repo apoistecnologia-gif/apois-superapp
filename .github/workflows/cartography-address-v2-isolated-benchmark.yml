@@ -1,0 +1,55 @@
+name: Cartography V2 isolated regional index benchmark
+on:
+  push:
+    branches: [hml/restore-official-build-baselines-20261128]
+    paths: ['.github/workflows/cartography-address-v2-isolated-benchmark.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apois-cartography-v2-isolated-benchmark
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/restore-official-build-baselines-20261128'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/apois-openshift-hml
+          ref: 2476c95982d2462b292e00769da56ad370fa0b1d
+          persist-credentials: false
+          path: candidate
+      - name: Benchmark only the isolated OSM search index
+        shell: bash
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '2476c95982d2462b292e00769da56ad370fa0b1d'
+          work=$(mktemp -d "$RUNNER_TEMP/osm-v2.XXXXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          test "$(df -Pk "$work" | awk 'NR==2{print $4}')" -ge 8388608
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends osmium-tool python3-shapely
+          osmium --version
+          /usr/bin/python3 -c 'import shapely; assert int(shapely.__version__.split(".")[0])>=2; print(shapely.__version__)'
+          p=dispatch-lab/openshift/ne-assets-context/nordeste-address/address_index_v2.py
+          /usr/bin/python3 "$p" --self-test
+          curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 300 'https://download.geofabrik.de/south-america/brazil/nordeste/nordeste-261127.osm.pbf' -o "$work/source.osm.pbf"
+          test "$(stat -c %s "$work/source.osm.pbf")" = 446192268
+          printf '%s  %s\n' 'edd896e13cbafb17b11c589e8d72249e66e7ea6618db4cd54d1a655629decfcf' "$work/source.osm.pbf" | sha256sum -c -
+          osmium tags-filter --remove-tags "$work/source.osm.pbf" nwr/addr:housenumber nwr/addr:postcode nwr/place nwr/amenity nwr/shop nwr/healthcare nwr/tourism nwr/office nwr/leisure w/highway r/boundary=administrative -o "$work/search.osm.pbf"
+          osmium export --attributes=type,id --geometry-types=point,linestring,polygon -f geojsonseq "$work/search.osm.pbf" -o "$work/search.geojsonseq"
+          out="$RUNNER_TEMP/isolated-address-evidence"
+          mkdir -p "$out"
+          /usr/bin/time -v -o "$out/resources.txt" /usr/bin/python3 "$p" --features "$work/search.geojsonseq" --index "$work/address-v2.sqlite" --report "$out/report.json"
+          sha256sum "$work/address-v2.sqlite" | awk '{print $1 "  address-v2.sqlite"}' > "$out/index.sha256"
+          echo NO_DEPLOY_NO_APK_NO_PVC_CHANGE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-address-v2-benchmark-evidence
+          path: ${{ runner.temp }}/isolated-address-evidence/
+          retention-days: 7
+          if-no-files-found: warn
