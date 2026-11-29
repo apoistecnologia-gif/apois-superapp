@@ -493,3 +493,5 @@ jobs:
           path: ${{ runner.temp }}/cartography-encrypted/passenger.cms
           retention-days: 2
           if-no-files-found: error
+
+# HML rebuild: verified map canvas dimensions and camera drag regression b97442e.
