@@ -13,7 +13,8 @@ edit("routes/motorista.app.tsx",s=>{
  s=section(s,'import {\n  aceitarCorridaMobile,','import { notifyRideStatus }',[
  'import {createScopedDriverLifecycle,isNoShow,type DriverScope} from "@/lib/driverRideLifecycle.mobile";',
  'import {tokenIdentity} from "@/lib/hml-driver-presence-controller";',
- 'import {readDriverProfile} from "@/lib/hml-driver-read";',''].join("\n"));
+ 'import {readDriverProfile} from "@/lib/hml-driver-read";',
+ 'import {hmlPresenceBlock} from "@/lib/hml-driver-read-contract";',''].join("\n"));
  s=section(s,"  const callAccept   = aceitarCorridaMobile;","  const callRoute    = computeDriverRoute;","");
  s=once(s,'  const [driverId, setDriverId] = useState<string | null>(null);',`  const [driverId, setDriverId] = useState<string | null>(null);
   const [scope,setScope]=useState<DriverScope|null>(null);
@@ -31,6 +32,8 @@ edit("routes/motorista.app.tsx",s=>{
  s=once(s,'      if (!u.user) { navigate({ to: "/motorista/login" }); return; }','      if(!alive)return;\n      if (!u.user) { navigate({ to: "/motorista/login" }); return; }\n      const {data:initial,error:initialError}=await supabase.auth.getSession();\n      const identity=initial.session?tokenIdentity(initial.session.access_token):null;\n      if(!alive||initialError||!identity||identity.subject!==u.user.id)return;');
  s=once(s,'      const result = await loadDriverProfile();\n      if (result.ok) {','      const result = await loadDriverProfile();\n      const {data:confirmed,error:confirmedError}=await supabase.auth.getSession();\n      const checked=confirmed.session?tokenIdentity(confirmed.session.access_token):null;\n      if(!alive||confirmedError||checked?.subject!==identity.subject||checked.sessionId!==identity.sessionId)return;\n      if (result.ok) {');
  s=once(s,'        const d = result.profile;\n        setUserId(d.user_id);','        const d = result.profile;\n        const nextScope={subject:identity.subject,sessionId:identity.sessionId,driverId:d.id,userId:d.user_id};scopeRef.current=nextScope;setScope(nextScope);\n        setUserId(d.user_id);');
+ // Only the HML GPS control consumes the explicit authorization; document UI remains partial.
+ s=section(s,'        if (d.approval_status !== "aprovado") {','      } else if (result.reason === "not_found") {','        setStatusBlock(hmlPresenceBlock(d));\n');
  s=once(s,'    })();\n  }, [navigate]);\n\n  // Realtime: reage a mudanças no próprio cadastro','    })().catch(()=>{if(alive)setStatusBlock("Erro ao carregar cadastro. Tente novamente.");});\n    return()=>{alive=false;subscription.subscription.unsubscribe();scopeRef.current=null;};\n  }, [navigate]);\n\n  // Realtime: reage a mudanças no próprio cadastro');
  // Profile is rechecked through its restricted contract. Never mark partial KYC complete.
  s=section(s,"  // Realtime: reage a mudanças no próprio cadastro","  // estatísticas do dia",`  useEffect(()=>{
@@ -39,10 +42,9 @@ edit("routes/motorista.app.tsx",s=>{
     const poll=async()=>{if(!alive||busy)return;busy=true;
       try{const profile=await readDriverProfile(scope.subject);
         if(!alive||scopeRef.current!==scope)return;
-        if(profile.id!==scope.driverId||profile.user_id!==scope.userId||profile.approval_status!=="aprovado"||profile.subscription_status!==null&&!["active","ativa","teste"].includes(profile.subscription_status)){
-          setStatusBlock("Cadastro ou mensalidade indisponível.");
-          if(!activeRef.current)setDesiredOnline(false);
-        }
+        const block=profile.id!==scope.driverId||profile.user_id!==scope.userId?"Identidade do cadastro não confirmada.":hmlPresenceBlock(profile);
+        setStatusBlock(block);
+        if(block&&!activeRef.current)setDesiredOnline(false);
       }catch{if(alive&&scopeRef.current===scope&&!activeRef.current){setStatusBlock("Cadastro não confirmado.");setDesiredOnline(false);}}
       finally{busy=false;}
     };

@@ -1,4 +1,4 @@
-name: Corridas QA290 localized driver map source QA
+name: Corridas QA307 localized driver map source QA
 on:
   push:
     branches: [hml/restore-official-build-baselines-20261128]
@@ -26,7 +26,7 @@ jobs:
           path: migration
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 6b0d31dcad5be9b7c7b9a8c651deeca98104b65f
+          ref: 328172f7a14101300de6adba8159436899c2ddd9
           persist-credentials: false
           path: baseline
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -41,12 +41,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.14'
-      - name: Test shared map model and recover the immutable QA290 driver
+      - name: Test shared map model and recover the immutable QA307 driver
         working-directory: baseline
         run: |
           set -euo pipefail
           node --experimental-strip-types --test ../migration/scripts/hml-map-migration/regional-map-model.test.mjs
-          test "$(git rev-parse HEAD)" = 6b0d31dcad5be9b7c7b9a8c651deeca98104b65f
+          test "$(git rev-parse HEAD)" = 328172f7a14101300de6adba8159436899c2ddd9
           git submodule update --init --depth 1 -- sources/apois-corridas-motorista-admin sources/apois-corridas-passageiro sources/apois-entregas
           test "$(git -C sources/apois-corridas-motorista-admin rev-parse HEAD)" = 9fc171050d8b5703540c49d19a8f1e9f5162775f
           for host in tbbzkrfupmqdywnzgnms.supabase.co vqtucstyduxrqjgyigfk.supabase.co ptgkwyyolrdgnqketkjj.supabase.co sbvhdgyuuperszlsllji.supabase.co maps.googleapis.com routes.googleapis.com places.googleapis.com apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com; do
@@ -201,7 +201,7 @@ jobs:
           echo DRIVER_REGIONAL_ROUTE_BUNDLE_OK_SOURCE_QA_ONLY_ENDPOINT_NOT_DEPLOYED
       - name: Test operational dispatch lifecycle and uncertain-response reconciliation
         run: node --experimental-strip-types --test migration/scripts/hml-map-migration/hml-driver-lifecycle-core.test.mjs
-      - name: Integrate confirmed operational driver controls into official QA290
+      - name: Integrate confirmed operational driver controls into official QA307
         run: |
           set -euo pipefail
           cd baseline/.work/partner-motorista

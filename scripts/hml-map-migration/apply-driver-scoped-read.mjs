@@ -10,7 +10,7 @@ function edit(p,fn){const s=fs.readFileSync(file(p),"utf8"),r=fn(s);assert.notEq
 for(const p of ["hml-driver-read-contract.ts","hml-driver-read.ts"]){assert.ok(!fs.existsSync(file("lib/"+p)));changes.set("lib/"+p,fs.readFileSync(path.join(base,p),"utf8"));}
 edit("lib/driverProfile.ts",s=>{
  s=once(s,'import { supabase } from "@/integrations/supabase/client";','import { supabase } from "@/integrations/supabase/client";\nimport { readDriverProfile } from "./hml-driver-read";');
- s=once(s,"  documents_status:","  hml_profile_partial?: boolean;\n  documents_status:");
+ s=once(s,"  documents_status:","  hml_profile_partial?: boolean;\n  hml_test_presence_authorized?: boolean;\n  documents_status:");
  const start=s.indexOf('  const { data, error } = await (supabase as any).rpc("driver_get_profile");'),end=s.indexOf("\n}\n\nexport function driverProfileCompletionIssues",start);
  assert.ok(start>=0&&end>start);
  s=s.slice(0,start)+`  try {
@@ -18,7 +18,7 @@ edit("lib/driverProfile.ts",s=>{
     const profile:DriverProfileRow={
       id:p.id,user_id:p.user_id,category:p.category,approval_status:p.approval_status,subscription_status:p.subscription_status,
       current_lat:p.current_lat,current_lng:p.current_lng,current_heading:p.current_heading,current_speed:p.current_speed,last_location_at:p.last_location_at,
-      hml_profile_partial:true,
+      hml_profile_partial:true,hml_test_presence_authorized:p.hml_test_presence_authorized,
       name:null,email:null,phone:null,motivo_reprovacao:null,photo_url:null,selfie_url:null,cnh_url:null,cnh_back_url:null,vehicle_document_url:null,vehicle_photo_url:null,documents_status:null
     };
     return {ok:true,profile};

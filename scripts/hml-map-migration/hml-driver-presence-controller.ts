@@ -1,5 +1,6 @@
 import {supabase} from "@/integrations/supabase/client";
 import {createHmlMobileTransport,HML_ORIGIN,uuid,exact} from "./hml-mobile-transport";
+import {parseDriverProfile,hmlPresenceBlock} from "./hml-driver-read-contract";
 import {startNativeDriverLocation,stopNativeDriverLocation,readHmlNativeGeneration,updateHmlNativeToken,isNativeAndroidDriverLocation} from "./driverNativeLocation";
 import {confirmedOnline,confirmedOffline,pendingPresence,finalPresence,failedPresence,UNKNOWN,type PresenceStatus,type PresenceView} from "./hml-presence-state";
 export type {PresenceView};
@@ -66,6 +67,9 @@ export function mountHmlPresence(){
    if(!want){const ok=await stopped(v,c.identity);if(ok)identity=null;return ok;}
    try{
     if(!isNativeAndroidDriverLocation())throw Error("native_required");
+    const request=createHmlMobileTransport({origin:HML_ORIGIN,session:async()=>{const x=await current();return x&&same(x.identity,c.identity)?x.session:null;}});
+    const profile=await request("driver",{action:"profile"});
+    if(!live(v)||hmlPresenceBlock(parseDriverProfile(profile.status,profile.body,c.identity.subject)))throw Error("hml_presence_not_authorized");
     const prior=await status(c.identity);
     if(!live(v))return false;
     if(!prior.closed&&prior.generation!==null&&!prior.owned)throw Error("foreign_presence");

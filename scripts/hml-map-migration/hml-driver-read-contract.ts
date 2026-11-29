@@ -35,3 +35,12 @@ export function parseAssignedRide(status:number,b:unknown,rideId:string,driverId
  if(!finite(a)||Math.abs(a)>90||!finite(o)||Math.abs(o)>180||!finite(d)||Math.abs(d)>90||!finite(l)||Math.abs(l)>180)throw Error("ride_unavailable");
  return {id:rideId,status:String(r["status"]),origin_lat:a,origin_lng:o,destination_lat:d,destination_lng:l};
 }
+
+// This is an explicitly time-limited HML GPS test, not document or payment approval.
+export function hmlPresenceBlock(p:{approval_status:unknown;subscription_status:unknown;category:unknown;hml_test_presence_authorized?:unknown}):string|null{
+ if(p.approval_status!=="aprovado")return "Cadastro não aprovado para homologação.";
+ if(!["active","ativa","teste"].includes(String(p.subscription_status)))return "Conta de teste sem elegibilidade confirmada.";
+ if(!["carros","carro","car"].includes(String(p.category)))return "Categoria não autorizada para este teste.";
+ if(p.hml_test_presence_authorized!==true)return "Teste de disponibilidade ainda não autorizado ou expirado. Solicite a liberação HML.";
+ return null;
+}
