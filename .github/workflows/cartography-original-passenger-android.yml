@@ -419,6 +419,13 @@ jobs:
           test -s build/APOIS-Cliente-Corridas-TESTE.apk
           echo "[OK] APK Cliente de teste gerado"
 
+      - name: Verify native Android startup on isolated offline emulator
+        shell: bash
+        timeout-minutes: 22
+        run: |
+          set -euo pipefail
+          bash -n ../migration/scripts/cartography-only/android-offline-launch-smoke.sh
+          bash ../migration/scripts/cartography-only/android-offline-launch-smoke.sh 'build/APOIS-Cliente-Corridas-TESTE.apk' 'br.com.apois.app'
       - name: Inspect final package and encrypt for private delivery
         run: |
           set -euo pipefail
