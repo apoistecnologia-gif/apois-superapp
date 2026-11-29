@@ -1,0 +1,104 @@
+name: Corridas 24 November verified reference QA (no APK)
+on:
+  push:
+    branches: [hml/restore-official-build-baselines-20261128]
+    paths: ['.github/workflows/corridas-24nov-reference-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/restore-official-build-baselines-20261128'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: passenger
+            revision: c96395de164e78109c0153d33b1276560a506771
+          - role: driver
+            revision: 328172f7a14101300de6adba8159436899c2ddd9
+    env:
+      APOIS_LAUNCH_MODE: corridas_only
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+      CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
+      APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Restore pinned sources and block production and HML runtime
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ${{ matrix.revision }}
+          git submodule update --init --depth 1 -- sources/apois-corridas-passageiro sources/apois-corridas-motorista-admin sources/apois-entregas
+          test "$(git -C sources/apois-corridas-passageiro rev-parse HEAD)" = 7b047f75a1a919a5336c0df6e0d60b14b02f2618
+          test "$(git -C sources/apois-corridas-motorista-admin rev-parse HEAD)" = 9fc171050d8b5703540c49d19a8f1e9f5162775f
+          for host in tbbzkrfupmqdywnzgnms.supabase.co vqtucstyduxrqjgyigfk.supabase.co ptgkwyyolrdgnqketkjj.supabase.co sbvhdgyuuperszlsllji.supabase.co maps.googleapis.com routes.googleapis.com places.googleapis.com apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+      - name: Reproduce complete official Cliente shell without Entregas
+        if: matrix.role == 'passenger'
+        run: |
+          set -euo pipefail
+          node scripts/build-isolated-module.mjs corridas
+          node superapp/shell/build.mjs
+          test -s superapp/shell/dist/modules/corridas/index.html
+          test ! -e superapp/shell/dist/modules/entregas
+          grep -Fq APOIS_CORRIDAS_ONLY_CLIENT_BOOT_V1 superapp/shell/dist/index.html
+          node --input-type=module -e "import {verifyClientBundleAssets} from './scripts/qa/verify-client-static-assets-v1.mjs'; verifyClientBundleAssets('superapp/shell/dist',['corridas']);"
+          mkdir -p "$RUNNER_TEMP/baseline-evidence"
+          sha256sum .work/corridas/src/components/map/PassengerMap.tsx .work/corridas/package.json > "$RUNNER_TEMP/baseline-evidence/patch-anchors.txt"
+          grep -Fq "appId: 'br.com.apois.app'" superapp/shell/capacitor.config.ts
+          grep -Fq 'launchAutoHide: true' superapp/shell/capacitor.config.ts
+          sha256sum superapp/shell/capacitor.config.ts superapp/shell/build.mjs scripts/install-superapp-launcher.mjs scripts/configure-superapp-android.mjs >> "$RUNNER_TEMP/baseline-evidence/patch-anchors.txt"
+          echo OFFICIAL_CLIENT_SHELL_REPLAY_OK_NO_APK
+      - name: Replay exact QA307 Motorista source without building Entregador
+        if: matrix.role == 'driver'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('scripts/build-partner-release.sh').read_text()
+          boundary='# ---------------- Entregador ----------------'
+          assert s.count(boundary)==1
+          p=s.split(boundary,1)[0]
+          assert 'apply-driver-welcome-login-v1.mjs' in p and 'npm run build:motorista' in p
+          Path('.baseline-driver-only.sh').write_text(p)
+          PY
+          bash .baseline-driver-only.sh
+          test -s .work/partner-motorista/dist/client/index.html
+          grep -R -Fq 'data-apois-driver-approved-login-v1' .work/partner-motorista/dist/client
+          grep -R -Fq 'data-apois-premium-driver-header' .work/partner-motorista/dist/client
+          test ! -e .work/partner-entregador/.output/public/index.html
+          mkdir -p "$RUNNER_TEMP/baseline-evidence"
+          sha256sum .work/partner-motorista/src/routes/motorista.app.tsx .work/partner-motorista/package.json > "$RUNNER_TEMP/baseline-evidence/patch-anchors.txt"
+          grep -Fq "appId: 'br.com.apois.parceiro'" superapp/partner-shell/capacitor.config.ts
+          sha256sum superapp/partner-shell/capacitor.config.ts superapp/partner-shell/build.mjs scripts/install-partner-launcher.mjs scripts/configure-partner-android.mjs >> "$RUNNER_TEMP/baseline-evidence/patch-anchors.txt"
+          echo QA307_DRIVER_MODULE_REPLAY_OK_NO_APK_NO_COURIER_BUILD
+      - name: Record immutable provenance only
+        run: |
+          set -euo pipefail
+          printf '%s\n' '${{ matrix.revision }}' > "$RUNNER_TEMP/baseline-evidence/SOURCE.txt"
+          cat "$RUNNER_TEMP/baseline-evidence/patch-anchors.txt"
+          echo BASELINE_REPLAY_NOT_RUNTIME_APPROVAL
+          if [ "${{ matrix.role }}" = driver ]; then
+            grep -Fq 'data-apois-driver-approved-login-v1' .work/partner-motorista/src/routes/motorista.login.tsx
+            grep -R -Fq 'APOIS_MOTORISTA_DIRECT_WELCOME_BOOT_V2' superapp/partner-shell scripts
+            sha256sum .work/partner-motorista/src/routes/motorista.login.tsx >> "$RUNNER_TEMP/baseline-evidence/patch-anchors.txt"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: november24-reference-evidence-${{ matrix.role }}
+          path: ${{ runner.temp }}/baseline-evidence/
+          if-no-files-found: error
+          retention-days: 7
