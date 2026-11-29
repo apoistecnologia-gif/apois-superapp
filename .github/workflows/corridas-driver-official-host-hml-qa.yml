@@ -1,0 +1,365 @@
+name: Motorista QA307 official native host HML compile QA
+on:
+  push:
+    branches: [hml/restore-official-build-baselines-20261128]
+    paths: ['.github/workflows/corridas-driver-official-host-hml-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apois-driver-official-host-qa
+  cancel-in-progress: false
+jobs:
+  source-qa:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/restore-official-build-baselines-20261128'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+      CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
+      APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 235ce0516f09b4602fa94ea7d39d9f8b3b084828
+          path: migration
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 328172f7a14101300de6adba8159436899c2ddd9
+          persist-credentials: false
+          path: baseline
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/movvi-go-connect
+          ref: 064419827a87c19991dab47d424b02a6c24a577d
+          persist-credentials: false
+          path: transport
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Test shared map model and recover the immutable QA307 driver
+        working-directory: baseline
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types --test ../migration/scripts/hml-map-migration/regional-map-model.test.mjs
+          test "$(git rev-parse HEAD)" = 328172f7a14101300de6adba8159436899c2ddd9
+          git submodule update --init --depth 1 -- sources/apois-corridas-motorista-admin sources/apois-corridas-passageiro sources/apois-entregas
+          test "$(git -C sources/apois-corridas-motorista-admin rev-parse HEAD)" = 9fc171050d8b5703540c49d19a8f1e9f5162775f
+          for host in tbbzkrfupmqdywnzgnms.supabase.co vqtucstyduxrqjgyigfk.supabase.co ptgkwyyolrdgnqketkjj.supabase.co sbvhdgyuuperszlsllji.supabase.co maps.googleapis.com routes.googleapis.com places.googleapis.com apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('scripts/build-partner-release.sh').read_text()
+          boundary='# ---------------- Entregador ----------------'
+          assert s.count(boundary)==1
+          p=s.split(boundary,1)[0]
+          assert 'fix-partner-qa290-compact-offer-v1.mjs' in p and 'npm run build:motorista' in p
+          Path('.baseline-driver-only.sh').write_text(p)
+          PY
+          bash .baseline-driver-only.sh
+          find .work/partner-motorista/src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/driver-before.sha256"
+      - name: Apply localized driver provider patch and check exact file scope
+        run: |
+          set -euo pipefail
+          test "$(git -C transport rev-parse HEAD)" = 064419827a87c19991dab47d424b02a6c24a577d
+          node migration/scripts/hml-map-migration/apply-driver-regional-renderer.mjs baseline/.work/partner-motorista transport
+          cd baseline
+          find .work/partner-motorista/src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/driver-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('driver-before.sha256');b=read('driver-after.sha256')
+          prefix='.work/partner-motorista/'
+          changed={k.removeprefix(prefix) for k in a if a[k]!=b.get(k)}
+          added={k.removeprefix(prefix) for k in b.keys()-a.keys()}
+          assert changed=={'src/routes/motorista.app.tsx'},changed
+          assert added=={'src/components/maps/RegionalMapSurface.tsx','src/components/maps/regional-map-model.ts','src/lib/hml-mobile-transport.ts','src/lib/hml-regional-assets.ts','src/lib/hml-regional-tile-source.ts'},added
+          assert not a.keys()-b.keys()
+          print('DRIVER_OFFICIAL_UNRELATED_SOURCE_BYTE_IDENTICAL')
+          PY
+          cd .work/partner-motorista
+          bun install --lockfile-only --ignore-scripts
+          bun install --frozen-lockfile
+          bun run typecheck
+          echo DRIVER_OFFICIAL_MAP_TYPECHECK_OK
+          VITE_SUPABASE_URL=https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY= VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:motorista
+          grep -R -Fq 'data-apois-regional-provider' dist/client/assets
+          grep -R -Fq 'data-apois-premium-driver-header' dist/client/assets
+          echo DRIVER_OFFICIAL_MAP_BUNDLE_OK
+          echo SOURCE_QA_ONLY_NO_APK_NO_RUNTIME_RELEASE
+      - name: Integrate official HML auth boundary and verify source scope
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types --test migration/scripts/hml-map-migration/hml-auth-boundary.test.mjs
+          cd baseline/.work/partner-motorista
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/auth-before.sha256"
+          node ../../../migration/scripts/hml-map-migration/apply-official-hml-auth-boundary.mjs driver .
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/auth-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('auth-before.sha256');b=read('auth-after.sha256')
+          assert {k for k in a if a[k]!=b.get(k)}=={'src/integrations/supabase/client.ts','src/lib/driverLocalSignOut.ts'}
+          assert b.keys()-a.keys()=={'src/integrations/supabase/hml-auth-boundary.ts'}
+          assert not a.keys()-b.keys()
+          print('DRIVER_OFFICIAL_AUTH_UNRELATED_SOURCE_BYTE_IDENTICAL')
+          PY
+          bun run typecheck
+          VITE_SUPABASE_URL=https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY= VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:motorista
+          grep -R -Fq 'data-apois-regional-provider' dist/client/assets
+          grep -R -Fq 'data-apois-premium-driver-header' dist/client/assets
+          echo DRIVER_OFFICIAL_HML_AUTH_TYPECHECK_AND_BUNDLE_OK_SOURCE_QA_ONLY
+      - name: Integrate scoped driver profile and recovery without bypassing document gates
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types --test migration/scripts/hml-map-migration/hml-driver-read-contract.test.mjs
+          cd baseline/.work/partner-motorista
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/read-before.sha256"
+          node ../../../migration/scripts/hml-map-migration/apply-driver-scoped-read.mjs .
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/read-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('read-before.sha256');b=read('read-after.sha256')
+          assert {k for k in a if a[k]!=b.get(k)}=={'src/lib/driverProfile.ts','src/components/DriverActiveRideRecovery.tsx'}
+          assert b.keys()-a.keys()=={'src/lib/hml-driver-read.ts','src/lib/hml-driver-read-contract.ts'}
+          assert not a.keys()-b.keys()
+          print('DRIVER_SCOPED_READ_UNRELATED_SOURCE_BYTE_IDENTICAL')
+          PY
+          bun run typecheck
+          VITE_SUPABASE_URL=https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY= VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:motorista
+          grep -R -Fq 'data-apois-premium-driver-header' dist/client/assets
+          echo DRIVER_SCOPED_READ_TYPECHECK_AND_BUNDLE_OK_SOURCE_QA_ONLY
+      - name: Integrate one HML presence writer into official Motorista
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types --test migration/scripts/hml-map-migration/hml-presence-state.test.mjs
+          cd baseline/.work/partner-motorista
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/presence-before.sha256"
+          node ../../../migration/scripts/hml-map-migration/apply-driver-hml-presence.mjs . ../../../transport
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/presence-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('presence-before.sha256');b=read('presence-after.sha256')
+          assert {k for k in a if a[k]!=b.get(k)}=={'src/routes/__root.tsx','src/routes/motorista.app.tsx','src/hooks/useDriverBroadcast.ts','src/lib/driverNativeLocation.ts','src/lib/driverLocalSignOut.ts','src/components/DriverSideMenu.tsx','src/routes/motorista.configuracoes.tsx'}
+          assert b.keys()-a.keys()=={'src/components/HmlDriverPresenceKeeper.tsx','src/lib/hml-presence-state.ts','src/lib/hml-driver-presence-controller.ts'}
+          assert not a.keys()-b.keys()
+          print('DRIVER_PRESENCE_UNRELATED_SOURCE_BYTE_IDENTICAL')
+          PY
+          bun run typecheck
+          VITE_SUPABASE_URL=https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY= VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:motorista
+          grep -R -Fq 'data-apois-premium-driver-header' dist/client/assets
+          grep -R -Fq 'presence_status' dist/client/assets
+          grep -R -Fq 'Cancelar disponibilidade' dist/client/assets
+          echo DRIVER_HML_PRESENCE_WEB_BUNDLE_OK_NATIVE_GATE_PENDING
+      - name: Integrate authenticated Valhalla route adapter, preserve original screens
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types --test migration/scripts/hml-map-migration/hml-regional-route-client.test.mjs
+          cd baseline/.work/partner-motorista
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/route-before.sha256"
+          node ../../../migration/scripts/hml-map-migration/apply-official-regional-route.mjs driver .
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/route-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('route-before.sha256');b=read('route-after.sha256')
+          assert {k for k in a if a[k]!=b.get(k)}=={'src/lib/driverRoutes.mobile.ts'}
+          assert b.keys()-a.keys()=={'src/lib/hml-regional-route-client.ts','src/lib/hml-regional-route.ts'}
+          assert not a.keys()-b.keys()
+          print('DRIVER_REGIONAL_ROUTE_UNRELATED_SOURCE_BYTE_IDENTICAL')
+          PY
+          bun run typecheck
+          VITE_SUPABASE_URL=https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY= VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY= VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:motorista
+          # QA239 intentionally delegates road navigation to the external app.
+          # A compiled but tree-shaken regional provider is expected in this official Driver UI.
+          grep -Fq '/maps/v1/route' src/lib/hml-regional-route-client.ts
+          grep -Fq 'const qa239ExternalOnly=():boolean=>true;' src/routes/motorista.app.tsx
+          ! grep -Fq 'passenger-routes-compute' src/lib/driverRoutes.mobile.ts
+          if grep -R -Fq '/maps/v1/route' dist/client/assets; then
+            echo DRIVER_REGIONAL_ROUTE_PRESENT_IN_BUNDLE
+          else
+            echo DRIVER_QA239_EXTERNAL_NAVIGATION_PROVIDER_TREE_SHAKEN_AS_EXPECTED
+          fi
+          grep -R -Fq 'data-apois-premium-driver-header' dist/client/assets
+          echo DRIVER_REGIONAL_ROUTE_BUNDLE_OK_SOURCE_QA_ONLY_ENDPOINT_NOT_DEPLOYED
+      - name: Test operational dispatch lifecycle and uncertain-response reconciliation
+        run: node --experimental-strip-types --test migration/scripts/hml-map-migration/hml-driver-lifecycle-core.test.mjs
+      - name: Integrate confirmed operational driver controls into official QA307
+        run: |
+          set -euo pipefail
+          cd baseline/.work/partner-motorista
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/lifecycle-before.sha256"
+          node ../../../migration/scripts/hml-map-migration/apply-driver-hml-lifecycle.mjs .
+          find src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/lifecycle-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('lifecycle-before.sha256');b=read('lifecycle-after.sha256')
+          assert {k for k in a if a[k]!=b.get(k)}=={'src/routes/motorista.app.tsx','src/lib/driverRideLifecycle.mobile.ts','src/components/ApoisAvailableCalls.tsx'}
+          assert b.keys()-a.keys()=={'src/lib/hml-driver-lifecycle-core.ts','src/lib/hml-driver-lifecycle.ts'}
+          assert not a.keys()-b.keys()
+          print('DRIVER_LIFECYCLE_UNRELATED_SOURCE_BYTE_IDENTICAL')
+          PY
+          bun run typecheck
+          VITE_SUPABASE_URL=https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY= VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:motorista
+          grep -R -Fq 'data-apois-premium-driver-header' dist/client/assets
+          grep -R -Fq 'finish_operational' dist/client/assets
+          echo DRIVER_SCOPED_LIFECYCLE_WEB_BUNDLE_OK_NO_RUNTIME_APPROVAL
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Preserve actual QA307 shell and limit it to Motorista (offline QA)
+        working-directory: baseline
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 328172f7a14101300de6adba8159436899c2ddd9
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('superapp/partner-shell/index.html');s=p.read_text()
+          def one(a,b):
+              global s
+              assert s.count(a)==1,a
+              s=s.replace(a,b)
+          one("return value==='motorista'||value==='entregador'?value:null;","return value==='motorista'?value:null;")
+          one("function routeRole(requestedRole,target){","function routeRole(requestedRole,target){\n      if(requestedRole!=='motorista')return false;")
+          one("if(requestedRole!=='motorista'&&requestedRole!=='entregador')return false;","if(requestedRole!=='motorista')return false;")
+          one("if(moduleName!=='motorista'&&moduleName!=='entregador')return;","if(moduleName!=='motorista')return;")
+          # No OAuth handoff or external push in a compile-only HML package.
+          a=s.index('    function relayDeepLink(rawUrl){');b=s.index('    function relayPartnerPush(data){',a)
+          s=s[:a]+'    function relayDeepLink(_rawUrl){return false;}\n\n'+s[b:]
+          a=s.index('    function relayPartnerPush(data){');b=s.index('    function consumePendingPartnerPush(){',a)
+          s=s[:a]+'    function relayPartnerPush(_data){return false;}\n\n'+s[b:]
+          p.write_text(s)
+          # Preserve original shell markup/brand and original driver assertions.
+          # Separate the removed Courier-specific build and asset checks, not driver QA.
+          p=Path('superapp/partner-shell/build.mjs');s=p.read_text()
+          one("  ['entregador', resolve(root, '../../.work/partner-entregador/.output/public')],\n","")
+          a=s.index("const courierBundle = readTextTree");b=s.index("const finalShell =",a)
+          assert a>0 and b>a
+          s=s[:a]+s[b:]
+          one("import { verifyPartnerBundleAssets }","import { verifyMobileBundleAssets }")
+          one("protectEmbeddedViewport(dist, ['motorista','entregador']);","protectEmbeddedViewport(dist, ['motorista']);")
+          one("verifyPartnerBundleAssets(dist);","verifyMobileBundleAssets(dist,['index.html','motorista-welcome.html','modules/motorista/index.html'],'Motorista HML');")
+          # These assertions refer to the retired legacy presence writer. Replace
+          # with the current single-writer markers, without asserting equivalence.
+          one("requireMarker(driverBundle, 'background_location_unavailable', 'Motorista leva fail-safe do Foreground Service ao bundle final');","requireMarker(driverBundle, 'presence_status', 'Motorista HML consulta confirmação do servidor');")
+          one("requireMarker(driverBundle, 'Modo online desativado porque a localização em segundo plano não iniciou', 'Motorista informa falha de background e volta para OFFLINE');","requireMarker(driverBundle, 'A disponibilidade não foi confirmada pelo servidor', 'Motorista HML informa falha de disponibilidade');")
+          one("requireMarker(driverBundle, 'updateSession', 'Motorista leva atualização da sessão nativa ao bundle final');","requireMarker(driverBundle, 'updateHmlToken', 'Motorista HML atualiza token no serviço nativo');")
+          p.write_text(s)
+          PY
+          node superapp/partner-shell/build.mjs
+          test -s superapp/partner-shell/dist/index.html
+          test -s superapp/partner-shell/dist/motorista-welcome.html
+          test -s superapp/partner-shell/dist/modules/motorista/index.html
+          test ! -e superapp/partner-shell/dist/modules/entregador
+          grep -Fq 'APOIS_MOTORISTA_DIRECT_WELCOME_BOOT_V2' superapp/partner-shell/dist/index.html
+          grep -Fq 'data-apois-driver-direct-welcome-v2' superapp/partner-shell/dist/index.html
+          grep -R -Fq 'data-apois-driver-approved-login-v1' superapp/partner-shell/dist/modules/motorista
+          grep -R -Fq 'data-apois-premium-driver-header' superapp/partner-shell/dist/modules/motorista
+          grep -R -Fq 'sb_publishable_HML_COMPILE_ONLY_DO_NOT_DISTRIBUTE' superapp/partner-shell/dist/modules/motorista
+          echo QA307_OFFICIAL_SHELL_MOTORISTA_ONLY_WEB_QA_OK
+      - name: Generate original official native host without production Firebase
+        working-directory: baseline
+        env:
+          PARTNER_APP_PACKAGE: br.com.apois.parceiro
+          PARTNER_VERSION_CODE: '335'
+          PARTNER_VERSION_NAME: 1.0.28-qa.307
+          FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64: ''
+        run: |
+          set -euo pipefail
+          cd superapp/partner-shell
+          bun install
+          test ! -e android
+          bunx cap add android
+          printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" > android/local.properties
+          bunx cap sync android
+          cd ../..
+          node scripts/configure-partner-android.mjs
+          # Run official launcher with Firebase materialization omitted only in
+          # the disposable compile QA checkout; no actual configuration exists.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('scripts/install-partner-launcher.mjs');s=p.read_text()
+          a="import './configure-partner-firebase.mjs';"
+          assert s.count(a)==1
+          p.write_text(s.replace(a,'// HML offline QA: Firebase is disabled.'))
+          PY
+          node scripts/install-partner-launcher.mjs
+          node scripts/install-partner-splash.mjs
+          node scripts/install-partner-native-qa280.mjs
+          test ! -e superapp/partner-shell/android/app/google-services.json
+          echo QA307_ORIGINAL_NATIVE_HOST_GENERATED
+      - name: Port verified HML GPS bridge into original namespace for Java compilation
+        working-directory: baseline
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as E
+          app=Path('superapp/partner-shell/android/app')
+          native=app/'src/main/java/br/com/apois/parceiro'
+          src=Path('../transport/android-motorista/app/src/main/java/com/apois/motorista')
+          assert (native/'MainActivity.java').is_file()
+          for name in ('DriverLocationPlugin.java','HmlDriverLocationService.java'):
+              s=(src/name).read_text()
+              assert s.startswith('package com.apois.motorista;')
+              s=s.replace('package com.apois.motorista;','package br.com.apois.parceiro;',1).replace('com.apois.motorista.hml','br.com.apois.parceiro.hml')
+              if name=='DriverLocationPlugin.java':
+                  s=s.replace('        String refreshToken = call.getString("refreshToken", "");\n','')
+                  s=s.replace('if (hml != HmlDriverLocationService.ORIGIN.equals(supabaseUrl))','if (!hml || !HmlDriverLocationService.ORIGIN.equals(supabaseUrl))')
+                  s=s.replace('hml ? HmlDriverLocationService.class : DriverLocationService.class','HmlDriverLocationService.class')
+                  s=s.replace('        if (!hml) intent.putExtra(DriverLocationService.EXTRA_REFRESH_TOKEN, refreshToken);\n','')
+                  s=s.replace('    public void stop(PluginCall call) {\n        boolean hml = getContext().getPackageName().equals("br.com.apois.parceiro.hml");','    public void stop(PluginCall call) {\n        if (!getContext().getPackageName().equals("br.com.apois.parceiro.hml")) { call.reject("HML only"); return; }')
+                  assert 'EXTRA_REFRESH_TOKEN' not in s and ': DriverLocationService.class' not in s
+              else:
+                  a='        if(p==null||p.getTime()<=0)return false;'
+                  assert s.count(a)==1
+                  s=s.replace(a,'        if(p==null||p.getTime()<=0||!p.hasAccuracy()||!Float.isFinite(p.getAccuracy())||p.getAccuracy()<=0||p.getAccuracy()>65f)return false;')
+                  assert 'driver_set_presence' not in s and 'refresh_token' not in s
+              (native/name).write_text(s)
+          p=app/'build.gradle';s=p.read_text();a='    buildTypes {\n';assert s.count(a)==1
+          p.write_text(s.replace(a,a+'        debug {\n            applicationIdSuffix ".hml"\n            versionNameSuffix "-hml-compile-only"\n        }\n'))
+          p=app/'src/main/AndroidManifest.xml';ns='{http://schemas.android.com/apk/res/android}';E.register_namespace('android',ns[1:-1]);t=E.parse(p);a=t.getroot().find('application')
+          assert a is not None and a.get(ns+'allowBackup')=='false'
+          for component in a:
+              for f in list(component.findall('intent-filter')):
+                  if any(x.get(ns+'name')=='android.intent.action.VIEW' for x in f.findall('action')):component.remove(f)
+          for name in ('DriverLocationService','CourierLocationService'):
+              matches=[x for x in a.findall('service') if (x.get(ns+'name') or '').endswith('.'+name)]
+              assert len(matches)==1,name
+              matches[0].set(ns+'enabled','false')
+          E.SubElement(a,'service',{ns+'name':'.HmlDriverLocationService',ns+'exported':'false',ns+'foregroundServiceType':'location',ns+'stopWithTask':'false'})
+          t.write(p,encoding='utf-8',xml_declaration=True)
+          # Compile-only host: do not register the legacy Courier bridge.
+          p=native/'MainActivity.java';s=p.read_text();a='registerPlugin(CourierLocationPlugin.class);'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,'// HML: Courier bridge disabled.'))
+          assert 'registerPlugin(DriverLocationPlugin.class)' in s
+          assert not (app/'google-services.json').exists()
+          print('QA307_NATIVE_HML_PORT_PRECOMPILE_OK')
+          PY
+          cd superapp/partner-shell/android
+          chmod +x gradlew
+          ./gradlew :app:compileDebugJavaWithJavac --no-daemon --stacktrace
+          echo QA307_OFFICIAL_HOST_JAVA_COMPILE_OK_NO_APK_NO_RUNTIME_APPROVAL
