@@ -20,7 +20,7 @@ g=one(g,'import {createReverseClient} from "@/lib/hml-regional-reverse-client";'
 g=one(g,'origin:import.meta.env["VITE_SUPABASE_URL"]??"",session:async()=>{const {data,error}=await supabase.auth.getSession();return error?null:data.session;}','origin:MAPS_ORIGIN,session:async()=>{const {data,error}=await supabase.auth.getSession();return error||!isOriginalSession(data.session)?null:data.session;}');
 let h=read(hook);
 h=one(h,'import { supabase } from "@/integrations/supabase/client";','import { geocodingService } from "@/services/geocoding/geocoding-service";');
-// Retain original GPS jitter, timeout, native geocoder race, manual retry and stale label handling.
+// Retain original GPS jitter, timeout, native geocoder fallback, manual retry and stale label handling.
 // Adapt the provider to the pre-existing presentation shape; never claim rooftop precision.
 const begin='      const reverseRequest = supabase.functions.invoke(';
 const i=h.indexOf(begin),j=h.indexOf('      );',i);
@@ -30,7 +30,10 @@ assert.ok(request.includes('"google-maps-address"')&&request.includes('location.
 h=h.slice(0,i)+`      const reverseRequest = geocodingService.resolvePickupAddress({lat:location.latitude,lng:location.longitude})
         .then(resolved=>({data:{results:[{formatted_address:resolved.address||resolved.label,address_components:[]}]},error:null}));
 `+h.slice(j+'      );'.length);
-for(const mark of ['APOIS_NATIVE_GEOCODER_RECOVERY_V1','APOIS_NATIVE_GEOCODER_FAST_RACE_V1','APOIS_PASSENGER_QA215_PICKUP_BACKOFF_V1','geocodeBusyRef.current = false;','runningCell.current = false;','nativeLookup,'])assert.ok(h.includes(mark),mark);
+for(const mark of ['APOIS_NATIVE_GEOCODER_RECOVERY_V1','APOIS_PASSENGER_QA215_PICKUP_BACKOFF_V1','geocodeBusyRef.current = false;','runningCell.current = false;','apoisNativeGeocoder.reverse('])assert.ok(h.includes(mark),mark);
+// This exact 3057 baseline has the native fallback, not the optional later fast race.
+// Preserve any existing race marker only if it was present, without adding a new lookup.
+for(const mark of ['APOIS_NATIVE_GEOCODER_FAST_RACE_V1','nativeLookup,'])assert.equal(h.includes(mark),read(hook).includes(mark),mark);
 assert.ok(!h.includes('supabase.functions.invoke')&&!h.includes('"google-maps-address"'));
 const l=readFileSync(resolve(old,'regional-legacy-geocoding.ts'),'utf8');
 for(const [p,content] of [[client,c],[service,g],[hook,h],[legacy,l]])writeFileSync(f(p),content);
