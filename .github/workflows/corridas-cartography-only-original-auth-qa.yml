@@ -151,3 +151,31 @@ jobs:
           grep -Fq 'rpc("apois_get_driver_demand_zones")' .work/partner-motorista/src/routes/motorista.app.tsx
           grep -Fq 'rpc("apois_driver_passenger_hotspots")' .work/partner-motorista/src/routes/motorista.app.tsx
           echo QA307_EXTERNAL_NAVIGATION_AND_ORIGINAL_OPERATION_PRESERVED
+      - name: Add OSM address discovery with existing explicit pin confirmation
+        if: matrix.role == 'passenger'
+        run: |
+          set -euo pipefail
+          node --test migration/scripts/hml-map-migration/regional-places-core.test.mjs
+          node migration/scripts/cartography-only/apply-search-only.mjs 'baseline/${{ matrix.workspace }}'
+          cd baseline
+          find '${{ matrix.workspace }}/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/search.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('routes.sha256');b=read('search.sha256')
+          prefix='${{ matrix.workspace }}/'
+          changed={k.removeprefix(prefix) for k in a if a[k]!=b.get(k)}
+          added={k.removeprefix(prefix) for k in b.keys()-a.keys()}
+          assert changed=={'src/types/places.ts','src/routes/_authenticated.buscar-destino.tsx','src/services/places/places-service.ts'},changed
+          assert added=={'src/services/places/regional-places-core.mjs','src/services/places/regional-places-core.d.mts'},added
+          assert not a.keys()-b.keys()
+          print('SEARCH_ONLY_CHANGES_VERIFIED_NO_FINANCE_AUTH_OR_RIDE_SERVICE_CHANGE')
+          PY
+          cd '${{ matrix.workspace }}'
+          bun run typecheck
+          VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY=OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run '${{ matrix.build }}'
+          grep -R -Fq 'Local aproximado. Confira o pin no mapa antes de confirmar.' '${{ matrix.dist }}'
+          grep -R -Fq '/maps/v1/search' '${{ matrix.dist }}'
+          echo OSM_DISCOVERY_COMPILE_QA_NOT_RIDE_ELIGIBILITY_OR_LIVE_APPROVAL
