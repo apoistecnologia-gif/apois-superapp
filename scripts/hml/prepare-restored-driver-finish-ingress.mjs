@@ -14,7 +14,7 @@ copyFileSync(join(lab,'labs/apois-navigation/host-compat/motorista-intent-dispat
 const policy=join(lib,'confirmed-navigation-launch.mjs');
 let s=read(policy);
 s='import {MotoristaIntentDispatcher} from "./motorista-intent-dispatcher.mjs";\n'+s;
-s=once(s,'#closing=null; #external=null;','#closing=null; #external=null; #finishAttempts=new Set();');
+s=once(s,'#closing=null; #external=null;','#closing=null; #external=null; #finishAttempts=new Map(); #manualFinish=null;');
 s=once(s,'prepareAudio,cancelNativePreparation,canOpenNative})','prepareAudio,cancelNativePreparation,canOpenNative,handleFinish})');
 s=once(s,'this.canOpenNative=canOpenNative;','this.canOpenNative=canOpenNative;this.handleFinish=handleFinish;');
 s=once(s,'      this.#native=null;\n      ++this.#epoch;','      n.dispatcher?.close();\n      this.#native=null;\n      ++this.#epoch;');
@@ -29,7 +29,35 @@ s=once(s,'  async recheck(){',`  // Accept only the exact native FINISH referenc
        event.rideId!==n.rideId||event.revision!==n.revision)return "ignored";
     return n.dispatcher.receive(event);
   }
+  // Existing web UI and native FINISH share the same in-process admission.
+  // A manual retry is an explicit gesture, never a timer/automatic replay.
+  // Fresh server state must still authorize the exact ride before a retry.
+  async runManualFinish(rideId,work){
+    if(typeof work!=="function")throw Error("Invalid completion handler");
+    if(!this.#enabled)return work();
+    if(!uuid(rideId)||this.#busy||this.#native||this.#closing||this.#blocked||this.#external||this.#manualFinish)
+      throw Error("Aguarde a confirmação da navegação e confira a corrida.");
+    const ticket={epoch:this.#epoch};this.#manualFinish=ticket;
+    const current=()=>this.#manualFinish===ticket&&this.#epoch===ticket.epoch&&!this.#native&&!this.#closing&&!this.#blocked;
+    try{
+      const p=await this.verify({rideId,phase:"TRIP"});
+      if(!current()||!p||!uuid(p.identity?.authUserId)||!uuid(p.identity?.profileUserId)||!uuid(p.identity?.driverId)||
+        p.row?.id!==rideId||p.row.status!=="em_viagem"||p.row.driver_id!==p.identity.driverId||p.row.accepted_driver_id!==p.identity.driverId)
+        throw Error("Confira a corrida antes de tentar finalizar novamente.");
+      const key=p.identity.authUserId+":"+p.identity.driverId+":"+rideId;
+      if(this.#finishAttempts.get(key)?.pending)throw Error("Aguarde a confirmação da finalização anterior.");
+      const attempt={pending:true};this.#finishAttempts.set(key,attempt);
+      try{
+        const result=await work(current);
+        if(result!==true)throw Error("Finalização não confirmada. Confira a corrida.");
+        return result;
+      }finally{attempt.pending=false;}
+    }finally{if(this.#manualFinish===ticket)this.#manualFinish=null;}
+  }
   async recheck(){`);
+s=once(s,'if(this.#busy||this.#native||this.#blocked||this.#closing||this.#external)','if(this.#busy||this.#native||this.#blocked||this.#closing||this.#external||this.#manualFinish)');
+s=once(s,'if(this.#busy||this.#native||this.#external)return "busy";','if(this.#busy||this.#native||this.#external||this.#manualFinish)return "busy";');
+
 s=once(s,'        this.#native=Object.freeze({id:result.sessionId,rideId,phase,revision:0,identity:Object.freeze({...proof.identity}),releaseAudio});',`        const identity=Object.freeze({...proof.identity});
         const id=result.sessionId;
         const currentNative=()=>this.#native?.id===id&&this.#native.rideId===rideId&&this.#epoch===ticket.epoch;
@@ -47,8 +75,8 @@ s=once(s,'        this.#native=Object.freeze({id:result.sessionId,rideId,phase,r
             },
             handlers:{FINISH:async t=>{
               if(!currentNative()||this.#finishAttempts.has(key))return false;
-              this.#finishAttempts.add(key);
-              return this.handleFinish(t.rideId,currentNative);
+              const attempt={pending:true};this.#finishAttempts.set(key,attempt);
+              try{return await this.handleFinish(t.rideId,currentNative);}finally{attempt.pending=false;}
             }}
           });
           if(!dispatcher.attach(id))dispatcher=null;
@@ -58,7 +86,7 @@ write(policy,s);
 const declaration=join(lib,'confirmed-navigation-launch.d.mts');
 let d=read(declaration);
 d=once(d,'canOpenNative?:()=>Promise<boolean>});','canOpenNative?:()=>Promise<boolean>;handleFinish?:(rideId:string,current:()=>boolean)=>Promise<boolean>});');
-d=once(d,'  onNativeClosed(event:unknown):boolean;','  onNativeClosed(event:unknown):boolean;\n  receiveNativeIntent(event:unknown):Promise<string>;');
+d=once(d,'  onNativeClosed(event:unknown):boolean;','  onNativeClosed(event:unknown):boolean;\n  receiveNativeIntent(event:unknown):Promise<string>;\n  runManualFinish(rideId:string,work:(current?:()=>boolean)=>Promise<boolean|void>):Promise<boolean|void>;');
 write(declaration,d);
 const host=join(lib,'host.ts');
 let h=read(host);
@@ -75,10 +103,11 @@ h=once(h,'if(epoch===listenerEpoch){launch.onNativeClosed(event);releaseIdleList
       releaseIdleListener();
     }`);
 h=once(h,'  enabled:EXPERIMENTAL_INTERNAL_NAVIGATION,verify,','  enabled:EXPERIMENTAL_INTERNAL_NAVIGATION,verify,\n  handleFinish:async(rideId,current)=>finishHandler?finishHandler(rideId,current):false,');
+h=once(h,'export function confirmedNavigationEnabled():boolean {',`export function runConfirmedManualFinish(rideId:string,work:(current?:()=>boolean)=>Promise<boolean|void>):Promise<boolean|void>{\n  return launch.runManualFinish(rideId,work);\n}\nexport function confirmedNavigationEnabled():boolean {`);
 write(host,h);
 const app=join(root,'src/routes/motorista.app.tsx');
 let a=read(app);
-a=once(a,'import {launchConfirmedApoisNavigation,bindConfirmedNavigationLifecycle,observeConfirmedNavigationRide}', 'import {launchConfirmedApoisNavigation,bindConfirmedNavigationLifecycle,observeConfirmedNavigationRide,bindConfirmedFinishHandler}');
+a=once(a,'import {launchConfirmedApoisNavigation,bindConfirmedNavigationLifecycle,observeConfirmedNavigationRide}', 'import {launchConfirmedApoisNavigation,bindConfirmedNavigationLifecycle,observeConfirmedNavigationRide,bindConfirmedFinishHandler,runConfirmedManualFinish}');
 const begin=a.indexOf('<ActiveTripNavOverlay'),end=a.indexOf('        />',begin);
 assert.ok(begin>=0&&end>begin);
 let section=a.slice(begin,end);
@@ -97,7 +126,7 @@ const guarded=once(body,'as RideRow;',`as RideRow;
               throw Error("Finalização não confirmada pelo servidor.");
             }
             if (nativeCurrent && (!nativeCurrent() || activeRef.current?.id !== active.id || activeRef.current.status !== "em_viagem")) return true;`);
-section=section.slice(0,pos)+start+'\n            await completeConfirmedActiveRide(active);'+section.slice(tail);
+section=section.slice(0,pos)+start+'\n            await runConfirmedManualFinish(active.id,current=>completeConfirmedActiveRide(active,current));'+section.slice(tail);
 a=a.slice(0,begin)+section+a.slice(end);
 const hookAnchor='  async function submitRating() {';
 const shared=`  // APOIS_HML_CONFIRMED_FINISH_INGRESS_V1 (disabled by host gate).

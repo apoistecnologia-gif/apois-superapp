@@ -43,3 +43,34 @@ test('default disabled mode never invokes handler',async()=>{
  const launch=new ConfirmedNavigationLaunch({verify:async()=>assert.fail(),handleFinish:async()=>assert.fail()});
  assert.equal(await launch.receiveNativeIntent(event),'ignored');
 });
+
+test('manual finish cannot overlap native ownership or pending native mutation',async()=>{
+ const wait=deferred(),entered=deferred();
+ const {launch}=await setup({handleFinish:async()=>{entered.resolve();return wait.promise}});
+ await assert.rejects(launch.runManualFinish(rideId,async()=>assert.fail()));
+ const pending=launch.receiveNativeIntent(event);await entered.promise;
+ assert.equal(launch.onNativeClosed({...event,action:'SESSION_CLOSED'}),true);
+ await assert.rejects(launch.runManualFinish(rideId,async()=>assert.fail()));
+ wait.resolve(true);assert.equal(await pending,'stale');
+ let calls=0;
+ assert.equal(await launch.runManualFinish(rideId,async current=>{assert.equal(current(),true);calls++;return true}),true);
+ assert.equal(calls,1);
+});
+test('manual retry refuses terminal or missing server proof',async()=>{
+ let count=0;const {launch}=await setup({verify:async()=>++count===1?proof():null});
+ assert.equal(launch.onNativeClosed({...event,action:'SESSION_CLOSED'}),true);
+ await assert.rejects(launch.runManualFinish(rideId,async()=>assert.fail()));
+});
+test('manual finish serializes opening, concurrent clicks and account invalidation',async()=>{
+ const wait=deferred();let count=0;
+ const {launch}=await setup({verify:()=>++count===1?Promise.resolve(proof()):wait.promise});
+ assert.equal(launch.onNativeClosed({...event,action:'SESSION_CLOSED'}),true);
+ const first=launch.runManualFinish(rideId,async()=>assert.fail());
+ await assert.rejects(launch.runManualFinish(rideId,async()=>assert.fail()));
+ assert.equal(await launch.launch({rideId,phase:'TRIP',openExternal:async()=>assert.fail()}),'busy');
+ await launch.invalidate();wait.resolve(proof());await assert.rejects(first);
+});
+test('disabled mode preserves original manual callback with no verification',async()=>{
+ const launch=new ConfirmedNavigationLaunch({verify:async()=>assert.fail()});
+ assert.equal(await launch.runManualFinish(rideId,async current=>{assert.equal(current,undefined);return undefined}),undefined);
+});
