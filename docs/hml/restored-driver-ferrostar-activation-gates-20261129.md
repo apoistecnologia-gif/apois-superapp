@@ -27,3 +27,18 @@
 - Preservar Google original como contingência e manter flags web e nativa false até os gates. Places UI Kit não é substituição direta do contrato de endereço; ver documento HML passageiro.
 
 Decisão provisória: preservar referência Google funcional como opção de lançamento, e navegação Ferrostar como integração HML inativa. Não se declara pronta para produção.
+
+## Atualização de homologação — 29/11/2026
+
+As observações acima registram o estado inicial; esta seção atualiza a evidência sem transformar compilação em aprovação operacional.
+
+| Componente | Evidência CI | Limite |
+|---|---|---|
+| Finalização compartilhada | 46317711805 — sucesso | Trava em processo, sem provar idempotência de backend em dispositivos distintos. |
+| Controle nativo FINISH | 46318253455 — sucesso | Emissão tipada, gesto + confirmação; ainda sem teste físico. |
+| Alternativa original API 24 | 46318402672 — sucesso | Compilação do módulo Motorista, sem APK e sem build completo Entregador. |
+| Voz exclusiva candidata | 46319292267 — sucesso | Leitura da WebView local, sessão e fase exatas; latência, segundo plano e áudio real não comprovados. |
+| Handoff PIN original | 46319805475 — sucesso | Abre formulário original após fechamento reconhecido; não é PIN em Compose. Corrida não inicia sem validação existente. |
+| Handoff avaliação original | 46320516915 — execução pendente no momento do registro | Prova terminal separada; não amplia autoridade de rota após conclusão. |
+
+A interface original de avaliação, incluindo comentário e pular, permanece intacta. Não se introduziu um segundo RPC de avaliação. As duas flags de ativação permanecem false; backend do ensaio permanece fixture.invalid. O pacote regional temporário ainda não é um canal de distribuição permanente. A aprovação de destino independente, sincronização em celular, compatibilidade/distribuição e política de lançamento permanecem gates separados. PIN/avaliação diretamente sobre o mapa nativo não estão completos; o handoff interno constitui uma alternativa conservadora, sem necessidade de aplicativo externo quando a navegação interna estiver efetivamente disponível. Nenhum APK/AAB, deploy ou mudança de produção autorizado nesta rodada.
