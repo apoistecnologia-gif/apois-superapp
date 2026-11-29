@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest discover -s labs/apois-navigation/embedded-search -p 'test_*.py' -v
+      - run: python -m unittest discover -s labs/apois-navigation/embedded-search -p 'test_catalog.py' -v
       - run: sudo apt-get update -qq && sudo apt-get install -y osmium-tool
       - uses: actions/cache/restore@v4
         with:

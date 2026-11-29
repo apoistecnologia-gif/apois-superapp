@@ -3,7 +3,8 @@ import collections, hashlib, json, math, pathlib, sys
 import geopandas as gpd
 from shapely import Point
 from shapely.strtree import STRtree
-from catalog_v2 import city_key, search_v2, QUERIES, BOUNDS, EXTRACT
+from catalog_v2 import search_v2, QUERIES, BOUNDS, EXTRACT
+from catalog import key
 
 PIN="c6b06b54cccfc5319e4fdba7f441f556c1a0fb438d6d0787bb98b89afc86cd8c"
 BASE="https://geoftp.ibge.gov.br/organizacao_do_territorio/malhas_territoriais/malhas_municipais/municipio_2025/UFs/"
@@ -34,9 +35,8 @@ def assign(rows,records):
             result.append({**row,"municipality":None,"municipalityStatus":"unresolved"});continue
         code,name,state,_=hit[0]
         # A contradictory explicit tag is not silently overwritten; preserve raw OSM field.
-        tagged_key=city_key(tagged)
-        confirmed_key=city_key(name+" "+state)
-        conflict=bool(tagged_key and tagged_key!=confirmed_key)
+        tagged_key=key(tagged)
+        conflict=bool(tagged_key and tagged_key not in {key(name),key(name+" "+state)})
         result.append({**row,"municipality":{"code":code,"name":name,"uf":state},
             "municipalityStatus":"conflict" if conflict else "ibge_polygon",
             "requires_confirmation":True})

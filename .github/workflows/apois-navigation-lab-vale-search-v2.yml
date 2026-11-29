@@ -2,7 +2,7 @@ name: APOIS Vale - catalogo candidato v2 POI (inativo)
 on:
   push:
     branches: [lab/apois-navegacao-ferrostar-etapa1]
-    paths: ['labs/apois-navigation/embedded-search/catalog_v2.py','labs/apois-navigation/embedded-search/test_catalog_v2.py','.github/workflows/apois-navigation-lab-vale-search-v2.yml']
+    paths: ['labs/apois-navigation/embedded-search/catalog_v2.py','labs/apois-navigation/embedded-search/test_catalog_v2.py','labs/apois-navigation/embedded-search/municipal_evidence.py','labs/apois-navigation/embedded-search/test_municipal_evidence.py','.github/workflows/apois-navigation-lab-vale-search-v2.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,5 +34,21 @@ jobs:
         with:
           name: apois-vale-search-v2-inactive
           path: ${{ runner.temp }}/apois-vale-search-v2/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Verify municipal boundaries in separate inactive candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --only-binary=:all: geopandas==1.0.1 shapely==2.0.7 pyogrio==0.10.0 pyproj==3.7.1
+          python -m unittest discover -s labs/apois-navigation/embedded-search -p 'test_municipal_evidence.py' -v
+          B=https://geoftp.ibge.gov.br/organizacao_do_territorio/malhas_territoriais/malhas_municipais/municipio_2025/UFs
+          curl --fail --location --retry 2 --connect-timeout 20 --max-time 180 "$B/PE/PE_Municipios_2025.zip" -o "$RUNNER_TEMP/PE.zip"
+          curl --fail --location --retry 2 --connect-timeout 20 --max-time 180 "$B/BA/BA_Municipios_2025.zip" -o "$RUNNER_TEMP/BA.zip"
+          python labs/apois-navigation/embedded-search/municipal_evidence.py "$RUNNER_TEMP/apois-vale-search-v2/search-candidates-v2-inactive.json" "$RUNNER_TEMP/PE.zip" "$RUNNER_TEMP/BA.zip" "$RUNNER_TEMP/vale-municipal"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apois-vale-municipal-evidence-inactive
+          path: ${{ runner.temp }}/vale-municipal/
           retention-days: 14
           if-no-files-found: error
