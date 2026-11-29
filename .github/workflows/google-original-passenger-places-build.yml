@@ -2,7 +2,7 @@ name: HML passenger Places optimized web build
 on:
   push:
     branches: [hml/google-original-passenger-20261129]
-    paths: ['.github/workflows/google-original-passenger-places-build.yml','scripts/harden-corridas-destination-search-runtime.mjs','scripts/hml/audit-passenger-creation-boundary.mjs']
+    paths: ['.github/workflows/google-original-passenger-places-build.yml','scripts/harden-corridas-destination-search-runtime.mjs','scripts/hml/audit-passenger-creation-boundary.mjs','scripts/hml/prepare-passenger-creation-interlock.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: efb0a2972c0ff84f6beae1c01ad343bfbbdc5404
+          path: navigation-lab
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -39,6 +44,8 @@ jobs:
           test "$(git -C sources/apois-corridas-passageiro rev-parse HEAD)" = 7b047f75a1a919a5336c0df6e0d60b14b02f2618
           node scripts/build-isolated-module.mjs corridas
           node scripts/hml/audit-passenger-creation-boundary.mjs .work/corridas "$RUNNER_TEMP/apois-passenger-creation-inventory.json"
+          node scripts/hml/prepare-passenger-creation-interlock.mjs .work/corridas "$GITHUB_WORKSPACE/navigation-lab"
+          (cd .work/corridas && bun run build && bun run typecheck)
           node superapp/shell/build.mjs
           test -s superapp/shell/dist/modules/corridas/index.html
           test ! -e superapp/shell/dist/modules/entregas
