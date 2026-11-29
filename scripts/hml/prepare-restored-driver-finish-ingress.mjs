@@ -101,13 +101,13 @@ section=section.slice(0,pos)+start+'\n            await completeConfirmedActiveR
 a=a.slice(0,begin)+section+a.slice(end);
 const hookAnchor='  async function submitRating() {';
 const shared=`  // APOIS_HML_CONFIRMED_FINISH_INGRESS_V1 (disabled by host gate).
-  async function completeConfirmedActiveRide(active: RideRow, nativeCurrent?:()=>boolean):Promise<boolean> {${guarded}
+  async function completeConfirmedActiveRide(active: RideRow, nativeCurrent?:()=>boolean):Promise<boolean|void> {${guarded}
     return true;
   }
   useEffect(() => bindConfirmedFinishHandler(async(rideId,current)=>{
     const ride=activeRef.current;
     if(!current()||!ride||ride.id!==rideId||ride.status!=="em_viagem")return false;
-    return completeConfirmedActiveRide(ride,current);
+    return (await completeConfirmedActiveRide(ride,current))===true;
   }));
 `;
 a=once(a,hookAnchor,shared+'\n'+hookAnchor);
