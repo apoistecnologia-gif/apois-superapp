@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRegionalPlacesCore,regionalSuggestions,regionalDetails} from './regional-places-core.mjs';
+import {createRegionalPlacesCore,regionalSuggestions,regionalDetails,confirmedSearchFallback} from './regional-places-core.mjs';
 const row=(id,lat,lng,more={})=>({osm_node_id:String(id),kind:'place',label:'Picos',city:null,neighborhood:null,lat,lng,eligible_for_ride:false,...more});
 const a=row(1,-7.0769,-41.4667),b=row(2,-9.40,-40.5),c=row(3,-7.0769,-41.4667);
 const sessionA={account:'a',token:'access-a'},sessionB={account:'b',token:'access-b'};
@@ -9,7 +9,7 @@ test('exact duplicate collapses, homonyms remain distinct, GPS bias ranks actual
  assert.equal(s.length,2);
  assert.equal(s[0].row.lat,a.lat);
  assert.equal(s[0].suggestion.distanceMeters,0);
- assert.match(s[0].suggestion.secondaryText,/Município não identificado/);
+ assert.match(s[0].suggestion.secondaryText,/Localidade OSM/);
  assert.notEqual(s[0].suggestion.secondaryText,s[1].suggestion.secondaryText);
 });
 test('exact accent-insensitive matches first; no city/state invented',()=>{
@@ -55,4 +55,14 @@ test('expired selection and token refresh cannot replay a stale result',async()=
  await assert.rejects(core.selectPrediction(s),/places_details_unavailable/);
  now=0;const [t]=await core.searchPredictions('Picos');identity={...sessionA,token:'new'};
  await assert.rejects(core.selectPrediction(t),/places_cancelled/);
+});
+
+test('explicit confirmation falls back to verified search label only for empty reverse and same pin',()=>{
+ const d=regionalDetails(a,new Date(1000));const p={lat:a.lat,lng:a.lng};const empty=Error('geocode_empty_result');
+ assert.deepEqual(confirmedSearchFallback(d,p,empty,1100),{label:'Picos (aproximado)',address:'Picos (aproximado)',subLabel:'',components:{}});
+ for(const error of ['geocode_timeout','geocode_authentication_required','geocode_service_unavailable','geocode_invalid_response'])assert.equal(confirmedSearchFallback(d,p,Error(error),1100),null);
+ assert.equal(confirmedSearchFallback(d,{lat:p.lat+.001,lng:p.lng},empty,1100),null);
+ assert.equal(confirmedSearchFallback(d,p,empty,121001),null);
+ assert.equal(confirmedSearchFallback({...d,eligibleForRide:true},p,empty,1100),null);
+ assert.equal(confirmedSearchFallback({...d,source:'map_selection'},p,empty,1100),null);
 });

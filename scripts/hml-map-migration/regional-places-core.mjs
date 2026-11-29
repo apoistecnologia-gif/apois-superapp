@@ -17,7 +17,7 @@ function distance(a,b) {
 }
 function context(row) {
   const s = [clean(row.neighborhood),clean(row.city)].filter(Boolean).join(' · ');
-  return s || 'Município não identificado · '+row.lat.toFixed(4)+', '+row.lng.toFixed(4);
+  return s || (row.kind==='place'?'Localidade OSM · ':'Município não identificado · ')+row.lat.toFixed(4)+', '+row.lng.toFixed(4);
 }
 export function regionalSuggestions(rows,query,bias) {
   if(!Array.isArray(rows)||rows.length>20||!rows.every(valid)) throw Error('places_invalid_response');
@@ -86,4 +86,15 @@ export function createRegionalPlacesCore({session,search,clock=Date.now}) {
       return result;
     }
   };
+}
+
+// Explicit pin confirmation can use an authenticated search candidate as a label,
+// never as a grant of ride eligibility or a fabricated numbered address.
+export function confirmedSearchFallback(details,point,error,now=Date.now()) {
+ if(!(error instanceof Error)||error.message!=='geocode_empty_result'||!details||details.source!=='osm_regional'||details.eligibleForRide!==false||!/^osm:node:[1-9][0-9]{0,23}$/.test(details.placeId||''))return null;
+ const selected={lat:details.latitude,lng:details.longitude},age=now-Date.parse(details.selectedAt);
+ if(!regional(selected)||!regional(point)||!Number.isFinite(age)||age<0||age>120000||distance(selected,point)>10||!clean(details.label))return null;
+ const label=clean(details.label)+' (aproximado)';
+ const context=[clean(details.components?.bairro),clean(details.components?.cidade)].filter(Boolean).join(' · ');
+ return {label,address:context?label+' · '+context:label,subLabel:context,components:{...(clean(details.components?.cidade)?{cidade:clean(details.components.cidade)}:{}),...(clean(details.components?.bairro)?{bairro:clean(details.components.bairro)}:{})}};
 }

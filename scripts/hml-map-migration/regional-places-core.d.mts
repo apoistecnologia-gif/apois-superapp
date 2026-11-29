@@ -14,3 +14,5 @@ export function createRegionalPlacesCore(options:{
  searchPredictions(query:string,bias?:Point):Promise<PlaceSuggestion[]>;
  selectPrediction(prediction:PlaceSuggestion):Promise<Candidate>;
 };
+
+export function confirmedSearchFallback(details:DestinationAddress,point:Point,error:unknown,now?:number):{label:string;address:string;subLabel:string;components:{cidade?:string;bairro?:string}}|null;
