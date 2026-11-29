@@ -1,0 +1,159 @@
+name: HML restored Motorista native Ferrostar parity
+on:
+  push:
+    branches: [hml/google-original-driver-20261129]
+    paths: ['.github/workflows/google-original-driver-ferrostar-native.yml']
+  workflow_dispatch:
+concurrency:
+  group: hml-restored-driver-ferrostar-native
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  host:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/google-original-driver-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 16359f9bf096d1c277f36a16446353744c34191d
+          submodules: false
+          persist-credentials: false
+      - name: Checkout restored original host reference for parity checks only
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 328172f7a14101300de6adba8159436899c2ddd9
+          path: .restored-driver-reference
+          persist-credentials: false
+          submodules: false
+      - name: Assert restored native installer and host dependency parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 16359f9bf096d1c277f36a16446353744c34191d
+          test "$(git -C .restored-driver-reference rev-parse HEAD)" = 328172f7a14101300de6adba8159436899c2ddd9
+          for file in scripts/harden-partner-android-security.mjs scripts/harden-partner-location-notification-routing.mjs scripts/harden-partner-location-session-sync.mjs scripts/harden-partner-location-startup-ack.mjs scripts/install-partner-courier-location.mjs scripts/install-partner-external-navigation.mjs scripts/install-partner-native-qa280.mjs scripts/install-partner-qa235-native-auto-arrival.mjs scripts/install-partner-qa236-return-notification-v1.mjs scripts/install-partner-qa239-native-bubble.mjs scripts/android/APOISExternalNavigationPlugin.java scripts/android/APOISReturnBubble.java; do
+            cmp "$file" ".restored-driver-reference/$file"
+          done
+          cmp scripts/install-motorista-qa290-driver-location.mjs .restored-driver-reference/scripts/install-partner-driver-location.mjs
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("superapp/partner-shell/package.json")
+          q=Path(".restored-driver-reference")/p
+          a=json.loads(p.read_text())
+          b=json.loads(q.read_text())
+          for name in ("@capacitor/core","@capacitor/android"):
+              assert a["dependencies"][name]==b["dependencies"][name]=="8.5.0"
+          assert a["devDependencies"]["@capacitor/cli"]==b["devDependencies"]["@capacitor/cli"]=="8.5.0"
+          PY
+          echo RESTORED_NATIVE_INSTALLER_AND_CAPACITOR_PARITY_OK
+      - name: Checkout pinned public Motorista source (read only)
+        uses: actions/checkout@v4
+        with:
+          repository: apoistecnologia-gif/movvi-go-connect
+          ref: 9fc171050d8b5703540c49d19a8f1e9f5162775f
+          path: .navigation-driver-source
+          persist-credentials: false
+          submodules: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Android API 36
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" >/dev/null
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Testar cenarios ficticios do host
+        run: node --test labs/apois-navigation/host-compat/demo/scenario.test.mjs
+      - name: Verificar contrato de autoridade do Motorista
+        run: |
+          node labs/apois-navigation/host-compat/verify-motorista-authority.mjs "$GITHUB_WORKSPACE/.navigation-driver-source" "$GITHUB_WORKSPACE"
+          node --test labs/apois-navigation/host-compat/motorista-authority.test.mjs labs/apois-navigation/host-compat/motorista-intent-dispatcher.test.mjs labs/apois-navigation/host-compat/guidance-handoff.test.mjs
+      - name: Testar contrato do transporte confirmado
+        run: |
+          set -euo pipefail
+          V="$GITHUB_WORKSPACE/labs/apois-navigation/host-compat"
+          javac -d "$RUNNER_TEMP/confirmed-request-tests" "$V/ConfirmedNavigationRequest.java" "$V/ConfirmedNavigationRequestTest.java"
+          java -cp "$RUNNER_TEMP/confirmed-request-tests" br.com.apois.navigation.compat.lab.ConfirmedNavigationRequestTest
+          node --test "$V/confirmed-navigation-launch.test.mjs"
+      - name: Gerar host real e isolado
+        run: |
+          set -euo pipefail
+          H="$RUNNER_TEMP/apois-compat-host"
+          mkdir -p "$H/www"
+          cd "$H"
+          npm init -y >/dev/null
+          npm install --save-exact --no-audit --no-fund @capacitor/core@8.5.0 @capacitor/cli@8.5.0 @capacitor/android@8.5.0
+          cp "$GITHUB_WORKSPACE/labs/apois-navigation/host-compat/demo/"{index.html,main.mjs,scenario.mjs} www/
+          printf '{"appId":"br.com.apois.navigation.compat.lab","appName":"APOIS navigation lab","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          node "$GITHUB_WORKSPACE/labs/apois-navigation/host-compat/prepare-host.mjs" "$H" "$GITHUB_WORKSPACE/labs/apois-navigation"
+      - name: Instrumentar copia descartavel do GPS QA290
+        run: node labs/apois-navigation/host-compat/prepare-driver-gps.mjs "$RUNNER_TEMP/apois-compat-host" "$GITHUB_WORKSPACE/.navigation-driver-source" "$GITHUB_WORKSPACE"
+      - name: Testar fallback Web Speech sobre fonte real descartavel
+        run: |
+          set -euo pipefail
+          V="$GITHUB_WORKSPACE/labs/apois-navigation/host-compat"
+          export APOIS_WEB_VOICE_TEST_DIR="$RUNNER_TEMP/apois-web-voice"
+          node "$V/prepare-web-voice.mjs" "$GITHUB_WORKSPACE/.navigation-driver-source" "$APOIS_WEB_VOICE_TEST_DIR"
+          node --test "$V/web-voice.test.mjs"
+      - name: Testar e instrumentar voz real em copia descartavel
+        run: |
+          set -euo pipefail
+          V="$GITHUB_WORKSPACE/labs/apois-navigation/host-compat"
+          javac -d "$RUNNER_TEMP/voice-tests" "$V/VoiceGeneration.java" "$V/VoiceGenerationTest.java"
+          java -cp "$RUNNER_TEMP/voice-tests" br.com.apois.navigation.compat.lab.VoiceGenerationTest
+          node "$V/prepare-driver-voice.mjs" "$RUNNER_TEMP/apois-compat-host" "$GITHUB_WORKSPACE/.navigation-driver-source" "$GITHUB_WORKSPACE"
+      - uses: actions/download-artifact@v4
+        with:
+          name: apois-vale-runtime-assets-inactive
+          run-id: 45750844751
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/apois-vale-runtime-assets
+      - name: Stage verified Vale beside actual QA290 GPS and voice code
+        run: node labs/apois-navigation/host-compat/prepare-vale-native.mjs "$RUNNER_TEMP/apois-compat-host" "$GITHUB_WORKSPACE/labs/apois-navigation" "$RUNNER_TEMP/apois-vale-runtime-assets"
+      - name: Compilar no Gradle original, checar manifesto e dependencias
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/apois-compat-host/android"
+          gradle --version
+          tasks=(:app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:compileDebugKotlin :navigation-probe:testDebugUnitTest)
+          log="$RUNNER_TEMP/apois-host-compat.log"
+          if ! gradle "${tasks[@]}" --no-daemon --stacktrace 2>&1 | tee "$log"; then
+            # Retry once only for transient dependency transport failures.
+            # No alternative repositories, bypasses, or changes to dependency versions.
+            if grep -Eq 'Received status code (403|429|502|503|504) from server|Read timed out|Connection reset' "$log"; then
+              echo "Dependency transport failed; one retry" | tee -a "$log"
+              # Back off after Maven rate limiting, rather than retry immediately.
+              if grep -q "Received status code 429" "$log"; then sleep 30; fi
+              gradle "${tasks[@]}" --no-daemon --stacktrace 2>&1 | tee -a "$log"
+            else
+              exit 1
+            fi
+          fi
+          test -z "$(find . -name '*.apk' -print -quit)"
+      - name: Confirm inactive native candidate and exact restored generated voice hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          H="$RUNNER_TEMP/apois-compat-host/android/app/src/main/java"
+          grep -F 'APOIS_CONFIRMED_NAVIGATION_ENABLED=false' "$H/br/com/apois/navigation/compat/lab/Qa290GeneratedCandidateActivity.java"
+          printf '%s  %s\n' 8cb0ab1d7e186892a4bc6a523d91c86f0720a17f440c172a89385ee078b81843 "$H/com/apois/motorista/DriverVoicePlugin.java" 73ba988496603b52c44154325a966cce9bf7116c8c625517534c56a10f0a5cc1 "$H/com/apois/motorista/VoiceGeneration.java" | sha256sum -c -
+          echo RESTORED_NATIVE_PARITY_COMPILE_ONLY_NO_APK_NO_PROVIDER_NO_DEPLOY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restored-driver-native-parity-report
+          path: ${{ runner.temp }}/apois-host-compat.log
+          retention-days: 7
