@@ -13,11 +13,11 @@ internal class WebVoiceProofLease(private val clock:()->Long){
     private var scope:String?=null
     private var seenAt:Long?=null
     private var revoked=false
-    private var startedAt=clock()
+    private val startedAt=clock()
     fun observe(value:String?,began:Long):Boolean{
         val now=clock()
         if(revoked||value==null||!nativeRideUuid.matches(value)||began<startedAt||
-            now<began||now-began>1000L||now< (seenAt?:began)||
+            now<began||now-began>1000L||began<(seenAt?:began)||
             (scope!=null&&scope!=value)||(seenAt?.let{began-it>2000L}==true)){
             revoke();return false
         }
@@ -57,6 +57,7 @@ class WebVoiceProofLeaseTest {
         now=1011;assertFalse(g.observe(a,10))
         val future=WebVoiceProofLease{now};assertFalse(future.observe(a,now+1))
         val stale=WebVoiceProofLease{now};assertTrue(stale.observe(a,now));now+=2100;assertFalse(stale.observe(a,now))
+        val reordered=WebVoiceProofLease{now};assertTrue(reordered.observe(a,now));now+=10;assertTrue(reordered.observe(a,now));assertFalse(reordered.observe(a,now-5))
     }
 }
 `,{flag:'wx'});
@@ -71,7 +72,7 @@ import org.json.JSONTokener
 
 // One instance per native opening ticket. Never read another WebView, origin,
 // account, scope or navigation document. Timeouts intentionally yield silence.
-internal class LocalWebVoiceProof(view:WebView,private val onRevoked:()->Unit):AutoCloseable{
+internal class LocalWebVoiceProof(view:WebView,private val hostCurrent:()->Boolean,private val onRevoked:()->Unit):AutoCloseable{
     private val web=WeakReference(view)
     private val url=view.url
     private val stamp=NativeDriverReadSource.stamp()
@@ -84,7 +85,7 @@ internal class LocalWebVoiceProof(view:WebView,private val onRevoked:()->Unit):A
     private fun valid():Boolean{
         val u=url?:return false
         val parsed=runCatching{URI(u)}.getOrNull()?:return false
-        return !closed&&parsed.scheme=="https"&&parsed.host=="localhost"&&
+        return !closed&&runCatching{hostCurrent()}.getOrDefault(false)&&parsed.scheme=="https"&&parsed.host=="localhost"&&
             parsed.rawUserInfo==null&&(parsed.port==-1||parsed.port==443)&&
             web.get()?.url==u&&stamp?.let{NativeDriverReadSource.current(it)}==true
     }
@@ -122,7 +123,7 @@ const host=join(base,'NativeConfirmedHost.kt');let h=readFileSync(host,'utf8');
 h=once(h,'    fun open(activity:Activity,id:String,phase:String,revision:Long,listener: BooleanSupplier,','    @JvmOverloads fun open(activity:Activity,id:String,phase:String,revision:Long,listener: BooleanSupplier,');
 h=once(h,'events:Consumer<JSONObject>,opened:Consumer<String?>,uncertain:Runnable){','events:Consumer<JSONObject>,opened:Consumer<String?>,uncertain:Runnable,webView:android.webkit.WebView?=null){');
 h=once(h,'            var unusedGrant:NativeHostGrant?=null','            var unusedGrant:NativeHostGrant?=null\\n            var voiceProof:LocalWebVoiceProof?=null'.replace('\\n','\n'));
-h=once(h,'                if(!available())return@launch\n                // Verify map BEFORE','                if(!available())return@launch\n                voiceProof=webView?.let{LocalWebVoiceProof(it){session?.let(ConfirmedLiveNavigationBridge::checkVoice)}}\n                voiceProof?.start()\n                // Verify map BEFORE');
+h=once(h,'                if(!available())return@launch\n                // Verify map BEFORE','                if(!available())return@launch\n                voiceProof=webView?.let{LocalWebVoiceProof(it,{configuration===config&&!activity.isFinishing&&!activity.isDestroyed&&runCatching{listener.asBoolean}.getOrDefault(false)}){session?.let(ConfirmedLiveNavigationBridge::checkVoice)}}\n                voiceProof?.start()\n                // Verify map BEFORE');
 h=once(h,'config.online,grant.audioAuthorization,grant.verifyEvidence,grant.localFactory)','config.online,voiceProof?.let{proof->{proof.current()}}?:grant.audioAuthorization,grant.verifyEvidence,grant.localFactory)');
 h=once(h,'session=ConfirmedLiveNavigationBridge.openPrepared(activity,id,phase,revision,events)','session=ConfirmedLiveNavigationBridge.openPrepared(activity,id,phase,revision,Consumer{event->\n                    if(event.optString("action")=="SESSION_CLOSED")voiceProof?.close()\n                    events.accept(event)\n                })');
 h=once(h,'                if(ambiguous)uncertain.run() else opened.accept(session)','                if(session==null)voiceProof?.close()\n                if(ambiguous)uncertain.run() else opened.accept(session)');
