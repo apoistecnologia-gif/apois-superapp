@@ -179,3 +179,30 @@ jobs:
           grep -R -Fq 'Local aproximado. Confira o pin no mapa antes de confirmar.' '${{ matrix.dist }}'
           grep -R -Fq '/maps/v1/search' '${{ matrix.dist }}'
           echo OSM_DISCOVERY_COMPILE_QA_NOT_RIDE_ELIGIBILITY_OR_LIVE_APPROVAL
+      - name: Integrate regional reverse provider and preserve native pickup recovery
+        if: matrix.role == 'passenger'
+        run: |
+          set -euo pipefail
+          node migration/scripts/cartography-only/apply-reverse-only.mjs 'baseline/${{ matrix.workspace }}'
+          cd baseline
+          find '${{ matrix.workspace }}/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/reverse.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('search.sha256');b=read('reverse.sha256')
+          prefix='${{ matrix.workspace }}/'
+          changed={k.removeprefix(prefix) for k in a if a[k]!=b.get(k)}
+          added={k.removeprefix(prefix) for k in b.keys()-a.keys()}
+          assert changed=={'src/services/geocoding/geocoding-service.ts','src/hooks/use-pickup-address.tsx','src/lib/geocoding.ts'},changed
+          assert added=={'src/lib/hml-regional-reverse-client.ts'},added
+          assert not a.keys()-b.keys()
+          print('REVERSE_ONLY_CHANGES_VERIFIED_NATIVE_RECOVERY_AUTH_AND_RIDE_SERVICE_UNCHANGED')
+          PY
+          cd '${{ matrix.workspace }}'
+          bun run typecheck
+          VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY=OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run '${{ matrix.build }}'
+          grep -R -Fq '/maps/v1/reverse' '${{ matrix.dist }}'
+          grep -R -Fq 'APOISNativeGeocoder' '${{ matrix.dist }}'
+          echo REGIONAL_REVERSE_AND_NATIVE_RECOVERY_SOURCE_QA_ONLY
