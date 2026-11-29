@@ -1,5 +1,5 @@
 """Separate inactive Vale search candidate v2. No change to the pinned v1 or operational catalogue."""
-import argparse, collections, hashlib, json, math, pathlib, subprocess, tempfile, xml.etree.ElementTree as ET
+import argparse, collections, hashlib, json, math, pathlib, re, subprocess, tempfile, xml.etree.ElementTree as ET
 from catalog import clean, inside, key, MAX_NODES, MAX_ROWS, MAX_BYTES
 
 EXTRACT="c50dd021ab11518b230c191bc9fa85f683c9b82810f605476532c16172f55238"
@@ -60,17 +60,22 @@ def read_xml_v2(path,bounds=BOUNDS):
     if len({r["id"] for r in rows})!=len(rows):raise ValueError("duplicate candidate IDs")
     return sorted(rows,key=lambda r:r["id"])
 
+# Explicit, region-reviewed spelling/suffix normalization. A neighborhood
+# tag, an unknown municipality, or a different state's city is never a match.
+CITY_VARIANTS={"petrolina":"petrolina","petrolina pe":"petrolina","juazeiro":"juazeiro","juazeiro ba":"juazeiro","sobradinho":"sobradinho","sobradinho ba":"sobradinho"}
+def city_key(value):
+    return CITY_VARIANTS.get(key(value),"") if isinstance(value,str) else ""
 def search_v2(rows,query,limit=20,city=None):
     if not isinstance(query,str) or len(query)>120 or not isinstance(limit,int) or limit<1:return []
     q=key(query);terms=q.split()
     if len(q)<2 or not terms:return []
-    citykey=key(city) if isinstance(city,str) else ""
+    citykey=city_key(city)
     if city is not None and not citykey:return []
     found=[]
     for row in rows:
         # A requested municipality must match explicit source metadata.
         # Never assign a municipality by nearest town or return unknown as exact.
-        if citykey and key(row["city"])!=citykey:continue
+        if citykey and city_key(row["city"])!=citykey:continue
         labels=[key(row["label"]),*[key(a) for a in row["aliases"]]]
         words=set(" ".join([*labels,key(row["city"]),key(row["neighborhood"])]).split())
         exact=q in labels
@@ -95,8 +100,9 @@ def generate(extract,out):
     if not all(counts.get(k,0)>0 for k in ("street","place","poi")):raise ValueError("missing expected source categories")
     report={"schema":2,"active":False,"operational":False,"extract_sha256":digest,"rows":len(rows),"kinds":counts,
             "cityMissing":sum(not r["city"] for r in rows),"neighborhoodMissing":sum(not r["neighborhood"] for r in rows),
-            "numberPresent":sum(bool(r["number"]) for r in rows),"wayVertexRows":sum(r["geometry"]=="osm_way_vertex" for r in rows),
+            "numberPresent":sum(bool(r["number"]) for r in rows),"numberContainsDigits":sum(bool(re.search(r"[0-9]",r["number"])) for r in rows),"numberWithoutDigits":sum(bool(r["number"]) and not re.search(r"[0-9]",r["number"]) for r in rows),"knownCityTags":dict(collections.Counter(city_key(r["city"]) or "unconfirmed" for r in rows)),"wayVertexRows":sum(r["geometry"]=="osm_way_vertex" for r in rows),
             "queries":[{"query":q,"results":len(search_v2(rows,q)),"kinds":dict(collections.Counter(r["kind"] for r in search_v2(rows,q)))} for q in QUERIES],
+            "cityScopedQueries":[{"query":q,"city":city,"results":len(search_v2(rows,q,city=city))} for q in QUERIES for city in ("Petrolina","Juazeiro")],
             "limits":"Search results capped at 20. Explicit source tags only; no municipal polygon assignment, no verified entrances, no operational authority."}
     pack={"schema":2,"active":False,"extract_sha256":digest,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","bounds":BOUNDS,"rows":rows}
     data=(json.dumps(pack,ensure_ascii=False,separators=(",",":"))+"\n").encode()

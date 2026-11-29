@@ -26,6 +26,16 @@ class CandidateV2Test(unittest.TestCase):
         self.assertEqual(search_v2(rows,"Rua Teste 1"),[])
         self.assertEqual(search_v2(rows,"Hospital Fora"),[])
         self.assertTrue(all(r["requires_confirmation"] for r in rows))
+    def test_city_variants_are_explicit_and_no_cross_state_match(self):
+        rows=self.read("""<osm>
+        <node id="1" lat="-9.4" lon="-40.5"><tag k="name" v="Hospital Teste"/><tag k="amenity" v="hospital"/><tag k="addr:city" v="Petrolina - PE"/></node>
+        <node id="2" lat="-9.41" lon="-40.51"><tag k="name" v="Hospital Teste"/><tag k="amenity" v="hospital"/><tag k="addr:city" v="Juazeiro - BA"/></node>
+        <node id="3" lat="-9.42" lon="-40.52"><tag k="name" v="Hospital Teste"/><tag k="amenity" v="hospital"/><tag k="addr:city" v="Juazeiro - CE"/></node>
+        <node id="4" lat="-9.43" lon="-40.53"><tag k="name" v="Hospital Teste"/><tag k="amenity" v="hospital"/><tag k="addr:suburb" v="Petrolina"/></node>
+        </osm>""")
+        self.assertEqual([r["id"] for r in search_v2(rows,"Hospital Teste",city="Petrolina")],["node:1:poi"])
+        self.assertEqual([r["id"] for r in search_v2(rows,"Hospital Teste",city="Juazeiro")],["node:2:poi"])
+        self.assertEqual(search_v2(rows,"Hospital Teste",city="Juazeiro - CE"),[])
     def test_missing_way_geometry_fails(self):
         with self.assertRaises(ValueError):
             self.read('<osm><way id="1"><nd ref="9"/><tag k="name" v="Mercado Teste"/><tag k="shop" v="supermarket"/></way></osm>')
