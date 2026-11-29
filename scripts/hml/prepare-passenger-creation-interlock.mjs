@@ -19,10 +19,12 @@ export const PILOT_INSTALLED:boolean=false;
 const runtime=createPilotRuntime({installed:PILOT_INSTALLED,auth:supabase.auth,
  invoke:(name:string,options:Parameters<typeof supabase.functions.invoke>[1])=>supabase.functions.invoke(name,options)});
 export function invokeConventionalRide(body:object){
- const action=(body as {action?:unknown}).action;
  const original=()=>supabase.functions.invoke("request-ride",{body});
- // Cancelling and redispatching existing rides must not acquire creation lock.
- if(!PILOT_INSTALLED||action!=="create")return original();
+ // Only the two pinned creation sites are rewritten by this generator.
+ // The restored server can treat an omitted/unknown action as creation.
+ // Do not let any payload at these sites bypass admission when installed.
+ // Separate original cancel/redispatch sites are deliberately not rewritten.
+ if(!PILOT_INSTALLED)return original();
  return runtime.legacy(headers=>supabase.functions.invoke("request-ride",{body,...(headers?{headers}:{})}));
 }
 `,{flag:'wx'});
