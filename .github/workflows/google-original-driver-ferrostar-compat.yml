@@ -33,6 +33,11 @@ jobs:
           ref: 16359f9bf096d1c277f36a16446353744c34191d
           persist-credentials: false
           path: navigation-lab
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a19fc0bc8e68c94dae0f1d48ff7cef2dba8ad94d
+          persist-credentials: false
+          path: recovered-qa290
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -49,6 +54,10 @@ jobs:
             printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
           done
           export APOIS_NAV_LAB="$GITHUB_WORKSPACE/navigation-lab"
+          export APOIS_CURRENT_ROOT="$GITHUB_WORKSPACE/recovered-qa290"
+          test "$(git -C "$APOIS_CURRENT_ROOT" rev-parse HEAD)" = a19fc0bc8e68c94dae0f1d48ff7cef2dba8ad94d
+          test "$(git -C "$APOIS_CURRENT_ROOT" hash-object scripts/reconcile-motorista-qa290-visual.mjs)" = 9619c4af8b3e81c18e0102b402dad60f154bb8ae
+          test "$(git -C "$APOIS_CURRENT_ROOT" hash-object scripts/fix-motorista-ride-video-audit-v1.mjs)" = 527dec7061b3ca6bf0062cbc9204e86094af7536
           stage="$RUNNER_TEMP/apois-qa290-web"
           mv original "$stage"
           cd "$stage"
@@ -63,6 +72,11 @@ jobs:
           anchor='(cd "$ROOT" && node "$ROOT/scripts/verify-report05-motorista-security-v1.mjs")'
           assert s.count(anchor)==1
           addition='\nnode "$APOIS_NAV_LAB/labs/apois-navigation/host-compat/prepare-qa290-web-voice.mjs" "$MOTORISTA" "$APOIS_NAV_LAB"\nnode "$APOIS_NAV_LAB/labs/apois-navigation/host-compat/prepare-qa290-web-host.mjs" "$MOTORISTA" "$APOIS_NAV_LAB"'
+          # Apply the previously reviewed reconciliation only to the generated workspace,
+          # before the newer approved welcome/login patch. Keep strict historical guards.
+          recovery_anchor='APOIS_MOTORISTA_WORKSPACE="$MOTORISTA" node "$ROOT/scripts/apply-driver-welcome-login-v1.mjs"'
+          assert s.count(recovery_anchor)==1
+          s=s.replace(recovery_anchor,'APOIS_MOTORISTA_WORKSPACE="$MOTORISTA" node "$APOIS_CURRENT_ROOT/scripts/reconcile-motorista-qa290-visual.mjs"\n'+recovery_anchor)
           s=s.replace(anchor,anchor+addition)
           assert 'npm run build:entregador' not in s
           assert 'npm run build:motorista' in s
