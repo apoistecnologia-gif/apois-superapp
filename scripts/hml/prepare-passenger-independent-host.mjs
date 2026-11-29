@@ -33,7 +33,7 @@ const originalFlow=readFileSync(flow,'utf8');
 const originalImport="'../../../src/services/navigation/independent-selection.ts'";
 assert.equal(originalFlow.split(originalImport).length,2,'independent selection import drift');
 writeFileSync(flow,originalFlow.replace(originalImport,"'./independent-selection.ts'"));
-writeFileSync(join(dir,'independent-host.tsx'),`import {useEffect,useRef,useState} from "react";
+writeFileSync(join(dir,'independent-host.tsx'),`import {useCallback,useEffect,useRef,useState} from "react";
 import {useNavigate} from "@tanstack/react-router";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/hooks/use-auth";
@@ -49,9 +49,13 @@ export function IndependentPassengerHost({Original}:Props){
 }
 function PilotEntry({Original}:Props){
  const {user}=useAuth();
- const [opened,setOpened]=useState(false);
  if(!user||!validId(user.id))return <Original/>;
- return opened?<PilotSurface key={user.id} account={user.id} onReturn={()=>setOpened(false)}/>:<>
+ return <AccountPilotEntry key={user.id} account={user.id} Original={Original}/>;
+}
+function AccountPilotEntry({Original,account}:Props&{account:string}){
+ const [opened,setOpened]=useState(false);
+ const onReturn=useCallback(()=>setOpened(false),[]);
+ return opened?<PilotSurface account={account} onReturn={onReturn}/>:<>
   <Original/>
   <button type="button" className="fixed bottom-[calc(env(safe-area-inset-bottom)+90px)] right-4 z-[70] rounded-xl bg-white px-3 py-2 font-bold text-[#C9141B] shadow" onClick={()=>setOpened(true)}>Mapa APOIS • piloto</button>
  </>;
@@ -62,15 +66,20 @@ function PilotSurface({account,onReturn}:{account:string;onReturn:()=>void}){
  useEffect(()=>{
   const map=mapRoot.current,root=hostRoot.current;if(!map||!root)return;
   const ctrl=new AbortController();let closeMap:(()=>void)|undefined,closeHost:(()=>void)|undefined,alive=true;
+  map.hidden=true;setNotice("Verificando mapa e corrida atual…");
+  const dispose=()=>{
+   ctrl.abort();
+   const host=closeHost,localMap=closeMap;closeHost=undefined;closeMap=undefined;
+   try{host?.();}finally{try{localMap?.();}finally{map.hidden=true;}}
+  };
   let prior:string|null|undefined;
   const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
    const token=session?.access_token??null;
    if(event==="SIGNED_OUT"||session?.user.id!==account||(prior!==undefined&&prior!==token)){
-    ctrl.abort();if(alive)setNotice("Sessão alterada. Confira sua conta e reabra a navegação.");
+    dispose();if(alive)setNotice("Sessão alterada. Confira sua conta e toque em Reverificar.");
    }
    prior=token;
   });
-  const dispose=()=>{ctrl.abort();closeHost?.();closeMap?.();};
   async function start(){
    try{
     const [lib,archive]=await Promise.all([import("maplibre-gl"),import("pmtiles"),import("maplibre-gl/dist/maplibre-gl.css")]);
@@ -85,7 +94,7 @@ function PilotSurface({account,onReturn}:{account:string;onReturn:()=>void}){
       onTrack:(id)=>{if(alive&&!ctrl.signal.aborted&&validId(id)){dispose();void navigate({to:"/corrida/$rideId",params:{rideId:id}});}}});
     if(!alive||ctrl.signal.aborted){host?.dispose();return;}
     closeHost=host?.dispose;setNotice(host?(prepared?"Mapa regional verificado.":"Recuperação de solicitação; mapa indisponível."):"Não foi possível preparar o piloto.");
-   }catch{if(alive&&!ctrl.signal.aborted)setNotice("Não foi possível verificar o mapa ou a solicitação. Confira sua conexão.");}
+   }catch{if(alive&&!ctrl.signal.aborted){dispose();setNotice("Não foi possível verificar o mapa ou a solicitação. Confira sua conexão.");}}
   }
   void start();
   return ()=>{alive=false;subscription.unsubscribe();dispose();};
