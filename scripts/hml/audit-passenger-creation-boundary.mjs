@@ -57,6 +57,33 @@ function scan(dir){
 scan(source);
 assert.ok(calls.length>=1,'No request-ride call found in actual generated app');
 assert.ok(references.length>=1,'No literal request-ride reference found');
-const result={format:'APOIS-HML-PASSENGER-CREATION-INVENTORY-v2',source:'generated restored Corridas',commit:process.env.GITHUB_SHA??null,activation:false,production:false,coverageComplete:false,calls,references,dynamicCalls:dynamic,pinReads,otherCalls,indirectReferences:indirect,potentialRideWrites:tableWrites,limitations:['Inventory only: variable payloads, other RPCs, aliases, external transports and direct table writes require inspection.','PIN classification is based on the versioned SQL contract, not deployed RPC verification.','No complete creation coverage or pilot activation is claimed.']};
+// Classify the observed exact call sites by their client-side contract, not
+// by a substring of an RPC name. This is evidence of intent, not proof of
+// deployed server semantics or exhaustive alias/HTTP transport coverage.
+const reviewed=new Map([
+ ['src/components/ApoisCaseCenter.tsx|rpc|apois_case_register_evidence','support-evidence'],
+ ['src/components/ApoisCaseCenter.tsx|rpc|apois_open_ride_case','support-case'],
+ ['src/components/ApoisCaseCenter.tsx|rpc|apois_case_reply','support-reply'],
+ ['src/components/map/PassengerDemandSharing.tsx|rpc|apois_passenger_presence_stop','presence-stop'],
+ ['src/components/map/PassengerDemandSharing.tsx|rpc|apois_passenger_presence_ping','presence-ping'],
+ ['src/components/profile/PassengerAccountDeletion.tsx|rpc|request_own_account_deletion','account-deletion'],
+ ['src/components/rides/active/PassengerDriverRating.tsx|rpc|rate_passenger_ride','rating'],
+ ['src/hooks/maps/use-nearby-passenger-drivers.ts|rpc|apois_nearby_driver_presence','driver-presence-read'],
+ ['src/hooks/rides/use-passenger-arrival-estimate.ts|invoke|passenger-routes-compute','arrival-estimate'],
+ ['src/hooks/rides/use-ride-request.tsx|invoke|cancel-ride','cancel-existing'],
+ ['src/hooks/use-pickup-address.tsx|invoke|google-maps-address','address-lookup'],
+ ['src/services/geocoding/geocoding-service.ts|invoke|google-maps-address','address-lookup'],
+ ['src/services/places/places-service.ts|invoke|google-maps-address','address-lookup'],
+ ['src/services/pricing/pricing-service.ts|invoke|passenger-pricing-estimate','price-estimate'],
+ ['src/services/push/push-service.ts|rpc|register_notification_token','push-register'],
+ ['src/services/push/push-service.ts|rpc|deactivate_notification_token','push-deactivate'],
+ ['src/services/rides/ride-request-service.ts|invoke|cancel-ride','cancel-existing'],
+ ['src/services/routes/route-service.ts|invoke|passenger-routes-compute','route-compute']
+]);
+const classified=otherCalls.map(c=>({...c,clientPurpose:reviewed.get([c.file,c.method,c.name].join('|'))??'unreviewed'}));
+const unexpectedOtherCalls=classified.filter(c=>c.clientPurpose==='unreviewed');
+const observedKeys=new Set(otherCalls.map(c=>[c.file,c.method,c.name].join('|')));
+const missingReviewedCalls=[...reviewed.keys()].filter(k=>!observedKeys.has(k));
+const result={format:'APOIS-HML-PASSENGER-CREATION-INVENTORY-v3',source:'generated restored Corridas',commit:process.env.GITHUB_SHA??null,activation:false,production:false,coverageComplete:false,calls,references,dynamicCalls:dynamic,pinReads,otherCalls:classified,unexpectedOtherCalls,missingReviewedCalls,indirectReferences:indirect,potentialRideWrites:tableWrites,limitations:['Inventory only: variable payloads, other RPCs, aliases, external transports and direct table writes require inspection.','PIN classification is based on the versioned SQL contract, not deployed RPC verification.','No complete creation coverage or pilot activation is claimed.']};
 writeFileSync(resolve(process.argv[3]),JSON.stringify(result,null,2)+'\n',{flag:'wx'});
-console.log('APOIS_PASSENGER_CREATION_INVENTORY',JSON.stringify({calls,references,dynamicCount:dynamic.length,dynamicCalls:dynamic,pinReads,otherCallCount:otherCalls.length,otherCalls,indirectReferences:indirect,potentialRideWrites:tableWrites,coverageComplete:false}));
+console.log('APOIS_PASSENGER_CREATION_INVENTORY',JSON.stringify({calls,references,dynamicCount:dynamic.length,dynamicCalls:dynamic,pinReads,otherCallCount:otherCalls.length,otherCalls:classified,unexpectedOtherCalls,missingReviewedCalls,indirectReferences:indirect,potentialRideWrites:tableWrites,coverageComplete:false}));
