@@ -25,6 +25,14 @@ for(const row of m.files){
 }
 writeFileSync(join(target,'manifest.json'),manifest,{flag:'wx'});
 for(const name of ['durable-passenger-view.mjs','durable-passenger-view.d.mts','approved-map-provider.mjs','approved-map-provider.d.mts','local-map.mjs','passenger-panel-view.mjs','passenger-panel.mjs','passenger-flow.mjs','map-selection.mjs','search.mjs','request-review.mjs','durable-ride-host.mjs'])copyFileSync(join(ui,name),join(dir,name));
+// Keep the provenance snapshot untouched; relocate only the generated copy.
+const selectionSource=join(lab,'labs/apois-navigation/passenger-provenance-snapshot/src/services/navigation/independent-selection.ts');
+copyFileSync(selectionSource,join(dir,'independent-selection.ts'));
+const flow=join(dir,'passenger-flow.mjs');
+const originalFlow=readFileSync(flow,'utf8');
+const originalImport="'../../../src/services/navigation/independent-selection.ts'";
+assert.equal(originalFlow.split(originalImport).length,2,'independent selection import drift');
+writeFileSync(flow,originalFlow.replace(originalImport,"'./independent-selection.ts'"));
 writeFileSync(join(dir,'independent-host.tsx'),`import {useEffect,useRef,useState} from "react";
 import {useNavigate} from "@tanstack/react-router";
 import {supabase} from "@/integrations/supabase/client";
