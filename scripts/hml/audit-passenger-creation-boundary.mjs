@@ -43,4 +43,4 @@ assert.ok(calls.length>=1,'No request-ride call found in actual generated app');
 assert.ok(references.length>=1,'No literal request-ride reference found');
 const result={format:'APOIS-HML-PASSENGER-CREATION-INVENTORY-v1',source:'generated restored Corridas',commit:process.env.GITHUB_SHA??null,activation:false,production:false,coverageComplete:false,calls,references,dynamicCalls:dynamic,limitations:['Inventory only: variable payloads and dynamic invocations require inspection.','No creation interlock or pilot activation is claimed.']};
 writeFileSync(resolve(process.argv[3]),JSON.stringify(result,null,2)+'\n',{flag:'wx'});
-console.log('APOIS_PASSENGER_CREATION_INVENTORY',JSON.stringify({calls,references,dynamicCount:dynamic.length,coverageComplete:false}));
+console.log('APOIS_PASSENGER_CREATION_INVENTORY',JSON.stringify({calls,references,dynamicCount:dynamic.length,dynamicCalls:dynamic,coverageComplete:false}));

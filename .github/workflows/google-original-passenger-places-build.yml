@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: efb0a2972c0ff84f6beae1c01ad343bfbbdc5404
+          ref: 70b78af0208a167e8eac1b82c30b83b86cc74c1b
           path: navigation-lab
           persist-credentials: false
       - uses: actions/setup-node@v4

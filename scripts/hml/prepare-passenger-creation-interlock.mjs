@@ -23,7 +23,7 @@ export function invokeConventionalRide(body:object){
  const original=()=>supabase.functions.invoke("request-ride",{body});
  // Cancelling and redispatching existing rides must not acquire creation lock.
  if(!PILOT_INSTALLED||action!=="create")return original();
- return runtime.legacy(headers=>supabase.functions.invoke("request-ride",{body,headers}));
+ return runtime.legacy(headers=>supabase.functions.invoke("request-ride",{body,...(headers?{headers}:{})}));
 }
 `,{flag:'wx'});
 const pins=[
