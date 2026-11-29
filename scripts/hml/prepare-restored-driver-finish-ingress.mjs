@@ -14,7 +14,7 @@ copyFileSync(join(lab,'labs/apois-navigation/host-compat/motorista-intent-dispat
 const policy=join(lib,'confirmed-navigation-launch.mjs');
 let s=read(policy);
 s='import {MotoristaIntentDispatcher} from "./motorista-intent-dispatcher.mjs";\n'+s;
-s=once(s,'#external=null;','#external=null; #finishAttempts=new Set();');
+s=once(s,'#closing=null; #external=null;','#closing=null; #external=null; #finishAttempts=new Set();');
 s=once(s,'prepareAudio,cancelNativePreparation,canOpenNative})','prepareAudio,cancelNativePreparation,canOpenNative,handleFinish})');
 s=once(s,'this.canOpenNative=canOpenNative;','this.canOpenNative=canOpenNative;this.handleFinish=handleFinish;');
 s=once(s,'      this.#native=null;\n      ++this.#epoch;','      n.dispatcher?.close();\n      this.#native=null;\n      ++this.#epoch;');
