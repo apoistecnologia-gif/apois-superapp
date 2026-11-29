@@ -1,8 +1,8 @@
-name: HML original passenger ETA request lifecycle evidence
+name: HML passenger ETA optimized lifecycle regression
 on:
   push:
     branches: [hml/google-original-passenger-20261129]
-    paths: ['.github/workflows/google-original-eta-lifecycle-audit.yml']
+    paths: ['.github/workflows/google-original-eta-lifecycle-audit.yml', 'scripts/templates/PassengerArrivalEstimate.ts']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,16 +14,16 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: c96395de164e78109c0153d33b1276560a506771
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Exercise actual pinned ETA hook with deterministic mock React lifecycle and mocked backend
+      - name: Exercise corrected ETA hook with deterministic mock React lifecycle and mocked backend
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = c96395de164e78109c0153d33b1276560a506771
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
           export AUDIT_DIR="$tmp"
@@ -68,14 +68,25 @@ jobs:
           advance(1000);const moved={...ride,driver_latitude:ride.driver_latitude+0.0001};run(moved);
           assert.equal(calls.length,1);
           await finish(0);
-          const estimateAfterGpsUpdate=run(moved);
-          console.log(JSON.stringify({case:'gps_update_during_pending_response',requests:calls.length,successful_mock_response_discarded:estimateAfterGpsUpdate===null}));
-          assert.equal(estimateAfterGpsUpdate,null,'historical response discard not reproduced');
+          assert.ok(run(moved));
+          console.log(JSON.stringify({case:'gps_update_during_pending_response',requests:calls.length,successful_response_preserved:true}));
           reset();run();await finish(0);assert.ok(run());
-          for(let i=0;i<4;i++){advance(90000);tick();await finish(i+1);assert.ok(run())}
-          console.log(JSON.stringify({case:'stationary_visible_6_minutes',requests:calls.length,extra_requests_while_stationary:calls.length-1}));
-          assert.equal(calls.length,5);
-          reset();
-          console.log('ETA_HISTORICAL_BEHAVIOR_REPRODUCED_MOCK_ONLY_NO_GOOGLE_NO_SUPABASE');
+          for(let i=1;i<=24;i++){advance(15000);const before=calls.length;tick();if(calls.length>before)await finish(before);assert.ok(run())}
+          assert.equal(calls.length,3);
+          console.log(JSON.stringify({case:'stationary_visible_6_minutes',requests:calls.length,previous:5}));
+          reset();run();await finish(0);
+          advance(90000);run({...ride,driver_latitude:ride.driver_latitude+0.001});assert.equal(calls.length,2);
+          advance(180000);tick();assert.equal(calls.length,2);await finish(1);
+          console.log(JSON.stringify({case:'movement_refresh_and_pending_coalescence',requests:2}));
+          reset();run();
+          const trip=()=>render(()=>hook(ride,'em_viagem'));trip();assert.equal(calls.length,2);
+          await finish(0);assert.equal(trip(),null);
+          await finish(1);assert.equal(trip().phase,'destination');
+          console.log(JSON.stringify({case:'phase_change_rejects_stale_response',passed:true}));
+          reset();globalThis.document.visibilityState='hidden';run();assert.equal(calls.length,0);
+          globalThis.document.visibilityState='visible';tick();assert.equal(calls.length,1);await finish(0);
+          reset();globalThis.navigator.onLine=false;run();assert.equal(calls.length,0);
+          globalThis.navigator.onLine=true;tick();assert.equal(calls.length,1);
+          console.log('ETA_OPTIMIZED_MOCK_REGRESSION_OK_NO_GOOGLE_NO_SUPABASE');
           JS
           node "$tmp/audit.mjs"
