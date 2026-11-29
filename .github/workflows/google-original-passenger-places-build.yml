@@ -2,7 +2,7 @@ name: HML passenger Places optimized web build
 on:
   push:
     branches: [hml/google-original-passenger-20261129]
-    paths: ['.github/workflows/google-original-passenger-places-build.yml','scripts/harden-corridas-destination-search-runtime.mjs']
+    paths: ['.github/workflows/google-original-passenger-places-build.yml','scripts/harden-corridas-destination-search-runtime.mjs','scripts/hml/audit-passenger-creation-boundary.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,6 +38,7 @@ jobs:
           git submodule update --init --depth 1 -- sources/apois-corridas-passageiro
           test "$(git -C sources/apois-corridas-passageiro rev-parse HEAD)" = 7b047f75a1a919a5336c0df6e0d60b14b02f2618
           node scripts/build-isolated-module.mjs corridas
+          node scripts/hml/audit-passenger-creation-boundary.mjs .work/corridas "$RUNNER_TEMP/apois-passenger-creation-inventory.json"
           node superapp/shell/build.mjs
           test -s superapp/shell/dist/modules/corridas/index.html
           test ! -e superapp/shell/dist/modules/entregas
@@ -46,3 +47,9 @@ jobs:
           test -z "$(git diff --name-only -- sources)"
           test -z "$(find superapp -name '*.apk' -o -name '*.aab')"
           echo PASSENGER_PLACES_WEB_BUILD_OK_NO_APK_NO_DEPLOY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apois-passenger-creation-inventory-hml
+          path: ${{ runner.temp }}/apois-passenger-creation-inventory.json
+          retention-days: 14
+          if-no-files-found: error
