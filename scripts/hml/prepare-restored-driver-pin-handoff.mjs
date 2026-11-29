@@ -97,7 +97,9 @@ ui=once(ui,'        <div className="flex items-center justify-between gap-3">',`
           <p className="mt-1 text-xs text-[#344054]">Confirme o PIN para iniciar a viagem. O trajeto ao destino depende da confirmação do sistema.</p>
         </div>}
         <div className="flex items-center justify-between gap-3">`);
-ui=once(ui,'className="w-full max-w-md rounded-t-[28px] bg-white p-5 shadow-2xl"', 'className={navigationHandoff?"max-h-[calc(100dvh-env(safe-area-inset-top))] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[28px] bg-white p-5 shadow-2xl":"w-full max-w-md rounded-t-[28px] bg-white p-5 shadow-2xl"}');
+ui=once(ui,'data-apois-qa236-pin-dialog="true"','data-apois-qa236-pin-dialog="true" data-apois-navigation-handoff={navigationHandoff?"true":undefined}');
+ui=once(ui,'{navigationHandoff&&<div data-apois-navigation-operation="boarding"',`{navigationHandoff&&<style>{'[data-apois-navigation-handoff="true"] > div { max-height: calc(100dvh - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; }'}</style>}
+        {navigationHandoff&&<div data-apois-navigation-operation="boarding"`);
 for(const keep of ['await onSubmit(pin);onClose();','value={pin}','onConfirm={confirm}','autoComplete="one-time-code"'])assert.ok(ui.includes(keep),keep);
 write(component,ui);
 execFileSync(process.execPath,['--test',join(process.env.GITHUB_WORKSPACE,'hml-scripts/scripts/hml/confirmed-pin-handoff.test.mjs')],{stdio:'inherit',env:{...process.env,APOIS_PIN_POLICY:policy,APOIS_PIN_PROOF:proof}});
