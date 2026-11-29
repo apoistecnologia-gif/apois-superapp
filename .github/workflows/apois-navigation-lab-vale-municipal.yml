@@ -1,4 +1,4 @@
-name: APOIS Vale - evidencia municipal IBGE (inativo)
+name: APOIS Vale municipal boundaries inactive
 on:
   push:
     branches: [lab/apois-navegacao-ferrostar-etapa1]
@@ -9,7 +9,6 @@ permissions:
   actions: read
 jobs:
   evidence:
-    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/lab/apois-navegacao-ferrostar-etapa1'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,12 +26,15 @@ jobs:
           run-id: 46325067461
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/vale-v2
-      - run: |
+      - name: Verify official municipal boundaries and catalogue
+        shell: bash
+        run: |
           set -euo pipefail
+          test "$GITHUB_REPOSITORY" = apoistecnologia-gif/apois-superapp
+          test "$GITHUB_REF" = refs/heads/lab/apois-navegacao-ferrostar-etapa1
           B=https://geoftp.ibge.gov.br/organizacao_do_territorio/malhas_territoriais/malhas_municipais/municipio_2025/UFs
-          for uf in PE BA; do
-            curl --proto '=https' --fail --location --retry 2 --connect-timeout 20 --max-time 180 "$B/$uf/${uf}_Municipios_2025.zip" -o "$RUNNER_TEMP/$uf.zip"
-          done
+          curl --fail --location --retry 2 --connect-timeout 20 --max-time 180 "$B/PE/PE_Municipios_2025.zip" -o "$RUNNER_TEMP/PE.zip"
+          curl --fail --location --retry 2 --connect-timeout 20 --max-time 180 "$B/BA/BA_Municipios_2025.zip" -o "$RUNNER_TEMP/BA.zip"
           python labs/apois-navigation/embedded-search/municipal_evidence.py "$RUNNER_TEMP/vale-v2/search-candidates-v2-inactive.json" "$RUNNER_TEMP/PE.zip" "$RUNNER_TEMP/BA.zip" "$RUNNER_TEMP/vale-municipal"
       - uses: actions/upload-artifact@v4
         with:
