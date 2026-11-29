@@ -1,0 +1,40 @@
+name: APOIS GPS - inventario verificavel Vale sem publicacao
+on:
+  push:
+    branches: [lab/apois-navegacao-ferrostar-etapa1]
+    paths: ['labs/apois-navigation/map-delivery/prepare-vale-release-inventory*','.github/workflows/apois-navigation-lab-vale-release-inventory.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: apois-vale-runtime-assets-inactive
+          run-id: 45750844751
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/vale-verified-fixture
+      - name: Verify pinned real fixture and negative cases
+        run: |
+          set -euo pipefail
+          export APOIS_VALE_FIXTURE="$RUNNER_TEMP/vale-verified-fixture"
+          node --test labs/apois-navigation/map-delivery/prepare-vale-release-inventory.test.mjs
+          mkdir "$RUNNER_TEMP/vale-release-inventory"
+          node labs/apois-navigation/map-delivery/prepare-vale-release-inventory.mjs "$APOIS_VALE_FIXTURE" "$RUNNER_TEMP/vale-release-inventory"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apois-vale-unsigned-inactive-inventory
+          path: ${{ runner.temp }}/vale-release-inventory/
+          retention-days: 30
+          if-no-files-found: error
