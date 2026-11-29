@@ -1,0 +1,86 @@
+name: Corridas latest complete official APK baseline replay
+on:
+  push:
+    branches: [hml/restore-official-build-baselines-20261128]
+    paths: ['.github/workflows/corridas-last-official-baseline-replay.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/restore-official-build-baselines-20261128'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [passenger, driver]
+    env:
+      APOIS_LAUNCH_MODE: corridas_only
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+      CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
+      APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8248c7759caf6cc4c4fc8f7c675988d779aa7992
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Restore pinned sources and block production and HML runtime
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 8248c7759caf6cc4c4fc8f7c675988d779aa7992
+          git submodule update --init --depth 1 -- sources/apois-corridas-passageiro sources/apois-corridas-motorista-admin sources/apois-entregas
+          test "$(git -C sources/apois-corridas-passageiro rev-parse HEAD)" = 7b047f75a1a919a5336c0df6e0d60b14b02f2618
+          test "$(git -C sources/apois-corridas-motorista-admin rev-parse HEAD)" = 9fc171050d8b5703540c49d19a8f1e9f5162775f
+          for host in tbbzkrfupmqdywnzgnms.supabase.co vqtucstyduxrqjgyigfk.supabase.co ptgkwyyolrdgnqketkjj.supabase.co sbvhdgyuuperszlsllji.supabase.co maps.googleapis.com routes.googleapis.com places.googleapis.com apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+      - name: Reproduce complete official Cliente shell without Entregas
+        if: matrix.role == 'passenger'
+        run: |
+          set -euo pipefail
+          node scripts/build-isolated-module.mjs corridas
+          node superapp/shell/build.mjs
+          test -s superapp/shell/dist/modules/corridas/index.html
+          test ! -e superapp/shell/dist/modules/entregas
+          grep -Fq APOIS_CORRIDAS_ONLY_CLIENT_BOOT_V1 superapp/shell/dist/index.html
+          node --input-type=module -e "import {verifyClientBundleAssets} from './scripts/qa/verify-client-static-assets-v1.mjs'; verifyClientBundleAssets('superapp/shell/dist',['corridas']);"
+          mkdir -p "$RUNNER_TEMP/baseline-evidence"
+          sha256sum .work/corridas/src/components/map/PassengerMap.tsx .work/corridas/package.json > "$RUNNER_TEMP/baseline-evidence/patch-anchors.txt"
+          grep -Fq "appId: 'br.com.apois.app'" superapp/shell/capacitor.config.ts
+          grep -Fq 'launchAutoHide: true' superapp/shell/capacitor.config.ts
+          sha256sum superapp/shell/capacitor.config.ts superapp/shell/build.mjs scripts/install-superapp-launcher.mjs scripts/configure-superapp-android.mjs >> "$RUNNER_TEMP/baseline-evidence/patch-anchors.txt"
+          echo OFFICIAL_CLIENT_SHELL_REPLAY_OK_NO_APK
+      - name: Reproduce complete official Motorista shell without Entregador
+        if: matrix.role == 'driver'
+        run: |
+          set -euo pipefail
+          bash scripts/build-partner-release.sh
+          test -s superapp/partner-shell/dist/modules/motorista/index.html
+          test ! -e superapp/partner-shell/dist/modules/entregador
+          grep -Fq APOIS_CORRIDAS_ONLY_PARTNER_BOOT_V1 superapp/partner-shell/dist/index.html
+          node --input-type=module -e "import {verifyPartnerBundleAssets} from './scripts/qa/verify-partner-static-assets-v1.mjs'; verifyPartnerBundleAssets('superapp/partner-shell/dist',['motorista']);"
+          mkdir -p "$RUNNER_TEMP/baseline-evidence"
+          sha256sum .work/partner-motorista/src/routes/motorista.app.tsx .work/partner-motorista/package.json > "$RUNNER_TEMP/baseline-evidence/patch-anchors.txt"
+          grep -Fq "appId: 'br.com.apois.parceiro'" superapp/partner-shell/capacitor.config.ts
+          sha256sum superapp/partner-shell/capacitor.config.ts superapp/partner-shell/build.mjs scripts/install-partner-launcher.mjs scripts/configure-partner-android.mjs >> "$RUNNER_TEMP/baseline-evidence/patch-anchors.txt"
+          echo OFFICIAL_DRIVER_SHELL_REPLAY_OK_NO_APK
+      - name: Record immutable provenance only
+        run: |
+          set -euo pipefail
+          printf '%s\n' '8248c7759caf6cc4c4fc8f7c675988d779aa7992' > "$RUNNER_TEMP/baseline-evidence/SOURCE.txt"
+          cat "$RUNNER_TEMP/baseline-evidence/patch-anchors.txt"
+          echo BASELINE_REPLAY_NOT_RUNTIME_APPROVAL
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-baseline-evidence-${{ matrix.role }}
+          path: ${{ runner.temp }}/baseline-evidence/
+          if-no-files-found: error
+          retention-days: 7
