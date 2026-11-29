@@ -111,6 +111,7 @@ jobs:
           bun install --lockfile-only --ignore-scripts
           bun install --frozen-lockfile
           bun run typecheck
+          node ../../../migration/scripts/cartography-only/verify-regional-browser-render.mjs "$PWD"
           VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY=OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run '${{ matrix.build }}'
           grep -R -Fq 'data-apois-regional-provider' '${{ matrix.dist }}'
           grep -R -Fq 'tbbzkrfupmqdywnzgnms.supabase.co' '${{ matrix.dist }}'
