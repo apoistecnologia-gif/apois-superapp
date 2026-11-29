@@ -31,3 +31,9 @@ test('all initialization phases have a deadline and layout/context/pointer diagn
  for(const code of ['map_zero_size','map_layout_valid','map_pointer_received','webgl_context_lost','webgl_context_restored','map_feature_query_failed'])assert.ok(source.includes(code),code);
  assert.match(source,/removeCanvasListeners\?\.\(\)/);
 });
+
+test("map host has explicit geometry independent of utility CSS and captures gestures at canvas container",()=>{
+ assert.match(source,/style=\{\{position:"absolute",inset:0,width:"100%",height:"100%"\}\}/);
+ assert.match(source,/canvasContainer\.addEventListener\("pointerdown",pointer,\{passive:true,capture:true\}\)/);
+ assert.match(source,/map\.once\("load",\(\)=>\{if\(alive&&map\)\{checkLayout\(\)/);
+});

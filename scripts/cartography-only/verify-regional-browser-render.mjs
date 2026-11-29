@@ -73,7 +73,7 @@ setInterval(()=>{
   const features=map?.getLayer('roads')?map.queryRenderedFeatures({layers:['roads']}).length:0;
   const canvas=map?.getCanvas();
   if(features>0&&seen.includes('visible_features'))ready=true;
-  (window as any).__result={ready,features,ranges,unexpected,seen,width:canvas?.width??0,height:canvas?.height??0,body:document.body.innerText.slice(0,200)};
+  (window as any).__result={ready,features,ranges,unexpected,seen,width:canvas?.width??0,height:canvas?.height??0,center:map?[map.getCenter().lng,map.getCenter().lat]:null,body:document.body.innerText.slice(0,200)};
  }catch{(window as any).__result={ready:false,seen,ranges,unexpected,body:document.body.innerText.slice(0,200)};}
 },250);
 `;
@@ -120,12 +120,16 @@ try{
  const rect=before.result?.value;
  assert.ok(rect&&rect.width>100&&rect.height>100,'map canvas has no interactive area');
  const x=Math.round(rect.x+rect.width/2),y=Math.round(rect.y+rect.height/2);
+ const hit=(await call("Runtime.evaluate",{expression:`document.elementFromPoint(${x},${y})?.className`,returnByValue:true})).result?.value;
+ assert.ok(typeof hit==="string"&&hit.includes("maplibregl-canvas"),"map center intercepted by another element");
+ const centerBefore=result.center;
  await call('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
- await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:x+70,y:y+20,button:'left',buttons:1});
+ for(let i=1;i<=5;i++){await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:x+14*i,y:y+4*i,button:'left',buttons:1});await sleep(50);}
  await call('Input.dispatchMouseEvent',{type:'mouseReleased',x:x+70,y:y+20,button:'left',clickCount:1});
  await sleep(1000);
  const interaction=(await call('Runtime.evaluate',{expression:'window.__result',returnByValue:true})).result?.value;
  assert.ok(interaction?.seen.includes('map_pointer_received')&&interaction.seen.includes('map_layout_valid'),'map canvas did not receive pointer');
+ assert.ok(centerBefore&&interaction.center&&Math.hypot(centerBefore[0]-interaction.center[0],centerBefore[1]-interaction.center[1])>0.00001,'drag did not change the map camera');
  console.log('REGIONAL_BROWSER_INTERACTIVE_CANVAS_OK');
  console.log('REGIONAL_BROWSER_PMTILES_VECTOR_RENDER_OK');
 }finally{

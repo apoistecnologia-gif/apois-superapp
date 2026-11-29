@@ -130,23 +130,24 @@ export function RegionalMapSurface(props:Props){
     transformRequest:url=>{if(!url.startsWith(protocol+"://"+owner.id+"/"))throw Error("regional_external_resource_denied");return {url};}});
    ref.current=map;
    report("map_created");
-   const canvas=map.getCanvas();
+   const canvas=map.getCanvas(),canvasContainer=map.getCanvasContainer();
    const checkLayout=()=>{if(!alive||!map)return;const h=host.getBoundingClientRect(),c=canvas.getBoundingClientRect();if(h.width<1||h.height<1||c.width<1||c.height<1){report("map_zero_size");return;}report("map_layout_valid");};
    const pointer=()=>report("map_pointer_received");
    const lost=()=>{if(alive){report("webgl_context_lost");setState("error");publishSelection(null);}};
    const restored=()=>{if(alive){report("webgl_context_restored");map?.resize();map?.triggerRepaint();}};
-   canvas.addEventListener("pointerdown",pointer,{passive:true});
+   canvasContainer.addEventListener("pointerdown",pointer,{passive:true,capture:true});
    canvas.addEventListener("webglcontextlost",lost);canvas.addEventListener("webglcontextrestored",restored);
-   removeCanvasListeners=()=>{canvas.removeEventListener("pointerdown",pointer);canvas.removeEventListener("webglcontextlost",lost);canvas.removeEventListener("webglcontextrestored",restored);};
+   removeCanvasListeners=()=>{canvasContainer.removeEventListener("pointerdown",pointer,true);canvas.removeEventListener("webglcontextlost",lost);canvas.removeEventListener("webglcontextrestored",restored);};
    observer=new ResizeObserver(()=>{if(alive){map?.resize();checkLayout();}});observer.observe(host);checkLayout();
    map.on("movestart",e=>{if(e.originalEvent)gesture=true;if(latest.current.selectionMode)publishSelection(null);});
    map.on("error",e=>{
     if(!alive||/abort|cancelled/i.test(e.error?.message??""))return;
     report(category(e.error));setState("error");publishSelection(null);
    });
-   map.once("load",()=>{if(alive&&map){report("map_load");setLoaded(true);latest.current.onMapChange?.(map);}});
+   map.once("load",()=>{if(alive&&map){checkLayout();report("map_load");setLoaded(true);latest.current.onMapChange?.(map);}});
    map.on("idle",()=>{
     if(!alive||!map||!map.isStyleLoaded())return;
+    checkLayout();
     const bounds=map.getCanvas().getBoundingClientRect();
     if(bounds.width<1||bounds.height<1){report("map_zero_size");return;}
     let visible=false;
@@ -172,8 +173,8 @@ export function RegionalMapSurface(props:Props){
   if(props.isStatic){map.dragPan.disable();map.scrollZoom.disable();map.doubleClickZoom.disable();map.touchZoomRotate.disable();map.boxZoom.disable();map.keyboard.disable();}
   else{map.dragPan.enable();map.scrollZoom.enable();map.doubleClickZoom.enable();map.touchZoomRotate.enable();map.boxZoom.enable();map.keyboard.enable();map.touchZoomRotate.disableRotation();}
  },[loaded,props.isStatic]);
- return <div className="relative h-full min-h-0 w-full overflow-hidden bg-[#F4F2ED]" data-apois-regional-provider="maplibre-pmtiles">
-  <div ref={hostRef} className="absolute inset-0" aria-label="Mapa APOIS"/>
+ return <div className="relative h-full min-h-0 w-full overflow-hidden bg-[#F4F2ED]" style={{position:"relative",width:"100%",height:"100%",minHeight:0,overflow:"hidden"}} data-apois-regional-provider="maplibre-pmtiles">
+  <div ref={hostRef} className="absolute inset-0" style={{position:"absolute",inset:0,width:"100%",height:"100%"}} aria-label="Mapa APOIS"/>
   {state!=="ready"&&<div role={state==="error"?"alert":"status"} data-apois-map-state={state}
     style={{position:"absolute",left:12,right:12,top:"40%",transform:"translateY(-50%)",zIndex:20}}
     className="rounded-[20px] border border-[#E2E4E8] bg-white/95 p-3 text-center text-sm font-semibold text-[#111827] shadow-lg">
