@@ -2,7 +2,7 @@ name: HML complete original Partner native host compile
 on:
   push:
     branches: [hml/google-original-driver-20261129]
-    paths: ['.github/workflows/google-original-driver-full-native-host.yml', 'scripts/hml/stage-restored-driver-ferrostar-native.mjs']
+    paths: ['.github/workflows/google-original-driver-full-native-host.yml', 'scripts/hml/stage-restored-driver-ferrostar-native.mjs', 'scripts/hml/prepare-restored-driver-finish-ingress.mjs', 'scripts/hml/confirmed-finish-ingress.test.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -94,7 +94,7 @@ jobs:
           s=s.split(boundary,1)[0]
           anchor='(cd "$ROOT" && node "$ROOT/scripts/verify-report05-motorista-security-v1.mjs")'
           assert s.count(anchor)==1
-          addition='\nnode "$APOIS_NAV_LAB/labs/apois-navigation/host-compat/prepare-qa290-web-voice.mjs" "$MOTORISTA" "$APOIS_NAV_LAB"\nnode "$APOIS_NAV_LAB/labs/apois-navigation/host-compat/prepare-qa290-web-host.mjs" "$MOTORISTA" "$APOIS_NAV_LAB"'
+          addition='\nnode "$APOIS_NAV_LAB/labs/apois-navigation/host-compat/prepare-qa290-web-voice.mjs" "$MOTORISTA" "$APOIS_NAV_LAB"\nnode "$APOIS_NAV_LAB/labs/apois-navigation/host-compat/prepare-qa290-web-host.mjs" "$MOTORISTA" "$APOIS_NAV_LAB"\nnode "$GITHUB_WORKSPACE/hml-scripts/scripts/hml/prepare-restored-driver-finish-ingress.mjs" "$MOTORISTA" "$APOIS_NAV_LAB"'
           # Apply the previously reviewed reconciliation only to the generated workspace,
           # before the newer approved welcome/login patch. Keep strict historical guards.
           recovery_anchor='APOIS_MOTORISTA_WORKSPACE="$MOTORISTA" node "$ROOT/scripts/apply-driver-welcome-login-v1.mjs"'
