@@ -237,3 +237,26 @@ jobs:
           bun run typecheck
           VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY=OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run '${{ matrix.build }}'
           echo PASSENGER_NATIVE_LIFECYCLE_TYPECHECK_AND_BUNDLE_OK
+      - name: Verify and compile the category image correction in the original passenger workspace
+        if: matrix.role == 'passenger'
+        run: |
+          set -euo pipefail
+          node migration/scripts/cartography-only/apply-category-art-only.mjs 'baseline/${{ matrix.workspace }}'
+          cd baseline
+          find '${{ matrix.workspace }}/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/category-art.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1]:line.split('  ',1)[0] for line in (p/name).read_text().splitlines()}
+          a=read('native.sha256');b=read('category-art.sha256')
+          assert a.keys()==b.keys()
+          assert {k.removeprefix('${{ matrix.workspace }}/') for k in a if a[k]!=b[k]}=={'src/components/pricing/CategorySelector.tsx'}
+          print('CATEGORY_ART_ONLY_ORIGINAL_SOURCE_CHANGE_VERIFIED')
+          PY
+          cd '${{ matrix.workspace }}'
+          bun run typecheck
+          VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY=OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run '${{ matrix.build }}'
+          grep -R -Fq 'validated-sprite-v6' dist/assets
+          echo CATEGORY_ART_SOURCE_QA_ONLY_NO_APK
+
