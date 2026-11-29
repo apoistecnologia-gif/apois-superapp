@@ -3,13 +3,15 @@
 import {uuid,boundedJson,json,deny} from '../driver-broker/http.mjs'
 import {bearerToken} from './edge-session-v21.mjs'
 import {trustedTarget} from './driver-control-v21.mjs'
+import {verifiedDriverSessionReference} from '../driver-broker/driver-local-session.mjs'
 /**
- * @param {{enabled?:boolean,verifySession?:(token:string,signal:AbortSignal)=>Promise<string|null>,allowPilot?:(id:string)=>boolean|Promise<boolean>,readLimited?:(input:{authUserId:string,rideId:string,phase:string},signal:AbortSignal)=>Promise<unknown>,now?:()=>number,timeoutMs?:number,maxPending?:number}} [options]
+ * @param {{enabled?:boolean,verifySession?:(token:string,signal:AbortSignal)=>Promise<string|null>,allowPilot?:(id:string)=>boolean|Promise<boolean>,readLimited?:(input:{authUserId:string,rideId:string,phase:string},signal:AbortSignal)=>Promise<unknown>,sessionIssuer?:string,recheckBound?:(input:{authUserId:string,sessionId:string,rideId:string,phase:string},signal:AbortSignal)=>Promise<unknown>,now?:()=>number,timeoutMs?:number,maxPending?:number}} [options]
  * @returns {(request:Request)=>Promise<Response>}
  */
-export function createDirectLocalDriverEdge({enabled=false,verifySession,allowPilot,readLimited,now=Date.now,timeoutMs=5000,maxPending=4}={}){
+export function createDirectLocalDriverEdge({enabled=false,verifySession,allowPilot,readLimited,sessionIssuer,recheckBound,now=Date.now,timeoutMs=5000,maxPending=4}={}){
  if(!enabled)return async()=>deny(409)
  if(![verifySession,allowPilot,readLimited,now].every(f=>typeof f==='function')||!Number.isSafeInteger(timeoutMs)||timeoutMs<50||timeoutMs>5000||!Number.isInteger(maxPending)||maxPending<1||maxPending>32)throw Error('Missing trusted target dependencies')
+ if((recheckBound!==undefined||sessionIssuer!==undefined)&&(typeof recheckBound!=='function'||typeof sessionIssuer!=='string'||!sessionIssuer.endsWith('/auth/v1')))throw Error('Missing bound session target policy')
  let pending=0
  return async req=>{
   if(req.method!=='POST')return deny(405)
