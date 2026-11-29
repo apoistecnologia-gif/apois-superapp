@@ -31,3 +31,42 @@ test('bounded underlying requests cannot multiply after timeout',async()=>{
  assert.equal((await handle(request())).status,429)
  release({limited:false,proof:proof()})
 })
+
+test('session revoked while final pilot policy is pending cannot receive coordinates',async()=>{
+ let checks=0,policies=0,revoked=false
+ const handle=createDirectLocalDriverEdge({...options,
+  verifySession:async()=>{checks++;return revoked?null:actor},
+  allowPilot:async()=>{if(++policies===2)revoked=true;return true}})
+ const reply=await handle(request())
+ assert.equal(reply.status,401)
+ assert.equal(checks,2)
+ assert.equal(Object.hasOwn(await reply.json(),'target'),false)
+})
+test('identity changes during final pilot policy cannot receive coordinates',async()=>{
+ let policies=0,identity=actor
+ const handle=createDirectLocalDriverEdge({...options,
+  verifySession:async()=>identity,
+  allowPilot:async()=>{if(++policies===2)identity=other;return true}})
+ const reply=await handle(request())
+ assert.equal(reply.status,401)
+ assert.equal(Object.hasOwn(await reply.json(),'target'),false)
+})
+test('abort during final pilot policy prevents final auth and target release',async()=>{
+ const ctrl=new AbortController()
+ let policies=0,checks=0
+ const handle=createDirectLocalDriverEdge({...options,
+  verifySession:async()=>{checks++;return actor},
+  allowPilot:async()=>{if(++policies===2)ctrl.abort();return true}})
+ const req=new Request(request(),{signal:ctrl.signal})
+ const reply=await handle(req)
+ assert.equal(reply.status,503)
+ assert.equal(checks,1)
+ assert.equal(Object.hasOwn(await reply.json(),'target'),false)
+})
+test('denied final pilot policy cannot release coordinates',async()=>{
+ let policies=0
+ const handle=createDirectLocalDriverEdge({...options,allowPilot:async()=>++policies===1})
+ const reply=await handle(request())
+ assert.equal(reply.status,403)
+ assert.equal(Object.hasOwn(await reply.json(),'target'),false)
+})

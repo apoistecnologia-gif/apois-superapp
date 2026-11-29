@@ -34,9 +34,12 @@ export function createDirectLocalDriverEdge({enabled=false,verifySession,allowPi
     if(signal.aborted)return deny(503)
     if(!value||typeof value!=='object'||Object.keys(value).length!==2||typeof value.limited!=='boolean'||!Object.hasOwn(value,'proof'))return deny(503)
     if(value.limited)return deny(429)
+    // Complete asynchronous pilot policy first; Auth must be the last
+    // asynchronous check before returning a proof. Never release after abort.
+    if(await allowPilot(actor)!==true)return deny(403)
+    if(signal.aborted)return deny(503)
     if(await verifySession(token,signal)!==actor)return deny(401)
     if(signal.aborted)return deny(503)
-    if(await allowPilot(actor)!==true)return deny(403)
     const target=trustedTarget(value.proof,request.rideId,request.phase,now())
     if(!target||target.identity.authUserId!==actor)return deny(403)
     return json(200,{ok:true,target})
