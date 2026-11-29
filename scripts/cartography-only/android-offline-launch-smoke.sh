@@ -9,6 +9,7 @@ test -s "$apk"
 test "${GITHUB_ACTIONS:-}" = true
 test "${GITHUB_REF:-}" = refs/heads/hml/restore-official-build-baselines-20261128
 test -e /dev/kvm || { echo "ANDROID_SMOKE_UNAVAILABLE_KVM"; exit 1; }
+if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then sudo chmod 0666 /dev/kvm; fi
 sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
 export PATH="$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PATH"
 image='system-images;android-35;google_apis;x86_64'
@@ -53,18 +54,20 @@ for attempt in 1 2; do
  if ! grep -Fq 'Status: ok' <<<"$start"; then echo ANDROID_SMOKE_START_FAILED; exit 1; fi
  sleep 15
  # Print only categorical evidence, never arbitrary logcat content.
- if adb logcat -b crash -d | grep -Fq "Process: $package,"; then
+ crash_log="$(adb logcat -b crash -d)"
+ if grep -Fq "Process: $package," <<<"$crash_log"; then
    echo "ANDROID_SMOKE_NATIVE_CRASH role=$package attempt=$attempt"
-   adb logcat -b crash -d | awk -v p="$package," '
+   awk -v p="$package," '
      /Process:/ { active=index($0,"Process: " p)>0 }
      active && /FATAL EXCEPTION|Exception:|Error:|Caused by:|[[:space:]]at / {
        if (match($0,/[A-Za-z0-9_$.]+(Exception|Error)/)) print substr($0,RSTART,RLENGTH);
        else if (match($0,/at [A-Za-z0-9_$.]+\(/)) print substr($0,RSTART,RLENGTH-1);
-     }' | head -n 25 || true
+     }' <<<"$crash_log" | head -n 25 || true
    exit 1
  fi
  if ! adb shell pidof "$package" >/dev/null; then echo ANDROID_SMOKE_PROCESS_EXITED; exit 1; fi
- if ! adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | grep -Fq "$package/"; then
+ activities="$(adb shell dumpsys activity activities)"
+ if ! grep -Eq "(topResumedActivity|mResumedActivity).*$package/" <<<"$activities"; then
    echo ANDROID_SMOKE_NOT_FOREGROUND; exit 1
  fi
  echo "ANDROID_OFFLINE_START_OK role=$package attempt=$attempt"

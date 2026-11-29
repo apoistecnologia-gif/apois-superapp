@@ -83,9 +83,23 @@ try{
  let listening=false;
  for(let i=0;i<100;i++){try{const r=await fetch('http://127.0.0.1:18763/');if(r.ok){listening=true;break;}}catch{}await sleep(200);}
  assert.ok(listening,'local Vite fixture did not start');
- chrome=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-networking','--disable-sync','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'--window-size=480,720','about:blank'],{stdio:'ignore'});
  const devtools=join(profile,'DevToolsActivePort');
- for(let i=0;i<100&&!existsSync(devtools);i++)await sleep(100);
+ let browserReady=false;
+ for(let launch=1;launch<=2;launch++){
+  let spawnFailed=false;
+  chrome=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-networking','--disable-sync','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'--window-size=480,720','about:blank'],{stdio:'ignore'});
+  chrome.once('error',()=>{spawnFailed=true;});
+  for(let i=0;i<250;i++){
+   if(existsSync(devtools)){browserReady=true;break;}
+   if(spawnFailed||chrome.exitCode!==null||chrome.signalCode!==null)break;
+   await sleep(100);
+  }
+  if(browserReady)break;
+  console.log('REGIONAL_BROWSER_LAUNCH_RETRY',JSON.stringify({launch,spawnFailed,exitCode:chrome.exitCode,signal:chrome.signalCode}));
+  chrome.kill();await sleep(1000);
+  rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});mkdirSync(profile);
+ }
+ assert.ok(browserReady,'REGIONAL_BROWSER_INFRASTRUCTURE_UNAVAILABLE');
  const port=readFileSync(devtools,'utf8').split('\n')[0];
  const target=await (await fetch('http://127.0.0.1:'+port+'/json/new?http://127.0.0.1:18763/',{method:'PUT'})).json();
  ws=new WebSocket(target.webSocketDebuggerUrl);
