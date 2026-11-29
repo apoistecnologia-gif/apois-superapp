@@ -91,3 +91,14 @@ test('exact label and prefix outrank arbitrary matching tokens',()=>{
  const z=row(22,-7.08,-41.46,{label:'Bairro Petrolina'});
  assert.deepEqual(regionalSuggestions([z,y,x],'Petrolina').map(v=>v.row.osm_node_id),['20','21','22']);
 });
+
+test('known-context distant results retain straight-line distance and neighbourhood-only is not a city',()=>{
+ const far=row(31,-7.8934388,-40.0883136,{label:'Rua Exemplo',kind:'address',city:'Município informado'});
+ const near=row(32,-9.38,-40.49,{label:'Rua Exemplo',kind:'address',neighborhood:'Bairro Exemplo'});
+ const [local,remote]=regionalSuggestions([far,near],'Rua Exemplo',{lat:-9.3817334,lng:-40.4968875});
+ assert.equal(local.row.osm_node_id,'32');
+ assert.match(local.suggestion.secondaryText,/Bairro Exemplo.*município não identificado.*linha reta/);
+ assert.match(remote.suggestion.secondaryText,/Município informado.*171,5 km de você \(linha reta\)/);
+ assert.equal(regionalDetails(near,new Date(0)).components.cidade,undefined);
+ assert.doesNotMatch(regionalDetails(far,new Date(0)).subLabel,/de você/);
+});
