@@ -37,5 +37,5 @@ test('unconfirmed trip acknowledgement does not authorize destination launch',as
 });
 test('disabled behavior remains original, no proof reads',async()=>{
  const f=new ConfirmedNavigationLaunch({verify:async()=>assert.fail()});
- let calls=0;await f.runBoarding(rideId,async(check,current)=>{await check('ARRIVED');assert.equal(current(),true);calls++});assert.equal(calls,1);
+ let calls=0;await f.runBoarding(rideId,async(check,current)=>{await check('ARRIVED');assert.equal(current,undefined);calls++});assert.equal(calls,1);
 });
