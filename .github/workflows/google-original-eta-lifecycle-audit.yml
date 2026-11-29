@@ -1,0 +1,81 @@
+name: HML original passenger ETA request lifecycle evidence
+on:
+  push:
+    branches: [hml/google-original-passenger-20261129]
+    paths: ['.github/workflows/google-original-eta-lifecycle-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/google-original-passenger-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: c96395de164e78109c0153d33b1276560a506771
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Exercise actual pinned ETA hook with deterministic mock React lifecycle and mocked backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = c96395de164e78109c0153d33b1276560a506771
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          export AUDIT_DIR="$tmp"
+          node --input-type=module <<'JS'
+          import { readFileSync,writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          let s=readFileSync('scripts/templates/PassengerArrivalEstimate.ts','utf8');
+          const expected=[
+            ['from "react"','from "./mock.mjs"'],
+            ['from "@/integrations/supabase/client"','from "./mock.mjs"'],
+            ['from "@/services/routes/polyline-decoder"','from "./mock.mjs"'],
+          ];
+          for(const [a,b] of expected){if(s.split(a).length!==2)throw Error('unexpected import');s=s.replace(a,b)}
+          writeFileSync(join(process.env.AUDIT_DIR,'hook.ts'),s);
+          JS
+          cat > "$tmp/mock.mjs" <<'JS'
+          let cursor=0, slots=[], pending=[], timers=new Map(), serial=0, clock=1000000;
+          export const calls=[];
+          Date.now=()=>clock;
+          Object.defineProperty(globalThis,'navigator',{configurable:true,value:{onLine:true}});
+          globalThis.document={visibilityState:'visible'};
+          globalThis.window={setInterval(fn,ms){const id=++serial;timers.set(id,{fn,ms});return id},clearInterval(id){timers.delete(id)}};
+          export function useState(initial){const i=cursor++;if(!slots[i])slots[i]={value:initial};return [slots[i].value,next=>{slots[i].value=typeof next==='function'?next(slots[i].value):next}]}
+          export function useRef(initial){const i=cursor++;if(!slots[i])slots[i]={current:initial};return slots[i]}
+          export function useEffect(fn,deps){const i=cursor++;const old=slots[i];if(!old||deps.some((x,j)=>!Object.is(x,old.deps[j])))pending.push(()=>{old?.cleanup?.();slots[i]={deps,cleanup:fn()}})}
+          export function render(fn){cursor=0;const value=fn();const effects=pending;pending=[];effects.forEach(f=>f());return value}
+          export function reset(){for(const s of slots)s?.cleanup?.();slots=[];pending=[];timers.clear();calls.length=0;clock=1000000}
+          export function advance(ms){clock+=ms}
+          export function tick(){for(const t of [...timers.values()])t.fn()}
+          export const supabase={functions:{invoke(name,options){if(name!=='passenger-routes-compute')throw Error('unexpected backend');return new Promise(resolve=>calls.push({resolve}))}}};
+          export const PolylineDecoder={decode:()=>[]};
+          export async function finish(i){calls[i].resolve({data:{distanceMeters:3000,durationSeconds:300},error:null});for(let j=0;j<5;j++)await Promise.resolve()}
+          JS
+          cat > "$tmp/audit.mjs" <<'JS'
+          import assert from 'node:assert/strict';
+          import {usePassengerArrivalEstimate as hook} from './hook.ts';
+          import {render,reset,advance,tick,calls,finish} from './mock.mjs';
+          const ride={id:'synthetic',driver_latitude:-9.39,driver_longitude:-40.5,origin:{lat:-9.4,lng:-40.51},destination:{lat:-9.42,lng:-40.52}};
+          const status='motorista_a_caminho';
+          const run=(r=ride)=>render(()=>hook(r,status));
+          reset();run();assert.equal(calls.length,1);
+          advance(1000);const moved={...ride,driver_latitude:ride.driver_latitude+0.0001};run(moved);
+          assert.equal(calls.length,1);
+          await finish(0);
+          const estimateAfterGpsUpdate=run(moved);
+          console.log(JSON.stringify({case:'gps_update_during_pending_response',requests:calls.length,successful_mock_response_discarded:estimateAfterGpsUpdate===null}));
+          assert.equal(estimateAfterGpsUpdate,null,'historical response discard not reproduced');
+          reset();run();await finish(0);assert.ok(run());
+          for(let i=0;i<4;i++){advance(90000);tick();await finish(i+1);assert.ok(run())}
+          console.log(JSON.stringify({case:'stationary_visible_6_minutes',requests:calls.length,extra_requests_while_stationary:calls.length-1}));
+          assert.equal(calls.length,5);
+          reset();
+          console.log('ETA_HISTORICAL_BEHAVIOR_REPRODUCED_MOCK_ONLY_NO_GOOGLE_NO_SUPABASE');
+          JS
+          node "$tmp/audit.mjs"
