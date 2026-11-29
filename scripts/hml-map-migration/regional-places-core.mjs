@@ -4,6 +4,15 @@ const regional = p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) &&
   p.lat >= -18.6 && p.lat <= -1 && p.lng >= -46.8 && p.lng <= -34.5;
 const clean = s => typeof s === 'string' ? s.trim().replace(/\s+/g, ' ') : '';
 const comparable = s => clean(s).normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
+// Expand only unambiguous leading Brazilian street abbreviations. Preserve
+// the rest of the query, including municipality, numbers and accents.
+export function normalizeRegionalQuery(value) {
+  const q=clean(value);
+  const m=q.match(/^(r|av|rod|trav|tv|al|praca|pça)\.?\s+(.+)$/iu);
+  if(!m)return q;
+  const prefix={r:'Rua',av:'Avenida',rod:'Rodovia',trav:'Travessa',tv:'Travessa',al:'Alameda',praca:'Praça','pça':'Praça'}[m[1].toLocaleLowerCase('pt-BR')];
+  return prefix+' '+m[2];
+}
 const placeId = row => 'osm:node:' + row.osm_node_id;
 const cancelled = () => Error('places_cancelled');
 const valid = row => regional(row) && typeof row.osm_node_id === 'string' &&
@@ -15,26 +24,35 @@ function distance(a,b) {
   const x=Math.sin(dlat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dlng/2)**2;
   return Math.round(12742000*Math.asin(Math.sqrt(Math.min(1,Math.max(0,x)))));
 }
-function context(row) {
-  const s = [clean(row.neighborhood),clean(row.city)].filter(Boolean).join(' · ');
-  return s || (row.kind==='place'?'Localidade OSM · ':'Município não identificado · ')+row.lat.toFixed(4)+', '+row.lng.toFixed(4);
+function context(row,meters=Infinity) {
+  const city=clean(row.city), neighborhood=clean(row.neighborhood);
+  const parts=[neighborhood,city].filter((v,i,a)=>v&&a.findIndex(x=>comparable(x)===comparable(v))===i);
+  if(parts.length)return parts.join(' · ');
+  const kind=row.kind==='place'?'Localidade OSM':'Endereço OSM';
+  const distanceLabel=Number.isFinite(meters)?(meters<1000?meters+' m':(meters/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' km')+' de você':null;
+  return [kind,'município não identificado',distanceLabel].filter(Boolean).join(' · ');
 }
 export function regionalSuggestions(rows,query,bias) {
   if(!Array.isArray(rows)||rows.length>20||!rows.every(valid)) throw Error('places_invalid_response');
-  const exact=comparable(query);
-  const seen=new Set(), ids=new Set();
+  const exact=comparable(normalizeRegionalQuery(query));
+  const seen=new Set(), ids=new Set(), places=[];
+  const relevance=row=>{const label=comparable(row.label);return label===exact?0:label.startsWith(exact+' ')?1:2;};
   return rows.map((row,index)=>({row,index,distance:distance(row,bias)}))
-    .sort((a,b)=> Number(comparable(b.row.label)===exact)-Number(comparable(a.row.label)===exact) ||
+    .sort((a,b)=> relevance(a.row)-relevance(b.row) ||
       (a.distance===b.distance ? 0 : a.distance<b.distance?-1:1) || a.index-b.index)
     .filter(({row})=>{
       const key=JSON.stringify([row.kind,comparable(row.label),comparable(row.city),comparable(row.neighborhood),row.lat.toFixed(6),row.lng.toFixed(6)]);
       const id=placeId(row);
       if(ids.has(id)||seen.has(key))return false;
+      // Only collapse nearby locality nodes with the same known context; never
+      // merge numbered addresses, or homonyms in different municipalities.
+      if(row.kind==='place'&&clean(row.city)&&places.some(p=>comparable(p.label)===comparable(row.label)&&comparable(p.city)===comparable(row.city)&&comparable(p.neighborhood)===comparable(row.neighborhood)&&distance(p,row)<=100))return false;
+      if(row.kind==='place')places.push(row);
       ids.add(id);seen.add(key);return true;
     })
     .map(({row,distance})=>({row:{...row},suggestion:{
-      placeId:placeId(row),primaryText:clean(row.label),secondaryText:context(row),
-      fullText:clean(row.label)+' · '+context(row),
+      placeId:placeId(row),primaryText:clean(row.label),secondaryText:context(row,distance),
+      fullText:clean(row.label)+' · '+context(row,distance),
       types:row.kind==='address'?['address']:['geocode'],
       ...(Number.isFinite(distance)?{distanceMeters:distance}:{})
     }}));
@@ -58,7 +76,7 @@ export function createRegionalPlacesCore({session,search,clock=Date.now}) {
     cancel,
     async searchPredictions(query,bias){
       cancel();
-      const q=clean(query);
+      const raw=clean(query),q=normalizeRegionalQuery(raw);
       if(q.length<3)return [];
       if(q.length>120)throw Error('places_invalid_query');
       const current=epoch,abort=new AbortController();controller=abort;
@@ -66,7 +84,10 @@ export function createRegionalPlacesCore({session,search,clock=Date.now}) {
       try{
         const initial=await session();ensure();
         if(!identity(initial))throw Error('places_configuration_missing');
-        const rows=await search(initial.account,q,20,abort.signal);ensure();
+        let rows=await search(initial.account,q,20,abort.signal);ensure();
+        // A source may store the abbreviated form literally. Only retry empty
+        // results; never retry authorization or transport failures.
+        if(Array.isArray(rows)&&rows.length===0&&q!==raw){rows=await search(initial.account,raw,20,abort.signal);ensure();}
         const after=await session();ensure();
         if(!matches(initial,after))throw cancelled();
         const result=regionalSuggestions(rows,q,bias);
