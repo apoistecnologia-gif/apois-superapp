@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRegionalPlacesCore,regionalSuggestions,regionalDetails,confirmedSearchFallback} from './regional-places-core.mjs';
+import {createRegionalPlacesCore,regionalSuggestions,regionalDetails,confirmedSearchFallback,normalizeRegionalQuery} from './regional-places-core.mjs';
 const row=(id,lat,lng,more={})=>({osm_node_id:String(id),kind:'place',label:'Picos',city:null,neighborhood:null,lat,lng,eligible_for_ride:false,...more});
 const a=row(1,-7.0769,-41.4667),b=row(2,-9.40,-40.5),c=row(3,-7.0769,-41.4667);
 const sessionA={account:'a',token:'access-a'},sessionB={account:'b',token:'access-b'};
@@ -65,4 +65,29 @@ test('explicit confirmation falls back to verified search label only for empty r
  assert.equal(confirmedSearchFallback(d,p,empty,121001),null);
  assert.equal(confirmedSearchFallback({...d,eligibleForRide:true},p,empty,1100),null);
  assert.equal(confirmedSearchFallback({...d,source:'map_selection'},p,empty,1100),null);
+});
+
+test('street abbreviations and fallback preserve query and authenticated selection',async()=>{
+ assert.equal(normalizeRegionalQuery('  Av.  São José, 12 '),'Avenida São José, 12');
+ assert.equal(normalizeRegionalQuery('Rua Raul Lins'),'Rua Raul Lins');
+ assert.equal(normalizeRegionalQuery('R. Raul Lins'),'Rua Raul Lins');
+ assert.equal(normalizeRegionalQuery('Petrolina PE'),'Petrolina PE');
+ const queries=[];
+ const core=createRegionalPlacesCore({session:async()=>sessionA,search:async(_a,q)=>{queries.push(q);return q.startsWith('Rua')?[]:[a];}});
+ const [item]=await core.searchPredictions('R. Raul Lins');
+ assert.deepEqual(queries,['Rua Raul Lins','R. Raul Lins']);
+ assert.equal((await core.selectPrediction(item)).latitude,a.lat);
+});
+test('nearby known-context locality duplicates collapse, distinct addresses and homonyms remain',()=>{
+ const rows=[row(10,-9.4,-40.5,{city:'Petrolina'}),row(11,-9.4001,-40.5001,{city:'Petrolina'}),row(12,-9.4001,-40.5001,{city:'Juazeiro'}),row(13,-9.4,-40.5,{kind:'address',city:'Petrolina'}),row(14,-9.4001,-40.5001,{kind:'address',city:'Petrolina'})];
+ assert.equal(regionalSuggestions(rows,'Picos',{lat:-9.4,lng:-40.5}).length,4);
+ const unknown=regionalSuggestions([a,b],'Picos',{lat:a.lat,lng:a.lng});
+ assert.match(unknown[0].suggestion.secondaryText,/município não identificado.*0 m de você/);
+ assert.doesNotMatch(unknown[1].suggestion.secondaryText,/-\d+\.\d+/);
+});
+test('exact label and prefix outrank arbitrary matching tokens',()=>{
+ const x=row(20,-7.08,-41.46,{label:'Petrolina'});
+ const y=row(21,-7.08,-41.46,{label:'Petrolina de Teste'});
+ const z=row(22,-7.08,-41.46,{label:'Bairro Petrolina'});
+ assert.deepEqual(regionalSuggestions([z,y,x],'Petrolina').map(v=>v.row.osm_node_id),['20','21','22']);
 });
