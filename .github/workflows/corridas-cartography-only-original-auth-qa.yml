@@ -2,7 +2,7 @@ name: Corridas cartography-only original account source QA
 on:
   push:
     branches: [hml/restore-official-build-baselines-20261128]
-    paths: ['.github/workflows/corridas-cartography-only-original-auth-qa.yml','scripts/cartography-only/**']
+    paths: ['.github/workflows/corridas-cartography-only-original-auth-qa.yml','scripts/cartography-only/**','scripts/hml-map-migration/RegionalMapSurface.tsx','scripts/hml-map-migration/regional-map-recovery.test.mjs']
 permissions:
   contents: read
 jobs:
@@ -56,6 +56,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.14'
+      - name: Check renderer recovery regression
+        working-directory: migration
+        run: node --test scripts/hml-map-migration/regional-map-recovery.test.mjs
       - name: Reproduce exact original source with all non-map behavior intact
         working-directory: baseline
         run: |

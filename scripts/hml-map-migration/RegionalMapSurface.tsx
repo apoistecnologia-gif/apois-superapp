@@ -93,7 +93,10 @@ export function RegionalMapSurface(props:Props){
  useEffect(()=>{
   const host=hostRef.current;
   if(!host||!account){setState("auth");setLoaded(false);return;}
-  let alive=true,nonempty=false,gesture=false,failed=false,disposed=false;
+  let alive=true,nonempty=false,gesture=false,disposed=false;
+  const diagnostics=new Set<string>();
+  const report=(code:string)=>{if(diagnostics.has(code)||diagnostics.size>=16)return;diagnostics.add(code);console.warn("[APOIS_MAP]",code);};
+  const category=(e:unknown)=>{const m=e instanceof Error?e.message:"";return /^hml_(regional_(invalid_range_response|version_changed|truncated|oversized|busy|queue_full|assets_unavailable|cancelled|redirect)|session_(required|changed))$/.test(m)||/^regional_(archive_contract|tile_denied|external_resource_denied|cancelled)$/.test(m)?m:"maplibre_or_archive_error";};
   let map:LibreMap|undefined,unregister:(()=>void)|undefined,observer:ResizeObserver|undefined,timeout:number|undefined;
   const source=createRegionalTileSource(createHmlRegionalAssets({origin:HML_ORIGIN,account,session:currentSession}));
   const publishSelection=(p:RegionalPoint|null)=>latest.current.onSelectionCenterChange?.(p);
@@ -110,6 +113,7 @@ export function RegionalMapSurface(props:Props){
    const archive=new PMTiles(source),header=await archive.getHeader();
    if(!alive)return;
    if(header.tileType!==1||header.minZoom!==6||header.maxZoom!==15)throw Error("regional_archive_contract");
+   report("archive_header_valid");
    const owner=register(lib,{archive,alive:()=>alive,markTile:()=>{nonempty=true;}});
    unregister=owner.dispose;
    const p=latest.current,initial=isRegionalPoint(p.center)?p.center:REGIONAL_DEFAULT_CENTER;
@@ -120,24 +124,25 @@ export function RegionalMapSurface(props:Props){
     transformRequest:url=>{if(!url.startsWith(protocol+"://"+owner.id+"/"))throw Error("regional_external_resource_denied");return {url};}});
    ref.current=map;
    observer=new ResizeObserver(()=>{if(alive)map?.resize();});observer.observe(host);
-   timeout=window.setTimeout(()=>{if(alive){failed=true;setState("error");publishSelection(null);}},20000);
+   timeout=window.setTimeout(()=>{if(alive){report("initial_render_timeout");setState("error");publishSelection(null);}},20000);
    map.on("movestart",e=>{if(e.originalEvent)gesture=true;if(latest.current.selectionMode)publishSelection(null);});
    map.on("error",e=>{
     if(!alive||/abort|cancelled/i.test(e.error?.message??""))return;
-    failed=true;setState("error");publishSelection(null);
+    report(category(e.error));setState("error");publishSelection(null);
    });
    map.once("load",()=>{if(alive&&map){setLoaded(true);latest.current.onMapChange?.(map);}});
    map.on("idle",()=>{
-    if(!alive||!map||failed||!map.isStyleLoaded())return;
+    if(!alive||!map||!map.isStyleLoaded())return;
     const visible=nonempty&&map.queryRenderedFeatures({layers:baseLayers}).length>0;
     if(timeout!==undefined){window.clearTimeout(timeout);timeout=undefined;}
+    report(visible?"visible_features":"no_visible_features");
     setState(visible?"ready":"empty");
     if(latest.current.selectionMode){
      const c=map.getCenter(),point={lat:c.lat,lng:c.lng};
      publishSelection(visible&&(gesture||isRegionalPoint(latest.current.selectionOrigin))&&isRegionalPoint(point)?point:null);
     }
    });
-  })().catch(()=>{if(alive){cleanup();setLoaded(false);setState("error");}});
+  })().catch(e=>{if(alive){report(category(e));cleanup();setLoaded(false);setState("error");}});
   return()=>{cleanup();host.replaceChildren();};
  },[account,attempt]);
  useEffect(()=>{
@@ -156,8 +161,9 @@ export function RegionalMapSurface(props:Props){
    {state==="loading"?"Carregando mapa…":state==="auth"?"Mapa disponível apenas com sessão válida de homologação.":"Não foi possível carregar os dados do mapa."}
    {state==="error"&&<button type="button" onClick={()=>setAttempt(n=>n+1)} className="mx-auto mt-3 block min-h-11 rounded-xl bg-[#E51B23] px-4 font-bold text-white">Tentar novamente</button>}
   </div>}
-  {((props.center&&!isRegionalPoint(props.center))||state==="empty")&&<div role="status" className="pointer-events-none absolute inset-x-3 top-[18%] z-10 rounded-xl bg-white/95 px-3 py-2 text-center text-xs font-semibold text-[#374151] shadow">
+  {((props.center&&!isRegionalPoint(props.center))||state==="empty")&&<div role="status" className="absolute inset-x-3 top-[18%] z-10 rounded-xl bg-white/95 px-3 py-2 text-center text-xs font-semibold text-[#374151] shadow">
    {props.center&&!isRegionalPoint(props.center)?"Localização fora da cobertura cartográfica de teste.":"Nenhuma feição cartográfica visível nesta área. Mova ou aproxime o mapa."}
+   {state==="empty"&&<button type="button" onClick={()=>setAttempt(n=>n+1)} className="mx-auto mt-2 block min-h-11 rounded-xl bg-[#E51B23] px-4 font-bold text-white">Recarregar mapa</button>}
   </div>}
  </div>;
 }
