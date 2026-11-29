@@ -23,3 +23,10 @@ test('account mismatch and offline verification fail closed',async()=>{
  const runtime=createPilotRuntime({installed:true,auth:{getUser:async()=>{throw Error('offline')}}})
  await assert.rejects(()=>runtime.legacy(async()=>{throw Error('unexpected')}))
 })
+
+test('same account rotating token while waiting for admission cannot send stale create',async()=>{
+ let token='old',calls=0;
+ const auth={getSession:async()=>({data:{session:{user:{id:account},access_token:token}}}),getUser:async()=>({data:{user:{id:account}}})};
+ const runtime=createPilotRuntime({installed:true,auth,invoke:async()=>({data:{verified:true,ride:null}}),journalFactory:async()=>({read:async()=>null,close(){}}),locks:{request:(_,__,work)=>{token='new';return work()}}});
+ await assert.rejects(()=>runtime.legacy(async()=>{calls++},account));assert.equal(calls,0);
+})

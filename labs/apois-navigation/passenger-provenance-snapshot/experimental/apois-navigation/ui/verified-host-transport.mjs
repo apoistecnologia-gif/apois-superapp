@@ -14,10 +14,13 @@ export function createVerifiedHostTransport({auth,invoke,account,controlFunction
   const verified=await auth.getUser(s.access_token)
   if(verified.error||verified.data?.user?.id!==account)throw Error('Session not verified')
   const again=await auth.getSession()
-  if(again.error||again.data?.session?.user?.id!==account)throw Error('Session changed')
+  if(again.error||again.data?.session?.user?.id!==account||again.data?.session?.access_token!==s.access_token)throw Error('Session changed')
   return s.access_token
  }
  async function verifyIdentity(){try{await session();return account}catch{return null}}
+ async function sameSession(token,signal){
+  if(signal?.aborted||await session()!==token||signal?.aborted)throw Error('Session changed')
+ }
  async function transport(body,signal){
   const target=controls.has(body?.action)?controlFunction:requests.has(body?.action)?'request-ride':null
   if(!target||signal?.aborted)throw Error('Invalid experimental action')
@@ -28,12 +31,12 @@ export function createVerifiedHostTransport({auth,invoke,account,controlFunction
    // Timeout is not a cancellation acknowledgement. If a create request has
    // been sent, the durable journal remains unresolved until recovery/seal.
    const response=await Promise.race([invoke(target,{body,headers:{Authorization:'Bearer '+token}}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Request deadline')),12000)})])
-   if(signal?.aborted||!await verifyIdentity())throw Error('Account changed')
+   await sameSession(token,signal)
    if(response?.error){
     const context=response.error.context
     if(!(context instanceof Response)||!Number.isInteger(context.status))throw Error('Transport unavailable')
     const value=await context.json()
-    if(signal?.aborted||!await verifyIdentity())throw Error('Account changed')
+    await sameSession(token,signal)
     return {status:context.status,body:value}
    }
    if(!response?.data||typeof response.data!=='object')throw Error('Invalid response')

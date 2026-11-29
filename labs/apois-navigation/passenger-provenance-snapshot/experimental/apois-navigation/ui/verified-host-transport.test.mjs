@@ -59,3 +59,12 @@ test('catalog is read-only and bound to the build-approved version and extract',
  response={...response,rows:[row(3),{...row(4),extract_sha256:'b'.repeat(64)}]};assert.equal(await adapter.readCatalog(policy),null)
  const abort=new AbortController();abort.abort();assert.equal(await adapter.readCatalog(policy,abort.signal),null);assert.equal(calls,2)
 })
+
+test('same-account token rotation during verification or response rejects old proof',async()=>{
+ let token='old',rotate=false,calls=0,rotateOnInvoke=false;
+ const auth={getSession:async()=>({data:{session:{user:{id:a},access_token:token}}}),getUser:async()=>{if(rotate)token='new';return {data:{user:{id:a}}}}};
+ const adapter=createVerifiedHostTransport({enabled:true,account:a,auth,controlFunction:'apois-navigation-control',invoke:async()=>{calls++;if(rotateOnInvoke)token='new';return {data:{verified:true,ride:null}}}});
+ rotate=true;await assert.rejects(()=>adapter.transport({action:'apois_navigation_create'}));assert.equal(calls,0);
+ token='old';rotate=false;rotateOnInvoke=true;await assert.rejects(()=>adapter.transport({action:'apois_navigation_create'}));assert.equal(calls,1);
+ rotateOnInvoke=false;assert.deepEqual(await adapter.activeRide(a),{verified:true,ride:null});
+})

@@ -9,19 +9,22 @@ export function createPilotRuntime({installed=false,auth,invoke,journalFactory=o
   const account=r?.data?.user?.id
   if(r?.error||!account||(expected&&account!==expected))throw Error('Conta não confirmada.')
   const adapter=createVerifiedHostTransport({enabled:true,account,auth,invoke,controlFunction:'apois-navigation-control'})
+  const initial=await adapter.verifiedAuthorization()
   if(await adapter.verifyIdentity()!==account)throw Error('Conta alterada.')
-  return {account,adapter}
+  return {account,adapter,initial}
  }
  async function legacy(work,expected){
   if(!installed)return work(undefined)
-  const {account,adapter}=await context(expected)
+  const {account,adapter,initial}=await context(expected)
   const journal=await journalFactory()
   try{
    const guard=createCreationInterlock({enabled:true,journal,...adapter,locks})
    return await guard.legacy(async()=>{
     const headers=await adapter.verifiedAuthorization()
-    if(await adapter.verifyIdentity()!==account)throw Error('Conta alterada.')
-    return work(headers)
+    if(headers.Authorization!==initial.Authorization||await adapter.verifyIdentity()!==account)throw Error('Sessão alterada.')
+    const last=await adapter.verifiedAuthorization()
+    if(last.Authorization!==initial.Authorization)throw Error('Sessão alterada.')
+    return work(last)
    })
   }finally{journal.close?.()}
  }
