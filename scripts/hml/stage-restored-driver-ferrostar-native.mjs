@@ -26,6 +26,7 @@ cpSync(join(lab,'android/probe'),module,{recursive:true});
 const {execFileSync}=await import('node:child_process');
 execFileSync(process.execPath,[join(dirname(new URL(import.meta.url).pathname),'stage-restored-driver-finish-controls.mjs'),module],{stdio:'inherit'});
 execFileSync(process.execPath,[join(dirname(new URL(import.meta.url).pathname),'stage-restored-driver-voice-proof.mjs'),module],{stdio:'inherit'});
+execFileSync(process.execPath,[join(dirname(new URL(import.meta.url).pathname),'stage-restored-driver-pin-handoff.mjs'),module],{stdio:'inherit'});
 let mg=read(join(module,'build.gradle'));
 mg=once(mg,"id 'com.android.library' version '9.0.1'","id 'com.android.library'");
 mg=once(mg,"id 'org.jetbrains.kotlin.plugin.compose' version '2.3.20'","id 'org.jetbrains.kotlin.android' version '2.3.20'\n id 'org.jetbrains.kotlin.plugin.compose' version '2.3.20'");
