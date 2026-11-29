@@ -179,10 +179,10 @@ export function RegionalMapSurface(props:Props){
     style={{position:"absolute",left:12,right:12,top:"40%",transform:"translateY(-50%)",zIndex:20}}
     className="rounded-[20px] border border-[#E2E4E8] bg-white/95 p-3 text-center text-sm font-semibold text-[#111827] shadow-lg">
     {state==="loading"?"Carregando mapa…":state==="auth"?"Mapa disponível apenas com sessão válida de homologação.":state==="empty"?"Nenhuma feição cartográfica visível nesta área. Mova ou aproxime o mapa.":"Não foi possível carregar os dados do mapa."}
-    <div data-apois-map-diagnostic="v1" className="mt-2 break-words text-xs font-normal text-[#374151]">Diagnóstico: {diagnosticCodes.join(" · ")||"initialization_pending"}</div>
+    <div hidden aria-hidden="true" data-apois-map-diagnostic="v1" data-apois-map-codes={diagnosticCodes.join(" · ")||"initialization_pending"}/>
     {(state==="error"||state==="empty")&&<button type="button" onClick={()=>setAttempt(n=>n+1)} className="mx-auto mt-2 block min-h-11 rounded-xl bg-[#E51B23] px-4 font-bold text-white">{state==="empty"?"Recarregar mapa":"Tentar novamente"}</button>}
    </div>}
-  {state==="ready"&&<div data-apois-map-state="ready" data-apois-map-diagnostic="v1" style={{position:"absolute",left:12,top:"40%",zIndex:20,pointerEvents:"none",maxWidth:"80%"}} className="rounded bg-white/90 px-2 py-1 text-[10px] text-[#374151] shadow">Mapa ativo · {diagnosticCodes.includes("map_pointer_received")?"toque recebido":"aguardando toque"}</div>}
+  {state==="ready"&&<div hidden aria-hidden="true" data-apois-map-state="ready" data-apois-map-diagnostic="v1" data-apois-map-codes={diagnosticCodes.join(" · ")}/>}
   {props.center&&!isRegionalPoint(props.center)&&<div role="status" className="absolute inset-x-3 top-[28%] z-10 rounded-xl bg-white/95 px-3 py-2 text-center text-xs font-semibold text-[#374151] shadow">Localização fora da cobertura cartográfica de teste.</div>}
  </div>;
 }
