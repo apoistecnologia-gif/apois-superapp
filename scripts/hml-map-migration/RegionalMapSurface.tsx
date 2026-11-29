@@ -96,7 +96,7 @@ export function RegionalMapSurface(props:Props){
   let alive=true,nonempty=false,gesture=false,disposed=false;
   const diagnostics=new Set<string>();
   const report=(code:string)=>{if(diagnostics.has(code)||diagnostics.size>=16)return;diagnostics.add(code);console.warn("[APOIS_MAP]",code);};
-  const category=(e:unknown)=>{const m=e instanceof Error?e.message:"";return /^hml_(regional_(invalid_range_response|version_changed|truncated|oversized|busy|queue_full|assets_unavailable|cancelled|redirect)|session_(required|changed))$/.test(m)||/^regional_(archive_contract|tile_denied|external_resource_denied|cancelled)$/.test(m)?m:"maplibre_or_archive_error";};
+  const category=(e:unknown)=>{const m=e instanceof Error?e.message:"";return /^hml_(regional_(invalid_range_response|version_changed|truncated|oversized|busy|upstream_busy|timeout|queue_full|assets_unavailable|cancelled|redirect)|session_(required|changed))$/.test(m)||/^regional_(archive_contract|tile_denied|external_resource_denied|cancelled)$/.test(m)?m:"maplibre_or_archive_error";};
   let map:LibreMap|undefined,unregister:(()=>void)|undefined,observer:ResizeObserver|undefined,timeout:number|undefined;
   const source=createRegionalTileSource(createHmlRegionalAssets({origin:HML_ORIGIN,account,session:currentSession}));
   const publishSelection=(p:RegionalPoint|null)=>latest.current.onSelectionCenterChange?.(p);
@@ -114,7 +114,7 @@ export function RegionalMapSurface(props:Props){
    if(!alive)return;
    if(header.tileType!==1||header.minZoom!==6||header.maxZoom!==15)throw Error("regional_archive_contract");
    report("archive_header_valid");
-   const owner=register(lib,{archive,alive:()=>alive,markTile:()=>{nonempty=true;}});
+   const owner=register(lib,{archive,alive:()=>alive,markTile:()=>{nonempty=true;report("vector_tile_received");}});
    unregister=owner.dispose;
    const p=latest.current,initial=isRegionalPoint(p.center)?p.center:REGIONAL_DEFAULT_CENTER;
    map=new lib.Map({container:host,style:makeStyle(owner.id),center:lngLat(initial),
@@ -130,7 +130,7 @@ export function RegionalMapSurface(props:Props){
     if(!alive||/abort|cancelled/i.test(e.error?.message??""))return;
     report(category(e.error));setState("error");publishSelection(null);
    });
-   map.once("load",()=>{if(alive&&map){setLoaded(true);latest.current.onMapChange?.(map);}});
+   map.once("load",()=>{if(alive&&map){report("map_load");setLoaded(true);latest.current.onMapChange?.(map);}});
    map.on("idle",()=>{
     if(!alive||!map||!map.isStyleLoaded())return;
     const visible=nonempty&&map.queryRenderedFeatures({layers:baseLayers}).length>0;

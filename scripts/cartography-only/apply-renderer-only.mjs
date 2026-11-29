@@ -40,6 +40,35 @@ for(const p of ['src/lib/hml-regional-assets.ts','src/lib/hml-regional-tile-sour
  const f=resolve(root,p);let s=readFileSync(f,'utf8');
  assert.ok(s.includes('hml-mobile-transport')&&s.includes('HML_ORIGIN'));
  s=s.replaceAll('hml-mobile-transport','cartography-session').replaceAll('HML_ORIGIN','MAPS_ORIGIN');
+ function once(a,b){assert.equal(s.split(a).length,2,'regional range anchor drift '+a);s=s.replace(a,b);}
+ if(p.endsWith('hml-regional-assets.ts')){
+  // Distinguish caller abort from a real timeout and temporary HTTP overload.
+  once('const ensure = () => { if (ctrl.signal.aborted) throw failure("hml_regional_cancelled"); };','const abortCode = () => external?.aborted ? "hml_regional_cancelled" : "hml_regional_timeout";\n    const ensure = () => { if (ctrl.signal.aborted) throw failure(abortCode()); };');
+  once('rejectAbort = () => reject(failure("hml_regional_cancelled"));','rejectAbort = () => reject(failure(abortCode()));');
+  once('} catch { throw failure(); }','} catch { ensure(); throw failure(); }');
+  once('if (r.status === 412) throw failure("hml_regional_version_changed");','if (r.status === 412) throw failure("hml_regional_version_changed");\n        if ([429,502,503,504].includes(r.status)) throw failure("hml_regional_upstream_busy");');
+ }
+ if(p.endsWith('hml-regional-tile-source.ts')){
+  once('const cancelled = () => new Error("hml_regional_cancelled");',`const cancelled = () => new Error("hml_regional_cancelled");
+const retryable = new Set(["hml_regional_assets_unavailable","hml_regional_busy","hml_regional_upstream_busy","hml_regional_timeout"]);
+function waitRetry(signal:AbortSignal):Promise<void>{
+  return new Promise((resolve,reject)=>{
+    if(signal.aborted){reject(cancelled());return;}
+    const stop=()=>{clearTimeout(timer);signal.removeEventListener("abort",stop);reject(cancelled());};
+    const timer=setTimeout(()=>{signal.removeEventListener("abort",stop);resolve();},300);
+    signal.addEventListener("abort",stop,{once:true});
+  });
+}`);
+  once('const bytes = await assets.readRange(offset, length, ctrl.signal, archiveEtag ?? expectedEtag);',`let bytes:Bytes;
+            try{bytes=await assets.readRange(offset,length,ctrl.signal,archiveEtag??expectedEtag);}
+            catch(error){
+              if(ctrl.signal.aborted||!(error instanceof Error)||!retryable.has(error.message))throw error;
+              await waitRetry(ctrl.signal);
+              if(ctrl.signal.aborted)throw cancelled();
+              if(expectedEtag&&archiveEtag&&expectedEtag!==archiveEtag)throw new Error("hml_regional_version_changed");
+              bytes=await assets.readRange(offset,length,ctrl.signal,archiveEtag??expectedEtag);
+            }`);
+ }
  if(p.endsWith('RegionalMapSurface.tsx')){
   s=s.replace('MAPS_ORIGIN,uuid','MAPS_ORIGIN,uuid,ORIGINAL_SUPABASE,isOriginalSession');
   s=s.replaceAll('import.meta.env["VITE_SUPABASE_URL"]!==MAPS_ORIGIN','import.meta.env["VITE_SUPABASE_URL"]!==ORIGINAL_SUPABASE');
