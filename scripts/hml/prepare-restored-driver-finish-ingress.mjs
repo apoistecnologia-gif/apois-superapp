@@ -1,6 +1,6 @@
 // HML-only overlay, applied to the already generated disposable Motorista.
 // Reuse the reviewed dispatcher and the exact original completion callback.
-// The native emitter and activation remain disabled pending cross-surface QA.
+// Native emitter is compiled in HML; activation remains disabled pending physical QA.
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,realpathSync,copyFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -130,7 +130,8 @@ section=section.slice(0,pos)+start+'\n            await runConfirmedManualFinish
 a=a.slice(0,begin)+section+a.slice(end);
 const hookAnchor='  async function submitRating() {';
 const shared=`  // APOIS_HML_CONFIRMED_FINISH_INGRESS_V1 (disabled by host gate).
-  async function completeConfirmedActiveRide(active: RideRow, nativeCurrent?:()=>boolean):Promise<boolean|void> {${guarded}
+  async function completeConfirmedActiveRide(active: RideRow, nativeCurrent?:()=>boolean):Promise<boolean|void> {
+    if(nativeCurrent&&(!nativeCurrent()||activeRef.current?.id!==active.id||activeRef.current.status!=="em_viagem"))return false;${guarded}
     return true;
   }
   useEffect(() => bindConfirmedFinishHandler(async(rideId,current)=>{
@@ -142,4 +143,4 @@ const shared=`  // APOIS_HML_CONFIRMED_FINISH_INGRESS_V1 (disabled by host gate)
 a=once(a,hookAnchor,shared+'\n'+hookAnchor);
 write(app,a);
 execFileSync(process.execPath,['--test',join(process.env.GITHUB_WORKSPACE,'hml-scripts/scripts/hml/confirmed-finish-ingress.test.mjs')],{stdio:'inherit',env:{...process.env,APOIS_FINISH_POLICY:policy}});
-console.log('HML_CONFIRMED_FINISH_INGRESS_STAGED_ORIGINAL_CALLBACK_REUSED_NATIVE_EMITTER_DISABLED');
+console.log('HML_CONFIRMED_FINISH_INGRESS_STAGED_ORIGINAL_CALLBACK_REUSED_ACTIVATION_DISABLED');

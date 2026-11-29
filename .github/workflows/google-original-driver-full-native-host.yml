@@ -2,7 +2,7 @@ name: HML complete original Partner native host compile
 on:
   push:
     branches: [hml/google-original-driver-20261129]
-    paths: ['.github/workflows/google-original-driver-full-native-host.yml', 'scripts/hml/stage-restored-driver-ferrostar-native.mjs', 'scripts/hml/prepare-restored-driver-finish-ingress.mjs', 'scripts/hml/confirmed-finish-ingress.test.mjs']
+    paths: ['.github/workflows/google-original-driver-full-native-host.yml', 'scripts/hml/stage-restored-driver-ferrostar-native.mjs', 'scripts/hml/prepare-restored-driver-finish-ingress.mjs', 'scripts/hml/confirmed-finish-ingress.test.mjs', 'scripts/hml/stage-restored-driver-finish-controls.mjs']
   workflow_dispatch:
 permissions:
   contents: read

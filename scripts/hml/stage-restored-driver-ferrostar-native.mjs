@@ -23,6 +23,8 @@ assert.match(read(join(android,'build.gradle')),/com\.android\.tools\.build:grad
 const vars=read(join(android,'variables.gradle'));
 assert.match(vars,/minSdkVersion\s*=\s*24/);
 cpSync(join(lab,'android/probe'),module,{recursive:true});
+const {execFileSync}=await import('node:child_process');
+execFileSync(process.execPath,[join(dirname(new URL(import.meta.url).pathname),'stage-restored-driver-finish-controls.mjs'),module],{stdio:'inherit'});
 let mg=read(join(module,'build.gradle'));
 mg=once(mg,"id 'com.android.library' version '9.0.1'","id 'com.android.library'");
 mg=once(mg,"id 'org.jetbrains.kotlin.plugin.compose' version '2.3.20'","id 'org.jetbrains.kotlin.android' version '2.3.20'\n id 'org.jetbrains.kotlin.plugin.compose' version '2.3.20'");
@@ -106,7 +108,6 @@ writeFileSync(join(j,'VoiceGeneration.java'),generation,{flag:'wx'});
 const testDir=join(temp,'restored-partner-voice-test');
 mkdirSync(testDir);
 writeFileSync(join(testDir,'VoiceGenerationTest.java'),rename(read(join(lab,'host-compat/VoiceGenerationTest.java'))));
-const {execFileSync}=await import('node:child_process');
 execFileSync('javac',['-d',testDir,join(j,'VoiceGeneration.java'),join(testDir,'VoiceGenerationTest.java')],{stdio:'inherit'});
 execFileSync('java',['-cp',testDir,'br.com.apois.parceiro.VoiceGenerationTest'],{stdio:'inherit'});
 const voiceReport={prime:true,stopAck:true,sharedEngine:true,pluginId:'DriverVoice',sourceSha256:sha(voiceSource),partnerSha256:sha(voice),generationSha256:sha(generation),physicalAudioValidated:false};
