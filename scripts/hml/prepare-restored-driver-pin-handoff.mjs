@@ -70,7 +70,10 @@ h=once(h,'  handleFinish:async(rideId,current)=>finishHandler?finishHandler(ride
 write(host,h);
 const app=join(root,'src/routes/motorista.app.tsx');let a=read(app);
 a=once(a,'bindConfirmedFinishHandler,runConfirmedManualFinish}','bindConfirmedFinishHandler,runConfirmedManualFinish,bindConfirmedPinHandler}');
-assert.ok(a.includes('const [qa236PinRideId,setQa236PinRideId]=useState<string|null>(null);'));
+a=once(a,'const [qa236PinRideId,setQa236PinRideId]=useState<string|null>(null);',`const [qa236PinRideId,setQa236PinRideId]=useState<string|null>(null);
+  const [navigationPinRideId,setNavigationPinRideId]=useState<string|null>(null);
+  useEffect(()=>{if(!qa236PinRideId)setNavigationPinRideId(null);},[qa236PinRideId]);`);
+a=once(a,'<ApoisPickupPin key={active.id}','<ApoisPickupPin key={active.id} navigationHandoff={navigationPinRideId===active.id}');
 assert.ok(a.includes('const qa236PinOpen=Boolean(active && qa236PinRideId===active.id);'));
 assert.ok(a.includes('await callStart({data:{rideId:ride.id,safety_code:code}})'));
 assert.ok(a.includes('onStartPin={()=>setQa236PinRideId(active.id)}'));
@@ -79,10 +82,23 @@ a=once(a,'  async function submitRating() {',`  // Open only the existing ride-s
   useEffect(()=>bindConfirmedPinHandler((rideId,current)=>{
     const ride=activeRef.current;
     if(!current()||!ride||ride.id!==rideId||!["motorista_a_caminho","motorista_chegou"].includes(ride.status))return false;
+    setNavigationPinRideId(rideId);
     setQa236PinRideId(rideId);
     return true;
   }));
   async function submitRating() {`);
 write(app,a);
+// Only confirmed handoffs get an additional visual stage indicator. The
+// original PIN component remains the only input and original callback owner.
+const component=join(root,'src/components/ApoisPickupPin.tsx');let ui=read(component);
+ui=once(ui,'ApoisPickupPin({onClose,onSubmit}:{','ApoisPickupPin({onClose,onSubmit,navigationHandoff=false}:{\n  navigationHandoff?:boolean;');
+ui=once(ui,'        <div className="flex items-center justify-between gap-3">',`        {navigationHandoff&&<div data-apois-navigation-operation="boarding" className="mb-4 rounded-xl border border-[#E2E4E8] bg-[#F8FAFC] px-3 py-2">
+          <p className="text-xs font-bold uppercase tracking-wide text-[#C91429]">Navegação APOIS · Embarque</p>
+          <p className="mt-1 text-xs text-[#344054]">Confirme o PIN para iniciar a viagem. O trajeto ao destino depende da confirmação do sistema.</p>
+        </div>}
+        <div className="flex items-center justify-between gap-3">`);
+ui=once(ui,'className="w-full max-w-md rounded-t-[28px] bg-white p-5 shadow-2xl"', 'className={navigationHandoff?"max-h-[calc(100dvh-env(safe-area-inset-top))] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[28px] bg-white p-5 shadow-2xl":"w-full max-w-md rounded-t-[28px] bg-white p-5 shadow-2xl"}');
+for(const keep of ['await onSubmit(pin);onClose();','value={pin}','onConfirm={confirm}','autoComplete="one-time-code"'])assert.ok(ui.includes(keep),keep);
+write(component,ui);
 execFileSync(process.execPath,['--test',join(process.env.GITHUB_WORKSPACE,'hml-scripts/scripts/hml/confirmed-pin-handoff.test.mjs')],{stdio:'inherit',env:{...process.env,APOIS_PIN_POLICY:policy,APOIS_PIN_PROOF:proof}});
 console.log('HML_PIN_HANDOFF_REUSES_ORIGINAL_RIDE_SCOPED_DIALOG_NO_PIN_IN_BRIDGE');

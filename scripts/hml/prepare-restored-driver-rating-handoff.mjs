@@ -40,7 +40,31 @@ const proofTypes=join(lib,'driver-proof-reader.d.mts');
 write(proofTypes,once(read(proofTypes),'phase:ConfirmedPhase|"BOARDING"','phase:ConfirmedPhase|"BOARDING"|"COMPLETED"'));
 const types=join(lib,'confirmed-navigation-launch.d.mts');
 write(types,once(read(types),'phase:"BOARDING"','phase:"BOARDING"|"COMPLETED"'));
-const app=read(join(root,'src/routes/motorista.app.tsx'));
+const appPath=join(root,'src/routes/motorista.app.tsx');let app=read(appPath);
+// A native handoff marker is cosmetic only and ride-scoped. No new route,
+// rating transport, GPS/voice lease or mutation is introduced.
+app=once(app,'const [ratingRide, setRatingRide] = useState<RideRow | null>(null);','const [ratingRide, setRatingRide] = useState<RideRow | null>(null);\n  const [navigationRatingRideId,setNavigationRatingRideId]=useState<string|null>(null);');
+app=once(app,'completeConfirmedActiveRide(active: RideRow, nativeCurrent?:()=>boolean):Promise<boolean|void>', 'completeConfirmedActiveRide(active: RideRow, nativeCurrent?:()=>boolean, navigationHandoff=false):Promise<boolean|void>');
+const begin=app.indexOf('async function completeConfirmedActiveRide('),end=app.indexOf('useEffect(() => bindConfirmedFinishHandler',begin);
+assert.ok(begin>=0&&end>begin);
+const body=once(app.slice(begin,end),'ratingRef.current = completedRide;', 'setNavigationRatingRideId(navigationHandoff?completedRide.id:null);\n            ratingRef.current = completedRide;');
+app=app.slice(0,begin)+body+app.slice(end);
+app=once(app,'completeConfirmedActiveRide(ride,current))===true','completeConfirmedActiveRide(ride,current,true))===true');
+app=once(app,'function dismissRating() {','function dismissRating() {\n    setNavigationRatingRideId(null);');
+app=once(app,'<RatingScreen\n          ride={ratingRide}','<RatingScreen\n          navigationHandoff={navigationRatingRideId===ratingRide.id}\n          ride={ratingRide}');
+const rs=app.indexOf('function RatingScreen('),re=app.indexOf('function SummaryRow(',rs);
+assert.ok(rs>=0&&re>rs);
+let panel=app.slice(rs,re);
+panel=once(panel,'errorMessage, onSubmit, onDismiss, onSkip,','errorMessage, onSubmit, onDismiss, onSkip, navigationHandoff=false,');
+panel=once(panel,'errorMessage: string | null;','errorMessage: string | null;\n  navigationHandoff?:boolean;');
+panel=once(panel,'{/* ===== SUCCESS HEADER — premium animated checkmark ===== */}',`{navigationHandoff&&<div data-apois-navigation-operation="rating" className="mb-3 rounded-xl border border-[#E2E4E8] bg-[#F8FAFC] px-3 py-2 text-center">
+          <p className="text-xs font-bold uppercase tracking-wide text-[#C91429]">Navegação APOIS · Viagem encerrada</p>
+          <p className="mt-1 text-xs text-[#344054]">A corrida foi concluída. Avalie o passageiro ou pule esta etapa.</p>
+        </div>}
+        {/* ===== SUCCESS HEADER — premium animated checkmark ===== */}`);
+for(const token of ['onClick={onSubmit}','onClick={onSkip}','onClick={onDismiss}','value={comment}'])assert.ok(panel.includes(token),token);
+app=app.slice(0,rs)+panel+app.slice(re);
+write(appPath,app);
 for(const token of ['ratingRef.current = completedRide;','setRatingRide(completedRide)','event: "ride.completed"','const ratedRideId = ratingRide.id;','ratedRidesRef.current.add(ratedRideId);','event: "rating.closed"','onSubmit={submitRating}','onSkip={skipRating}'])assert.ok(app.includes(token),token);
 execFileSync(process.execPath,['--test',join(process.env.GITHUB_WORKSPACE,'hml-scripts/scripts/hml/confirmed-rating-handoff.test.mjs')],{stdio:'inherit',env:{...process.env,APOIS_RATING_POLICY:policy,APOIS_RATING_PROOF:proof}});
 console.log('HML_FINISH_TO_ORIGINAL_RATING_TERMINAL_PROOF_NO_NEW_RATING_RPC');
