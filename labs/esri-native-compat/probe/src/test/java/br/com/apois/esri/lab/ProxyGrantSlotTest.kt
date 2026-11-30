@@ -20,10 +20,14 @@ class ProxyGrantSlotTest{
     }
     @Test fun canonicalSupabasePaths(){
         val s=ProxyGrantSlot("tbbzkrfupmqdywnzgnms.supabase.co")
-        assertEquals("https://tbbzkrfupmqdywnzgnms.supabase.co/functions/v1/apois-esri-hml/Route/NAServer/Route_World",s.url)
+        assertEquals("https://tbbzkrfupmqdywnzgnms.supabase.co/functions/v1/apois-esri-sdk-hml/Route/NAServer/Route_World",s.url)
         assertEquals("/functions/v1/apois-esri-hml/grant",ProxyGrantSlot.ISSUE)
         assertEquals(ProxyGrantSlot.Match.DENIED,s.classify("https://tbbzkrfupmqdywnzgnms.supabase.co/apois/esri/v1/Route/NAServer/Route_World"))
         assertEquals(ProxyGrantSlot.Match.DENIED,s.classify("https://tbbzkrfupmqdywnzgnms.supabase.co"+ProxyGrantSlot.ISSUE))
+        for(path in listOf("/grant","/target","/map-session","/map-current","/Route/NAServer/Route_World","/Route/NAServer/Route_World/solve")){
+            assertEquals(ProxyGrantSlot.Match.DENIED,s.classify("https://tbbzkrfupmqdywnzgnms.supabase.co"+ProxyGrantSlot.CONTROL_PREFIX+path))
+        }
+        assertEquals(ProxyGrantSlot.Match.DENIED,s.classify("https://tbbzkrfupmqdywnzgnms.supabase.co"+ProxyGrantSlot.SDK_PREFIX+"/grant"))
     }
     @Test fun expiryAndShape(){
         assertFalse(slot.install(credential(11001),1000))

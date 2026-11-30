@@ -7,9 +7,12 @@ import java.net.URI
 // and cache behavior proven before enabling the gateway.
 internal class ProxyGrantSlot(private val host:String) {
     companion object {
-        const val PREFIX="/functions/v1/apois-esri-hml"
-        const val ROOT=PREFIX+"/Route/NAServer/Route_World"
-        const val ISSUE=PREFIX+"/grant"
+        // The original JWT never enters the ArcGIS SDK. The control
+        // function issues the grant; only the separate SDK slug consumes it.
+        const val CONTROL_PREFIX="/functions/v1/apois-esri-hml"
+        const val SDK_PREFIX="/functions/v1/apois-esri-sdk-hml"
+        const val ROOT=SDK_PREFIX+"/Route/NAServer/Route_World"
+        const val ISSUE=CONTROL_PREFIX+"/grant"
     }
     internal class Credential(val grant:String,val expiresMs:Long) {
         override fun toString()="Credential(redacted)"
