@@ -3,6 +3,9 @@
 export const SLUG="apois-esri-hml";
 export const ROOT="/"+SLUG+"/Route/NAServer/Route_World";
 export const ISSUE="/"+SLUG+"/grant";
+export const TARGET="/"+SLUG+"/target";
+export type TargetRequest={ride:string;phase:"PICKUP"|"TRIP"};
+export interface TargetReader {target(auth:string,q:TargetRequest):Promise<Proof|null>}
 export const MAP_ISSUE="/"+SLUG+"/map-session";
 export interface MapIssuer {issue(auth:string,q:RouteRequest,instance:string):Promise<{session_token:string;max_age_ms:number}|null>}
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -89,16 +92,29 @@ function routeShape(value:unknown,q:RouteRequest){
  return {routes:d.routes,stops:d.stops,directionPoints:dp,directionLines:dl};
  }catch{return null}
 }
-export function makeHandler(authority:Authority|null,provider:Provider|null,clock=Date.now,map:MapIssuer|null=null){
+export function makeHandler(authority:Authority|null,provider:Provider|null,clock=Date.now,map:MapIssuer|null=null,target:TargetReader|null=null){
  return async(req:Request):Promise<Response>=>{
   try{
    const url=new URL(req.url);
    // The platform prefixes the function slug; accept only its exact paths.
    const path=url.pathname.startsWith("/functions/v1/")?url.pathname.slice("/functions/v1".length):url.pathname;
-   if(path!==ISSUE&&path!==MAP_ISSUE&&![ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve"].includes(path))return unavailable(404);
-   if(path===MAP_ISSUE?!map:!authority||!provider)return unavailable(503); // initial deployment: closed
+   if(path!==ISSUE&&path!==MAP_ISSUE&&path!==TARGET&&![ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve"].includes(path))return unavailable(404);
+   if(path===TARGET?!target:path===MAP_ISSUE?!map:!authority||!provider)return unavailable(503); // initial deployment: closed
    if(["cookie","x-esri-authorization","proxy-authorization","x-api-key","api-key","x-http-method-override","transfer-encoding","content-encoding"].some(k=>req.headers.has(k)))return unavailable(403);
    const auth=req.headers.get("authorization"),grant=req.headers.get("x-apois-route-grant");
+   if(path===TARGET){
+    if(req.method!=="POST"||url.search||grant||req.headers.has("x-apois-app-instance")||!auth||auth.length>8192||!JWT.test(auth)||req.headers.get("content-type")?.split(";")[0]!=="application/json")return unavailable(400);
+    const raw=await readBounded(req,256);if(raw===null)return unavailable(400);
+    // Fixed canonical two-key input; no caller-supplied coordinates.
+    const m=/^\s*\{\s*"ride"\s*:\s*"([0-9a-f-]{36})"\s*,\s*"phase"\s*:\s*"(PICKUP|TRIP)"\s*\}\s*$/.exec(raw);
+    if(!m||!UUID.test(m[1]))return unavailable(400);
+    const q:TargetRequest={ride:m[1],phase:m[2] as TargetRequest["phase"]};
+    const p=await target!.target(auth,q),now=clock();
+    if(!p||p.ride!==q.ride||p.phase!==q.phase||![p.actor,p.session,p.driver,p.evidence].every(x=>typeof x==="string"&&UUID.test(x))||
+      !Number.isSafeInteger(p.version)||p.version<=0||!Number.isSafeInteger(p.verifiedMs)||now<p.verifiedMs||now-p.verifiedMs>7000||!point(p.target)||
+      !["USER_PIN_APPROVED","ESRI_STORED_AUTHORIZED"].includes(p.source))return unavailable(403);
+    return reply({ride:q.ride,phase:q.phase,driver:p.driver,longitude:p.target[0],latitude:p.target[1],source:p.source});
+   }
    if(path===MAP_ISSUE){
     const instance=req.headers.get("x-apois-app-instance");
     if(req.method!=="POST"||url.search||grant||!auth||auth.length>8192||!JWT.test(auth)||!instance||!UUID.test(instance)||req.headers.get("content-type")?.split(";")[0]!=="application/json")return unavailable(400);

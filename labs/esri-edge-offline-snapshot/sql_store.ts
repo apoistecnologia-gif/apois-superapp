@@ -1,7 +1,7 @@
 // Narrow SQL interface; caller must provide a single acknowledged SQL
 // transaction with a dedicated login. Every argument is parameterized.
 import type {Transaction,DurableStore} from "./authority.ts";
-import type {Proof,RouteRequest} from "./core.ts";
+import type {Proof,RouteRequest,TargetRequest} from "./core.ts";
 import type {ProofReader} from "./identity.ts";
 import type {MapGate} from "./map_session.ts";
 type Row=Record<string,unknown>;
@@ -21,6 +21,16 @@ function same(a:Proof|null,b:Proof){return !!a&&a.actor===b.actor&&a.session===b
 export class PrivateSqlStore implements DurableStore,ProofReader,MapGate{
  constructor(private db:SqlConnection){}
  async read(actor:string,session:string,q:RouteRequest){return this.db.transaction(tx=>readProof(tx,actor,session,q))}
+ async target(actor:string,session:string,q:TargetRequest):Promise<Proof|null>{
+  return this.db.transaction(async tx=>{
+   const row=one(await tx.query("SELECT * FROM apois_esri_private.pilot_target($1::uuid,$2::uuid,$3::uuid,$4::text)",[actor,session,q.ride,q.phase]));
+   if(!row||row.actor!==actor||row.session_id!==session||row.ride!==q.ride||row.phase!==q.phase||typeof row.driver!=="string"||typeof row.evidence!=="string"||
+     !["USER_PIN_APPROVED","ESRI_STORED_AUTHORIZED"].includes(String(row.source)))return null;
+   const version=Number(row.version),verifiedMs=Number(row.verified_ms),lng=Number(row.lng),lat=Number(row.lat);
+   if(row.lng===null||row.lat===null||!Number.isFinite(lng)||!Number.isFinite(lat)||!Number.isSafeInteger(version)||version<=0||!Number.isSafeInteger(verifiedMs))return null;
+   return {actor,session,ride:q.ride,phase:q.phase,driver:row.driver,evidence:row.evidence,source:row.source as Proof["source"],version,verifiedMs,target:[lng,lat]};
+  });
+ }
  // Same transaction binds the debit to the current original proof.
  async reserve(q:RouteRequest,p:Proof,actorHash:string,instanceHash:string){
   return this.db.transaction(async tx=>same(await readProof(tx,p.actor,p.session,q),p)&&yes(await tx.query("SELECT apois_esri_private.reserve_map($1::text,$2::text,$3::bigint) AS ok",[actorHash,instanceHash,p.verifiedMs])));

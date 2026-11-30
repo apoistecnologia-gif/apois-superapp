@@ -24,5 +24,5 @@ export async function candidate(env:(key:string)=>string|undefined){
   if(id===need("ESRI_ROUTE_CLIENT_ID")||secret===need("ESRI_ROUTE_CLIENT_SECRET"))throw Error("map_credentials_must_be_separate");
   map=new MapSessionService(identity,store,new BasemapProvider(id,secret));
  }
- return makeHandler(authority,provider,Date.now,map);
+ return makeHandler(authority,provider,Date.now,map,identity);
 }

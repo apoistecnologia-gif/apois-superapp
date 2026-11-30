@@ -23,7 +23,7 @@ jobs:
           import json, pathlib, subprocess
           root=pathlib.Path('labs/esri-edge-offline-snapshot/')
           m=json.loads((root/'source.json').read_text())
-          assert m['commit']=='79a350cb19fd7d68d16db2a6aa45ada8a6b3cadf'
+          assert m['commit']=='5a3bd04e2bee234e3f8bb12a2d10627e511292f4'
           assert set(m['files'])=={p.name for p in root.glob('*.ts')}
           for p, h in m['files'].items():
               assert subprocess.check_output(['git','hash-object',str(root/p)],text=True).strip()==h,p
