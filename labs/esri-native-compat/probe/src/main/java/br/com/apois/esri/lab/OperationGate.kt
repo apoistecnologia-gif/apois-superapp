@@ -8,17 +8,20 @@ internal data class RideEvidence(val rideId: String, val status: String, val gen
 internal class OperationGate(private val rideId: String) {
     private var current: RideEvidence? = null
     private var pending: Operation? = null
+    private var closed = false
+    private var terminal = false
     @Synchronized fun update(evidence: RideEvidence): Boolean {
-        if (evidence.rideId != rideId || evidence.generation < 0 ||
+        if (closed || terminal || evidence.rideId != rideId || evidence.generation < 0 ||
             current?.let { evidence.generation <= it.generation } == true) return false
         current = evidence
+        terminal = evidence.status == "finalizada" || evidence.status == "cancelada"
         pending = null
         return true
     }
     @Synchronized fun stage(): RideStage = when(current?.status) {
         "motorista_a_caminho" -> RideStage.PICKUP
         "motorista_chegou" -> RideStage.BOARDING
-        "em_andamento" -> RideStage.TRIP
+        "em_viagem" -> RideStage.TRIP
         "finalizada" -> RideStage.TERMINAL
         else -> RideStage.UNKNOWN
     }
@@ -36,5 +39,5 @@ internal class OperationGate(private val rideId: String) {
         pending = operation
         return current
     }
-    @Synchronized fun dismiss() { current = null; pending = null }
+    @Synchronized fun dismiss() { closed = true; current = null; pending = null }
 }

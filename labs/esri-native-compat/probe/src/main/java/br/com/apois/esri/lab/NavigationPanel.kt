@@ -3,7 +3,6 @@ package br.com.apois.esri.lab
 import android.content.Context
 import android.os.Looper
 import android.widget.Button
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.arcgismaps.mapping.ArcGISMap
@@ -46,7 +45,7 @@ internal class NavigationPanel(
         action.setOnClickListener {
             if (!closed) {
                 val op=gate.operation()
-                if (op != null && (policy.accepts(lease) || op == Operation.OPEN_ORIGINAL_RATING)) {
+                if (op != null && allowed(op)) {
                     val evidence=gate.request(op)
                     if (evidence != null) { refreshOperation(); openExisting(op,evidence) }
                 }
@@ -81,13 +80,18 @@ internal class NavigationPanel(
             Operation.OPEN_ORIGINAL_RATING -> "Abrir avaliação"
             null -> "Aguardando confirmação"
         }
-        action.isEnabled=!closed && op != null && (policy.accepts(lease) || op==Operation.OPEN_ORIGINAL_RATING)
+        action.isEnabled=!closed && op != null && allowed(op)
         external.isEnabled=!closed && policy.accepts(lease)
     }
     fun closePanel() {
         mainThread();closed=true;overlay.close();gate.dismiss()
         action.isEnabled=false;external.isEnabled=false
         instruction.text="Navegação encerrada";progress.text=""
+    }
+    private fun allowed(op: Operation): Boolean = when(op) {
+        Operation.OPEN_ORIGINAL_PIN -> policy.accepts(lease) && lease.phase == Phase.TO_PICKUP
+        Operation.OPEN_ORIGINAL_FINISH -> policy.accepts(lease) && lease.phase == Phase.TO_DESTINATION
+        Operation.OPEN_ORIGINAL_RATING -> gate.stage() == RideStage.TERMINAL
     }
     private fun mainThread() { check(Looper.myLooper()==Looper.getMainLooper()) }
 }

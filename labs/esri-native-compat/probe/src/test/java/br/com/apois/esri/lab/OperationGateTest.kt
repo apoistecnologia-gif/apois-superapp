@@ -9,21 +9,25 @@ class OperationGateTest {
   assertNull(g.request(Operation.OPEN_ORIGINAL_FINISH))
   assertNotNull(g.request(Operation.OPEN_ORIGINAL_PIN))
   assertNull(g.request(Operation.OPEN_ORIGINAL_PIN))
-  assertFalse(g.update(RideEvidence("wrong","em_andamento",2)))
-  assertFalse(g.update(RideEvidence("r","em_andamento",1)))
+  assertFalse(g.update(RideEvidence("wrong","em_viagem",2)))
+  assertFalse(g.update(RideEvidence("r","em_viagem",1)))
   assertEquals(RideStage.PICKUP,g.stage())
-  assertTrue(g.update(RideEvidence("r","em_andamento",2)))
+  assertTrue(g.update(RideEvidence("r","em_viagem",2)))
   assertEquals(Operation.OPEN_ORIGINAL_FINISH,g.operation())
   assertNotNull(g.request(Operation.OPEN_ORIGINAL_FINISH))
   assertEquals(RideStage.TRIP,g.stage())
   assertNull(g.request(Operation.OPEN_ORIGINAL_RATING))
   assertTrue(g.update(RideEvidence("r","finalizada",3)))
   assertEquals(Operation.OPEN_ORIGINAL_RATING,g.operation())
+  assertFalse(g.update(RideEvidence("r","em_viagem",4)))
+  assertNotNull(g.request(Operation.OPEN_ORIGINAL_RATING))
+  assertNull(g.request(Operation.OPEN_ORIGINAL_RATING))
  }
  @Test fun unknownAndCanceledFailClosed() {
   val g=OperationGate("r")
   assertTrue(g.update(RideEvidence("r","cancelada",1)))
   assertNull(g.operation())
   g.dismiss();assertNull(g.operation())
+  assertFalse(g.update(RideEvidence("r","motorista_a_caminho",2)))
  }
 }
