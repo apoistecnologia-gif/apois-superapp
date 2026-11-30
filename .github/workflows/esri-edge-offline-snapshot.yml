@@ -1,0 +1,37 @@
+name: HML Esri Edge immutable offline snapshot
+on:
+  push:
+    branches: [hml/esri-edge-offline-ci-20261130]
+    paths: ['labs/esri-edge-offline-snapshot/**','.github/workflows/esri-edge-offline-snapshot.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/esri-edge-offline-ci-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with:
+          deno-version: v2.5.6
+      - name: Verify immutable source snapshot
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          root=pathlib.Path('labs/esri-edge-offline-snapshot/')
+          m=json.loads((root/'source.json').read_text())
+          assert m['commit']=='93da6d6b13b9cd7f6081fe3b6cce1bb5944ddfb9'
+          assert set(m['files'])=={p.name for p in root.glob('*.ts')}
+          for p, h in m['files'].items():
+              assert subprocess.check_output(['git','hash-object',str(root/p)],text=True).strip()==h,p
+          print('EXACT_GATEWAY_SOURCE_SNAPSHOT_VERIFIED')
+          PY
+      - name: Compile and test without production environment
+        working-directory: labs/esri-edge-offline-snapshot/
+        run: |
+          deno check *.ts
+          deno test --no-prompt
+          echo EDGE_OFFLINE_CHECKS_OK NO_DATABASE NO_ESRI_REQUEST NO_DEPLOY

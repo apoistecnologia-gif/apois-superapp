@@ -1,0 +1,5 @@
+import {decodeRoute,makeHandler,ROOT,ISSUE} from "./core.ts";
+const assert=(x:unknown)=>{if(!x)throw Error("assertion")};
+const q={ride:"11111111-1111-1111-1111-111111111111",request_id:"22222222-2222-2222-2222-222222222222",phase:"PICKUP",kind:"INITIAL",origin:[-40.5,-9.4],destination:[-40.499,-9.4]};
+Deno.test("strict route JSON",()=>{assert(decodeRoute(JSON.stringify(q)));assert(!decodeRoute(JSON.stringify({...q,origin:[-42,-9.4]})));assert(!decodeRoute(JSON.stringify({...q,token:"secret"})));assert(!decodeRoute(JSON.stringify(q).replace('"phase":"PICKUP"','"phase":"TRIP","phase":"PICKUP"')));assert(!decodeRoute(JSON.stringify({...q,destination:q.origin})))});
+Deno.test("initial deploy cannot dispatch anything",async()=>{const h=makeHandler(null,null);for(const path of [ISSUE,ROOT,ROOT+"/solve",ROOT+"/retrieveTravelModes"]){const r=await h(new Request("https://example.test/functions/v1"+path,{method:"POST",body:"{}"}));assert(r.status===503);assert(r.headers.get("Cache-Control")?.includes("no-store"))}assert((await h(new Request("https://example.test/other"))).status===404)});
