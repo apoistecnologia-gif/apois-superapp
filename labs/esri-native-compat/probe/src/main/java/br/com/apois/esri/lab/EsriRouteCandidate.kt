@@ -27,7 +27,7 @@ internal class EsriRouteCandidate(private val policy:GuidancePolicy,private val 
         (i.reroute==null||policy.isPending(i.reroute))&&runCatching{verifiedCurrent(i)}.getOrDefault(false)
     private fun point(p:ValePoint)=Point(p.longitude,p.latitude,SpatialReference.wgs84())
     private fun stopPoint(s:Stop):ValePoint? {
-        val p=s.geometry
+        val p=s.geometry?:return null
         if(p.spatialReference?.wkid!=4326)return null
         return ValePoint(p.x,p.y).takeIf{it.inside()}
     }
