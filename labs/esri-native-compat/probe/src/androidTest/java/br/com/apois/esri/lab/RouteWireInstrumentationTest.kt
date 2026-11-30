@@ -130,7 +130,19 @@ class RouteWireInstrumentationTest {
                         val body=when(path){
                             ROOT->META
                             ROOT+"/retrieveTravelModes"->MODES
-                            ROOT+"/solve"->RESULT
+                            ROOT+"/solve"->{
+                                // Mirror the immutable Edge gateway routeShape allowlist.
+                                // Do not silently rely on legacy directions/messages removed
+                                // by the actual gateway response. Synthetic data only.
+                                val original=JSONObject(RESULT)
+                                val sanitized=JSONObject()
+                                for(key in listOf("routes","stops","directionPoints","directionLines")){
+                                    sanitized.put(key,original.get(key))
+                                }
+                                check(!sanitized.has("directions")&&!sanitized.has("messages"))
+                                Log.i(TAG,"GATEWAY_SANITIZED_FIXTURE_SENT")
+                                sanitized.toString()
+                            }
                             else->"""{"error":{"code":404,"message":"Fixture path denied","details":[]}}"""
                         }.toByteArray(Charsets.UTF_8)
                         val status=if(path in listOf(ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve"))"200 OK" else "404 Not Found"
@@ -204,7 +216,7 @@ class RouteWireInstrumentationTest {
                     Log.i(TAG,"MANEUVER_GEOMETRY_COUNT="+route.directionManeuvers.count{it.geometry!=null}+" OF "+route.directionManeuvers.size)
                     val tracker=RouteTracker(routeResult=result,routeIndex=0,skipCoincidentStops=true)
                     assertNotNull(tracker)
-                    Log.i(TAG,"TRACKER_CONSTRUCTED")
+                    Log.i(TAG,"TRACKER_CONSTRUCTED_FROM_GATEWAY_SANITIZED_FIXTURE")
                     assertEquals(listOf(ProxyGrantSlot.Match.ROOT,ProxyGrantSlot.Match.MODES,ProxyGrantSlot.Match.SOLVE),admitted.toList())
                     val after=android.os.SystemClock.elapsedRealtime()
                     assertSame(grant,slot.authorize(slot.url,after))
