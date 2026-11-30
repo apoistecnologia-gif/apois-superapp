@@ -30,7 +30,7 @@ internal class EsriHostOpening(
     private val slot:ProxyGrantSlot,
     private val issuer:ProxyGrantIssuer,
     private val resolveTarget:suspend (EsriAuthenticatedProof,Phase)->EsriTargetGrant?,
-    private val resolveMap:suspend ()->ArcGISMap?,
+    private val resolveMap:suspend (RouteIntent)->ArcGISMap?,
     private val hostCurrent:()->Boolean,
     private val container:FrameLayout
 ){
@@ -60,15 +60,23 @@ internal class EsriHostOpening(
             val target=withTimeoutOrNull(5000L){resolveTarget(first,phase)}?:return null
             fun targetCurrent()=runCatching{target.current()&&hostCurrent()}.getOrDefault(false)
             if(!targetCurrent()||!target.point.inside()||target.source !in setOf(TargetSource.USER_PIN,TargetSource.ESRI_STORED_AUTHORIZED))return null
-            val map=withTimeoutOrNull(8000L){resolveMap()}?:return null
             if(!live()||!first.current()||!targetCurrent())return null
             val leg=policy.begin(rideId,phase,true,Build.VERSION.SDK_INT)?:return null
             lease=leg
-            // Acquire the initial position only after the map/target checks.
+            // Obtain a fresh original GPS fix before requesting a paid map session.
+            val mapProof=EsriAuthenticatedProof.read(reader,rideId,identity)?:return null
+            if(!live()||!first.sameScope(mapProof)||!mapProof.current()||!stageMatches(mapProof)||!targetCurrent())return null
+            val mapFix=EsriHostIngress.awaitInitial{live()&&mapProof.current()&&targetCurrent()}?:return null
+            val approved=ApprovedTarget(leg,target.point,target.source)
+            val pos=mapFix.location.position
+            if(pos.spatialReference?.wkid!=4326)return null
+            val mapIntent=RouteIntent(leg,ValePoint(pos.x,pos.y),approved,mapFix.elapsedMs)
+            if(!mapIntent.valid(android.os.SystemClock.elapsedRealtime()))return null
+            val map=withTimeoutOrNull(20000L){resolveMap(mapIntent)}?:return null
+            // Refresh server proof and GPS after map load; never route from a stale pre-map fix.
             val preSolve=EsriAuthenticatedProof.read(reader,rideId,identity)?:return null
             if(!live()||!first.sameScope(preSolve)||!preSolve.current()||!stageMatches(preSolve)||!targetCurrent())return null
             val origin=EsriHostIngress.awaitInitial{live()&&preSolve.current()&&targetCurrent()}?:return null
-            val approved=ApprovedTarget(leg,target.point,target.source)
             val routes=EsriRouteCoordinator(policy,approved,slot,issuer){intent->
                 intent.lease==leg&&targetCurrent()&&(candidate?.authorizedForRoute()?: (live()&&preSolve.current()))
             }
