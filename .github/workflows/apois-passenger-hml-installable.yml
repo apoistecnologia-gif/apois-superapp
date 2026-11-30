@@ -1,0 +1,149 @@
+name: APOIS Passageiro HML APK instalavel (Corridas only)
+on:
+  push:
+    branches: [hml/google-original-passenger-20261129]
+    paths: ['.github/workflows/apois-passenger-hml-installable.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/google-original-passenger-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      APOIS_LAUNCH_MODE: corridas_only
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY }}
+      CORRIDAS_WEB_MAPS_API_KEY: ${{ secrets.CORRIDAS_WEB_MAPS_API_KEY }}
+      FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64 }}
+      QA_DEBUG_KEYSTORE_BASE64: ${{ secrets.APOIS_CLIENT_QA_DEBUG_KEYSTORE_BASE64 }}
+      QA_CERT_EXPECTED_SHA256: ${{ secrets.APOIS_CLIENT_QA_CERT_SHA256 }}
+      APP_PACKAGE: br.com.apois.app
+      APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+    steps:
+      - name: Validate original QA inputs without printing secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY CORRIDAS_WEB_MAPS_API_KEY FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64 QA_DEBUG_KEYSTORE_BASE64 QA_CERT_EXPECTED_SHA256; do
+            test -n "${!name:-}" || { echo "::error::Missing protected input $name"; exit 1; }
+          done
+          [[ "$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" == sb_publishable_* || "$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" == eyJ* ]]
+          [[ "$CORRIDAS_WEB_MAPS_API_KEY" == AIza* ]]
+          test "${CORRIDAS_WEB_MAPS_API_KEY: -6}" = yRViDk
+          echo PROTECTED_QA_INPUTS_PRESENT
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: c385500a7be246c67cb86ee31b0332d8045ba986
+          path: navigation-lab
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - uses: actions/download-artifact@v4
+        with:
+          name: apois-vale-runtime-assets-inactive
+          run-id: 45750844751
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/apois-vale-assets
+      - name: Compile restored passenger with exact tested generator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          for host in tbbzkrfupmqdywnzgnms.supabase.co vqtucstyduxrqjgyigfk.supabase.co ptgkwyyolrdgnqketkjj.supabase.co sbvhdgyuuperszlsllji.supabase.co maps.googleapis.com routes.googleapis.com places.googleapis.com geocode.googleapis.com apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          git submodule update --init --depth 1 -- sources/apois-corridas-passageiro
+          test "$(git -C sources/apois-corridas-passageiro rev-parse HEAD)" = 7b047f75a1a919a5336c0df6e0d60b14b02f2618
+          node scripts/build-isolated-module.mjs corridas
+          node scripts/hml/audit-passenger-creation-boundary.mjs .work/corridas "$RUNNER_TEMP/apois-passenger-creation-inventory.json"
+          node scripts/hml/prepare-passenger-creation-interlock.mjs .work/corridas "$GITHUB_WORKSPACE/navigation-lab"
+          (cd .work/corridas && bun add --exact maplibre-gl@4.7.1 pmtiles@3.2.0)
+          node scripts/hml/prepare-passenger-independent-host.mjs .work/corridas "$GITHUB_WORKSPACE/navigation-lab" "$RUNNER_TEMP/apois-vale-assets/apois-regional"
+          (cd .work/corridas && bun run build && bun run typecheck)
+          grep -F 'export const PILOT_INSTALLED:boolean=false;' .work/corridas/src/services/navigation/apois-hml/legacy-create.ts
+          node superapp/shell/build.mjs
+          test -s superapp/shell/dist/modules/corridas/index.html
+          test ! -e superapp/shell/dist/modules/entregas
+          grep -F 'APOIS_HML_PLACES_SINGLE_FLIGHT_V1' .work/corridas/src/services/places/places-service.ts
+          grep -F 'this.pendingPredictions.get(transportKey)' .work/corridas/src/services/places/places-service.ts
+          test -z "$(git diff --name-only -- sources)"
+          test -z "$(find superapp -name '*.apk' -o -name '*.aab')"
+          echo PASSENGER_PLACES_WEB_BUILD_OK_NO_APK_NO_DEPLOY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Package original Corridas-only shell with existing QA identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" >/dev/null
+          mkdir -p "$HOME/.android"
+          printf '%s' "$QA_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          unset QA_DEBUG_KEYSTORE_BASE64
+          cert="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          want="$(printf '%s' "$QA_CERT_EXPECTED_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$want" =~ ^[0-9a-f]{64}$ ]] && test "$cert" = "$want"
+          # Reuse the original module shell, native registration, branding and QA signer.
+          cd superapp/shell
+          bun install
+          bunx cap add android
+          printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" > android/local.properties
+          bunx cap sync android
+          cd ../..
+          export CORRIDAS_ANDROID_MAPS_API_KEY=""
+          node scripts/configure-superapp-android.mjs
+          node scripts/install-apois-client-native-geocoder.mjs
+          node scripts/configure-apois-client-qa-debug-signing.mjs
+          G=superapp/shell/android/app/build.gradle
+          VC=$((3000 + GITHUB_RUN_NUMBER)); VN="1.0.11-hml.$GITHUB_RUN_NUMBER"
+          sed -i -E "s/(versionCode[[:space:]]+)[0-9]+/\\1$VC/;s/(versionName[[:space:]]+)\"[^\"]*\"/\\1\"$VN\"/" "$G"
+          grep -Fq "versionCode $VC" "$G"
+          grep -Fq "versionName \"$VN\"" "$G"
+          (cd superapp/shell/android && gradle :app:assembleDebug --no-daemon --stacktrace)
+          APK=superapp/shell/android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          BT="$ANDROID_SDK_ROOT/build-tools/36.0.0"
+          "$BT/apksigner" verify --verbose "$APK" >/dev/null
+          got="$("$BT/apksigner" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          test "$got" = "$want"
+          "$BT/aapt" dump badging "$APK" | node scripts/qa/verify-android-apk-badging-v1.mjs "$APP_PACKAGE" "$VC" "$VN"
+          unzip -q "$APK" 'assets/public/*' -d "$RUNNER_TEMP/apois-passenger-apk-assets"
+          B="$RUNNER_TEMP/apois-passenger-apk-assets/assets/public"
+          test -s "$B/index.html" && test -s "$B/modules/corridas/index.html" && test ! -e "$B/modules/entregas"
+          grep -Fq APOIS_CORRIDAS_ONLY_CLIENT_BOOT_V1 "$B/index.html"
+          grep -R -Fq 'tbbzkrfupmqdywnzgnms.supabase.co' "$B/modules/corridas"
+          if grep -R -Fq 'OFFLINE_BASELINE_QA' "$B/modules/corridas"; then exit 1; fi
+          node --input-type=module -e 'import {verifyMobileBundleAssets} from "./scripts/qa/verify-partner-static-assets-v1.mjs";verifyMobileBundleAssets(process.argv[1],["index.html","modules/corridas/index.html"],"HML Passenger")' "$B"
+          mkdir -p "$RUNNER_TEMP/apois-test-apks"
+          cp "$APK" "$RUNNER_TEMP/apois-test-apks/APOIS-Passageiro-HML.apk"
+          cd "$RUNNER_TEMP/apois-test-apks"
+          sha256sum APOIS-Passageiro-HML.apk > APOIS-Passageiro-HML.sha256
+          echo PASSENGER_HML_APK_VERIFIED ORIGINAL_QA_CERT NO_RELEASE NO_DEPLOY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: APOIS-Passageiro-HML-TESTE
+          path: ${{ runner.temp }}/apois-test-apks/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apois-passenger-creation-inventory-hml
+          path: ${{ runner.temp }}/apois-passenger-creation-inventory.json
+          retention-days: 14
+          if-no-files-found: error
