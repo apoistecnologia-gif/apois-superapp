@@ -1,0 +1,244 @@
+name: APOIS Motorista HML APK instalavel (Google/Waze)
+on:
+  push:
+    branches: [hml/google-original-driver-20261129]
+    paths: ['.github/workflows/apois-driver-hml-installable.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: hml-driver-installable
+  cancel-in-progress: false
+jobs:
+  compatibility:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/google-original-driver-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      APOIS_LAUNCH_MODE: corridas_only
+      APOIS_MOTORISTA_ONLY: '1'
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY }}
+      CORRIDAS_WEB_MAPS_API_KEY: ${{ secrets.CORRIDAS_WEB_MAPS_API_KEY }}
+      FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64 }}
+      APOIS_PARTNER_QA_DEBUG_KEYSTORE_BASE64: ${{ secrets.APOIS_PARTNER_QA_DEBUG_KEYSTORE_BASE64 }}
+      APOIS_PARTNER_QA_CERT_SHA256: ${{ secrets.APOIS_PARTNER_QA_CERT_SHA256 }}
+      PARTNER_APP_PACKAGE: br.com.apois.parceiro
+      APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+      VITE_APOIS_PARTNER_CLOUD_STYLE_VERIFIED: 'false'
+    steps:
+      - name: Validate original QA inputs without printing secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY CORRIDAS_WEB_MAPS_API_KEY FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64 APOIS_PARTNER_QA_DEBUG_KEYSTORE_BASE64 APOIS_PARTNER_QA_CERT_SHA256; do
+            test -n "${!name:-}" || { echo "::error::Missing protected input $name"; exit 1; }
+          done
+          [[ "$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" == sb_publishable_* || "$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" == eyJ* ]]
+          [[ "$CORRIDAS_WEB_MAPS_API_KEY" == AIza* ]]
+          test "${CORRIDAS_WEB_MAPS_API_KEY: -6}" = yRViDk
+          echo PROTECTED_QA_INPUTS_PRESENT
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 328172f7a14101300de6adba8159436899c2ddd9
+          persist-credentials: false
+          path: original
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a19fc0bc8e68c94dae0f1d48ff7cef2dba8ad94d
+          persist-credentials: false
+          path: recovered-qa290
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Rebuild restored driver with original external navigation only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C original rev-parse HEAD)" = 328172f7a14101300de6adba8159436899c2ddd9
+          for host in tbbzkrfupmqdywnzgnms.supabase.co vqtucstyduxrqjgyigfk.supabase.co ptgkwyyolrdgnqketkjj.supabase.co sbvhdgyuuperszlsllji.supabase.co maps.googleapis.com routes.googleapis.com places.googleapis.com geocode.googleapis.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          export APOIS_CURRENT_ROOT="$GITHUB_WORKSPACE/recovered-qa290"
+          test "$(git -C "$APOIS_CURRENT_ROOT" rev-parse HEAD)" = a19fc0bc8e68c94dae0f1d48ff7cef2dba8ad94d
+          test "$(git -C "$APOIS_CURRENT_ROOT" hash-object scripts/reconcile-motorista-qa290-visual.mjs)" = 9619c4af8b3e81c18e0102b402dad60f154bb8ae
+          test "$(git -C "$APOIS_CURRENT_ROOT" hash-object scripts/fix-motorista-ride-video-audit-v1.mjs)" = 527dec7061b3ca6bf0062cbc9204e86094af7536
+          stage="$RUNNER_TEMP/apois-qa290-web"
+          mv original "$stage"
+          cd "$stage"
+          git submodule update --init --depth 1 -- sources/apois-corridas-passageiro sources/apois-corridas-motorista-admin sources/apois-entregas
+          test "$(git -C sources/apois-corridas-motorista-admin rev-parse HEAD)" = 9fc171050d8b5703540c49d19a8f1e9f5162775f
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          # The recovered reconciliation includes an older login renderer. Derive a
+          # disposable variant that leaves login/CSS to the newer original builder.
+          recovery=Path(os.environ["APOIS_CURRENT_ROOT"])/"scripts"
+          source=(recovery/"reconcile-motorista-qa290-visual.mjs").read_text()
+          start="const loginPath='src/routes/motorista.login.tsx';"
+          stop="for(const [p,m] of "
+          assert source.count(start)==1 and source.count(stop)==1
+          i=source.index(start)
+          j=source.index(stop,i)
+          removed=source[i:j]
+          assert "patchLogin(oldLogin)" in removed and "write('src/styles.css',read('src/styles.css')+style)" in removed
+          assert "fix-motorista-ride-video-audit" not in removed
+          candidate=source[:i]+source[j:]
+          candidate=candidate.replace("directional map and approved login with historical auth notices.", "directional map; login left to restored builder.")
+          (recovery/"reconcile-motorista-qa290-navigation-only.mjs").write_text(candidate)
+
+          s=Path("scripts/build-partner-release.sh").read_text()
+          boundary="# ---------------- Entregador ----------------"
+          assert s.count(boundary)==1
+          s=s.split(boundary,1)[0]
+          anchor='(cd "$ROOT" && node "$ROOT/scripts/verify-report05-motorista-security-v1.mjs")'
+          assert s.count(anchor)==1
+          # Apply the previously reviewed reconciliation only to the generated workspace,
+          # before the newer approved welcome/login patch. Keep strict historical guards.
+          recovery_anchor='APOIS_MOTORISTA_WORKSPACE="$MOTORISTA" node "$ROOT/scripts/apply-driver-welcome-login-v1.mjs"'
+          assert s.count(recovery_anchor)==1
+          s=s.replace(recovery_anchor,'APOIS_MOTORISTA_WORKSPACE="$MOTORISTA" node "$APOIS_CURRENT_ROOT/scripts/reconcile-motorista-qa290-navigation-only.mjs"\n'+recovery_anchor)
+          assert 'npm run build:entregador' not in s
+          assert 'npm run build:motorista' in s
+          Path(".hml-ferrostar-driver.sh").write_text(s)
+          PY
+          bash -n .hml-ferrostar-driver.sh
+          bash .hml-ferrostar-driver.sh
+          test -s .work/partner-motorista/dist/client/index.html
+          test ! -e .work/partner-entregador/dist/client/index.html
+          test ! -e .work/partner-motorista/src/lib/apois-navigation-lab
+          grep -F 'launchApoisNavigationAfterRideStart' .work/partner-motorista/src/routes/motorista.app.tsx
+          test -s .work/partner-motorista/src/components/ApoisExternalNavigation.tsx
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path(".work/partner-motorista/src")
+          login=(root/"routes/motorista.login.tsx").read_text()
+          css=(root/"styles.css").read_text()
+          assert login.count("data-apois-driver-approved-login-v1")==1
+          assert css.count("APOIS_DRIVER_APPROVED_AUTH_V1")==1
+          for token in ("supabase.auth.signInWithPassword","<DriverGoogleLoginButton />","data-apois-driver-password-updated-v2","registrationNotice && !error && !passwordUpdatedNotice"):
+              assert token in login,token
+          print("SINGLE_APPROVED_LOGIN_PRESERVED")
+          PY
+          test -z "$(git diff --name-only -- sources)"
+          test -z "$(find superapp -name '*.apk' -print -quit)"
+          echo RESTORED_DRIVER_ORIGINAL_EXTERNAL_WEB_OK_NO_APK_NO_DEPLOY
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Package isolated Motorista shell and original native host
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" >/dev/null
+          stage="$RUNNER_TEMP/apois-qa290-web"
+          cd "$stage"
+          # Keep the original shell template, branding, login and native callbacks.
+          # The temporary generator removes only the absent Entregador build gates.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('superapp/partner-shell/build.mjs')
+          s=p.read_text()
+          def once(a,b):
+              global s
+              assert s.count(a)==1,a
+              s=s.replace(a,b)
+          once("  ['entregador', resolve(root, '../../.work/partner-entregador/.output/public')],\n","")
+          i=s.index("const courierBundle =")
+          j=s.index("const finalShell =",i)
+          s=s[:i]+s[j:]
+          once("protectEmbeddedViewport(dist, ['motorista','entregador']);","protectEmbeddedViewport(dist, ['motorista']);")
+          once("import { verifyPartnerBundleAssets }","import { verifyMobileBundleAssets }")
+          once("verifyPartnerBundleAssets(dist);","verifyMobileBundleAssets(dist,['index.html','motorista-welcome.html','modules/motorista/index.html'],'HML Motorista');")
+          p.write_text(s)
+          PY
+          node superapp/partner-shell/build.mjs
+          # Do not route into an absent module or silently alter an existing
+          # courier shift. A preexisting courier lock stops this test shell.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('superapp/partner-shell/dist/index.html')
+          s=p.read_text()
+          def once(a,b):
+              global s
+              assert s.count(a)==1,a
+              s=s.replace(a,b)
+          once("function routeRole(requestedRole,target){","function routeRole(requestedRole,target){\n      if(requestedRole!=='motorista'||operationalRole()==='entregador')return false;")
+          once("function manualRouteRole(requestedRole,target){","function manualRouteRole(requestedRole,target){\n      if(requestedRole!=='motorista'||operationalRole()==='entregador')return false;")
+          once("function relayDeepLink(rawUrl){","function relayDeepLink(rawUrl){\n      if(operationalRole()==='entregador')return false;\n      if(typeof rawUrl==='string'&&/^br\\.com\\.apois\\.parceiro:\\/\\/(?:module\\/entregador|auth\\/(?:callback|reset))(?:[?#]|$)/.test(rawUrl))return false;")
+          once("async function bootPartnerShell(){","async function bootPartnerShell(){\n      if(operationalRole()==='entregador'){alert('Finalize a atividade no aplicativo original antes de usar o APK de teste do Motorista.');return;}")
+          p.write_text(s)
+          PY
+          test -s superapp/partner-shell/dist/modules/motorista/index.html
+          test ! -e superapp/partner-shell/dist/modules/entregador
+          grep -Fq 'APOIS_MOTORISTA_DIRECT_WELCOME_BOOT_V2' superapp/partner-shell/dist/index.html
+          mkdir -p "$HOME/.android"
+          printf '%s' "$APOIS_PARTNER_QA_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          unset APOIS_PARTNER_QA_DEBUG_KEYSTORE_BASE64
+          cert="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          want="$(printf '%s' "$APOIS_PARTNER_QA_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$want" =~ ^[0-9a-f]{64}$ ]] && test "$cert" = "$want"
+          cd superapp/partner-shell
+          bun install
+          bunx cap add android
+          printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" > android/local.properties
+          bunx cap sync android
+          cd ../..
+          export PARTNER_VERSION_CODE=1 PARTNER_VERSION_NAME=0.0.1-hml
+          node scripts/configure-partner-android.mjs
+          node scripts/install-partner-launcher.mjs
+          node scripts/install-partner-splash.mjs
+          node scripts/install-partner-native-qa280.mjs
+          node --test scripts/qa/test-partner-qa280-native-build-gate-v1.test.mjs
+          node scripts/verify-partner-native-plugins.mjs
+          test -s superapp/partner-shell/android/app/google-services.json
+          node scripts/qa/configure-partner-qa-debug-signing-v1.mjs
+          G=superapp/partner-shell/android/app/build.gradle
+          VC=$((1000 + GITHUB_RUN_NUMBER)); VN="1.0.28-hml.$GITHUB_RUN_NUMBER"
+          sed -i -E "s/(versionCode[[:space:]]+)[0-9]+/\\1$VC/;s/(versionName[[:space:]]+)\"[^\"]*\"/\\1\"$VN\"/" "$G"
+          grep -Fq "versionCode $VC" "$G"
+          grep -Fq "versionName \"$VN\"" "$G"
+          cd superapp/partner-shell/android
+          test ! -e navigation-probe
+          gradle :app:assembleDebug --no-daemon --stacktrace
+          cd ../../..
+          APK=superapp/partner-shell/android/app/build/outputs/apk/debug/app-debug.apk
+          BT="$ANDROID_SDK_ROOT/build-tools/36.0.0"
+          test -s "$APK"
+          "$BT/apksigner" verify --verbose "$APK" >/dev/null
+          got="$("$BT/apksigner" verify --print-certs "$APK" | node scripts/qa/extract-partner-apk-cert-sha256-v1.mjs)"
+          test "$got" = "$want"
+          "$BT/aapt" dump badging "$APK" | node scripts/qa/verify-android-apk-badging-v1.mjs "$PARTNER_APP_PACKAGE" "$VC" "$VN"
+          "$BT/aapt" dump xmltree "$APK" AndroidManifest.xml > "$RUNNER_TEMP/apois-driver-manifest.txt"
+          grep -Fq 'br.com.apois.parceiro.DriverLocationService' "$RUNNER_TEMP/apois-driver-manifest.txt"
+          unzip -q "$APK" 'assets/public/*' -d "$RUNNER_TEMP/apois-driver-apk-assets"
+          B="$RUNNER_TEMP/apois-driver-apk-assets/assets/public"
+          test -s "$B/index.html" && test -s "$B/modules/motorista/index.html" && test ! -e "$B/modules/entregador"
+          grep -Fq APOIS_MOTORISTA_DIRECT_WELCOME_BOOT_V2 "$B/index.html"
+          grep -R -Fq 'data-apois-driver-approved-login-v1' "$B/modules/motorista"
+          grep -R -Fq 'tbbzkrfupmqdywnzgnms.supabase.co' "$B/modules/motorista"
+          if grep -R -Fq 'OFFLINE_BASELINE_QA' "$B/modules/motorista"; then exit 1; fi
+          node --input-type=module -e 'import {verifyMobileBundleAssets} from "./scripts/qa/verify-partner-static-assets-v1.mjs";verifyMobileBundleAssets(process.argv[1],["index.html","motorista-welcome.html","modules/motorista/index.html"],"HML Motorista")' "$B"
+          test -z "$(git diff --name-only -- sources)"
+          mkdir -p "$RUNNER_TEMP/apois-test-apks"
+          cp "$APK" "$RUNNER_TEMP/apois-test-apks/APOIS-Motorista-HML.apk"
+          cd "$RUNNER_TEMP/apois-test-apks"
+          sha256sum APOIS-Motorista-HML.apk > APOIS-Motorista-HML.sha256
+          echo MOTORISTA_HML_APK_VERIFIED ORIGINAL_QA_CERT API24 EXTERNAL_NAV NO_RELEASE NO_DEPLOY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: APOIS-Motorista-HML-TESTE
+          path: ${{ runner.temp }}/apois-test-apks/
+          retention-days: 7
+          if-no-files-found: error
