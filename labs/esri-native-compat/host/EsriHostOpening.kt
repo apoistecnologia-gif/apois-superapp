@@ -47,6 +47,7 @@ internal class EsriHostOpening(
         var coordinator:EsriRouteCoordinator?=null
         var lease:Lease?=null
         var candidate:EsriHostAttachment?=null
+        var openedMap:ArcGISMap?=null
         var committed=false
         fun live()=work.current(ticket)&&owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)&&runCatching{hostCurrent()}.getOrDefault(false)
         try{
@@ -72,7 +73,8 @@ internal class EsriHostOpening(
             if(pos.spatialReference?.wkid!=4326)return null
             val mapIntent=RouteIntent(leg,ValePoint(pos.x,pos.y),approved,mapFix.elapsedMs)
             if(!mapIntent.valid(android.os.SystemClock.elapsedRealtime()))return null
-            val map=withTimeoutOrNull(20000L){resolveMap(mapIntent)}?:return null
+            val map=withTimeoutOrNull(22000L){resolveMap(mapIntent)}?:return null
+            openedMap=map
             // Refresh server proof and GPS after map load; never route from a stale pre-map fix.
             val preSolve=EsriAuthenticatedProof.read(reader,rideId,identity)?:return null
             if(!live()||!first.sameScope(preSolve)||!preSolve.current()||!stageMatches(preSolve)||!targetCurrent())return null
@@ -127,6 +129,7 @@ internal class EsriHostOpening(
         finally{
             if(!committed){
                 candidate?.close();coordinator?.close();lease?.let(policy::revokeIfCurrent)
+                openedMap?.let(::releaseEsriMap)
                 work.finish(ticket)
             }
         }

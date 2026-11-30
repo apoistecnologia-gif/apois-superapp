@@ -126,7 +126,9 @@ internal class NavigationPanel(
         follow.isEnabled=!closed&&policy.accepts(lease)
     }
     fun closePanel() {
-        mainThread();closed=true;overlay.close();gate.dismiss()
+        mainThread();if(closed)return;closed=true;overlay.close();gate.dismiss()
+        mapView.map?.let(::releaseEsriMap)
+        mapView.map=null
         latestPosition=null;lastCameraMs=-1
         action.isEnabled=false;external.isEnabled=false;follow.isEnabled=false
         instruction.text="Navegação encerrada";progress.text=""

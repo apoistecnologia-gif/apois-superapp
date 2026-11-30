@@ -34,7 +34,7 @@ internal class HttpsMapSessionIssuer(
     private val current:(Capture)->Boolean,
     private val authority:(RouteIntent)->Boolean
 ){
-    internal class Capture(val bearer:String,val sessionScope:String){
+    internal class Capture(val bearer:String,val sessionScope:String,val boundCurrent:()->Boolean={false}){
         override fun toString()="Capture(redacted)"
     }
     private val endpoint=URI("https://tbbzkrfupmqdywnzgnms.supabase.co/functions/v1/apois-esri-hml/map-session").toURL()

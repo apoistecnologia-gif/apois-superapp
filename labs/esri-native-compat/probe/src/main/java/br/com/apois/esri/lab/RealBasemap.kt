@@ -29,7 +29,7 @@ internal class RealBasemap(private val issuer:MapSessionIssuer,private val curre
     suspend fun open():ArcGISMap? {
         if(!live())return null
         return try {
-            withTimeoutOrNull(8000L) {
+            withTimeoutOrNull(20000L) {
                 val session=issuer.issue()?:return@withTimeoutOrNull null
                 currentCoroutineContext().ensureActive()
                 if(!live()||!session.valid(SystemClock.elapsedRealtime()))return@withTimeoutOrNull null
@@ -45,7 +45,7 @@ internal class RealBasemap(private val issuer:MapSessionIssuer,private val curre
                     delivered=true
                     map
                 }finally{
-                    if(!delivered){map.cancelLoad();basemap.cancelLoad();basemap.apiKey=null}
+                    if(!delivered)releaseEsriMap(map)
                 }
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){null}
@@ -54,3 +54,11 @@ internal class RealBasemap(private val issuer:MapSessionIssuer,private val curre
 // This factory is not yet registered in the original host. Actual session
 // token compatibility, display of tile attribution and expiry/close cleanup
 // must be confirmed on a physical test device before operational enablement.
+
+// Release only the map created by the dedicated Esri factory. The original
+// WebView or its map is never passed here.
+internal fun releaseEsriMap(map:ArcGISMap){
+    runCatching{map.basemap?.apiKey=null}
+    runCatching{map.basemap?.cancelLoad()}
+    runCatching{map.cancelLoad()}
+}

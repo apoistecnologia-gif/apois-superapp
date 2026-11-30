@@ -42,7 +42,7 @@ internal class HttpsGrantIssuer(
     private val current:(Capture)->Boolean,
     private val authority:(RouteIntent)->Boolean
 ):ProxyGrantIssuer {
-    internal class Capture(val bearer:String){
+    internal class Capture(val bearer:String,val boundCurrent:()->Boolean={false}){
         override fun toString()="Capture(redacted)"
     }
     private val endpoint=URI(slot.url).resolve(ProxyGrantSlot.ISSUE).toURL()
