@@ -149,6 +149,7 @@ class RouteWireInstrumentationTest {
         ArcGISEnvironment.applicationContext=InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
         Local().use { local ->
             val blocked=CopyOnWriteArrayList<String>()
+            val client=RouteHttpClient()
             ArcGISEnvironment.configureArcGISHttpClient {
                 interceptor { chain ->
                     val r=chain.request()
@@ -157,7 +158,11 @@ class RouteWireInstrumentationTest {
                     if(!allowed){blocked.add("denied");throw IOException("non-fixture network denied")}
                     Log.i(TAG,"SDK_SHAPE "+u.rawPath+" "+r.parameters.map{it.name}.sorted().joinToString(","))
                     Log.i(TAG,"SDK_METHOD "+r.method.javaClass.simpleName+" "+r.method.toString())
-                    chain.proceed(r.newBuilder().setHeader("X-APOIS-Route-Grant","a".repeat(43)).setHeader("Cache-Control","no-store").build())
+                    // Same bounded HTTP engine and SDK response adapter as production.
+                    // Only the instrumented fixture admits a loopback URL.
+                    check(r.method.toString().equals("POST",true))
+                    val form=okhttp3.FormBody.Builder().apply{r.parameters.forEach{add(it.name,it.value)}}.build()
+                    sdkRouteResponse(r,client.post(r.url,form,"a".repeat(43)))
                 }
             }
             val task=RouteTask(local.base+ROOT)
@@ -196,23 +201,22 @@ class RouteWireInstrumentationTest {
             Unit
         }
     }
-    // Real SDK HTTP behavior, isolated loopback only. No credentials other
-    // than the fixed synthetic string. Check whether a redirect is followed
-    // BELOW the interceptor, even if the final response is rejected.
+    // Regression for the observed SDK redirect leak (run 46498869762).
+    // The replacement HTTP engine, not chain.proceed, must prevent the
+    // second exchange. No credential other than a synthetic fixture grant.
     @Test fun actualSdkDoesNotFollowRouteRedirect():Unit=runBlocking {
         ArcGISEnvironment.applicationContext=InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
         Local(redirect=true).use { local ->
+            val client=RouteHttpClient()
             ArcGISEnvironment.configureArcGISHttpClient {
                 interceptor { chain ->
                     val r=chain.request();val u=URI(r.url)
                     val permitted=u.scheme=="http"&&u.host=="127.0.0.1"&&u.port==URI(local.base).port&&
                         u.rawPath==ROOT&&u.rawUserInfo==null&&u.rawFragment==null
                     if(!permitted)throw IOException("redirect target denied by fixture")
-                    val response=chain.proceed(r.newBuilder().setHeader("X-APOIS-Route-Grant","a".repeat(43)).setHeader("Cache-Control","no-store").build())
-                    if(response.code in 300..399||response.headers.any{it.name.equals("Location",true)}){
-                        response.close();throw IOException("redirect response denied")
-                    }
-                    response
+                    check(r.method.toString().equals("POST",true))
+                    val form=okhttp3.FormBody.Builder().apply{r.parameters.forEach{add(it.name,it.value)}}.build()
+                    sdkRouteResponse(r,client.post(r.url,form,"a".repeat(43)))
                 }
             }
             val task=RouteTask(local.base+ROOT)
@@ -223,7 +227,7 @@ class RouteWireInstrumentationTest {
                 task.cancelLoad()
                 Log.i(TAG,"SDK_REDIRECT_SOURCE="+local.redirectSource.get()+" SINK="+local.redirectSink.get()+" GRANT="+local.sinkGrant.get())
             }
-            assertTrue("fixture must actually return a redirect",local.redirectSource.get()>0)
+            assertEquals("exactly one source exchange",1,local.redirectSource.get())
             assertEquals("SDK forwarded traffic below interceptor",0,local.redirectSink.get())
             assertEquals("synthetic grant reached redirect sink",0,local.sinkGrant.get())
             Log.i(TAG,"WIRE_REDIRECT_DENIED")

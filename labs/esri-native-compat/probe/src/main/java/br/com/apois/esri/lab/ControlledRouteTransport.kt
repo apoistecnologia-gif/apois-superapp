@@ -6,7 +6,6 @@ import okhttp3.FormBody
 import java.io.IOException
 import java.net.URI
 import java.io.ByteArrayInputStream
-import java.util.concurrent.atomic.AtomicBoolean
 
 // Only the fixed HTTPS gateway is accessible through this SDK adapter.
 internal class ControlledRouteTransport {
@@ -20,28 +19,17 @@ internal class ControlledRouteTransport {
         if(!request.method.toString().equals("POST",true))throw IOException("route method denied")
         val form=FormBody.Builder().apply{request.parameters.forEach{add(it.name,it.value)}}.build()
         val bytes=client.post(request.url,form,credential.grant)
-        return Response.builder().request(request).code(200)
-            .addHeader("Content-Type","application/json")
-            .addHeader("Cache-Control","no-store")
-            .body(BoundedSdkBody(bytes))
-            .build()
+        return sdkRouteResponse(request,bytes)
     }
 }
-// Public SDK Body contract, rather than an undocumented builder setter.
-// Content can be consumed once; peek does not grant another consumption.
-internal class BoundedSdkBody(private val payload:ByteArray):Response.Body(){
-    private val consumed=AtomicBoolean(false)
-    private val closed=AtomicBoolean(false)
-    private fun readable(){if(closed.get()||consumed.get())throw IOException("route body unavailable")}
-    private fun take():ByteArray{
-        if(closed.get()||!consumed.compareAndSet(false,true))throw IOException("route body unavailable")
-        return payload
-    }
-    override fun contentLength():Long=payload.size.toLong()
-    override fun contentType():String="application/json"
-    override fun bytes():ByteArray=take().copyOf()
-    override fun byteStream()=ByteArrayInputStream(take())
-    override fun string():String=take().toString(Charsets.UTF_8)
-    override fun peek():ByteArrayInputStream{readable();return ByteArrayInputStream(payload)}
-    override fun close(){closed.set(true)}
+// Exact public builder signature verified with javap against 200.8.3.
+// The SDK owns the resulting in-memory stream; never pass the network body.
+internal fun sdkRouteResponse(request:Request,bytes:ByteArray):Response {
+    require(bytes.isNotEmpty()&&bytes.size<=8_000_000)
+    return Response.builder().request(request).code(200)
+        .addHeader("Content-Type","application/json")
+        .addHeader("Cache-Control","no-store")
+        .body(Response.Body.builder().contentType("application/json")
+            .data(ByteArrayInputStream(bytes),bytes.size.toLong()).build())
+        .build()
 }
