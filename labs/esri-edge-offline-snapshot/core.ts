@@ -7,7 +7,11 @@ export const TARGET="/"+SLUG+"/target";
 export type TargetRequest={ride:string;phase:"PICKUP"|"TRIP"};
 export interface TargetReader {target(auth:string,q:TargetRequest):Promise<Proof|null>}
 export const MAP_ISSUE="/"+SLUG+"/map-session";
-export interface MapIssuer {issue(auth:string,q:RouteRequest,instance:string):Promise<{session_token:string;max_age_ms:number}|null>}
+export const MAP_CURRENT="/"+SLUG+"/map-current";
+export interface MapIssuer {
+ issue(auth:string,q:RouteRequest,instance:string):Promise<{session_token:string;max_age_ms:number}|null>;
+ current?(auth:string,q:RouteRequest,instance:string):Promise<boolean>;
+}
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const JWT=/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const GRANT=/^[A-Za-z0-9_-]{43}$/;
@@ -98,8 +102,8 @@ export function makeHandler(authority:Authority|null,provider:Provider|null,cloc
    const url=new URL(req.url);
    // The platform prefixes the function slug; accept only its exact paths.
    const path=url.pathname.startsWith("/functions/v1/")?url.pathname.slice("/functions/v1".length):url.pathname;
-   if(path!==ISSUE&&path!==MAP_ISSUE&&path!==TARGET&&![ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve"].includes(path))return unavailable(404);
-   if(path===TARGET?!target:path===MAP_ISSUE?!map:!authority||!provider)return unavailable(503); // initial deployment: closed
+   if(path!==ISSUE&&path!==MAP_ISSUE&&path!==MAP_CURRENT&&path!==TARGET&&![ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve"].includes(path))return unavailable(404);
+   if(path===TARGET?!target:path===MAP_ISSUE?!map:path===MAP_CURRENT?!map?.current:!authority||!provider)return unavailable(503); // initial deployment: closed
    if(["cookie","x-esri-authorization","proxy-authorization","x-api-key","api-key","x-http-method-override","transfer-encoding","content-encoding"].some(k=>req.headers.has(k)))return unavailable(403);
    const auth=req.headers.get("authorization"),grant=req.headers.get("x-apois-route-grant");
    if(path===TARGET){
@@ -115,10 +119,13 @@ export function makeHandler(authority:Authority|null,provider:Provider|null,cloc
       !["USER_PIN_APPROVED","ESRI_STORED_AUTHORIZED"].includes(p.source))return unavailable(403);
     return reply({ride:q.ride,phase:q.phase,driver:p.driver,longitude:p.target[0],latitude:p.target[1],source:p.source});
    }
-   if(path===MAP_ISSUE){
+   if(path===MAP_ISSUE||path===MAP_CURRENT){
     const instance=req.headers.get("x-apois-app-instance");
     if(req.method!=="POST"||url.search||grant||!auth||auth.length>8192||!JWT.test(auth)||!instance||!UUID.test(instance)||req.headers.get("content-type")?.split(";")[0]!=="application/json")return unavailable(400);
     const raw=await readBounded(req,4096);const q=raw===null?null:decodeRoute(raw);if(!q||q.kind!=="INITIAL")return unavailable(400);
+    // Revalidation of a process-local session is a read-only operation:
+    // no reserve, provider call, token echo, refund or replacement issuance.
+    if(path===MAP_CURRENT)return await map!.current!(auth,q,instance)?reply({current:true}):unavailable(403);
     const result=await map!.issue(auth,q,instance);
     return result?reply(result):unavailable(403);
    }

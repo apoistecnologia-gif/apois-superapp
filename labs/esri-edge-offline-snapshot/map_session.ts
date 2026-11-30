@@ -35,6 +35,16 @@ export class BasemapProvider{
 }
 export class MapSessionService{
  constructor(private identity:Identity,private gate:MapGate,private provider:Pick<BasemapProvider,"issue">,private clock=Date.now){}
+ async current(auth:string,q:RouteRequest,instance:string):Promise<boolean>{
+  try{
+   if(!UUID.test(instance)||q.kind!=="INITIAL")return false;
+   const p=await this.identity.verify(auth,q);
+   const fresh=()=>!!p&&this.clock()>=p.verifiedMs&&this.clock()-p.verifiedMs<=15000;
+   if(!p||!fresh())return false;
+   const actorHash=await hash("apois-esri-map-actor-v1:"+p.actor),instanceHash=await hash("apois-esri-map-instance-v1:"+p.actor+":"+instance);
+   return fresh()&&await this.gate.current(q,p,actorHash,instanceHash)&&fresh();
+  }catch{return false}
+ }
  async issue(auth:string,q:RouteRequest,instance:string):Promise<Session|null>{
   try{
    if(!UUID.test(instance))return null;

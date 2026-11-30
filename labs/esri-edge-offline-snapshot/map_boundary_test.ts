@@ -11,3 +11,19 @@ Deno.test("map path closed by default and isolated from route grants",async()=>{
  const noAuth=req();noAuth.headers.delete("authorization");a((await handler(noAuth)).status===400);a(calls===1);
  a((await handler(new Request(url,{method:"POST",body:JSON.stringify({...q,kind:"REROUTE"}),headers:req().headers}))).status===400);a(calls===1);
 });
+
+Deno.test("map-current is read-only and never falls back to issuance",async()=>{
+ const endpoint="https://example.test/functions/v1/apois-esri-hml/map-current";
+ let issued=0,checked=0,allowed=true;
+ const map={issue:async()=>{issued++;return {session_token:"offline-test-token",max_age_ms:1000}},current:async()=>{checked++;return allowed}};
+ const request=(body=q,headers:Record<string,string>={})=>new Request(endpoint,{method:"POST",body:JSON.stringify(body),headers:{"content-type":"application/json","authorization":"Bearer a.b.c","x-apois-app-instance":"77777777-7777-7777-7777-777777777777",...headers}});
+ a((await makeHandler(null,null)(request())).status===503);
+ a((await makeHandler(null,null,Date.now,{issue:map.issue})(request())).status===503);
+ const handler=makeHandler(null,null,Date.now,map);
+ const ok=await handler(request());a(ok.status===200&&JSON.stringify(await ok.json())==='{"current":true}'&&ok.headers.get("cache-control")?.includes("no-store"));
+ allowed=false;a((await handler(request())).status===403);
+ a((await handler(request({...q,kind:"REROUTE"}))).status===400);
+ a((await handler(request(q,{"authorization":"Bearer invalid"}))).status===400);
+ a((await handler(request(q,{"x-apois-app-instance":"invalid"}))).status===400);
+ a(issued===0&&checked===2);
+});

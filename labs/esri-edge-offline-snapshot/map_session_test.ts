@@ -20,3 +20,14 @@ Deno.test("revocation after debit denies output without second provider call",as
  const svc=new MapSessionService({verify:async()=>p},{reserve:async()=>true,current:async()=>live},{issue:async()=>{calls++;live=false;return {session_token:"test-map-session-only",max_age_ms:1000}}},()=>1000);
  a(!await svc.issue("test",q,inst));a(calls===1);
 });
+
+Deno.test("cached session revalidation uses exact proof and existing scope without debit or provider",async()=>{
+ let reserves=0,provider=0,checks=0,live=true,proof:Proof|null=p,now=1000;
+ const svc=new MapSessionService({verify:async()=>proof},{reserve:async()=>{reserves++;return true},current:async(q1,p1,actor,instance)=>{checks++;a(q1===q&&p1===p&&actor.length===64&&instance.length===64);return live}},{issue:async()=>{provider++;return {session_token:"offline-test-token",max_age_ms:1000}}},()=>now);
+ a(await svc.current("test",q,inst));
+ live=false;a(!await svc.current("test",q,inst));
+ live=true;proof=null;a(!await svc.current("test",q,inst));
+ proof=p;now=16001;a(!await svc.current("test",q,inst));
+ now=1000;a(!await svc.current("test",q,"bad"));
+ a(checks===2&&reserves===0&&provider===0);
+});
