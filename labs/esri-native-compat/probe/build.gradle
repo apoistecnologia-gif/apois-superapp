@@ -5,11 +5,13 @@ plugins {
 android {
  namespace 'br.com.apois.esri.lab'
  compileSdk = 36
- defaultConfig { minSdk = 29 }
+ defaultConfig { minSdk = 29; testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
 dependencies {
  implementation 'com.esri:arcgis-maps-kotlin:200.8.3'
  testImplementation 'junit:junit:4.13.2'
+ androidTestImplementation 'androidx.test:runner:1.6.2'
+ androidTestImplementation 'androidx.test.ext:junit:1.2.1'
 }

@@ -1,0 +1,158 @@
+package br.com.apois.esri.lab
+
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.arcgismaps.ArcGISEnvironment
+import com.arcgismaps.geometry.Point
+import com.arcgismaps.geometry.SpatialReference
+import com.arcgismaps.navigation.RouteTracker
+import com.arcgismaps.tasks.networkanalysis.RouteTask
+import com.arcgismaps.tasks.networkanalysis.Stop
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.URI
+import java.net.URLDecoder
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.concurrent.thread
+
+// Runs in a disposable instrumentation process, never in the original host.
+// The interceptor denies EVERY non-loopback request. No real credentials,
+// commercial routes, device GPS, map tiles or remote services.
+@RunWith(AndroidJUnit4::class)
+class RouteWireInstrumentationTest {
+    private companion object {
+        const val TAG="APOIS_ESRI_WIRE"
+        const val ROOT="/apois/esri/v1/Route/NAServer/Route_World"
+        const val MODE="""{"name":"Driving Time","id":"fixture_mode","itemId":"fixture_mode","type":"AUTOMOBILE","description":"Synthetic","timeAttributeName":"TravelTime","distanceAttributeName":"Kilometers","impedanceAttributeName":"TravelTime","restrictionAttributeNames":[],"attributeParameterValues":[],"useHierarchy":false,"uturnAtJunctions":"esriNFSBAllowBacktrack","simplificationTolerance":0,"simplificationToleranceUnits":"esriMeters"}"""
+        val MODES="""{"defaultTravelMode":"fixture_mode","supportedTravelModes":[$MODE]}"""
+        val META="""{"currentVersion":11.1,"layerName":"Route_World","layerType":"esriNAServerRouteLayer","impedance":"TravelTime","restrictions":[],"snapTolerance":100,"maxSnapTolerance":200,"snapToleranceUnits":"esriMeters","ignoreInvalidLocations":false,"restrictUTurns":"esriNFSBAllowBacktrack","useHierarchy":false,"networkClasses":[],"networkDataset":{"name":"Synthetic","state":"esriNDSBuilt","networkAttributes":[{"name":"TravelTime","dataType":"esriNADTDouble","units":"esriNAUMinutes","usageType":"esriNAUTCost","parameterNames":[]},{"name":"Kilometers","dataType":"esriNADTDouble","units":"esriNAUKilometers","usageType":"esriNAUTCost","parameterNames":[]}],"networkSources":[]},"hasM":false,"hasZ":false,"defaultTravelMode":"fixture_mode","supportedTravelModes":[$MODE],"findBestSequence":false,"preserveFirstStop":true,"preserveLastStop":true,"outputLineType":"esriNAOutputLineTrueShape","directionsLanguage":"pt-BR","directionsSupportedLanguages":["pt-BR"],"directionsLengthUnits":"esriNAUKilometers","directionsTimeAttribute":"TravelTime","supportsDirections":true,"returnDirections":true,"serviceLimits":{"LicensedForAutomaticRerouting":"false"}}"""
+        val RESULT="""{"routes":{"geometryType":"esriGeometryPolyline","spatialReference":{"wkid":4326},"features":[{"attributes":{"ObjectID":1,"Name":"Fixture","StopCount":2,"Total_TravelTime":1,"Total_Kilometers":0.11},"geometry":{"paths":[[[-40.5,-9.4],[-40.499,-9.4]]]}}]},"stops":{"geometryType":"esriGeometryPoint","spatialReference":{"wkid":4326},"features":[{"attributes":{"ObjectID":1,"Name":"A","RouteName":"Fixture","Sequence":1,"Status":0},"geometry":{"x":-40.5,"y":-9.4}},{"attributes":{"ObjectID":2,"Name":"B","RouteName":"Fixture","Sequence":2,"Status":0},"geometry":{"x":-40.499,"y":-9.4}}]},"directions":[{"routeId":1,"routeName":"Fixture","summary":{"totalLength":0.11,"totalTime":1,"totalDriveTime":1,"envelope":{"xmin":-40.5,"ymin":-9.4,"xmax":-40.499,"ymax":-9.4,"spatialReference":{"wkid":4326}}},"hasZ":false,"hasM":false,"features":[{"attributes":{"length":0.11,"time":1,"text":"Siga em frente","maneuverType":"esriDMTStraight"},"geometry":{"paths":[[[-40.5,-9.4],[-40.499,-9.4]]]}},{"attributes":{"length":0,"time":0,"text":"Chegou ao destino","maneuverType":"esriDMTStop"},"geometry":{"paths":[[[-40.499,-9.4],[-40.499,-9.4]]]}}]}],"messages":[]}"""
+    }
+
+    private class Local: AutoCloseable {
+        private val server=ServerSocket(0,8,InetAddress.getByName("127.0.0.1"))
+        val base="http://127.0.0.1:"+server.localPort
+        val received=CopyOnWriteArrayList<String>()
+        val failures=CopyOnWriteArrayList<String>()
+        private fun line(input:BufferedInputStream):String {
+            val b=java.io.ByteArrayOutputStream()
+            while(b.size()<16384){
+                val c=input.read()
+                if(c<0)throw IOException("unexpected EOF")
+                if(c==10)return b.toString("US-ASCII").trimEnd('\r')
+                b.write(c)
+            }
+            throw IOException("line limit")
+        }
+        private val worker=thread(isDaemon=true,name="fixture-loopback"){
+            while(!server.isClosed){
+                try{
+                    server.accept().use { socket ->
+                        socket.soTimeout=4000
+                        val input=BufferedInputStream(socket.getInputStream())
+                        val first=line(input).split(" ")
+                        require(first.size==3)
+                        val headers=mutableMapOf<String,String>()
+                        repeat(100){
+                            if(headers.containsKey("__done"))return@repeat
+                            val h=line(input)
+                            if(h.isEmpty()){headers["__done"]="";return@repeat}
+                            val parts=h.split(":",limit=2)
+                            require(parts.size==2)
+                            val k=parts[0].lowercase()
+                            require(headers.put(k,parts[1].trim())==null)
+                        }
+                        require(headers.containsKey("__done"))
+                        require(!headers.containsKey("authorization")&&!headers.containsKey("cookie")&&!headers.containsKey("proxy-authorization"))
+                        require(!headers.containsKey("transfer-encoding"))
+                        val n=headers["content-length"]?.toInt()?:0
+                        require(n in 0..65536)
+                        val bytes=ByteArray(n);java.io.DataInputStream(input).readFully(bytes)
+                        val uri=URI(first[1])
+                        val path=uri.path
+                        val encoded=uri.rawQuery?:String(bytes,Charsets.UTF_8)
+                        val pairs=encoded.split("&").filter{it.isNotBlank()}.map{
+                            val p=it.split("=",limit=2)
+                            URLDecoder.decode(p[0],"UTF-8") to URLDecoder.decode(p.getOrElse(1){""},"UTF-8")
+                        }
+                        require(pairs.none{it.first.lowercase() in setOf("token","access_token","apikey","api_key")})
+                        val shape=first[0]+" "+path+" "+pairs.map{it.first}.sorted().joinToString(",")
+                        received.add(shape);Log.i(TAG,"HTTP_SHAPE "+shape)
+                        if(path.endsWith("/solve")){
+                            val params=pairs.toMap()
+                            Log.i(TAG,"SOLVE_FLAGS "+listOf("f","directionsLanguage","returnDirections","returnRoutes","returnStops","outSR","outputLines","directionsLengthUnits").joinToString(","){k->k+"="+(params[k]?:"ABSENT")})
+                        }
+                        val body=when(path){
+                            ROOT->META
+                            ROOT+"/retrieveTravelModes"->MODES
+                            ROOT+"/solve"->RESULT
+                            else->"""{"error":{"code":404,"message":"Fixture path denied","details":[]}}"""
+                        }.toByteArray(Charsets.UTF_8)
+                        val status=if(path in listOf(ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve"))"200 OK" else "404 Not Found"
+                        socket.getOutputStream().apply{
+                            write(("HTTP/1.1 "+status+"\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: "+body.size+"\r\n\r\n").toByteArray(Charsets.US_ASCII))
+                            write(body);flush()
+                        }
+                    }
+                }catch(e:Exception){if(!server.isClosed){failures.add(e.javaClass.simpleName);Log.e(TAG,"FIXTURE_FAILURE "+e.javaClass.simpleName)}}
+            }
+        }
+        override fun close(){server.close();worker.join(2000)}
+    }
+
+    @Test fun actualRouteTaskToLoopbackAndTracker()=runBlocking {
+        ArcGISEnvironment.applicationContext=InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        Local().use { local ->
+            val blocked=CopyOnWriteArrayList<String>()
+            ArcGISEnvironment.configureArcGISHttpClient {
+                interceptor { chain ->
+                    val r=chain.request()
+                    val u=URI(r.url)
+                    val allowed=u.scheme=="http"&&u.host=="127.0.0.1"&&u.port==URI(local.base).port&&u.rawUserInfo==null&&u.rawFragment==null&&u.rawPath in listOf(ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve")
+                    if(!allowed){blocked.add("denied");throw IOException("non-fixture network denied")}
+                    Log.i(TAG,"SDK_SHAPE "+u.rawPath+" "+r.parameters.map{it.name}.sorted().joinToString(","))
+                    chain.proceed(r)
+                }
+            }
+            val task=RouteTask(local.base+ROOT)
+            try {
+                withTimeout(25000){
+                    val params=task.createDefaultParameters().getOrThrow()
+                    Log.i(TAG,"METADATA_PARSED")
+                    params.travelMode=task.getRouteTaskInfo().travelModes.single{it.name=="Driving Time"}
+                    params.returnDirections=true;params.returnRoutes=true;params.returnStops=true
+                    params.directionsLanguage="pt-BR";params.outputSpatialReference=SpatialReference.wgs84()
+                    params.findBestSequence=false;params.preserveFirstStop=true;params.preserveLastStop=true
+                    params.setStops(listOf(Stop(Point(-40.5,-9.4,SpatialReference.wgs84())),Stop(Point(-40.499,-9.4,SpatialReference.wgs84()))))
+                    val result=task.solveRoute(params).getOrThrow()
+                    Log.i(TAG,"ROUTE_RESULT_PARSED")
+                    val route=result.routes.single()
+                    assertEquals(2,route.stops.size)
+                    assertNotNull(route.routeGeometry)
+                    assertTrue(route.directionManeuvers.isNotEmpty())
+                    assertTrue(result.directionsLanguage.equals("pt-BR",true))
+                    val tracker=RouteTracker(routeResult=result,routeIndex=0,skipCoincidentStops=true)
+                    assertNotNull(tracker)
+                    Log.i(TAG,"TRACKER_CONSTRUCTED")
+                }
+            }finally{
+                task.cancelLoad()
+                Log.i(TAG,"CAPTURE_TOTAL="+local.received.size+" BLOCKED="+blocked.size+" ERRORS="+local.failures.size)
+            }
+            assertTrue(local.received.any{it.contains(ROOT+" ")})
+            assertTrue(local.received.any{it.contains(ROOT+"/solve ")})
+            assertTrue(local.failures.isEmpty())
+            assertTrue(blocked.isEmpty())
+            Log.i(TAG,"WIRE_TRACKER_OK")
+        }
+    }
+}

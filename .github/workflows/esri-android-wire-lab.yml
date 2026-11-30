@@ -1,0 +1,51 @@
+name: APOIS Esri actual SDK loopback Android lab
+on:
+  push:
+    branches: [lab/esri-native-compat-20261129]
+    paths: ['labs/esri-native-compat/probe/src/androidTest/**','labs/esri-native-compat/probe/src/debug/**','.github/workflows/esri-android-wire-lab.yml']
+permissions:
+  contents: read
+jobs:
+  wire:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/lab/esri-native-compat-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Compile isolated test and run on disposable emulator only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-35;google_apis;x86_64" >/dev/null
+          AV="$(dirname "$SDKMANAGER")/avdmanager"
+          echo no | "$AV" create avd --force -n apois-wire -k "system-images;android-35;google_apis;x86_64"
+          "$ANDROID_SDK_ROOT/emulator/emulator" -avd apois-wire -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics > "$RUNNER_TEMP/apois-emulator.log" 2>&1 &
+          EMU=$!
+          trap 'kill "$EMU" 2>/dev/null || true' EXIT
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1; do sleep 3; done'
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb logcat -c
+          cd labs/esri-native-compat
+          set +e
+          gradle :probe:connectedDebugAndroidTest --no-daemon --stacktrace
+          result=$?
+          set -e
+          adb logcat -d -s APOIS_ESRI_WIRE:I '*:S' | tee "$RUNNER_TEMP/apois-wire.txt"
+          test "$result" -eq 0
+          grep -q 'WIRE_TRACKER_OK' "$RUNNER_TEMP/apois-wire.txt"
+          echo SDK_ACTUAL_LOOPBACK_TRACKER_OK NO_COMMERCIAL_CALL NO_OFFICIAL_APK NO_DEPLOY
