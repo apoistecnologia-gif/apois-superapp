@@ -36,7 +36,7 @@ for(const kind of ['main','test']){
  const rel='src/'+kind+'/java/br/com/apois/esri/lab';
  const dst=join(module,rel);
  assert.ok(!existsSync(dst));cpSync(join(lab,'probe',rel),dst,{recursive:true});
- if(kind==='main')for(const file of ['EsriHostIngress.kt','EsriSharedSpeech.kt','EsriHostAttachment.kt','EsriRideVerification.kt','EsriHostOpening.kt'])cpSync(join(lab,'host',file),join(dst,file));
+ if(kind==='main')for(const file of ['EsriHostIngress.kt','EsriSharedSpeech.kt','EsriHostAttachment.kt','EsriRideVerification.kt','EsriHostOpening.kt','EsriPanelMount.kt'])cpSync(join(lab,'host',file),join(dst,file));
 }
 const testDir=join(module,'src/test/java/br/com/apois/esri/lab');
 cpSync(join(lab,'host','EsriRideVerificationTest.kt'),join(testDir,'EsriRideVerificationTest.kt'));

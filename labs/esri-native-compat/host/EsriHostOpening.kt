@@ -3,6 +3,13 @@ package br.com.apois.esri.lab
 import android.content.Context
 import android.os.Build
 import android.os.Looper
+import android.widget.FrameLayout
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import br.com.apois.navigation.lab.NativeSupabaseRideReader
@@ -23,15 +30,18 @@ internal class EsriHostOpening(
     private val issuer:RouteCredentialIssuer,
     private val resolveTarget:suspend (EsriAuthenticatedProof,Phase)->EsriTargetGrant?,
     private val resolveMap:suspend ()->ArcGISMap?,
-    private val hostCurrent:()->Boolean
+    private val hostCurrent:()->Boolean,
+    private val container:FrameLayout
 ){
     private val work=OpenWorkGate()
     private var active:EsriHostAttachment?=null
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private var closed=false
     private fun main(){check(Looper.myLooper()==Looper.getMainLooper())}
     suspend fun open(context:Context,rideId:String,phase:Phase,identity:RoutingIdentity,
         webSpeechStopped:Boolean,openExisting:(Operation,RideEvidence)->Unit,external:()->Unit):EsriHostAttachment?{
         main()
-        if(!OPENING_ENABLED||Build.VERSION.SDK_INT<29||!webSpeechStopped)return null
+        if(closed||!OPENING_ENABLED||Build.VERSION.SDK_INT<29||!webSpeechStopped)return null
         val ticket=work.begin()?:return null
         var coordinator:EsriRouteCoordinator?=null
         var lease:Lease?=null
@@ -46,17 +56,17 @@ internal class EsriHostOpening(
                 Phase.TO_DESTINATION -> p.state.status=="em_viagem"
             }
             if(!live()||!stageMatches(first)||!first.current())return null
-            val target=resolveTarget(first,phase)?:return null
+            val target=withTimeoutOrNull(5000L){resolveTarget(first,phase)}?:return null
             fun targetCurrent()=runCatching{target.current()&&hostCurrent()}.getOrDefault(false)
             if(!targetCurrent()||!target.point.inside()||target.source !in setOf(TargetSource.USER_PIN,TargetSource.ESRI_STORED_AUTHORIZED))return null
-            val map=resolveMap()?:return null
+            val map=withTimeoutOrNull(8000L){resolveMap()}?:return null
             if(!live()||!first.current()||!targetCurrent())return null
             val leg=policy.begin(rideId,phase,true,Build.VERSION.SDK_INT)?:return null
             lease=leg
             // Acquire the initial position only after the map/target checks.
-            val origin=EsriHostIngress.awaitInitial{live()&&first.current()&&targetCurrent()}?:return null
             val preSolve=EsriAuthenticatedProof.read(reader,rideId,identity)?:return null
             if(!live()||!first.sameScope(preSolve)||!preSolve.current()||!stageMatches(preSolve)||!targetCurrent())return null
+            val origin=EsriHostIngress.awaitInitial{live()&&preSolve.current()&&targetCurrent()}?:return null
             val approved=ApprovedTarget(leg,target.point,target.source)
             val routes=EsriRouteCoordinator(policy,approved,issuer){intent->
                 intent.lease==leg&&targetCurrent()&&(candidate?.authorizedForRoute()?: (live()&&preSolve.current()))
@@ -66,8 +76,40 @@ internal class EsriHostOpening(
             currentCoroutineContext().ensureActive()
             val finalProof=EsriAuthenticatedProof.read(reader,rideId,identity)?:return null
             if(!live()||!preSolve.sameScope(finalProof)||!finalProof.current()||!stageMatches(finalProof)||!targetCurrent())return null
-            val attachment=EsriHostAttachment.open(context,owner,policy,leg,finalProof,reader,map,routes,prepared,
-                webSpeechStopped,::targetCurrent,openExisting,external)?:return null
+            val handoff=OriginalHandoffGate(rideId)
+            val mount=EsriPanelMount(container)
+            val attachment=EsriHostAttachment.open(context,owner,policy,leg,finalProof,reader,map,routes,prepared,mount,
+                webSpeechStopped,::targetCurrent,{op,evidence->
+                    val current=active
+                    val before=current?.authenticatedProof()
+                    if(!closed&&current===candidate&&before!=null&&before.state.rideId==evidence.rideId){
+                        val t=handoff.begin(op,evidence)
+                        if(t!=null){
+                            // Lock out opening of a new leg before closing this panel.
+                            work.close()
+                            val ack=runCatching{current.close()}.getOrDefault(false)
+                            if(ack)active=null
+                            if(handoff.acknowledge(t,ack)){
+                                scope.launch{
+                                    try{
+                                        val next=EsriAuthenticatedProof.read(reader,rideId,identity)
+                                        if(!closed&&next!=null&&before.sameScope(next)&&next.current()&&hostCurrent()&&
+                                            handoff.consume(t,next.evidence()))openExisting(op,next.evidence())
+                                    }catch(e:CancellationException){throw e}catch(_:Exception){handoff.close()}
+                                }
+                            }
+                        }
+                    }
+                },{
+                    val current=active
+                    if(!closed&&current===candidate&&current!=null&&current.authenticatedProof()!=null&&targetCurrent()){
+                        work.close()
+                        if(runCatching{current.close()}.getOrDefault(false)){
+                            active=null
+                            if(hostCurrent()&&targetCurrent())external()
+                        }
+                    }
+                })?:return null
             candidate=attachment
             if(!work.commit(ticket))return null
             active=attachment;committed=true
@@ -82,6 +124,6 @@ internal class EsriHostOpening(
     }
     // The future host must detach the view and obtain explicit close
     // acknowledgement before external navigation or a new leg opens.
-    fun close(){main();work.close();active?.close();active=null}
+    fun close(){main();closed=true;scope.cancel();work.close();if(active?.close()!=false)active=null}
     companion object{private const val OPENING_ENABLED=false}
 }

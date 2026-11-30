@@ -32,13 +32,16 @@ internal class EsriHostAttachment private constructor(
     private val authority:()->Boolean,
     initialProof:EsriAuthenticatedProof,
     private val reader:NativeSupabaseRideReader,
-    private val routes:EsriRouteCoordinator
+    private val routes:EsriRouteCoordinator,
+    private val mount:EsriPanelMount
 ):DefaultLifecycleObserver {
     private var proof=initialProof
     private var sourceSubscription:Long?=null
     private var closed=false
+    private var detached=false
     private fun main(){check(Looper.myLooper()==Looper.getMainLooper())}
     private fun current():Boolean = !closed&&runCatching{proof.current()&&authority()}.getOrDefault(false)
+    internal fun authenticatedProof():EsriAuthenticatedProof? {main();return proof.takeIf{current()}}
     internal fun authorizedForRoute():Boolean {main();return current()&&policy.accepts(lease)&&owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)}
     private val handler=Handler(Looper.getMainLooper())
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
@@ -106,14 +109,15 @@ internal class EsriHostAttachment private constructor(
     private fun cancelReroute(){
         routeEpoch++;routes.cancelReplacement();routeJob?.cancel();routeJob=null
     }
-    fun close(){
-        main();if(closed)return
+    fun close():Boolean{
+        main();if(closed)return detached
         closed=true
         handler.removeCallbacks(heartbeat)
         renewals.close();refreshJob?.cancel();refreshJob=null;cancelReroute();routes.close();scope.cancel()
         sourceSubscription?.let(EsriHostIngress::unsubscribe);sourceSubscription=null
         owner.lifecycle.removeObserver(this)
-        try{session.close()}finally{speech.close()}
+        try{session.close()}finally{try{speech.close()}finally{detached=mount.detach(panel)}}
+        return detached
     }
     override fun onPause(owner:LifecycleOwner){
         main();renewals.pause();refreshJob?.cancel();refreshJob=null;cancelReroute()
@@ -124,7 +128,7 @@ internal class EsriHostAttachment private constructor(
         private const val ATTACHMENT_ENABLED=false
         fun open(context:Context,owner:LifecycleOwner,policy:GuidancePolicy,lease:Lease,
                  initialProof:EsriAuthenticatedProof,reader:NativeSupabaseRideReader,approvedMap:ArcGISMap,
-                 routes:EsriRouteCoordinator,prepared:EsriRouteCoordinator.Prepared,
+                 routes:EsriRouteCoordinator,prepared:EsriRouteCoordinator.Prepared,mount:EsriPanelMount,
                  webSpeechStopped:Boolean,authority:()->Boolean,
                  openExisting:(Operation,RideEvidence)->Unit,external:()->Unit):EsriHostAttachment? {
             check(Looper.myLooper()==Looper.getMainLooper())
@@ -151,13 +155,14 @@ internal class EsriHostAttachment private constructor(
                 val session=NavigationSession(owner,panel,policy,lease,tracker,speech){ticket,fix->
                     if(verifiedCurrent())candidate?.requestReroute(ticket,fix)
                 }
-                val attachment=EsriHostAttachment(owner,panel,policy,lease,speech,session,authority,initialProof,reader,routes)
+                val attachment=EsriHostAttachment(owner,panel,policy,lease,speech,session,authority,initialProof,reader,routes,mount)
                 candidate=attachment
                 check(panel.applyEvidence(initialEvidence))
                 check(panel.setApprovedMap(approvedMap))
                 attachment.sourceSubscription=EsriHostIngress.subscribe(
-                    {attachment.current()&&policy.accepts(lease)},session::submitFix,attachment::close)
+                    {attachment.current()&&policy.accepts(lease)},session::submitFix,{attachment.close()})
                 check(attachment.sourceSubscription!=null)
+                check(mount.mount(panel))
                 check(session.attach())
                 owner.lifecycle.addObserver(attachment)
                 attachment.handler.post(attachment.heartbeat)
