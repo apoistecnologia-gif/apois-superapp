@@ -31,7 +31,7 @@ BEGIN
 END $check$;
 RESET ROLE;
 -- The service can read only public aggregate index data, never mutate it.
-CREATE TEMP TABLE sample_rpc AS SELECT municipality_code,q FROM samples WHERE mode='exact' ORDER BY sample_id LIMIT 1;
+CREATE TEMP TABLE sample_rpc AS SELECT municipality_code,label AS q FROM apois_cnefe_lab.street WHERE label !~ '[[:digit:]]' AND length(label) BETWEEN 3 AND 120 ORDER BY id LIMIT 1;
 GRANT SELECT ON sample_rpc TO service_role;
 SET ROLE service_role;
 DO $check$
