@@ -109,7 +109,7 @@ class RouteWireInstrumentationTest {
         override fun close(){server.close();worker.join(2000)}
     }
 
-    @Test fun actualRouteTaskToLoopbackAndTracker()=runBlocking {
+    @Test fun actualRouteTaskToLoopbackAndTracker():Unit=runBlocking {
         ArcGISEnvironment.applicationContext=InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
         Local().use { local ->
             val blocked=CopyOnWriteArrayList<String>()
@@ -153,6 +153,7 @@ class RouteWireInstrumentationTest {
             assertTrue(local.failures.isEmpty())
             assertTrue(blocked.isEmpty())
             Log.i(TAG,"WIRE_TRACKER_OK")
+            Unit
         }
     }
 }

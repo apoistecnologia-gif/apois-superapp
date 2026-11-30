@@ -28,13 +28,17 @@ jobs:
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
           SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-35;google_apis;x86_64" >/dev/null
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" >/dev/null
+          export PATH="$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/emulator:$PATH"
+          test -x "$ANDROID_SDK_ROOT/platform-tools/adb"
+          command -v adb
+          adb version
           AV="$(dirname "$SDKMANAGER")/avdmanager"
           echo no | "$AV" create avd --force -n apois-wire -k "system-images;android-35;google_apis;x86_64"
           "$ANDROID_SDK_ROOT/emulator/emulator" -avd apois-wire -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics > "$RUNNER_TEMP/apois-emulator.log" 2>&1 &
           EMU=$!
-          trap 'kill "$EMU" 2>/dev/null || true' EXIT
-          timeout 240 adb wait-for-device
+          trap 'rc=$?; if test "$rc" -ne 0; then tail -n 40 "$RUNNER_TEMP/apois-emulator.log" || true; fi; kill "$EMU" 2>/dev/null || true' EXIT
+          timeout 240 "$ANDROID_SDK_ROOT/platform-tools/adb" wait-for-device
           timeout 240 bash -c 'until test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1; do sleep 3; done'
           adb shell cmd connectivity airplane-mode enable
           adb shell svc wifi disable
