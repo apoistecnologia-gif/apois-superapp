@@ -12,3 +12,5 @@ Version 200.8.3 requirements: https://developers.arcgis.com/kotlin/v200/system-r
 
 ## Disabled online route candidate
 The native SDK adapter is compile-only and hard disabled. Exact official route URL, two ordered stops, explicit driving mode, pt-BR directions, WGS84, in-memory result, scoped issuer, no retry, timeout and stop validation. No issuer is installed; do not reuse the localhost-referrer HML key in Android. Only separately authorized destination provenance is eligible; temporary geocodes and Google/unknown coordinates are blocked. The local policy tests do not establish actual licensing or server permission. Before activation the issuer, backend quota, result provenance, map credentials, terms and runtime checks must be independently validated.
+
+Route coordinator: initial result is single-use, tied to an approved leg and accepted only from its own solver. Replacement is single-flight and canceled on pause/revocation. The host still needs a trusted credential issuer, target authorization and initial passive GPS acquisition. Both activation flags remain false; no actual network execution is enabled.

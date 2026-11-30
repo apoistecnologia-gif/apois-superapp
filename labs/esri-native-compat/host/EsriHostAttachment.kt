@@ -32,7 +32,8 @@ internal class EsriHostAttachment private constructor(
     private val session:NavigationSession,
     private val authority:()->Boolean,
     initialProof:EsriAuthenticatedProof,
-    private val reader:NativeSupabaseRideReader
+    private val reader:NativeSupabaseRideReader,
+    private val routes:EsriRouteCoordinator
 ):DefaultLifecycleObserver {
     private var proof=initialProof
     private var sourceSubscription:Long?=null
@@ -43,6 +44,7 @@ internal class EsriHostAttachment private constructor(
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val renewals=ProofRefreshGate()
     private var refreshJob:Job?=null
+    private var routeJob:Job?=null
     private val heartbeat=object:Runnable {
         override fun run(){
             if(!current()){close();return}
@@ -77,16 +79,35 @@ internal class EsriHostAttachment private constructor(
         if(!policy.accepts(lease)){
             sourceSubscription?.let(EsriHostIngress::unsubscribe)
             sourceSubscription=null
-            speech.close()
+            cancelReroute();routes.close();speech.close()
             // Preserve terminal panel for original rating UI, but no GPS/voice.
         }
         return true
     }
-    fun replaceRoute(ticket:RerouteTicket,result:RouteResult):Boolean {
+    private fun requestReroute(ticket:RerouteTicket,fix:HostFix){
+        main()
+        if(!current()||routeJob!=null||!policy.isPending(ticket)){
+            session.rejectRoute(ticket);return
+        }
+        routeJob=scope.launch(start=CoroutineStart.LAZY){
+            try{
+                val result=routes.replacement(ticket,fix)
+                if(current()&&result!=null&&policy.isPending(ticket))session.replaceRoute(ticket,result)
+                else session.rejectRoute(ticket)
+            }catch(e:CancellationException){throw e}
+            catch(_:Exception){session.rejectRoute(ticket)}
+            finally{routeJob=null}
+        }
+        routeJob?.start()
+    }
+    private fun cancelReroute(){
+        routes.cancelReplacement();routeJob?.cancel();routeJob=null
+    }
+    private fun replaceRoute(ticket:RerouteTicket,result:RouteResult):Boolean {
         main();if(!current()){close();return false}
         return session.replaceRoute(ticket,result)
     }
-    fun rejectRoute(ticket:RerouteTicket):Boolean {
+    private fun rejectRoute(ticket:RerouteTicket):Boolean {
         main();if(!current()){close();return false}
         return session.rejectRoute(ticket)
     }
@@ -94,23 +115,23 @@ internal class EsriHostAttachment private constructor(
         main();if(closed)return
         closed=true
         handler.removeCallbacks(heartbeat)
-        renewals.close();refreshJob?.cancel();refreshJob=null;scope.cancel()
+        renewals.close();refreshJob?.cancel();refreshJob=null;cancelReroute();routes.close();scope.cancel()
         sourceSubscription?.let(EsriHostIngress::unsubscribe);sourceSubscription=null
         owner.lifecycle.removeObserver(this)
         try{session.close()}finally{speech.close()}
     }
     override fun onPause(owner:LifecycleOwner){
-        main();renewals.pause();refreshJob?.cancel();refreshJob=null
+        main();renewals.pause();refreshJob?.cancel();refreshJob=null;cancelReroute()
     }
     override fun onDestroy(owner:LifecycleOwner){close()}
     companion object {
         // Independent fail-closed gate. No caller or flag can enable this prototype.
         private const val ATTACHMENT_ENABLED=false
         fun open(context:Context,owner:LifecycleOwner,policy:GuidancePolicy,lease:Lease,
-                 initialProof:EsriAuthenticatedProof,reader:NativeSupabaseRideReader,approvedMap:ArcGISMap,approvedRoute:RouteResult,
+                 initialProof:EsriAuthenticatedProof,reader:NativeSupabaseRideReader,approvedMap:ArcGISMap,
+                 routes:EsriRouteCoordinator,prepared:EsriRouteCoordinator.Prepared,
                  webSpeechStopped:Boolean,authority:()->Boolean,
-                 openExisting:(Operation,RideEvidence)->Unit,external:()->Unit,
-                 reroute:(RerouteTicket,HostFix)->Unit):EsriHostAttachment? {
+                 openExisting:(Operation,RideEvidence)->Unit,external:()->Unit):EsriHostAttachment? {
             check(Looper.myLooper()==Looper.getMainLooper())
             if(!ATTACHMENT_ENABLED||owner.lifecycle.currentState==Lifecycle.State.DESTROYED||
                 !policy.accepts(lease)||!initialProof.current()||initialProof.state.rideId!=lease.rideId||
@@ -124,6 +145,7 @@ internal class EsriHostAttachment private constructor(
             var candidate:EsriHostAttachment?=null
             fun verifiedCurrent():Boolean=runCatching{candidate?.current()?: (initialProof.current()&&authority())}.getOrDefault(false)
             if(!verifiedCurrent())return null
+            val approvedRoute=routes.consumeInitial(prepared,lease)?:return null
             val tracker=runCatching{TrackerSurface(policy,lease).create(approvedRoute)}.getOrNull()?:return null
             val speech=EsriSharedSpeech.acquire(lease,webSpeechStopped){policy.accepts(lease)&&verifiedCurrent()}?:return null
             try{
@@ -132,9 +154,9 @@ internal class EsriHostAttachment private constructor(
                     if(verifiedCurrent())openExisting(op,proof)
                 },{if(verifiedCurrent())external()})
                 val session=NavigationSession(owner,panel,policy,lease,tracker,speech){ticket,fix->
-                    if(verifiedCurrent())reroute(ticket,fix)
+                    if(verifiedCurrent())candidate?.requestReroute(ticket,fix)
                 }
-                val attachment=EsriHostAttachment(owner,panel,policy,lease,speech,session,authority,initialProof,reader)
+                val attachment=EsriHostAttachment(owner,panel,policy,lease,speech,session,authority,initialProof,reader,routes)
                 candidate=attachment
                 check(panel.applyEvidence(initialEvidence))
                 check(panel.setApprovedMap(approvedMap))
@@ -146,7 +168,7 @@ internal class EsriHostAttachment private constructor(
                 attachment.handler.post(attachment.heartbeat)
                 return attachment
             }catch(_:Exception){
-                if(candidate!=null)candidate.close() else speech.close()
+                if(candidate!=null)candidate.close() else {routes.close();speech.close()}
                 return null
             }
         }
