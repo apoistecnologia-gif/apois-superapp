@@ -1,0 +1,45 @@
+name: PostgreSQL CNEFE migration feasibility
+on:
+  push:
+    branches: [lab/cartography-public-ci-20261130]
+    paths: ['labs/cartography-public-ci/postgres/**','.github/workflows/cartography-postgres-cnefe-ci.yml']
+permissions:
+  contents: read
+jobs:
+  postgres:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable-ci-only
+          POSTGRES_DB: cnefe_lab
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build disposable public street aggregates and test PostgreSQL
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: disposable-ci-only
+          PGDATABASE: cnefe_lab
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          src="$GITHUB_WORKSPACE/labs/cartography-public-ci"
+          python3 -B "$src/cnefe_street_candidate.py" --index "$work/index.sqlite"
+          PYTHONPATH="$src" python3 -B "$src/postgres/export_aggregates.py" "$work/index.sqlite" "$work"
+          cd "$work"
+          psql -X -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;'
+          psql -X -v ON_ERROR_STOP=1 -f "$src/postgres/schema.sql"
+          psql -X -v ON_ERROR_STOP=1 -c "\\copy apois_cnefe_lab.street(id,municipality_code,municipality,uf,label,locality,postcode,lat,lng,observations,source,label_key,search_key) FROM 'street.csv' WITH (FORMAT csv)"
+          psql -X -v ON_ERROR_STOP=1 -c "\\copy apois_cnefe_lab.alias FROM 'alias.csv' WITH (FORMAT csv)"
+          psql -X -v ON_ERROR_STOP=1 -c 'ANALYZE apois_cnefe_lab.street; ANALYZE apois_cnefe_lab.alias;'
+          psql -X -v ON_ERROR_STOP=1 -f "$src/postgres/benchmark.sql"
+          echo NO_SUPABASE_CONNECTION_NO_PRODUCTION_WRITE_NO_ARTIFACT
