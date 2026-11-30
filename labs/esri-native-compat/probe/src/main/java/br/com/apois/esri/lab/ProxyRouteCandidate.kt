@@ -4,6 +4,7 @@ import android.os.SystemClock
 import com.arcgismaps.httpcore.Interceptor
 import com.arcgismaps.httpcore.Chain
 import com.arcgismaps.httpcore.Response
+import com.arcgismaps.httpcore.Request
 import com.arcgismaps.geometry.Point
 import com.arcgismaps.geometry.SpatialReference
 import com.arcgismaps.tasks.networkanalysis.RouteTask
@@ -20,7 +21,7 @@ import java.io.IOException
 // Candidate only. Route traffic is short-circuited into a separately owned
 // HTTP transport, never sent using chain.proceed. No commercial token here.
 internal class ProxyRouteInterceptor(private val slot:ProxyGrantSlot,
-    private val transport:ControlledRouteTransport=ControlledRouteTransport()):Interceptor {
+    private val transport:(Request,ProxyGrantSlot.Credential)->Response=ControlledRouteTransport()::execute):Interceptor {
     override fun intercept(chain:Chain):Response {
         val req=chain.request()
         val match=slot.classify(req.url)
@@ -35,7 +36,7 @@ internal class ProxyRouteInterceptor(private val slot:ProxyGrantSlot,
             ?:throw IOException("route authorization unavailable")
         // Route calls never proceed through the SDK HTTP client: its actual
         // loopback test proved redirects bypass the SDK interceptor.
-        return transport.execute(req,credential)
+        return transport(req,credential)
 
     }
 }

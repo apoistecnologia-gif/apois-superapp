@@ -68,5 +68,6 @@ jobs:
           adb logcat -d -s APOIS_ESRI_WIRE:I '*:S' | tee "$RUNNER_TEMP/apois-wire.txt"
           test "$result" -eq 0
           grep -q 'WIRE_TRACKER_OK' "$RUNNER_TEMP/apois-wire.txt"
+          grep -q 'ACTUAL_INTERCEPTOR_SINGLE_SOLVE_OK' "$RUNNER_TEMP/apois-wire.txt"
           grep -q 'WIRE_REDIRECT_DENIED' "$RUNNER_TEMP/apois-wire.txt"
           echo SDK_ACTUAL_LOOPBACK_TRACKER_OK NO_COMMERCIAL_CALL NO_OFFICIAL_APK NO_DEPLOY

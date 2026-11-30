@@ -150,22 +150,39 @@ class RouteWireInstrumentationTest {
         Local().use { local ->
             val blocked=CopyOnWriteArrayList<String>()
             val client=RouteHttpClient()
+            // Actual candidate admission; only synthetic traffic reaches loopback.
+            val slot=ProxyGrantSlot("apois-route.invalid")
+            val now=android.os.SystemClock.elapsedRealtime()
+            val grant=ProxyGrantSlot.Credential("a".repeat(43),now+10000L)
+            assertTrue(slot.install(grant,now))
+            val admitted=CopyOnWriteArrayList<ProxyGrantSlot.Match>()
+            val proxy=ProxyRouteInterceptor(slot){r,credential ->
+                assertSame(grant,credential)
+                val match=slot.classify(r.url)
+                val suffix=when(match){
+                    ProxyGrantSlot.Match.ROOT->""
+                    ProxyGrantSlot.Match.MODES->"/retrieveTravelModes"
+                    ProxyGrantSlot.Match.SOLVE->"/solve"
+                    else->throw IOException("fixture path denied")
+                }
+                check(r.method.toString().equals("POST",true))
+                val form=okhttp3.FormBody.Builder().apply{r.parameters.forEach{add(it.name,it.value)}}.build()
+                admitted.add(match)
+                sdkRouteResponse(r,client.post(local.base+ROOT+suffix,form,credential.grant))
+            }
             ArcGISEnvironment.configureArcGISHttpClient {
                 interceptor { chain ->
                     val r=chain.request()
-                    val u=URI(r.url)
-                    val allowed=u.scheme=="http"&&u.host=="127.0.0.1"&&u.port==URI(local.base).port&&u.rawUserInfo==null&&u.rawFragment==null&&u.rawPath in listOf(ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve")
-                    if(!allowed){blocked.add("denied");throw IOException("non-fixture network denied")}
-                    Log.i(TAG,"SDK_SHAPE "+u.rawPath+" "+r.parameters.map{it.name}.sorted().joinToString(","))
+                    val match=slot.classify(r.url)
+                    if(match !in setOf(ProxyGrantSlot.Match.ROOT,ProxyGrantSlot.Match.MODES,ProxyGrantSlot.Match.SOLVE)){
+                        blocked.add("denied");throw IOException("non-fixture network denied")
+                    }
+                    Log.i(TAG,"SDK_SHAPE "+URI(r.url).rawPath+" "+r.parameters.map{it.name}.sorted().joinToString(","))
                     Log.i(TAG,"SDK_METHOD "+r.method.javaClass.simpleName+" "+r.method.toString())
-                    // Same bounded HTTP engine and SDK response adapter as production.
-                    // Only the instrumented fixture admits a loopback URL.
-                    check(r.method.toString().equals("POST",true))
-                    val form=okhttp3.FormBody.Builder().apply{r.parameters.forEach{add(it.name,it.value)}}.build()
-                    sdkRouteResponse(r,client.post(r.url,form,"a".repeat(43)))
+                    proxy.intercept(chain)
                 }
             }
-            val task=RouteTask(local.base+ROOT)
+            val task=RouteTask(slot.url)
             try {
                 withTimeout(25000){
                     val loaded=task.load()
@@ -188,9 +205,16 @@ class RouteWireInstrumentationTest {
                     val tracker=RouteTracker(routeResult=result,routeIndex=0,skipCoincidentStops=true)
                     assertNotNull(tracker)
                     Log.i(TAG,"TRACKER_CONSTRUCTED")
+                    assertEquals(listOf(ProxyGrantSlot.Match.ROOT,ProxyGrantSlot.Match.MODES,ProxyGrantSlot.Match.SOLVE),admitted.toList())
+                    val after=android.os.SystemClock.elapsedRealtime()
+                    assertSame(grant,slot.authorize(slot.url,after))
+                    assertNull("second solve denied",slot.dispatch(slot.url+"/solve",after))
+                    assertNull("metadata after solve denied",slot.dispatch(slot.url,after))
+                    Log.i(TAG,"ACTUAL_INTERCEPTOR_SINGLE_SOLVE_OK")
                 }
             }finally{
                 task.cancelLoad()
+                slot.clear(grant)
                 Log.i(TAG,"CAPTURE_TOTAL="+local.received.size+" BLOCKED="+blocked.size+" ERRORS="+local.failures.size)
             }
             assertTrue(local.received.any{it.contains(ROOT+" ")})
