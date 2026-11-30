@@ -11,7 +11,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Lifecycle
 import br.com.apois.navigation.lab.NativeDriverReadSource
 import br.com.apois.navigation.lab.NativeSupabaseRideReader
-import br.com.apois.navigation.lab.LocalWebVoiceProof
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.net.URI
@@ -32,7 +31,7 @@ class EsriOriginalHost(private val activity:Activity,private val web:WebView) {
     private class Session(val ref:EsriHandoffReference,val url:String,val stamp:NativeDriverReadSource.Stamp,
         val listener:BooleanSupplier,val events:Consumer<JSONObject>,val container:FrameLayout){
         var opening:EsriHostOpening?=null
-        var voice:LocalWebVoiceProof?=null
+        var voice:EsriLocalVoiceProof?=null
         var job:Job?=null
         var watch:Job?=null
         var cancelled=false
@@ -82,14 +81,14 @@ class EsriOriginalHost(private val activity:Activity,private val web:WebView) {
                 if(!live(s)||!container.isAttachedToWindow)return@launch
                 val identity=reader.esriIdentity(stamp)?:return@launch
                 if(!live(s))return@launch
-                val voice=LocalWebVoiceProof(web,id,phase,{live(s)}){}
+                val voice=EsriLocalVoiceProof(web,id,phase){live(s)}
                 s.voice=voice;voice.start()
                 val acknowledged=withTimeoutOrNull(1500L){while(!voice.current()){if(!live(s))return@withTimeoutOrNull false;delay(50)};true}==true
                 if(!acknowledged||!live(s))return@launch
                 val opening=EsriHostOpening(lifecycle,policy,reader,transport.slot,transport.routeIssuer,
                     resolveMap=transport::map,hostCurrent={live(s)&&voice.current()},container=container)
                 s.opening=opening
-                val attachment=opening.openForOriginal(activity,ref,identity,true){event->
+                val attachment=opening.openForOriginal(activity,ref,identity,true,voice.audible()){event->
                     if(live(s)&&s.announced&&!s.emitted&&opening.detached()){
                         s.emitted=true
                         runCatching{events.accept(JSONObject(event))}

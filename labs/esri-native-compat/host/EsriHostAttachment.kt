@@ -143,7 +143,7 @@ internal class EsriHostAttachment private constructor(
         fun open(context:Context,owner:LifecycleOwner,policy:GuidancePolicy,lease:Lease,
                  initialProof:EsriAuthenticatedProof,reader:NativeSupabaseRideReader,approvedMap:ArcGISMap,
                  routes:EsriRouteCoordinator,prepared:EsriRouteCoordinator.Prepared,mount:EsriPanelMount,
-                 webSpeechStopped:Boolean,authority:()->Boolean,
+                 webSpeechStopped:Boolean,voiceEnabled:Boolean,authority:()->Boolean,
                  openExisting:(Operation,RideEvidence)->Unit,external:()->Unit):EsriHostAttachment? {
             check(Looper.myLooper()==Looper.getMainLooper())
             if(!ATTACHMENT_ENABLED||owner.lifecycle.currentState==Lifecycle.State.DESTROYED||
@@ -160,7 +160,7 @@ internal class EsriHostAttachment private constructor(
             if(!verifiedCurrent())return null
             val approvedRoute=routes.consumeInitial(prepared,lease)?:return null
             val tracker=runCatching{TrackerSurface(policy,lease).create(approvedRoute)}.getOrNull()?:run{routes.close();return null}
-            val speech=EsriSharedSpeech.acquire(lease,webSpeechStopped){policy.accepts(lease)&&verifiedCurrent()}?:run{routes.close();return null}
+            val speech=EsriSharedSpeech.acquire(lease,webSpeechStopped,voiceEnabled){policy.accepts(lease)&&verifiedCurrent()}?:run{routes.close();return null}
             try{
                 val gate=OperationGate(lease.rideId)
                 val panel=NavigationPanel(context,policy,lease,gate,{op,proof->

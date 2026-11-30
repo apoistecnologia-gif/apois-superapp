@@ -45,14 +45,14 @@ internal class EsriHostOpening(
     // Transport adapter for the existing WebView controller. The session
     // reference is native-owned; no caller-supplied status or operation data.
     suspend fun openForOriginal(context:Context,reference:EsriHandoffReference,identity:RoutingIdentity,
-        webSpeechStopped:Boolean,emit:(Map<String,Any>)->Unit):EsriHostAttachment?{
+        webSpeechStopped:Boolean,voiceEnabled:Boolean,emit:(Map<String,Any>)->Unit):EsriHostAttachment?{
         if(!reference.valid())return null
-        return open(context,reference.rideId,reference.phase,identity,webSpeechStopped,
+        return open(context,reference.rideId,reference.phase,identity,webSpeechStopped,voiceEnabled,
             {op,evidence->reference.event(op,evidence)?.let(emit)},
             {evidence->reference.external(evidence)?.let(emit)})
     }
     suspend fun open(context:Context,rideId:String,phase:Phase,identity:RoutingIdentity,
-        webSpeechStopped:Boolean,openExisting:(Operation,RideEvidence)->Unit,external:(RideEvidence)->Unit):EsriHostAttachment?{
+        webSpeechStopped:Boolean,voiceEnabled:Boolean,openExisting:(Operation,RideEvidence)->Unit,external:(RideEvidence)->Unit):EsriHostAttachment?{
         main()
         if(closed||!OPENING_ENABLED||Build.VERSION.SDK_INT<29||!webSpeechStopped)return null
         val ticket=work.begin()?:return null
@@ -102,7 +102,7 @@ internal class EsriHostOpening(
             val handoff=OriginalHandoffGate(rideId)
             val mount=EsriPanelMount(container)
             val attachment=EsriHostAttachment.open(context,owner,policy,leg,finalProof,reader,map,routes,prepared,mount,
-                webSpeechStopped,::targetCurrent,{op,evidence->
+                webSpeechStopped,voiceEnabled,::targetCurrent,{op,evidence->
                     val current=active
                     val before=current?.authenticatedProof()
                     if(!closed&&current!=null&&current===candidate&&before!=null&&before.state.rideId==evidence.rideId){

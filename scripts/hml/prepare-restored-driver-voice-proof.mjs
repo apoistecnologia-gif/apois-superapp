@@ -7,7 +7,7 @@ assert.equal(root,join(temp,'apois-qa290-web/.work/partner-motorista'));
 const path=join(root,'src/lib/voiceNav.ts');
 const once=(s,a,b)=>{assert.equal(s.split(a).length,2,a);return s.replace(a,()=>b)};
 let s=readFileSync(path,'utf8');
-s=once(s,'let confirmedVoiceScope: {ready:boolean} | null=null;',`let confirmedVoiceScope: {ready:boolean;id:string|null} | null=null;
+s=once(s,'let confirmedVoiceScope: {ready:boolean} | null=null;',`let confirmedVoiceScope: {ready:boolean;id:string|null;esriId:string|null} | null=null;
 // Read-only status from the actual bundled WebView. Native reads it itself;
 // no JS-to-native request grants speech. Scope identity is ephemeral.
 function readConfirmedVoiceProof():string|null{
@@ -17,19 +17,31 @@ function readConfirmedVoiceProof():string|null{
      !speech||speech.speaking!==false||speech.pending!==false)return null;
   return scope.id;
 }
+// Map display and audio are separate permissions. The legacy voice-only
+// descriptor is unchanged. This descriptor is read only by the Esri host.
+function readEsriVoiceProof():string|null{
+  const speech=synth(),scope=confirmedVoiceScope;
+  if(!scope?.ready||!scope.esriId||stopPending||stopFailed||ordinaryReset||
+     !speech||speech.speaking!==false||speech.pending!==false)return null;
+  return scope.esriId+"|"+(enabled?"VOICE":"SILENT");
+}
 function installConfirmedVoiceProof(){
   try{
     if(typeof window==="undefined"||window.location.origin!=="https://localhost")return false;
     const descriptor=Object.getOwnPropertyDescriptor(window,"__apoisHmlVoiceProof");
-    if(descriptor)return descriptor.value===readConfirmedVoiceProof;
-    Object.defineProperty(window,"__apoisHmlVoiceProof",{value:readConfirmedVoiceProof,writable:false,configurable:false});
+    if(descriptor&&descriptor.value!==readConfirmedVoiceProof)return false;
+    if(!descriptor)Object.defineProperty(window,"__apoisHmlVoiceProof",{value:readConfirmedVoiceProof,writable:false,configurable:false});
+    const esri=Object.getOwnPropertyDescriptor(window,"__apoisHmlEsriVoiceProof");
+    if(esri&&esri.value!==readEsriVoiceProof)return false;
+    if(!esri)Object.defineProperty(window,"__apoisHmlEsriVoiceProof",{value:readEsriVoiceProof,writable:false,configurable:false});
     return true;
   }catch{return false;}
 }`);
 s=once(s,'export async function beginConfirmedVoiceHandoff():Promise<(()=>void)|null>{','export async function beginConfirmedVoiceHandoff(request?:{rideId:string;phase:"PICKUP"|"TRIP"}):Promise<(()=>void)|null>{');
 s=once(s,'  const scope={ready:false};',`  let id:string|null=null;
   try{if(installConfirmedVoiceProof())id=globalThis.crypto.randomUUID();}catch{/* silent navigation */}
-  const scope={ready:false,id:request&&typeof request.rideId==="string"&&/^[0-9a-f-]{36}$/i.test(request.rideId)&&(request.phase==="PICKUP"||request.phase==="TRIP")&&id?id+"|"+request.rideId+"|"+request.phase:null};`);
+  const reference=request&&typeof request.rideId==="string"&&/^[0-9a-f-]{36}$/i.test(request.rideId)&&(request.phase==="PICKUP"||request.phase==="TRIP")&&id?id+"|"+request.rideId+"|"+request.phase:null;
+  const scope={ready:false,id:reference,esriId:reference};`);
 s=once(s,'export function setVoiceEnabled(v: boolean) {','export function setVoiceEnabled(v: boolean) {\\n  if(!v&&confirmedVoiceScope)confirmedVoiceScope.id=null;'.replace('\\n','\n'));
 writeFileSync(path,s);
 const launchPath=join(root,'src/lib/apois-navigation-lab/confirmed-navigation-launch.mjs');
@@ -54,6 +66,7 @@ const scope=window.__apoisHmlVoiceProof();assert.match(scope.split('|')[0],/^[0-
 speech.pending=true;assert.equal(window.__apoisHmlVoiceProof(),null);speech.pending=false;
 speech.speaking=true;assert.equal(window.__apoisHmlVoiceProof(),null);speech.speaking=false;
 assert.equal(window.__apoisHmlVoiceProof(),scope);
+assert.equal(window.__apoisHmlEsriVoiceProof(),scope+"|VOICE");
 voice.setVoiceEnabled(false);assert.equal(window.__apoisHmlVoiceProof(),null);
 await new Promise(r=>setImmediate(r));voice.setVoiceEnabled(true);
 assert.equal(window.__apoisHmlVoiceProof(),null,'mute cannot restore old permission');
@@ -65,4 +78,12 @@ const secondId=window.__apoisHmlVoiceProof();assert.notEqual(secondId,scope);ass
 release();assert.equal(window.__apoisHmlVoiceProof(),secondId);
 second();assert.equal(window.__apoisHmlVoiceProof(),null);
 assert.equal(storage.get("apois:motorista:voice-enabled"),"true");
+voice.setVoiceEnabled(false);await new Promise(r=>setImmediate(r));
+const silent=await voice.beginConfirmedVoiceHandoff(request);
+assert.equal(typeof silent,'function');
+assert.equal(window.__apoisHmlVoiceProof(),null);
+assert.match(window.__apoisHmlEsriVoiceProof(),/\\|TRIP\\|SILENT$/);
+speech.pending=true;assert.equal(window.__apoisHmlEsriVoiceProof(),null);speech.pending=false;
+silent();assert.equal(window.__apoisHmlEsriVoiceProof(),null);
+assert.equal(storage.get("apois:motorista:voice-enabled"),"false");
 console.log('HML_WEB_VOICE_PROOF_OK_ACK_MUTE_PENDING_STALE_RELEASE');
