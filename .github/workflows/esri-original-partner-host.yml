@@ -132,14 +132,14 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.4.1'
+          gradle-version: '8.14.3'
       - name: Prepare SDK and original Partner Android host with nonfunctional Firebase fixture
         shell: bash
         run: |
           set -euo pipefail
           SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           test -n "$SDKMANAGER"
-          "$SDKMANAGER" --install "platforms;android-36" "platforms;android-37" "build-tools;36.0.0" >/dev/null
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" >/dev/null
           stage="$RUNNER_TEMP/apois-qa290-web"
           cd "$stage"
           # Use the actual compiled driver module as native compile input only.
@@ -204,7 +204,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/apois-qa290-web/superapp/partner-shell/android"
-          gradle :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:compileDebugKotlin :navigation-probe:testDebugUnitTest --no-daemon --stacktrace
+          gradle :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:checkDebugAarMetadata :navigation-probe:compileDebugKotlin :navigation-probe:testDebugUnitTest --no-daemon --stacktrace
           test -z "$(find . -name '*.apk' -print -quit)"
           test -z "$(find . -name '*.aab' -print -quit)"
           echo ORIGINAL_PARTNER_ESRI_COMPAT_COMPILE_OK_DISABLED_NO_APK_NO_DEPLOY

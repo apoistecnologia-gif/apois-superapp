@@ -18,14 +18,11 @@ assert.match(variables,/minSdkVersion\s*=\s*24/);
 const g=join(module,'build.gradle');
 let mg=read(g);
 mg=once(mg,'defaultConfig { minSdk = 25 }','defaultConfig { minSdk = 29 }');
-mg=once(mg,'compileSdk = 36','compileSdk = 37');
-mg=mg.replaceAll("version '2.3.20'","version '2.3.21'");
 assert.match(mg,/defaultConfig\s*\{\s*minSdk\s*=\s*29\s*\}/);
-mg+="\ndependencies { implementation 'com.esri:arcgis-maps-kotlin:300.1.0' }\n";
+mg+="\ndependencies { implementation 'com.esri:arcgis-maps-kotlin:200.8.3' }\n";
 write(g,mg);
 const root=join(android,'build.gradle');
 let rg=read(root);
-rg=once(rg,'com.android.tools.build:gradle:8.13.0','com.android.tools.build:gradle:9.2.1');
 assert.ok(!rg.includes('esri.jfrog.io'));
 const repoAnchor='allprojects {';
 assert.ok(rg.includes(repoAnchor));
@@ -34,16 +31,7 @@ assert.ok(j>i);
 rg=rg.slice(0,j)+rg.slice(j).replace('repositories {','repositories {\n        maven { url "https://esri.jfrog.io/artifactory/arcgis"; content { includeGroup("com.esri") } }');
 write(root,rg);
 const ag=join(android,'app/build.gradle');
-let appGradle=once(read(ag),'minSdkVersion 25 // HML compile-only, no production support policy change','minSdkVersion 29 // Esri HML compile-only, no production support policy change');
-appGradle=once(appGradle,'compileSdk rootProject.ext.compileSdkVersion','compileSdk 37');
-write(ag,appGradle);
-// Capacitor generated modules still use the legacy AGP DSL and explicit Kotlin plugin.
-// Only this disposable compatibility workspace opts out of the AGP 9 defaults.
-const properties=join(android,'gradle.properties');
-const props=read(properties);
-assert.ok(!/^android\.(?:builtInKotlin|newDsl)\s*=/m.test(props));
-write(properties,props+'\nandroid.builtInKotlin=false\nandroid.newDsl=false\n');
-assert.match(read(ag),/targetSdkVersion rootProject\.ext\.targetSdkVersion/);
+write(ag,once(read(ag),'minSdkVersion 25 // HML compile-only, no production support policy change','minSdkVersion 29 // Esri HML compile-only, no production support policy change'));
 for(const kind of ['main','test']){
  const rel='src/'+kind+'/java/br/com/apois/esri/lab';
  const dst=join(module,rel);
