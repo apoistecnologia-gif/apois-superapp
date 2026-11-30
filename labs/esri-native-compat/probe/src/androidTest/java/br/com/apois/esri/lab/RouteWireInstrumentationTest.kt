@@ -51,11 +51,14 @@ class RouteWireInstrumentationTest {
         val RESULT="""{"routes":{"geometryType":"esriGeometryPolyline","spatialReference":{"wkid":4326},"features":[{"attributes":{"ObjectID":1,"Name":"Fixture","StopCount":2,"Total_TravelTime":1,"Total_Kilometers":0.11,"Total_Minutes":1},"geometry":{"paths":[[[-40.5,-9.4,0],[-40.499,-9.4,0.11]]]}}],"hasM":true,"hasZ":false},"stops":{"geometryType":"esriGeometryPoint","spatialReference":{"wkid":4326},"features":[{"attributes":{"ObjectID":1,"Name":"A","RouteName":"Fixture","Sequence":1,"Status":0,"SourceID":1,"SourceOID":1,"PosAlong":0,"SideOfEdge":1,"CurbApproach":0,"LocationType":0,"SnapX":-40.5,"SnapY":-9.4,"SnapZ":0,"DistanceToNetworkInMeters":0,"Attr_TravelTime":0,"Attr_Kilometers":0,"Cumul_TravelTime":0,"Cumul_Kilometers":0},"geometry":{"x":-40.5,"y":-9.4}},{"attributes":{"ObjectID":2,"Name":"B","RouteName":"Fixture","Sequence":2,"Status":0,"SourceID":1,"SourceOID":1,"PosAlong":1,"SideOfEdge":1,"CurbApproach":0,"LocationType":0,"SnapX":-40.499,"SnapY":-9.4,"SnapZ":0,"DistanceToNetworkInMeters":0,"Attr_TravelTime":0,"Attr_Kilometers":0,"Cumul_TravelTime":1,"Cumul_Kilometers":0.11},"geometry":{"x":-40.499,"y":-9.4}}],"hasM":false,"hasZ":false},"directions":[{"routeId":1,"routeName":"Fixture","summary":{"totalLength":0.11,"totalTime":1,"totalDriveTime":1,"envelope":{"xmin":-40.5,"ymin":-9.4,"xmax":-40.499,"ymax":-9.4,"spatialReference":{"wkid":4326}}},"hasZ":false,"hasM":false,"features":[{"attributes":{"length":0,"time":0,"text":"Saia do ponto de teste","maneuverType":"esriDMTDepart","ETA":1796000000000,"arriveTimeUTC":1796000000000},"compressedGeometry":"+ugi0-16jup0-8urm0+0+0","geometry":{"paths":[[[-40.5,-9.4],[-40.5,-9.4]]],"spatialReference":{"wkid":4326,"latestWkid":4326}},"strings":[]},{"attributes":{"length":0.11,"time":1,"text":"Siga em frente","maneuverType":"esriDMTStraight","ETA":1796000000000,"arriveTimeUTC":1796000000000},"compressedGeometry":"+ugi0-16jup0-8urm0+v8+0","geometry":{"paths":[[[-40.5,-9.4],[-40.499,-9.4]]],"spatialReference":{"wkid":4326,"latestWkid":4326}},"strings":[]},{"attributes":{"length":0,"time":0,"text":"Chegou ao destino","maneuverType":"esriDMTStop","ETA":1796000000000,"arriveTimeUTC":1796000000000},"compressedGeometry":"+ugi0-16jtpo-8urm0+0+0","geometry":{"paths":[[[-40.499,-9.4],[-40.499,-9.4]]],"spatialReference":{"wkid":4326,"latestWkid":4326}},"strings":[]}],"spatialReference":{"wkid":4326,"latestWkid":4326}}],"messages":[],"directionPoints":{"geometryType":"esriGeometryPoint","spatialReference":{"wkid":4326,"latestWkid":4326},"hasM":false,"hasZ":false,"features":[{"attributes":{"ObjectID":1,"RouteID":1,"Sequence":1,"DirectionPointType":51,"StopID":1,"DisplayText":"Saia do ponto de teste","Name":"Via ficticia","ArrivalTime":1796000000000,"ArrivalUTCOffset":0,"ShortVoiceInstruction":"Saia do ponto de teste","VoiceInstruction":"Saia do ponto de teste"},"geometry":{"x":-40.5,"y":-9.4,"spatialReference":{"wkid":4326,"latestWkid":4326}}},{"attributes":{"ObjectID":2,"RouteID":1,"Sequence":2,"DirectionPointType":52,"StopID":null,"DisplayText":"Siga em frente","Name":"Via ficticia","ArrivalTime":1796000060000,"ArrivalUTCOffset":0,"ShortVoiceInstruction":"Siga em frente","VoiceInstruction":"Siga em frente"},"geometry":{"x":-40.5,"y":-9.4,"spatialReference":{"wkid":4326,"latestWkid":4326}}},{"attributes":{"ObjectID":3,"RouteID":1,"Sequence":3,"DirectionPointType":50,"StopID":2,"DisplayText":"Chegou ao destino","Name":"Via ficticia","ArrivalTime":1796000000000,"ArrivalUTCOffset":0,"ShortVoiceInstruction":"Chegou ao destino","VoiceInstruction":"Chegou ao destino"},"geometry":{"x":-40.499,"y":-9.4,"spatialReference":{"wkid":4326,"latestWkid":4326}}}],"fieldAliases":{"ObjectID":"ObjectID","RouteID":"RouteID","Sequence":"Sequence","DirectionPointType":"DirectionPointType","StopID":"StopID","DisplayText":"DisplayText","Name":"Name","ArrivalTime":"ArrivalTime","ArrivalUTCOffset":"ArrivalUTCOffset","ShortVoiceInstruction":"ShortVoiceInstruction","VoiceInstruction":"VoiceInstruction"},"fields":[{"name":"ObjectID","alias":"ObjectID","type":"esriFieldTypeOID"},{"name":"RouteID","alias":"RouteID","type":"esriFieldTypeDouble"},{"name":"Sequence","alias":"Sequence","type":"esriFieldTypeDouble"},{"name":"DirectionPointType","alias":"DirectionPointType","type":"esriFieldTypeDouble"},{"name":"StopID","alias":"StopID","type":"esriFieldTypeDouble"},{"name":"DisplayText","alias":"DisplayText","type":"esriFieldTypeString"},{"name":"Name","alias":"Name","type":"esriFieldTypeString"},{"name":"ArrivalTime","alias":"ArrivalTime","type":"esriFieldTypeDouble"},{"name":"ArrivalUTCOffset","alias":"ArrivalUTCOffset","type":"esriFieldTypeDouble"},{"name":"ShortVoiceInstruction","alias":"ShortVoiceInstruction","type":"esriFieldTypeString"},{"name":"VoiceInstruction","alias":"VoiceInstruction","type":"esriFieldTypeString"}]},"directionLines":{"geometryType":"esriGeometryPolyline","spatialReference":{"wkid":4326,"latestWkid":4326},"hasM":true,"hasZ":false,"features":[{"attributes":{"ObjectID":1,"DirectionPointID":2,"RouteID":1,"DirectionLineType":1,"Meters":110,"Minutes":1,"FromLevel":0,"ToLevel":0},"geometry":{"hasM":true,"paths":[[[-40.5,-9.4,0],[-40.499,-9.4,0.11]]],"spatialReference":{"wkid":4326,"latestWkid":4326}}}],"fieldAliases":{"ObjectID":"ObjectID","DirectionPointID":"DirectionPointID","RouteID":"RouteID","DirectionLineType":"DirectionLineType","Meters":"Meters","Minutes":"Minutes","FromLevel":"FromLevel","ToLevel":"ToLevel"},"fields":[{"name":"ObjectID","alias":"ObjectID","type":"esriFieldTypeOID"},{"name":"DirectionPointID","alias":"DirectionPointID","type":"esriFieldTypeDouble"},{"name":"RouteID","alias":"RouteID","type":"esriFieldTypeDouble"},{"name":"DirectionLineType","alias":"DirectionLineType","type":"esriFieldTypeDouble"},{"name":"Meters","alias":"Meters","type":"esriFieldTypeDouble"},{"name":"Minutes","alias":"Minutes","type":"esriFieldTypeDouble"},{"name":"FromLevel","alias":"FromLevel","type":"esriFieldTypeDouble"},{"name":"ToLevel","alias":"ToLevel","type":"esriFieldTypeDouble"}]}}"""
     }
 
-    private class Local: AutoCloseable {
+    private class Local(private val redirect:Boolean=false): AutoCloseable {
         private val server=ServerSocket(0,8,InetAddress.getByName("127.0.0.1"))
         val base="http://127.0.0.1:"+server.localPort
         val received=CopyOnWriteArrayList<String>()
         val failures=CopyOnWriteArrayList<String>()
+        val redirectSource=java.util.concurrent.atomic.AtomicInteger()
+        val redirectSink=java.util.concurrent.atomic.AtomicInteger()
+        val sinkGrant=java.util.concurrent.atomic.AtomicInteger()
         private fun line(input:BufferedInputStream):String {
             val b=java.io.ByteArrayOutputStream()
             while(b.size()<16384){
@@ -85,6 +88,16 @@ class RouteWireInstrumentationTest {
                             require(headers.put(k,parts[1].trim())==null)
                         }
                         require(headers.containsKey("__done"))
+                        // The sink is counted before any credential assertion.
+                        // Redirect following must never be hidden as a fixture parse error.
+                        if(redirect&&URI(first[1]).path=="/redirect-sink"){
+                            redirectSink.incrementAndGet()
+                            if(headers.containsKey("x-apois-route-grant"))sinkGrant.incrementAndGet()
+                            socket.getOutputStream().apply{
+                                write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII));flush()
+                            }
+                            return@use
+                        }
                         require(!headers.containsKey("authorization")&&!headers.containsKey("x-esri-authorization")&&!headers.containsKey("cookie")&&!headers.containsKey("proxy-authorization"))
                         require(headers["x-apois-route-grant"]=="a".repeat(43))
                         require(!headers.containsKey("transfer-encoding"))
@@ -101,6 +114,13 @@ class RouteWireInstrumentationTest {
                         require(pairs.none{it.first.lowercase() in setOf("token","access_token","apikey","api_key")})
                         val shape=first[0]+" "+path+" "+pairs.map{it.first}.sorted().joinToString(",")
                         received.add(shape);Log.i(TAG,"HTTP_SHAPE "+shape)
+                        if(redirect&&path==ROOT){
+                            redirectSource.incrementAndGet()
+                            socket.getOutputStream().apply{
+                                write("HTTP/1.1 302 Found\r\nLocation: /redirect-sink\r\nContent-Length: 0\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII));flush()
+                            }
+                            return@use
+                        }
                         if(path.endsWith("/solve")){
                             val params=pairs.toMap()
                             // Synthetic-only parameters; no real account, coordinates or token.
@@ -136,6 +156,7 @@ class RouteWireInstrumentationTest {
                     val allowed=u.scheme=="http"&&u.host=="127.0.0.1"&&u.port==URI(local.base).port&&u.rawUserInfo==null&&u.rawFragment==null&&u.rawPath in listOf(ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve")
                     if(!allowed){blocked.add("denied");throw IOException("non-fixture network denied")}
                     Log.i(TAG,"SDK_SHAPE "+u.rawPath+" "+r.parameters.map{it.name}.sorted().joinToString(","))
+                    Log.i(TAG,"SDK_METHOD "+r.method.javaClass.simpleName+" "+r.method.toString())
                     chain.proceed(r.newBuilder().setHeader("X-APOIS-Route-Grant","a".repeat(43)).setHeader("Cache-Control","no-store").build())
                 }
             }
@@ -174,5 +195,39 @@ class RouteWireInstrumentationTest {
             Log.i(TAG,"WIRE_TRACKER_OK")
             Unit
         }
+    }
+    // Real SDK HTTP behavior, isolated loopback only. No credentials other
+    // than the fixed synthetic string. Check whether a redirect is followed
+    // BELOW the interceptor, even if the final response is rejected.
+    @Test fun actualSdkDoesNotFollowRouteRedirect():Unit=runBlocking {
+        ArcGISEnvironment.applicationContext=InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        Local(redirect=true).use { local ->
+            ArcGISEnvironment.configureArcGISHttpClient {
+                interceptor { chain ->
+                    val r=chain.request();val u=URI(r.url)
+                    val permitted=u.scheme=="http"&&u.host=="127.0.0.1"&&u.port==URI(local.base).port&&
+                        u.rawPath==ROOT&&u.rawUserInfo==null&&u.rawFragment==null
+                    if(!permitted)throw IOException("redirect target denied by fixture")
+                    val response=chain.proceed(r.newBuilder().setHeader("X-APOIS-Route-Grant","a".repeat(43)).setHeader("Cache-Control","no-store").build())
+                    if(response.code in 300..399||response.headers.any{it.name.equals("Location",true)}){
+                        response.close();throw IOException("redirect response denied")
+                    }
+                    response
+                }
+            }
+            val task=RouteTask(local.base+ROOT)
+            try {
+                val result=withTimeout(20000){task.load()}
+                assertTrue("redirect must never yield route metadata",result.isFailure)
+            }finally{
+                task.cancelLoad()
+                Log.i(TAG,"SDK_REDIRECT_SOURCE="+local.redirectSource.get()+" SINK="+local.redirectSink.get()+" GRANT="+local.sinkGrant.get())
+            }
+            assertTrue("fixture must actually return a redirect",local.redirectSource.get()>0)
+            assertEquals("SDK forwarded traffic below interceptor",0,local.redirectSink.get())
+            assertEquals("synthetic grant reached redirect sink",0,local.sinkGrant.get())
+            Log.i(TAG,"WIRE_REDIRECT_DENIED")
+        }
+        Unit
     }
 }
