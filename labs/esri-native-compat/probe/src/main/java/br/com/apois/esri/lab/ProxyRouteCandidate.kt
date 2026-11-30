@@ -24,19 +24,32 @@ internal class ProxyRouteInterceptor(private val slot:ProxyGrantSlot):Intercepto
     override fun intercept(chain:Chain):Response {
         val req=chain.request()
         val match=slot.classify(req.url)
-        if(match==ProxyGrantSlot.Match.UNRELATED)return chain.proceed(req)
-        val credential=slot.authorize(req.url,SystemClock.elapsedRealtime())
+        if(match==ProxyGrantSlot.Match.UNRELATED){
+            if(req.headers.any{it.name.equals("X-APOIS-Route-Grant",true)}||
+                RouteRequestBoundary.directRoute(req.url))throw IOException("route destination denied")
+            return chain.proceed(req)
+        }
+        if(!RouteRequestBoundary.allowed(match,req.method.toString(),req.parameters.map{it.name to it.value}))
+            throw IOException("route request shape denied")
+        val credential=slot.dispatch(req.url,SystemClock.elapsedRealtime())
             ?:throw IOException("route authorization unavailable")
         // Never share the original session with the SDK. Strip ambient credentials
         // on the gateway route; redirect behavior still requires physical proof.
         val builder=req.newBuilder()
-        for(h in req.headers)if(listOf("Authorization","Cookie","Proxy-Authorization","X-Esri-Authorization","X-Api-Key","Api-Key","X-APOIS-Route-Grant").any{it.equals(h.name,true)})builder.removeHeader(h.name)
-        for(p in req.parameters)if(p.name.equals("token",true)||p.name.equals("access_token",true)||p.name.equals("api_key",true)||p.name.equals("apikey",true))builder.removeParameter(p.name)
+        // Construct an explicit header allowlist rather than guessing every
+        // credential header that a future SDK could add.
+        for(h in req.headers)if(!RouteRequestBoundary.safeHeader(h.name))builder.removeHeader(h.name)
         val changed=builder
             .setHeader("X-APOIS-Route-Grant",credential.grant)
             .setHeader("Cache-Control","no-store")
             .build()
-        return chain.proceed(changed)
+        val response=chain.proceed(changed)
+        // Does NOT prove redirects are prevented inside the SDK HTTP client.
+        // The runtime gate remains disabled pending instrumented proof.
+        if(response.code in 300..399||response.headers.any{it.name.equals("Location",true)}){
+            response.close();throw IOException("route redirect denied")
+        }
+        return response
     }
 }
 internal fun interface ProxyGrantIssuer {

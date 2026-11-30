@@ -57,7 +57,7 @@ class EsriOriginalHost(private val activity:Activity,private val web:WebView) {
         runCatching{s.listener.asBoolean}.getOrDefault(false)
     fun available():Boolean {
         main()
-        return ENABLED&&!destroyed&&Build.VERSION.SDK_INT>=29&&active==null&&owner?.lifecycle?.currentState==Lifecycle.State.RESUMED&&
+        return ENABLED&&EsriSdkNetwork.ready()&&!destroyed&&Build.VERSION.SDK_INT>=29&&active==null&&owner?.lifecycle?.currentState==Lifecycle.State.RESUMED&&
             web.isAttachedToWindow&&localUrl()!=null&&NativeDriverReadSource.stamp()!=null
     }
     private fun request(id:String,phase:String,revision:Long):EsriHandoffReference?{
@@ -168,6 +168,7 @@ class EsriOriginalHost(private val activity:Activity,private val web:WebView) {
         main()
         if(active!==s)return lastClosed==s.ref.sessionId
         s.cancelled=true
+        transport.slot.revoke()
         s.watch?.cancel();s.watch=null
         val ack=runCatching{s.opening?.closeAcknowledged()?:true}.getOrDefault(false)
         if(!ack)return false

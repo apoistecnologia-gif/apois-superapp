@@ -80,7 +80,7 @@ const main=join(native,'MainActivity.java');
 let m=read(main);
 m=once(m,'static final boolean APOIS_CONFIRMED_NAVIGATION_ENABLED=false;','static final boolean APOIS_CONFIRMED_NAVIGATION_ENABLED=false;\n    static final boolean APOIS_ESRI_NAVIGATION_ENABLED=false;');
 m=once(m,'if(APOIS_CONFIRMED_NAVIGATION_ENABLED)registerPlugin(ApoisConfirmedNavigationPlugin.class);',
- 'if(APOIS_ESRI_NAVIGATION_ENABLED && !APOIS_CONFIRMED_NAVIGATION_ENABLED)registerPlugin(ApoisEsriNavigationPlugin.class);\\n        else if(APOIS_CONFIRMED_NAVIGATION_ENABLED && !APOIS_ESRI_NAVIGATION_ENABLED)registerPlugin(ApoisConfirmedNavigationPlugin.class);'.replace('\\n','\n'));
+ 'if(APOIS_ESRI_NAVIGATION_ENABLED && !APOIS_CONFIRMED_NAVIGATION_ENABLED && br.com.apois.esri.lab.EsriSdkNetwork.install(this))registerPlugin(ApoisEsriNavigationPlugin.class);\\n        else if(APOIS_CONFIRMED_NAVIGATION_ENABLED && !APOIS_ESRI_NAVIGATION_ENABLED)registerPlugin(ApoisConfirmedNavigationPlugin.class);'.replace('\\n','\n'));
 const esriPlugin=join(native,'ApoisEsriNavigationPlugin.java');
 assert.ok(!existsSync(esriPlugin));cpSync(join(lab,'host','ApoisEsriNavigationPlugin.java'),esriPlugin);
 write(main,m);

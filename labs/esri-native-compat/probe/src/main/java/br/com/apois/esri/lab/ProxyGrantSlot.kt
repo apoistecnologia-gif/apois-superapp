@@ -19,6 +19,8 @@ internal class ProxyGrantSlot(private val host:String) {
     }
     internal enum class Match { UNRELATED, ROOT, MODES, SOLVE, DENIED }
     private var active:Credential?=null
+    private var metadataReads=0
+    private var solveSent=false
     init {
         require(host.matches(Regex("[a-z0-9.-]+"))&&host.contains('.')&&
             host.split('.').all{it.isNotBlank()&&!it.startsWith('-')&&!it.endsWith('-')}&&
@@ -40,7 +42,7 @@ internal class ProxyGrantSlot(private val host:String) {
     @Synchronized fun install(c:Credential,now:Long):Boolean {
         if(active!=null||now<0||c.expiresMs<=now||c.expiresMs-now>10000L||
             !c.grant.matches(Regex("[A-Za-z0-9_-]{43}")))return false
-        active=c
+        active=c;metadataReads=0;solveSent=false
         return true
     }
     @Synchronized fun authorize(raw:String,now:Long):Credential?{
@@ -49,5 +51,18 @@ internal class ProxyGrantSlot(private val host:String) {
         if(now<0||now>=a.expiresMs){active=null;return null}
         return a
     }
-    @Synchronized fun clear(c:Credential){if(active===c)active=null}
+    // Distinct from read-only authorize(): this admission consumes the local
+    // dispatch budget before the HTTP request, never on response success.
+    @Synchronized fun dispatch(raw:String,now:Long):Credential?{
+        val c=authorize(raw,now)?:return null
+        if(solveSent)return null
+        when(classify(raw)){
+            Match.ROOT,Match.MODES->{if(metadataReads>=4)return null;metadataReads++}
+            Match.SOLVE->solveSent=true
+            else->return null
+        }
+        return c
+    }
+    @Synchronized fun clear(c:Credential){if(active===c){active=null;metadataReads=0;solveSent=false}}
+    @Synchronized fun revoke(){active=null;metadataReads=0;solveSent=false}
 }

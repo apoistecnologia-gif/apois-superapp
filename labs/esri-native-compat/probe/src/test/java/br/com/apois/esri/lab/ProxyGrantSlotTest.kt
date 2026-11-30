@@ -37,4 +37,18 @@ class ProxyGrantSlotTest{
         assertNull(slot.authorize(slot.url,11000))
         assertNull(slot.authorize(slot.url,1000))
     }
+    @Test fun dispatchBudgetIsConsumedBeforeResponseAndNotResetByRead(){
+        val c=credential()
+        assertTrue(slot.install(c,1000))
+        repeat(4){assertSame(c,slot.dispatch(slot.url,1000))}
+        assertNull(slot.dispatch(slot.url,1000))
+        assertSame(c,slot.authorize(slot.url,1000))
+        assertSame(c,slot.dispatch(slot.url+"/solve",1000))
+        assertNull(slot.dispatch(slot.url+"/solve",1000))
+        assertNull(slot.dispatch(slot.url,1000))
+        slot.revoke()
+        assertNull(slot.dispatch(slot.url+"/solve",1000))
+        assertTrue(slot.install(credential(),1000))
+        assertNotNull(slot.dispatch(slot.url,1000))
+    }
 }

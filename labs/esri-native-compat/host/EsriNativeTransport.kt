@@ -18,7 +18,7 @@ internal class EsriNativeTransport(private val authority:(RouteIntent)->Boolean)
         if(runCatching{approvedReadBase(c.base,HOST)}.isFailure)return null
         return c.takeIf{NativeDriverReadSource.current(it)}
     }
-    val slot=ProxyGrantSlot(HOST)
+    val slot=EsriSdkNetwork.slot
     val routeIssuer=HttpsGrantIssuer(slot,{
         original()?.let{c->HttpsGrantIssuer.Capture("Bearer "+c.access){NativeDriverReadSource.current(c)}}
     },{it.boundCurrent()},authority)
