@@ -3,6 +3,8 @@
 export const SLUG="apois-esri-hml";
 export const ROOT="/"+SLUG+"/Route/NAServer/Route_World";
 export const ISSUE="/"+SLUG+"/grant";
+export const MAP_ISSUE="/"+SLUG+"/map-session";
+export interface MapIssuer {issue(auth:string,q:RouteRequest,instance:string):Promise<{session_token:string;max_age_ms:number}|null>}
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const JWT=/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const GRANT=/^[A-Za-z0-9_-]{43}$/;
@@ -87,16 +89,25 @@ function routeShape(value:unknown,q:RouteRequest){
  return {routes:d.routes,stops:d.stops,directionPoints:dp,directionLines:dl};
  }catch{return null}
 }
-export function makeHandler(authority:Authority|null,provider:Provider|null,clock=Date.now){
+export function makeHandler(authority:Authority|null,provider:Provider|null,clock=Date.now,map:MapIssuer|null=null){
  return async(req:Request):Promise<Response>=>{
   try{
    const url=new URL(req.url);
    // The platform prefixes the function slug; accept only its exact paths.
    const path=url.pathname.startsWith("/functions/v1/")?url.pathname.slice("/functions/v1".length):url.pathname;
-   if(path!==ISSUE&&![ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve"].includes(path))return unavailable(404);
-   if(!authority||!provider)return unavailable(503); // initial deployment: closed
+   if(path!==ISSUE&&path!==MAP_ISSUE&&![ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve"].includes(path))return unavailable(404);
+   if(path===MAP_ISSUE?!map:!authority||!provider)return unavailable(503); // initial deployment: closed
    if(["cookie","x-esri-authorization","proxy-authorization","x-api-key","api-key","x-http-method-override","transfer-encoding","content-encoding"].some(k=>req.headers.has(k)))return unavailable(403);
    const auth=req.headers.get("authorization"),grant=req.headers.get("x-apois-route-grant");
+   if(path===MAP_ISSUE){
+    const instance=req.headers.get("x-apois-app-instance");
+    if(req.method!=="POST"||url.search||grant||!auth||auth.length>8192||!JWT.test(auth)||!instance||!UUID.test(instance)||req.headers.get("content-type")?.split(";")[0]!=="application/json")return unavailable(400);
+    const raw=await readBounded(req,4096);const q=raw===null?null:decodeRoute(raw);if(!q||q.kind!=="INITIAL")return unavailable(400);
+    const result=await map!.issue(auth,q,instance);
+    return result?reply(result):unavailable(403);
+   }
+   if(!authority||!provider)return unavailable(503);
+   if(req.headers.has("x-apois-app-instance"))return unavailable(400);
    if(path===ISSUE){
     if(req.method!=="POST"||url.search||grant||!auth||auth.length>8192||!JWT.test(auth)||req.headers.get("content-type")?.split(";")[0]!=="application/json")return unavailable(400);
     const raw=await readBounded(req,4096);const q=raw===null?null:decodeRoute(raw);if(!q)return unavailable(400);

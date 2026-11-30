@@ -6,6 +6,7 @@ import {OriginalIdentity} from "./identity.ts";
 import {PrivateSqlStore} from "./sql_store.ts";
 import {createPrivateConnection} from "./postgres_transport.ts";
 import {EsriProvider} from "./provider.ts";
+import {BasemapProvider,MapSessionService} from "./map_session.ts";
 import {reviewedWire} from "./wire_policy.ts";
 export async function candidate(env:(key:string)=>string|undefined){
  const need=(key:string)=>{const v=env(key);if(!v)throw Error("missing_configuration");return v};
@@ -17,5 +18,11 @@ export async function candidate(env:(key:string)=>string|undefined){
  const wire=reviewedWire(need("ESRI_REVIEWED_WIRE_PROFILE"));
  const authority=await durableAuthority(store,identity,wire,need("ESRI_GRANT_KEY"));
  const provider=new EsriProvider(need("ESRI_ROUTE_CLIENT_ID"),need("ESRI_ROUTE_CLIENT_SECRET"),need("ESRI_REVIEWED_MODE_SHA256"));
- return makeHandler(authority,provider);
+ let map=null;
+ if(env("ESRI_HML_MAP_ENABLED")==="true"){
+  const id=need("ESRI_MAP_CLIENT_ID"),secret=need("ESRI_MAP_CLIENT_SECRET");
+  if(id===need("ESRI_ROUTE_CLIENT_ID")||secret===need("ESRI_ROUTE_CLIENT_SECRET"))throw Error("map_credentials_must_be_separate");
+  map=new MapSessionService(identity,store,new BasemapProvider(id,secret));
+ }
+ return makeHandler(authority,provider,Date.now,map);
 }
