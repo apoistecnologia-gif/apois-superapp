@@ -108,6 +108,7 @@ jobs:
           bunx cap sync android
           cd ../..
           export CORRIDAS_ANDROID_MAPS_API_KEY=""
+          export APP_VERSION_CODE="$((3000 + GITHUB_RUN_NUMBER))" APP_VERSION_NAME="1.0.11-hml.$GITHUB_RUN_NUMBER"
           node scripts/configure-superapp-android.mjs
           node scripts/install-apois-client-native-geocoder.mjs
           node scripts/configure-apois-client-qa-debug-signing.mjs
