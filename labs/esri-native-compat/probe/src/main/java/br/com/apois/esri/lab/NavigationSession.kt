@@ -49,6 +49,7 @@ internal class NavigationSession(
     private var lastFixMs=-1L
     private var freshFixMs=-1L
     private var gpsLostShown=false
+    private val engineReadiness=SpeechReadiness()
     private fun mainThread(){check(Looper.myLooper()==Looper.getMainLooper())}
     fun attach():Boolean {
         mainThread()
@@ -68,7 +69,8 @@ internal class NavigationSession(
         freshFixMs=-1;gpsLostShown=false
         val sessionTracker=tracker
         voice.setVisible(true)
-        surface.audioReady(sessionTracker){accepts(ticket)&&fresh()&&voice.canOffer()&&speech.ready()}
+        // The SDK may ask readiness from a different thread. Never touch the main-thread-only host audio permit there.
+        surface.audioReady(sessionTracker){engineReadiness.ready(ticket,SystemClock.elapsedRealtime())}
         foreground=scope.launch {
             launch {
                 while(accepts(ticket)){
@@ -77,6 +79,7 @@ internal class NavigationSession(
                     if(!fresh()&&!gpsLostShown){
                         gpsLostShown=true
                         voice.setEngineReady(false)
+                        engineReadiness.clear()
                         policy.suspendTracking(lease)
                         speech.stop(lease)
                         panel.clearGuidance("GPS indisponível · aguardando sinal")
@@ -105,10 +108,21 @@ internal class NavigationSession(
                     if(fix.sequence<=lastSequence||fix.elapsedMs<=lastFixMs||
                         fix.elapsedMs<0||fix.elapsedMs>now||now-fix.elapsedMs>5000)return@collect
                     lastSequence=fix.sequence;lastFixMs=fix.elapsedMs
-                    // Check readiness before calling trackLocation, which may emit voice.
-                    voice.setEngineReady(speech.ready())
-                    if(!surface.track(sessionTracker,fix.location)||!accepts(ticket))return@collect
+                    // A validated first fix must make speech ready before trackLocation emits a maneuver.
+                    if(!surface.validFix(fix.location))return@collect
+                    val ready=speech.ready()
+                    voice.setEngineReady(ready)
                     freshFixMs=fix.elapsedMs;gpsLostShown=false
+                    engineReadiness.update(ticket,fix.elapsedMs,ready)
+                    if(!surface.track(sessionTracker,fix.location)){
+                        if(accepts(ticket)){
+                            freshFixMs=-1;engineReadiness.clear();voice.setEngineReady(false)
+                            policy.suspendTracking(lease);speech.stop(lease)
+                            panel.clearGuidance("GPS indisponível · aguardando sinal")
+                        }
+                        return@collect
+                    }
+                    if(!accepts(ticket)||!fresh())return@collect
                     val status=sessionTracker.trackingStatus.value?:return@collect
                     policy.observe(lease,Fix(fix.sequence,fix.elapsedMs,fix.location.horizontalAccuracy,status.isOnRoute),SystemClock.elapsedRealtime())?.let { request->
                         if(accepts(ticket))onRerouteRequested(request,fix)
@@ -172,6 +186,7 @@ internal class NavigationSession(
         mainThread()
         val wasActive=current!=null
         boundary.pause();current=null;freshFixMs=-1;gpsLostShown=false
+        engineReadiness.clear()
         voice.setVisible(false);voice.setEngineReady(false)
         foreground?.cancel();foreground=null
         tracker.setSpeechEngineReadyCallback { false }

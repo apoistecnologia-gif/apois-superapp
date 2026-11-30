@@ -25,10 +25,11 @@ internal class TrackerSurface(private val policy: GuidancePolicy, private val le
         require(result.routes.size == 1 && result.routes.first().directionManeuvers.isNotEmpty() && result.routes.first().stops.size >= 2 && result.routes.first().routeGeometry != null)
         return RouteTracker(routeResult = result, routeIndex = 0, skipCoincidentStops = true)
     }
+    fun validFix(location:Location):Boolean = !location.lastKnown &&
+        location.horizontalAccuracy.isFinite() && location.horizontalAccuracy > 0.0 && location.horizontalAccuracy <= 30.0 &&
+        location.speed.isFinite() && location.speed >= 0 && location.course.isFinite() && location.course >= 0.0 && location.course < 360.0
     suspend fun track(tracker: RouteTracker, location: Location): Boolean = trackingLock.withLock {
-        if (!policy.accepts(lease) || location.lastKnown ||
-            !location.horizontalAccuracy.isFinite() || location.horizontalAccuracy !in 0.0..30.0 ||
-            !location.speed.isFinite() || location.speed < 0 || !location.course.isFinite()) return@withLock false
+        if (!policy.accepts(lease) || !validFix(location)) return@withLock false
         tracker.trackLocation(location).isSuccess && policy.accepts(lease)
     }
     fun audioReady(tracker: RouteTracker, ready: () -> Boolean) {
