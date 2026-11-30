@@ -45,6 +45,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f "$src/postgres/test-service-rpc.sql"
           psql -X -v ON_ERROR_STOP=1 -f "$src/postgres/test-quota-rpc.sql"
           psql -X -v ON_ERROR_STOP=1 -f "$src/postgres/revoke-unmetered-rpc.sql"
+          python3 -B "$src/postgres/test_quota_concurrency.py"
           node --test "$src/supabase-cnefe-quota.test.mjs" "$src/supabase-street-rpc.test.mjs" "$src/street-search-boundary.test.mjs" "$src/supabase-cnefe-edge.test.mjs"
           python3 -B "$src/postgres/package_edge.py" "$work/edge"
           cp "$src/postgres/edge-bootstrap.test.mjs" "$work/edge/edge-bootstrap.test.mjs"
