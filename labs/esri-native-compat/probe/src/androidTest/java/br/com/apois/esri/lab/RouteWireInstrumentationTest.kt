@@ -33,8 +33,20 @@ class RouteWireInstrumentationTest {
         const val TAG="APOIS_ESRI_WIRE"
         const val ROOT="/apois/esri/v1/Route/NAServer/Route_World"
         const val MODE="""{"name":"Driving Time","id":"fixture_mode","itemId":"fixture_mode","type":"AUTOMOBILE","description":"Synthetic","timeAttributeName":"TravelTime","distanceAttributeName":"Kilometers","impedanceAttributeName":"TravelTime","restrictionAttributeNames":[],"attributeParameterValues":[],"useHierarchy":false,"uturnAtJunctions":"esriNFSBAllowBacktrack","simplificationTolerance":0,"simplificationToleranceUnits":"esriMeters"}"""
-        val MODES="""{"defaultTravelMode":"fixture_mode","supportedTravelModes":[$MODE]}"""
-        val META="""{"currentVersion":11.1,"layerName":"Route_World","layerType":"esriNAServerRouteLayer","impedance":"TravelTime","restrictions":[],"snapTolerance":100,"maxSnapTolerance":200,"snapToleranceUnits":"esriMeters","ignoreInvalidLocations":false,"restrictUTurns":"esriNFSBAllowBacktrack","useHierarchy":false,"networkClasses":[],"networkDataset":{"name":"Synthetic","state":"esriNDSBuilt","networkAttributes":[{"name":"TravelTime","dataType":"esriNADTDouble","units":"esriNAUMinutes","usageType":"esriNAUTCost","parameterNames":[]},{"name":"Kilometers","dataType":"esriNADTDouble","units":"esriNAUKilometers","usageType":"esriNAUTCost","parameterNames":[]}],"networkSources":[]},"hasM":false,"hasZ":false,"defaultTravelMode":"fixture_mode","supportedTravelModes":[$MODE],"findBestSequence":false,"preserveFirstStop":true,"preserveLastStop":true,"outputLineType":"esriNAOutputLineTrueShape","directionsLanguage":"pt-BR","directionsSupportedLanguages":["pt-BR"],"directionsLengthUnits":"esriNAUKilometers","directionsTimeAttribute":"TravelTime","supportsDirections":true,"returnDirections":true,"serviceLimits":{"LicensedForAutomaticRerouting":"false"}}"""
+        val MODES="""{"currentVersion":11.1,"defaultTravelMode":"fixture_mode","supportedTravelModes":[$MODE]}"""
+        // Synthetic schema assembled from the documented route layer fields.
+        // No real service metadata or provider calls.
+        val META=JSONObject("""{"currentVersion":11.1,"cimVersion":"3.1.0","layerName":"Route_World","layerType":"esriNAServerRouteLayer","impedance":"TravelTime","restrictions":[],"snapTolerance":0,"maxSnapTolerance":1000,"snapToleranceUnits":"esriMeters","ignoreInvalidLocations":false,"restrictUTurns":"esriNFSBAllowBacktrack","accumulateAttributeNames":["Kilometers"],"attributeParameterValues":[],"outputSpatialReference":{"wkid":4326},"useHierarchy":false,"hierarchyAttributeName":"","hierarchyLevelCount":0,"hierarchyMaxValues":[],"hierarchyNumTransitions":[],"networkDataset":{"name":"Synthetic","buildTime":0,"state":"esriNDSBuilt","networkAttributes":[{"name":"TravelTime","dataType":"esriNADTDouble","units":"esriNAUMinutes","usageType":"esriNAUTCost","parameterNames":[],"restrictionUsageParameterName":null,"trafficSupport":"esriNTSNone"},{"name":"Kilometers","dataType":"esriNADTDouble","units":"esriNAUKilometers","usageType":"esriNAUTCost","parameterNames":[],"restrictionUsageParameterName":null,"trafficSupport":"esriNTSNone"}],"networkSources":[{"name":"FixtureStreet","elementType":"esriNETEdge","sourceType":"esriNSTEdgeFeature","id":1}]},"hasM":false,"hasZ":false,"defaultTravelMode":"fixture_mode","supportedTravelModes":[$MODE],"trafficSupport":"esriNTSNone","outputGeometryPrecision":0,"outputGeometryPrecisionUnits":"esriMeters","supportsPreservingObjectID":false,"preserveObjectID":false,"findBestSequence":false,"useStartTime":false,"startTime":null,"startTimeIsUTC":false,"timeWindowsAreUTC":false,"useTimeWindows":false,"preserveFirstStop":true,"preserveLastStop":true,"outputLineType":"esriNAOutputLineTrueShape","directionsLanguage":"pt-BR","directionsSupportedLanguages":["pt-BR"],"directionsStyleNames":["NA Desktop","NA Navigation"],"directionsLengthUnits":"esriNAUKilometers","directionsTimeAttribute":"TravelTime","supportsDirections":true,"returnDirections":true,"serviceLimits":{"AllowSaveLayerOnServer":"false","LicensedForAutomaticRerouting":"false"}}""").apply {
+            val classes=org.json.JSONArray()
+            for(name in listOf("Stops","Barriers","PolylineBarriers","PolygonBarriers")){
+                val fields=org.json.JSONArray()
+                for((field,default) in listOf("Shape" to JSONObject.NULL,"Name" to JSONObject.NULL,"RouteName" to JSONObject.NULL,"Sequence" to 1,"Status" to 0,"SourceID" to -1,"SourceOID" to -1,"PosAlong" to 0,"SideOfEdge" to 2,"CurbApproach" to 0,"LocationType" to 0,"Attr_TravelTime" to 0,"Attr_Kilometers" to 0)){
+                    fields.put(JSONObject().put("fieldName",field).put("defaultValue",default).put("candidateFields",JSONObject.NULL))
+                }
+                classes.put(JSONObject().put("className",name).put("fields",fields))
+            }
+            put("networkClasses",classes)
+        }.toString()
         val RESULT="""{"routes":{"geometryType":"esriGeometryPolyline","spatialReference":{"wkid":4326},"features":[{"attributes":{"ObjectID":1,"Name":"Fixture","StopCount":2,"Total_TravelTime":1,"Total_Kilometers":0.11},"geometry":{"paths":[[[-40.5,-9.4],[-40.499,-9.4]]]}}]},"stops":{"geometryType":"esriGeometryPoint","spatialReference":{"wkid":4326},"features":[{"attributes":{"ObjectID":1,"Name":"A","RouteName":"Fixture","Sequence":1,"Status":0},"geometry":{"x":-40.5,"y":-9.4}},{"attributes":{"ObjectID":2,"Name":"B","RouteName":"Fixture","Sequence":2,"Status":0},"geometry":{"x":-40.499,"y":-9.4}}]},"directions":[{"routeId":1,"routeName":"Fixture","summary":{"totalLength":0.11,"totalTime":1,"totalDriveTime":1,"envelope":{"xmin":-40.5,"ymin":-9.4,"xmax":-40.499,"ymax":-9.4,"spatialReference":{"wkid":4326}}},"hasZ":false,"hasM":false,"features":[{"attributes":{"length":0.11,"time":1,"text":"Siga em frente","maneuverType":"esriDMTStraight"},"geometry":{"paths":[[[-40.5,-9.4],[-40.499,-9.4]]]}},{"attributes":{"length":0,"time":0,"text":"Chegou ao destino","maneuverType":"esriDMTStop"},"geometry":{"paths":[[[-40.499,-9.4],[-40.499,-9.4]]]}}]}],"messages":[]}"""
     }
 
@@ -72,7 +84,8 @@ class RouteWireInstrumentationTest {
                             require(headers.put(k,parts[1].trim())==null)
                         }
                         require(headers.containsKey("__done"))
-                        require(!headers.containsKey("authorization")&&!headers.containsKey("cookie")&&!headers.containsKey("proxy-authorization"))
+                        require(!headers.containsKey("authorization")&&!headers.containsKey("x-esri-authorization")&&!headers.containsKey("cookie")&&!headers.containsKey("proxy-authorization"))
+                        require(headers["x-apois-route-grant"]=="a".repeat(43))
                         require(!headers.containsKey("transfer-encoding"))
                         val n=headers["content-length"]?.toInt()?:0
                         require(n in 0..65536)
@@ -120,12 +133,14 @@ class RouteWireInstrumentationTest {
                     val allowed=u.scheme=="http"&&u.host=="127.0.0.1"&&u.port==URI(local.base).port&&u.rawUserInfo==null&&u.rawFragment==null&&u.rawPath in listOf(ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve")
                     if(!allowed){blocked.add("denied");throw IOException("non-fixture network denied")}
                     Log.i(TAG,"SDK_SHAPE "+u.rawPath+" "+r.parameters.map{it.name}.sorted().joinToString(","))
-                    chain.proceed(r)
+                    chain.proceed(r.newBuilder().setHeader("X-APOIS-Route-Grant","a".repeat(43)).setHeader("Cache-Control","no-store").build())
                 }
             }
             val task=RouteTask(local.base+ROOT)
             try {
                 withTimeout(25000){
+                    val loaded=task.load()
+                    if(loaded.isFailure){val e=loaded.exceptionOrNull();Log.e(TAG,"METADATA_LOAD_FAILURE "+e?.javaClass?.simpleName+" "+e?.message?.take(240));loaded.getOrThrow()}
                     val params=task.createDefaultParameters().getOrThrow()
                     Log.i(TAG,"METADATA_PARSED")
                     params.travelMode=task.getRouteTaskInfo().travelModes.single{it.name=="Driving Time"}
