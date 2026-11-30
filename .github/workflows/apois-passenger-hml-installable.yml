@@ -79,8 +79,11 @@ jobs:
             export VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY"
             export VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0
             unset VITE_GOOGLE_MAPS_NATIVE_API_KEY VITE_PUBLIC_APP_URL
-            bun run build && bun run typecheck
+            bun run build:capacitor && bun run typecheck
           )
+          node scripts/inject-corridas-recovery-bootstrap.mjs
+          node scripts/harden-corridas-google-callback-bridge.mjs
+          node --input-type=module -e 'import {verifyMobileBundleAssets} from "./scripts/qa/verify-partner-static-assets-v1.mjs";verifyMobileBundleAssets(".work/corridas/dist",["index.html"],"Corridas native prepack")'
           grep -R -Fq 'tbbzkrfupmqdywnzgnms.supabase.co' .work/corridas/dist || { echo "::error::Second web build lost canonical backend"; exit 1; }
           echo HML_SECOND_BUILD_CANONICAL_BACKEND_OK
           grep -F 'export const PILOT_INSTALLED:boolean=false;' .work/corridas/src/services/navigation/apois-hml/legacy-create.ts
