@@ -14,6 +14,20 @@ export function createCnefeEdge({enabled=false,origin,publishableKey,serverKey,p
   if(!['GET','OPTIONS'].includes(req.method))return response(405,'method_not_allowed');
   if(req.body||url.href.length>1500||url.hash||req.headers.has('content-encoding'))return response(400,'invalid_request');
   const mapped=new URL('https://edge.invalid/maps/v2/street-search');mapped.search=url.search;
-  return gateway(new Request(mapped,{method:req.method,headers:req.headers,signal:req.signal}));
+  const headers=new Headers(req.headers);
+  // Native Supabase clients send the public apikey header together with a user JWT.
+  // The key is not authorization. The existing pilot auth still verifies the JWT.
+  if(headers.has('apikey')&&headers.get('apikey')!==publishableKey)return response(403,'api_key_denied');
+  headers.delete('apikey');
+  if(req.method==='OPTIONS'){
+   const raw=headers.get('access-control-request-headers')||'';
+   const names=raw.toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
+   if(names.length===2&&new Set(names).size===2&&names.includes('apikey')&&names.includes('authorization'))headers.set('access-control-request-headers','authorization');
+  }
+  const r=await gateway(new Request(mapped,{method:req.method,headers,signal:req.signal}));
+  if(r.status===204&&r.headers.get('access-control-allow-origin')==='https://localhost'){
+   const out=new Headers(r.headers);out.set('access-control-allow-headers','authorization, apikey');return new Response(null,{status:204,headers:out});
+  }
+  return r;
  };
 }

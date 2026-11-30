@@ -44,4 +44,8 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f "$src/postgres/benchmark.sql"
           psql -X -v ON_ERROR_STOP=1 -f "$src/postgres/test-service-rpc.sql"
           node --test "$src/supabase-street-rpc.test.mjs" "$src/street-search-boundary.test.mjs" "$src/supabase-cnefe-edge.test.mjs"
+          python3 -B "$src/postgres/package_edge.py" "$work/edge"
+          cp "$src/postgres/edge-bootstrap.test.mjs" "$work/edge/edge-bootstrap.test.mjs"
+          sed -i 's|./edge-bootstrap.mjs|./bootstrap.mjs|' "$work/edge/edge-bootstrap.test.mjs"
+          node --test "$work/edge/edge-bootstrap.test.mjs"
           echo NO_SUPABASE_CONNECTION_NO_PRODUCTION_WRITE_NO_ARTIFACT

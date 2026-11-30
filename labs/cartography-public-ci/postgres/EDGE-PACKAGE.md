@@ -1,0 +1,5 @@
+# Edge Function packaging — isolated lab only
+
+The package renderer copies a fixed, reviewed source list to a new temporary directory and emits per-file SHA-256. No environment values, source data or artifacts are published. The function entrypoint invokes Deno.serve, using documented SUPABASE_PUBLISHABLE_KEYS and SUPABASE_SECRET_KEYS defaults. The service is OFF unless APOIS_CNEFE_EDGE_ENABLED is exactly true, the original expected project origin matches, and a restricted server-side pilot list is present.
+
+Before any hosted deployment: review project-specific function name/path, gateway JWT behavior with modern keys, private RPC and data loading; test real Supabase Auth and Data API, enforce durable per-account/global quotas and session revocation, test concurrency and latency, and verify CORS on the installed Android app. Do not enable before these gates. No production migration, no plan upgrade, no access to trip or payment tables. The packaged source is not evidence of real Deno execution or hosted availability.
