@@ -9,3 +9,6 @@
 - Requirements: https://developers.arcgis.com/kotlin/system-requirements-heading/
 
 Version 200.8.3 requirements: https://developers.arcgis.com/kotlin/v200/system-requirements/system-requirements-for-200-8/ . Setup: https://developers.arcgis.com/kotlin/v200/install-and-set-up/ . No metadata bypass, no downgrade of security patch level within 200.x, and no activation until full compile and runtime tests.
+
+## Disabled online route candidate
+The native SDK adapter is compile-only and hard disabled. Exact official route URL, two ordered stops, explicit driving mode, pt-BR directions, WGS84, in-memory result, scoped issuer, no retry, timeout and stop validation. No issuer is installed; do not reuse the localhost-referrer HML key in Android. Only separately authorized destination provenance is eligible; temporary geocodes and Google/unknown coordinates are blocked. The local policy tests do not establish actual licensing or server permission. Before activation the issuer, backend quota, result provenance, map credentials, terms and runtime checks must be independently validated.
