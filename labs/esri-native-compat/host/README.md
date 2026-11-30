@@ -7,3 +7,18 @@ Hard-disabled constants for both navigation engines. No Esri plugin or activity 
 This is a compatibility build, not an operational integration. Still required: authenticated host binding, endpoint/ride/phase authorization, legal and cost approval, runtime route provider, UI handoff to original PIN/finish/rating, physical GPS/voice/route testing. No APK/AAB or deployment.
 
 2026-11-29 local: select maintained Esri SDK 200.8.3 for API36 / AGP8.13 / Gradle8.14.3 compatibility trial. SDK 300.1.0 historical trial is preserved; integrated compile was blocked by minCompileSdk 37 and unavailable runner SDK platform. The isolated gate now explicitly checks AAR metadata too. Production SDK policy is not changed.
+
+## Native opening and handoff
+
+The disabled opening candidate verifies the native ride assignment, asks a future trusted target resolver and map resolver, obtains a fresh passive GPS fix, prepares exactly one initial route and rechecks the ride before mounting a dedicated panel. The panel mount does not replace the original WebView or other content. The original UI callback can be requested only after panel teardown acknowledgement and a fresh authenticated proof. No PIN, price, payment or rating payload enters a new native bridge. The callback is NOT wired to the actual WebView; opening original screens in place or in an acknowledged transition needs separate host integration and physical QA.
+
+## Credential and billing decision (not deployed)
+
+The test API key is referrer-constrained for localhost; do not inject it into Android, add a false production referrer, expose it in logs or copy it into this repository. Esri SDK 200.8.3 documents that referrer keys are unsupported directly and exposes an interception option; that is not a cost or client security boundary.
+
+Prefer a private, authenticated APOIS server component using Esri OAuth app authentication and explicit privileges. The client_secret must remain server-side. A short-lived Esri bearer token sent to the device still authorizes its allowed privileges outside our local leg policy; it does not enforce a per-ride budget. Prefer a narrowly scoped REST-compatible server proxy for the route task, which the SDK must be demonstrated to accept, with allowlisted metadata/solve operations, authenticated exact ride/phase/target validation and atomic cost quota prior to forwarding. No arbitrary URL forwarding, token logging, automatic retries, durable raw coordinates, or temporary geocode persistence. Map rendering needs a separately reviewed least-privilege design; avoid granting geocoding/route access with map credentials. No provider token service, server proxy or map issuer has been installed; these are release blockers.
+
+Sources:
+- https://developers.arcgis.com/kotlin/v200/api-reference/arcgis-maps-kotlin/com.arcgismaps/-api-key-resource/api-key.html
+- https://developers.arcgis.com/documentation/security-and-authentication/security-best-practices/
+- https://developers.arcgis.com/rest/users-groups-and-items/authentication/

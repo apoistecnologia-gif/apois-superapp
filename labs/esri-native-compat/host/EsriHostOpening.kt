@@ -82,7 +82,7 @@ internal class EsriHostOpening(
                 webSpeechStopped,::targetCurrent,{op,evidence->
                     val current=active
                     val before=current?.authenticatedProof()
-                    if(!closed&&current===candidate&&before!=null&&before.state.rideId==evidence.rideId){
+                    if(!closed&&current!=null&&current===candidate&&before!=null&&before.state.rideId==evidence.rideId){
                         val t=handoff.begin(op,evidence)
                         if(t!=null){
                             // Lock out opening of a new leg before closing this panel.
@@ -93,7 +93,7 @@ internal class EsriHostOpening(
                                 scope.launch{
                                     try{
                                         val next=EsriAuthenticatedProof.read(reader,rideId,identity)
-                                        if(!closed&&next!=null&&before.sameScope(next)&&next.current()&&hostCurrent()&&
+                                        if(!closed&&owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)&&next!=null&&before.sameScope(next)&&next.current()&&hostCurrent()&&
                                             handoff.consume(t,next.evidence()))openExisting(op,next.evidence())
                                     }catch(e:CancellationException){throw e}catch(_:Exception){handoff.close()}
                                 }

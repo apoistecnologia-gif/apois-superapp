@@ -6,6 +6,8 @@ import com.arcgismaps.geometry.Polyline
 import com.arcgismaps.location.Location
 import com.arcgismaps.mapping.symbology.SimpleLineSymbol
 import com.arcgismaps.mapping.symbology.SimpleLineSymbolStyle
+import com.arcgismaps.mapping.symbology.SimpleMarkerSymbol
+import com.arcgismaps.mapping.symbology.SimpleMarkerSymbolStyle
 import com.arcgismaps.mapping.view.Graphic
 import com.arcgismaps.mapping.view.GraphicsOverlay
 import com.arcgismaps.mapping.view.MapView
@@ -42,13 +44,14 @@ internal class RouteOverlay(private val mapView: MapView, private val policy: Gu
     private val overlay = GraphicsOverlay()
     private val remaining = Graphic(symbol = SimpleLineSymbol(SimpleLineSymbolStyle.Solid,Color.fromRgba(26,98,210),7f))
     private val traveled = Graphic(symbol = SimpleLineSymbol(SimpleLineSymbolStyle.Solid,Color.fromRgba(120,130,140),5f))
+    private val vehicle=Graphic(symbol=SimpleMarkerSymbol(SimpleMarkerSymbolStyle.Circle,Color.fromRgba(26,98,210),18f))
     private var attached = false
     private var closed = false
     fun attach(): Boolean {
         check(Looper.myLooper() == Looper.getMainLooper())
         if (closed || !policy.accepts(lease)) return false
         if (!attached) {
-            overlay.graphics.addAll(listOf(traveled,remaining))
+            overlay.graphics.addAll(listOf(traveled,remaining,vehicle))
             mapView.graphicsOverlays.add(overlay)
             attached = true
         }
@@ -59,11 +62,12 @@ internal class RouteOverlay(private val mapView: MapView, private val policy: Gu
         if (closed || !attached || frame.lease != lease || !policy.accepts(lease)) return false
         remaining.geometry = frame.remaining
         traveled.geometry = frame.traveled
+        vehicle.geometry=frame.displayLocation.position
         return true
     }
     fun clearProgress() {
         check(Looper.myLooper() == Looper.getMainLooper())
-        remaining.geometry=null;traveled.geometry=null
+        remaining.geometry=null;traveled.geometry=null;vehicle.geometry=null
     }
     fun close() {
         check(Looper.myLooper() == Looper.getMainLooper())
@@ -72,6 +76,7 @@ internal class RouteOverlay(private val mapView: MapView, private val policy: Gu
         overlay.graphics.clear()
         remaining.geometry = null
         traveled.geometry = null
+        vehicle.geometry = null
         attached = false
     }
 }

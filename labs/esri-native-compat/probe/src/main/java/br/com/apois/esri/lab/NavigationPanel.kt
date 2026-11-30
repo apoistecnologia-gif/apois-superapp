@@ -2,6 +2,9 @@ package br.com.apois.esri.lab
 
 import android.content.Context
 import android.os.Looper
+import android.os.SystemClock
+import com.arcgismaps.mapping.Viewpoint
+import com.arcgismaps.geometry.Point
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -28,6 +31,10 @@ internal class NavigationPanel(
     private val progress = TextView(context)
     private val action = Button(context)
     private val external = Button(context)
+    private val follow=Button(context)
+    private var following=true
+    private var lastCameraMs=-1L
+    private var latestPosition:Point?=null
     private var closed = false
     init {
         orientation = VERTICAL
@@ -39,6 +46,15 @@ internal class NavigationPanel(
         progress.text = "GPS: aguardando"
         addView(title);addView(instruction);addView(progress)
         addView(mapView,LayoutParams(LayoutParams.MATCH_PARENT,0,1f))
+        follow.text="Acompanhar posição: ligado"
+        addView(follow,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT))
+        follow.setOnClickListener {
+            if(!closed&&policy.accepts(lease)){
+                following=!following
+                follow.text=if(following)"Acompanhar posição: ligado" else "Acompanhar posição: desligado"
+                if(following)latestPosition?.let{center(it,true)}
+            }
+        }
         addView(action,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT))
         external.text = "Abrir navegador externo"
         addView(external,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT))
@@ -64,12 +80,21 @@ internal class NavigationPanel(
         mainThread()
         if (closed || frame.lease != lease || !policy.accepts(lease)) return false
         if (!overlay.render(frame)) return false
+        latestPosition=frame.displayLocation.position
+        if(following)center(frame.displayLocation.position,false)
         instruction.text=frame.maneuver ?: "Aguardando orientação"
         val eta=frame.etaMinutes?.takeIf { it <= 1440 }?.let { "${ceil(it).toInt()} min" } ?: "Tempo indisponível"
         progress.text=if (frame.onRoute) eta else "Fora da rota · confira o trajeto"
         // Arrival only a visual hint; never changes the operation gate.
         if (frame.arrivedHint) progress.text="Próximo ao ponto · confirme na corrida"
         return true
+    }
+    private fun center(point:Point,force:Boolean){
+        val now=SystemClock.elapsedRealtime()
+        if(!force&&lastCameraMs>=0&&now-lastCameraMs<1500L)return
+        if(!point.x.isFinite()||!point.y.isFinite()||point.spatialReference==null)return
+        lastCameraMs=now
+        mapView.setViewpoint(Viewpoint(point,5000.0))
     }
     // Existing authenticated host proof only; the native tracker cannot create it.
     fun applyEvidence(evidence:RideEvidence):Boolean {
@@ -82,6 +107,7 @@ internal class NavigationPanel(
     fun clearGuidance(message:String) {
         mainThread()
         overlay.clearProgress()
+        latestPosition=null;lastCameraMs=-1
         instruction.text=message
         progress.text=""
         refreshOperation()
@@ -97,10 +123,12 @@ internal class NavigationPanel(
         }
         action.isEnabled=!closed && op != null && allowed(op)
         external.isEnabled=!closed && policy.accepts(lease)
+        follow.isEnabled=!closed&&policy.accepts(lease)
     }
     fun closePanel() {
         mainThread();closed=true;overlay.close();gate.dismiss()
-        action.isEnabled=false;external.isEnabled=false
+        latestPosition=null;lastCameraMs=-1
+        action.isEnabled=false;external.isEnabled=false;follow.isEnabled=false
         instruction.text="Navegação encerrada";progress.text=""
     }
     private fun allowed(op: Operation): Boolean = when(op) {
