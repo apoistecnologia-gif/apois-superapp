@@ -30,7 +30,7 @@ internal class ProxyRouteInterceptor(private val slot:ProxyGrantSlot):Intercepto
         // Never share the original session with the SDK. Strip ambient credentials
         // on the gateway route; redirect behavior still requires physical proof.
         val builder=req.newBuilder()
-        for(h in req.headers)if(h.name.equals("Authorization",true)||h.name.equals("Cookie",true)||h.name.equals("Proxy-Authorization",true)||h.name.equals("X-APOIS-Route-Grant",true))builder.removeHeader(h.name)
+        for(h in req.headers)if(listOf("Authorization","Cookie","Proxy-Authorization","X-Esri-Authorization","X-Api-Key","Api-Key","X-APOIS-Route-Grant").any{it.equals(h.name,true)})builder.removeHeader(h.name)
         for(p in req.parameters)if(p.name.equals("token",true)||p.name.equals("access_token",true)||p.name.equals("api_key",true)||p.name.equals("apikey",true))builder.removeParameter(p.name)
         val changed=builder
             .setHeader("X-APOIS-Route-Grant",credential.grant)
