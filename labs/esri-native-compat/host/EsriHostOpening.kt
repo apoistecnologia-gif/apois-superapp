@@ -29,7 +29,7 @@ internal class EsriHostOpening(
     private val reader:NativeSupabaseRideReader,
     private val slot:ProxyGrantSlot,
     private val issuer:ProxyGrantIssuer,
-    private val resolveTarget:suspend (EsriAuthenticatedProof,Phase)->EsriTargetGrant?,
+    private val resolveTarget:suspend (EsriAuthenticatedProof,Phase)->EsriTargetGrant?=EsriTargetResolver()::resolve,
     private val resolveMap:suspend (RouteIntent)->ArcGISMap?,
     private val hostCurrent:()->Boolean,
     private val container:FrameLayout
