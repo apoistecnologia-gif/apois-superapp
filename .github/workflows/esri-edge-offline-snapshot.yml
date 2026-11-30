@@ -34,4 +34,5 @@ jobs:
         run: |
           deno check --node-modules-dir=none *.ts
           deno test --node-modules-dir=none --no-prompt
+          deno test --node-modules-dir=none --no-prompt regression/android_capture_test.ts
           echo EDGE_OFFLINE_CHECKS_OK NO_DATABASE NO_ESRI_REQUEST NO_DEPLOY
