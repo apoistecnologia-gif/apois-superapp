@@ -22,7 +22,9 @@ internal class TrackerSurface(private val policy: GuidancePolicy, private val le
         return RouteTracker(routeResult = result, routeIndex = 0, skipCoincidentStops = true)
     }
     suspend fun track(tracker: RouteTracker, location: Location): Boolean {
-        if (!policy.accepts(lease) || location.lastKnown) return false
+        if (!policy.accepts(lease) || location.lastKnown ||
+            !location.horizontalAccuracy.isFinite() || location.horizontalAccuracy !in 0.0..30.0 ||
+            !location.speed.isFinite() || location.speed < 0 || !location.course.isFinite()) return false
         return tracker.trackLocation(location).isSuccess && policy.accepts(lease)
     }
     fun audioReady(tracker: RouteTracker, ready: () -> Boolean) {
@@ -35,7 +37,7 @@ internal class TrackerSurface(private val policy: GuidancePolicy, private val le
     }
     suspend fun observeProgress(tracker: RouteTracker, offer: (Lease,Boolean) -> Unit) {
         tracker.trackingStatus.collect { status ->
-            if (policy.accepts(lease)) offer(lease,status.isOnRoute)
+            if (status != null && policy.accepts(lease)) offer(lease,status.isOnRoute)
         }
     }
 }
