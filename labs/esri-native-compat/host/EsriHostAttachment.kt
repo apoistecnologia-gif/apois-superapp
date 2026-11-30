@@ -6,6 +6,16 @@ import android.os.Handler
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import br.com.apois.navigation.lab.NativeSupabaseRideReader
+import android.os.SystemClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineStart
 import com.arcgismaps.mapping.ArcGISMap
 import com.arcgismaps.tasks.networkanalysis.RouteResult
 
@@ -21,7 +31,8 @@ internal class EsriHostAttachment private constructor(
     private val speech:EsriSharedSpeech,
     private val session:NavigationSession,
     private val authority:()->Boolean,
-    initialProof:EsriAuthenticatedProof
+    initialProof:EsriAuthenticatedProof,
+    private val reader:NativeSupabaseRideReader
 ):DefaultLifecycleObserver {
     private var proof=initialProof
     private var sourceSubscription:Long?=null
@@ -29,9 +40,31 @@ internal class EsriHostAttachment private constructor(
     private fun main(){check(Looper.myLooper()==Looper.getMainLooper())}
     private fun current():Boolean = !closed&&runCatching{proof.current()&&authority()}.getOrDefault(false)
     private val handler=Handler(Looper.getMainLooper())
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private val renewals=ProofRefreshGate()
+    private var refreshJob:Job?=null
     private val heartbeat=object:Runnable {
         override fun run(){
             if(!current()){close();return}
+            if(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){
+                val ticket=renewals.begin(SystemClock.elapsedRealtime(),proof.state.verifiedAt)
+                if(ticket!=null){
+                    val previous=proof
+                    refreshJob=scope.launch(start=CoroutineStart.LAZY){
+                        try {
+                            val next=EsriAuthenticatedProof.read(reader,previous.state.rideId,previous.state.identity)
+                            if(next!=null&&renewals.accepts(ticket)&&current()&&proof===previous){
+                                if(!applyEvidence(next))close()
+                            }
+                        } catch(e:CancellationException){throw e} catch(_:Exception){
+                            // No retry burst; the existing proof expires closed.
+                        } finally {
+                            if(renewals.finish(ticket))refreshJob=null
+                        }
+                    }
+                    refreshJob?.start()
+                }
+            }
             handler.postDelayed(this,1000)
         }
     }
@@ -61,16 +94,20 @@ internal class EsriHostAttachment private constructor(
         main();if(closed)return
         closed=true
         handler.removeCallbacks(heartbeat)
+        renewals.close();refreshJob?.cancel();refreshJob=null;scope.cancel()
         sourceSubscription?.let(EsriHostIngress::unsubscribe);sourceSubscription=null
         owner.lifecycle.removeObserver(this)
         try{session.close()}finally{speech.close()}
+    }
+    override fun onPause(owner:LifecycleOwner){
+        main();renewals.pause();refreshJob?.cancel();refreshJob=null
     }
     override fun onDestroy(owner:LifecycleOwner){close()}
     companion object {
         // Independent fail-closed gate. No caller or flag can enable this prototype.
         private const val ATTACHMENT_ENABLED=false
         fun open(context:Context,owner:LifecycleOwner,policy:GuidancePolicy,lease:Lease,
-                 initialProof:EsriAuthenticatedProof,approvedMap:ArcGISMap,approvedRoute:RouteResult,
+                 initialProof:EsriAuthenticatedProof,reader:NativeSupabaseRideReader,approvedMap:ArcGISMap,approvedRoute:RouteResult,
                  webSpeechStopped:Boolean,authority:()->Boolean,
                  openExisting:(Operation,RideEvidence)->Unit,external:()->Unit,
                  reroute:(RerouteTicket,HostFix)->Unit):EsriHostAttachment? {
@@ -97,7 +134,7 @@ internal class EsriHostAttachment private constructor(
                 val session=NavigationSession(owner,panel,policy,lease,tracker,speech){ticket,fix->
                     if(verifiedCurrent())reroute(ticket,fix)
                 }
-                val attachment=EsriHostAttachment(owner,panel,policy,lease,speech,session,authority,initialProof)
+                val attachment=EsriHostAttachment(owner,panel,policy,lease,speech,session,authority,initialProof,reader)
                 candidate=attachment
                 check(panel.applyEvidence(initialEvidence))
                 check(panel.setApprovedMap(approvedMap))

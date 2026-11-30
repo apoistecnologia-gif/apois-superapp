@@ -11,7 +11,7 @@ internal class OperationGate(private val rideId: String) {
     private var closed = false
     private var terminal = false
     @Synchronized fun update(evidence: RideEvidence): Boolean {
-        if (closed || terminal || evidence.rideId != rideId || evidence.generation < 0 ||
+        if (closed || (terminal && evidence.status != current?.status) || evidence.rideId != rideId || evidence.generation < 0 ||
             current?.let { evidence.generation <= it.generation } == true) return false
         val previousStage=stage()
         val previousOperation=operationForStage(previousStage)
