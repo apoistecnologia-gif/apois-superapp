@@ -1,0 +1,34 @@
+name: APOIS Esri Android isolated compile
+on:
+  push:
+    branches: [lab/esri-native-compat-20261129]
+    paths: ['labs/esri-native-compat/**','.github/workflows/esri-native-compat.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/lab/esri-native-compat-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Compile only and test policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" >/dev/null
+          cd labs/esri-native-compat
+          gradle :probe:compileDebugKotlin :probe:testDebugUnitTest --no-daemon --stacktrace
+          test -z "$(find . -type f \( -name '*.apk' -o -name '*.aab' \) -print -quit)"
+          echo ESRI_SDK_COMPILE_AND_POLICY_OK NO_APK NO_API_KEY NO_DEPLOY
