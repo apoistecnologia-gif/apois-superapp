@@ -27,12 +27,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY CORRIDAS_WEB_MAPS_API_KEY FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64 QA_DEBUG_KEYSTORE_BASE64 QA_CERT_EXPECTED_SHA256; do
+          for name in CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY CORRIDAS_WEB_MAPS_API_KEY QA_DEBUG_KEYSTORE_BASE64 QA_CERT_EXPECTED_SHA256; do
             test -n "${!name:-}" || { echo "::error::Missing protected input $name"; exit 1; }
           done
           [[ "$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" == sb_publishable_* || "$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" == eyJ* ]]
           [[ "$CORRIDAS_WEB_MAPS_API_KEY" == AIza* ]]
           test "${CORRIDAS_WEB_MAPS_API_KEY: -6}" = yRViDk
+          if test -z "$FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64"; then echo CLIENT_FIREBASE_ABSENT_PUSH_DISABLED_ORIGINAL_OPTIONAL_BEHAVIOR; fi
           echo PROTECTED_QA_INPUTS_PRESENT
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
