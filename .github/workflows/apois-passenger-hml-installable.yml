@@ -70,7 +70,19 @@ jobs:
           node scripts/hml/prepare-passenger-creation-interlock.mjs .work/corridas "$GITHUB_WORKSPACE/navigation-lab"
           (cd .work/corridas && bun add --exact maplibre-gl@4.7.1 pmtiles@3.2.0)
           node scripts/hml/prepare-passenger-independent-host.mjs .work/corridas "$GITHUB_WORKSPACE/navigation-lab" "$RUNNER_TEMP/apois-vale-assets/apois-regional"
-          (cd .work/corridas && bun run build && bun run typecheck)
+          # The first isolated builder exports VITE_* only to its own child.
+          # Rebuild after HML patches with the same exact scoped settings.
+          (
+            cd .work/corridas
+            export VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL"
+            export VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY"
+            export VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY"
+            export VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0
+            unset VITE_GOOGLE_MAPS_NATIVE_API_KEY VITE_PUBLIC_APP_URL
+            bun run build && bun run typecheck
+          )
+          grep -R -Fq 'tbbzkrfupmqdywnzgnms.supabase.co' .work/corridas/dist || { echo "::error::Second web build lost canonical backend"; exit 1; }
+          echo HML_SECOND_BUILD_CANONICAL_BACKEND_OK
           grep -F 'export const PILOT_INSTALLED:boolean=false;' .work/corridas/src/services/navigation/apois-hml/legacy-create.ts
           node superapp/shell/build.mjs
           test -s superapp/shell/dist/modules/corridas/index.html
