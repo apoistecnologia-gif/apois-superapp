@@ -42,7 +42,8 @@ public class ApoisEsriNavigationPlugin extends Plugin {
     }
     @PluginMethod public void cancelConfirmedPreparation(PluginCall call) {
         getActivity().runOnUiThread(()->{
-            try{ConfirmedNavigationRequest req=request(call);call.resolve(new JSObject().put("cancelled",host().cancelPending(req.rideId,req.phase,req.revision)));}
+            try{ConfirmedNavigationRequest req=request(call);host().cancelPending(req.rideId,req.phase,req.revision,
+                cancelled->call.resolve(new JSObject().put("cancelled",cancelled)));}
             catch(Exception e){call.reject("Invalid preparation cancellation");}
         });
     }

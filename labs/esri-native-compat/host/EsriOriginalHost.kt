@@ -7,6 +7,8 @@ import android.os.SystemClock
 import android.webkit.WebView
 import android.view.View
 import android.widget.FrameLayout
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Lifecycle
 import br.com.apois.navigation.lab.NativeDriverReadSource
@@ -34,6 +36,7 @@ class EsriOriginalHost(private val activity:Activity,private val web:WebView) {
         var voice:EsriLocalVoiceProof?=null
         var job:Job?=null
         var watch:Job?=null
+        var back:OnBackPressedCallback?=null
         var cancelled=false
         var announced=false
         var detachedAt:Long?=null
@@ -68,6 +71,7 @@ class EsriOriginalHost(private val activity:Activity,private val web:WebView) {
         if(active!=null){uncertain.run();return}
         if(!available()||!listener.asBoolean){opened.accept(null);return}
         val lifecycle=owner?:run{opened.accept(null);return}
+        val dispatcher=(activity as? OnBackPressedDispatcherOwner)?.onBackPressedDispatcher?:run{opened.accept(null);return}
         val stamp=NativeDriverReadSource.stamp()?:run{opened.accept(null);return}
         val url=localUrl()?:run{opened.accept(null);return}
         val parent=activity.findViewById<FrameLayout>(android.R.id.content)?:run{opened.accept(null);return}
@@ -79,6 +83,17 @@ class EsriOriginalHost(private val activity:Activity,private val web:WebView) {
             try{
                 parent.addView(container,FrameLayout.LayoutParams(-1,-1))
                 if(!live(s)||!container.isAttachedToWindow)return@launch
+                val back=object:OnBackPressedCallback(true){
+                    override fun handleOnBackPressed(){
+                        // Back never starts, cancels or completes the ride. It
+                        // closes only the exact native overlay, or cancels
+                        // preparation while the original controller waits.
+                        if(active!==s)return
+                        if(s.announced)finish(s,true)
+                        else {s.cancelled=true;s.job?.cancel()}
+                    }
+                }
+                s.back=back;dispatcher.addCallback(lifecycle,back)
                 val identity=reader.esriIdentity(stamp)?:return@launch
                 if(!live(s))return@launch
                 val voice=EsriLocalVoiceProof(web,id,phase){live(s)}
@@ -122,13 +137,24 @@ class EsriOriginalHost(private val activity:Activity,private val web:WebView) {
         }
         s.job?.start()
     }
-    fun cancelPending(id:String,phase:String,revision:Long):Boolean{
+    fun cancelPending(id:String,phase:String,revision:Long,completion:Consumer<Boolean>){
         main()
-        val s=active?:return false
-        val leg=when(phase){"PICKUP"->Phase.TO_PICKUP;"TRIP"->Phase.TO_DESTINATION;else->return false}
-        if(s.announced||s.ref.rideId!=id||s.ref.phase!=leg||s.ref.revision!=revision)return false
-        s.cancelled=true;s.job?.cancel()
-        return true
+        val s=active?:run{completion.accept(false);return}
+        val leg=when(phase){"PICKUP"->Phase.TO_PICKUP;"TRIP"->Phase.TO_DESTINATION;else->{completion.accept(false);return}}
+        if(s.announced||s.ref.rideId!=id||s.ref.phase!=leg||s.ref.revision!=revision){completion.accept(false);return}
+        val job=s.job
+        s.cancelled=true
+        job?.cancel()
+        // A cancellation request is NOT an acknowledgement of cleanup.
+        // Wait for opening finally, then retry only physical detachment.
+        scope.launch{
+            val done=withTimeoutOrNull(1500L){job?.join();true}==true
+            val ack=done&&when{
+                active===s->finish(s,false)
+                else->lastClosed==s.ref.sessionId
+            }
+            completion.accept(ack)
+        }
     }
     fun closeAcknowledged(id:String,completion:Consumer<Boolean>){
         main()
@@ -149,6 +175,7 @@ class EsriOriginalHost(private val activity:Activity,private val web:WebView) {
         val parent=s.container.parent as? FrameLayout
         if(parent!=null)runCatching{parent.removeView(s.container)}
         if(s.container.parent!=null||s.container.isAttachedToWindow)return false
+        s.back?.remove();s.back=null
         active=null;lastClosed=s.ref.sessionId
         if(notify&&s.announced)runCatching{s.events.accept(JSONObject(mapOf(
             "sessionId" to s.ref.sessionId,"rideId" to s.ref.rideId,"revision" to s.ref.revision,"action" to "SESSION_CLOSED")))}
