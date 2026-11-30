@@ -58,7 +58,7 @@ internal class RealBasemap(private val issuer:MapSessionIssuer,private val curre
 // Release only the map created by the dedicated Esri factory. The original
 // WebView or its map is never passed here.
 internal fun releaseEsriMap(map:ArcGISMap){
-    runCatching{map.basemap?.apiKey=null}
-    runCatching{map.basemap?.cancelLoad()}
+    runCatching{map.basemap.value?.apiKey=null}
+    runCatching{map.basemap.value?.cancelLoad()}
     runCatching{map.cancelLoad()}
 }
