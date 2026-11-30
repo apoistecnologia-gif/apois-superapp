@@ -45,7 +45,7 @@ internal class HttpsGrantIssuer(
     internal class Capture(val bearer:String){
         override fun toString()="Capture(redacted)"
     }
-    private val endpoint=URI(slot.url).resolve("/apois/esri/v1/grant").toURL()
+    private val endpoint=URI(slot.url).resolve(ProxyGrantSlot.ISSUE).toURL()
     override suspend fun issue(intent:RouteIntent):ProxyGrantSlot.Credential?{
         val started=SystemClock.elapsedRealtime()
         val source=runCatching{capture()}.getOrNull()?:return null

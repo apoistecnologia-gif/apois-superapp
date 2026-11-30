@@ -7,7 +7,9 @@ import java.net.URI
 // and cache behavior proven before enabling the gateway.
 internal class ProxyGrantSlot(private val host:String) {
     companion object {
-        const val ROOT="/apois/esri/v1/Route/NAServer/Route_World"
+        const val PREFIX="/functions/v1/apois-esri-hml"
+        const val ROOT=PREFIX+"/Route/NAServer/Route_World"
+        const val ISSUE=PREFIX+"/grant"
     }
     internal class Credential(val grant:String,val expiresMs:Long) {
         override fun toString()="Credential(redacted)"

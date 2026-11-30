@@ -18,6 +18,13 @@ class ProxyGrantSlotTest{
         slot.clear(credential());assertSame(c,slot.authorize(slot.url,1000))
         slot.clear(c);assertNull(slot.authorize(slot.url,1000))
     }
+    @Test fun canonicalSupabasePaths(){
+        val s=ProxyGrantSlot("tbbzkrfupmqdywnzgnms.supabase.co")
+        assertEquals("https://tbbzkrfupmqdywnzgnms.supabase.co/functions/v1/apois-esri-hml/Route/NAServer/Route_World",s.url)
+        assertEquals("/functions/v1/apois-esri-hml/grant",ProxyGrantSlot.ISSUE)
+        assertEquals(ProxyGrantSlot.Match.DENIED,s.classify("https://tbbzkrfupmqdywnzgnms.supabase.co/apois/esri/v1/Route/NAServer/Route_World"))
+        assertEquals(ProxyGrantSlot.Match.DENIED,s.classify("https://tbbzkrfupmqdywnzgnms.supabase.co"+ProxyGrantSlot.ISSUE))
+    }
     @Test fun expiryAndShape(){
         assertFalse(slot.install(credential(11001),1000))
         assertFalse(slot.install(ProxyGrantSlot.Credential("wrong",11000),1000))
