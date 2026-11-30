@@ -3,7 +3,7 @@
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 const decode=t=>{try{const p=t.split('.')[1].replaceAll('-','+').replaceAll('_','/');return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(p),c=>c.charCodeAt(0))))}catch{return null}};
 const isToken=t=>typeof t==='string'&&t.length<=4096&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(t);
-export function createPilotAuthorization({origin,publishableKey,pilotIds,send=fetch,now=Date.now}={}){
+export function createPilotAuthorization({origin,publishableKey,pilotIds,send=fetch,now=Date.now,returnActor=false}={}){
  const u=new URL(origin);
  if(u.protocol!=='https:'||u.username||u.password||u.port||u.pathname!=='/'||u.search||u.hash||typeof publishableKey!=='string'||!/^sb_publishable_[A-Za-z0-9_-]{10,200}$/.test(publishableKey)||!Array.isArray(pilotIds)||pilotIds.length<1||pilotIds.length>20||!pilotIds.every(uuid)||new Set(pilotIds).size!==pilotIds.length||typeof send!=='function')throw Error('pilot_configuration_invalid');
  const issuer=u.origin+'/auth/v1',target=issuer+'/user',pilots=new Set(pilotIds);
@@ -20,7 +20,8 @@ export function createPilotAuthorization({origin,publishableKey,pilotIds,send=fe
    try{for(;;){const {done,value}=await reader.read();if(done)break;if(combined.aborted||(size+=value.byteLength)>65536)return false;chunks.push(value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
    const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
    const user=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)),fresh=claims(token);
-   return !combined.aborted&&!!fresh&&fresh.sub===c.sub&&user?.id===c.sub&&user.role==='authenticated'&&user.is_anonymous!==true;
+   const ok=!combined.aborted&&!!fresh&&fresh.sub===c.sub&&user?.id===c.sub&&user.role==='authenticated'&&user.is_anonymous!==true;
+   return ok?(returnActor?user.id:true):false;
   }catch{return false}finally{active--}
  };
 }

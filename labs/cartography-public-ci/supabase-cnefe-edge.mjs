@@ -3,11 +3,11 @@
 import {createPilotAuthorization} from './supabase-pilot-auth.mjs';
 import {createSupabaseStreetGateway} from './supabase-street-rpc.mjs';
 const response=(status,error)=>Response.json({error},{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
-export function createCnefeEdge({enabled=false,origin,publishableKey,serverKey,pilotIds,send=fetch,now=Date.now}={}){
+export function createCnefeEdge({enabled=false,origin,publishableKey,serverKey,pilotIds,send=fetch,now=Date.now,quota=false}={}){
  if(enabled!==true)return async()=>response(503,'search_disabled');
  if(publishableKey===serverKey)throw Error('credential_separation_required');
- const authorize=createPilotAuthorization({origin,publishableKey,pilotIds,send,now});
- const gateway=createSupabaseStreetGateway({origin,serverKey,authorize,send});
+ const authorize=createPilotAuthorization({origin,publishableKey,pilotIds,send,now,returnActor:quota});
+ const gateway=createSupabaseStreetGateway({origin,serverKey,authorize,send,quota});
  return async req=>{
   const url=new URL(req.url);
   if(!['/apois-cnefe-hml','/functions/v1/apois-cnefe-hml'].includes(url.pathname))return response(404,'not_found');

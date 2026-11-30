@@ -7,7 +7,8 @@ const headers={'cache-control':'no-store','x-content-type-options':'nosniff'};
 const reply=(status,body)=>Response.json(body,{status,headers});
 const clean=s=>typeof s==='string'&&s.length<=160&&!/[\p{C}]/u.test(s);
 const valid=(r,city)=>r&&typeof r.id==='string'&&/^cnefe2022:street:[a-f0-9]{32}$/.test(r.id)&&r.source==='IBGE_CNEFE_2022'&&r.kind==='street_cluster'&&r.municipality===city[0]&&r.uf===city[1]&&clean(r.label)&&r.label.trim()&&clean(r.locality)&&typeof r.postcode==='string'&&/^\d{8}$|^$/.test(r.postcode)&&Number.isFinite(r.lat)&&r.lat>=-18.6&&r.lat<=-1&&Number.isFinite(r.lng)&&r.lng>=-46.8&&r.lng<=-34.5&&r.precision==='approximate_street_cluster_2022'&&['indexed_search','recovered_street_name'].includes(r.match_type)&&r.candidate===true&&r.eligible_for_ride===false&&r.requires_confirmation===true;
-export function createStreetSearchHandler({authorize,lookup}={}){
+export class StreetSearchRateLimited extends Error {}
+export function createStreetSearchHandler({authorize,lookup,requireActor=false}={}){
  if(typeof authorize!=='function'||typeof lookup!=='function')throw Error('dependencies_required');
  let pending=0;
  return async req=>{
@@ -29,13 +30,14 @@ export function createStreetSearchHandler({authorize,lookup}={}){
   if(pending>=4)return fail(503,'search_busy');
   pending++;const ctrl=new AbortController(),signal=AbortSignal.any([req.signal,ctrl.signal]),timer=setTimeout(()=>ctrl.abort(),4000);
   try{
-   if(await authorize(auth.slice(7),{signal})!==true||signal.aborted)return fail(401,'unauthorized');
-   const rows=/\d/.test(q)&&!/^\d{5}-?\d{3}$/.test(q.trim())?[]:await lookup(q,municipality,Number(limit),{signal});
+   const identity=await authorize(auth.slice(7),{signal});
+   if(signal.aborted||(requireActor?typeof identity!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(identity):identity!==true))return fail(401,'unauthorized');
+   const rows=/\d/.test(q)&&!/^\d{5}-?\d{3}$/.test(q.trim())?[]:await lookup(q,municipality,Number(limit),{signal,...(requireActor?{actor:identity}:{})});
    if(signal.aborted||!Array.isArray(rows)||rows.length>Number(limit)||!rows.every(r=>valid(r,cities[municipality])))return fail(502,'invalid_candidate_response');
-   if(await authorize(auth.slice(7),{signal})!==true||signal.aborted)return fail(401,'unauthorized');
+   if(await authorize(auth.slice(7),{signal})!==identity||signal.aborted)return fail(401,'unauthorized');
    // Explicit projection; never emit other fields from an upstream result.
    const data=rows.map(r=>Object.fromEntries(['id','source','kind','label','municipality','uf','locality','postcode','lat','lng','precision','match_type','candidate','eligible_for_ride','requires_confirmation'].map(k=>[k,r[k]])));
    return finish(reply(200,{source:'IBGE_CNEFE_2022',candidate:true,rows:data}));
-  }catch{return fail(503,'search_unavailable')}finally{clearTimeout(timer);pending--}
+  }catch(error){return error instanceof StreetSearchRateLimited?fail(429,'rate_limited'):fail(503,'search_unavailable')}finally{clearTimeout(timer);pending--}
  };
 }
