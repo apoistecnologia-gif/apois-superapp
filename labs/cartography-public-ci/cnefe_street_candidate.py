@@ -131,6 +131,7 @@ def search(db,q,limit=20,municipality=None):
     m=re.match(r"^(r|av|rod|trav|tv|al)\.?\s+(.+)$",q)
     if m:q={"r":"rua","av":"avenida","rod":"rodovia","trav":"travessa","tv":"travessa","al":"alameda"}[m[1]]+" "+m[2]
     db.row_factory=sqlite3.Row
+    db.create_function("normalized_label",1,norm,deterministic=True)
     recovered=False
     city_filter=" AND s.municipality_code=?" if municipality else ""
     params=[municipality] if municipality else []
@@ -141,7 +142,7 @@ def search(db,q,limit=20,municipality=None):
         # This index intentionally cannot answer a house-number query.
         if not 1<=len(words)<=12 or any(any(c.isdigit() for c in w) for w in words):return []
         match=" AND ".join('"'+w+'"'+("*" if i==len(words)-1 else "") for i,w in enumerate(words))
-        rows=db.execute("SELECT s.* FROM fts JOIN street s ON s.id=fts.id WHERE fts MATCH ?"+city_filter+" ORDER BY bm25(fts,0,8,3,4,2,2),observations DESC,s.id LIMIT ?",[match,*params,limit]).fetchall()
+        rows=db.execute("SELECT s.* FROM fts JOIN street s ON s.id=fts.id WHERE fts MATCH ?"+city_filter+" ORDER BY CASE WHEN normalized_label(s.label)=? THEN 0 ELSE 1 END,bm25(fts,0,8,3,4,2,2),observations DESC,s.id LIMIT ?",[match,*params,q,limit]).fetchall()
         if not rows and municipality is not None:
             rows=recover_street(db,q,municipality,limit)
             recovered=bool(rows)
@@ -167,12 +168,14 @@ def self_test():
     with sqlite3.connect(":memory:") as db:
         db.executescript(SCHEMA)
         fixture=[]
-        for name in ("VILA NOVA","PONTE ALFA","PONTE ALFO"):
+        for name in ("VILA NOVA","VILA NOVA SUL","PONTE ALFA","PONTE ALFO"):
             fixture.extend(row(-9.401+i*.00015,-40.501,NOM_SEGLOGR=name) for i in range(6))
         build(db,"2611101",fixture);finish(db)
         for q in ("Rua VilaNova","R. Vila Nva","Vilanva"):
             recovered=search(db,q,municipality="2611101")
             assert recovered and all(r["label"]=="RUA VILA NOVA" and r["match_type"]=="recovered_street_name" and not r["eligible_for_ride"] and r["requires_confirmation"] for r in recovered),q
+        assert search(db,"Rua Vila Nova",municipality="2611101",limit=1)[0]["label"]=="RUA VILA NOVA"
+        assert search(db,"Rua Vila Nova Sul",municipality="2611101",limit=1)[0]["label"]=="RUA VILA NOVA SUL"
         assert not search(db,"Rua VilaNova")
         assert not search(db,"Rua VilaNova",municipality="2208007")
         assert not search(db,"Rua VilaNova 12",municipality="2611101")
@@ -202,7 +205,7 @@ def benchmark(path):
         for code,(_,name) in CITIES.items():
             labels=db.execute("SELECT DISTINCT label FROM street WHERE municipality_code=? ORDER BY label",(code,)).fetchall()
             eligible=[r[0] for r in labels if compact_alias(r[0])[1] and len(norm(r[0]).split())>=3]
-            selected=eligible[::max(1,len(eligible)//12)][:12]
+            selected=eligible[::max(1,len(eligible)//100)][:100]
             stats={"sampled":len(selected),"exact_top_match":0,"joined_recovered":0,"one_edit_recovered":0,"incorrect_city":0}
             for label in selected:
                 kind,compact=compact_alias(label)
@@ -213,6 +216,7 @@ def benchmark(path):
                     stats["incorrect_city"]+=sum(r["municipality"]!=name for r in matches)
                 require(not search(db,label+" 999999",municipality=code),"invented house number")
             require(stats["incorrect_city"]==0 and stats["sampled"]>0,"invalid sample")
+            require(stats["exact_top_match"]==stats["sampled"],"exact label ranking regression")
             results[name]["search_quality"]=stats
         print(json.dumps({"source":SOURCE,"municipalities":results,"database_bytes":path.stat().st_size,"individual_addresses_persisted":False,"deployment_authorized":False},ensure_ascii=False,sort_keys=True))
         print("CNEFE_REAL_FOUR_CITY_STREET_CANDIDATE_BENCHMARK_OK")
