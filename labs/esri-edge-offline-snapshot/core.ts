@@ -2,6 +2,9 @@
 // no original bearer stored, no commercial credentials sent to the SDK.
 export const SLUG="apois-esri-hml";
 export const ROOT="/"+SLUG+"/Route/NAServer/Route_World";
+export const SDK_SLUG="apois-esri-sdk-hml";
+export const SDK_ROOT="/"+SDK_SLUG+"/Route/NAServer/Route_World";
+export type GatewayBoundary="combined-test"|"control"|"sdk";
 export const ISSUE="/"+SLUG+"/grant";
 export const TARGET="/"+SLUG+"/target";
 export type TargetRequest={ride:string;phase:"PICKUP"|"TRIP"};
@@ -96,13 +99,24 @@ function routeShape(value:unknown,q:RouteRequest){
  return {routes:d.routes,stops:d.stops,directionPoints:dp,directionLines:dl};
  }catch{return null}
 }
-export function makeHandler(authority:Authority|null,provider:Provider|null,clock=Date.now,map:MapIssuer|null=null,target:TargetReader|null=null){
+export function makeHandler(authority:Authority|null,provider:Provider|null,clock=Date.now,map:MapIssuer|null=null,target:TargetReader|null=null,boundary:GatewayBoundary="combined-test"){
  return async(req:Request):Promise<Response>=>{
   try{
    const url=new URL(req.url);
    // The platform prefixes the function slug; accept only its exact paths.
-   const path=url.pathname.startsWith("/functions/v1/")?url.pathname.slice("/functions/v1".length):url.pathname;
-   if(path!==ISSUE&&path!==MAP_ISSUE&&path!==MAP_CURRENT&&path!==TARGET&&![ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve"].includes(path))return unavailable(404);
+   const incoming=url.pathname.startsWith("/functions/v1/")?url.pathname.slice("/functions/v1".length):url.pathname;
+   const controlPaths=[ISSUE,MAP_ISSUE,MAP_CURRENT,TARGET];
+   const routePaths=[ROOT,ROOT+"/retrieveTravelModes",ROOT+"/solve"];
+   const sdkPaths=[SDK_ROOT,SDK_ROOT+"/retrieveTravelModes",SDK_ROOT+"/solve"];
+   // Only the SDK-only slug can use custom opaque-grant authentication.
+   // It has no grant issuance, target, session issuance or map reuse surface.
+   let path=incoming;
+   if(boundary==="sdk"){
+    const index=sdkPaths.indexOf(incoming);if(index<0)return unavailable(404);
+    path=routePaths[index];
+   }else if(boundary==="control"){
+    if(!controlPaths.includes(path))return unavailable(404);
+   }else if(!controlPaths.includes(path)&&!routePaths.includes(path))return unavailable(404);
    if(path===TARGET?!target:path===MAP_ISSUE?!map:path===MAP_CURRENT?!map?.current:!authority||!provider)return unavailable(503); // initial deployment: closed
    if(["cookie","x-esri-authorization","proxy-authorization","x-api-key","api-key","x-http-method-override","transfer-encoding","content-encoding"].some(k=>req.headers.has(k)))return unavailable(403);
    const auth=req.headers.get("authorization"),grant=req.headers.get("x-apois-route-grant");
