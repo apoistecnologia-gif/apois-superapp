@@ -46,6 +46,14 @@ class GuidancePolicyTest {
   assertNull(p.observe(a,fix(4,5000,on=true),5000))
   assertFalse(p.complete(ticket))
  }
+ @Test fun pauseInvalidatesRerouteWithoutRevokingNewPhase() {
+  val p=GuidancePolicy();val a=p.begin("r",Phase.TO_PICKUP,true,29)!!
+  p.observe(a,fix(1,1000),1000);p.observe(a,fix(2,2500),2500)
+  val ticket=p.observe(a,fix(3,4000),4000)!!
+  p.suspendTracking(a);assertFalse(p.complete(ticket));assertTrue(p.accepts(a))
+  val b=p.begin("r",Phase.TO_DESTINATION,true,29)!!
+  p.suspendTracking(a);p.revokeIfCurrent(a);assertTrue(p.accepts(b))
+ }
  @Test fun singleFlightCooldownAndBound() {
   val p=GuidancePolicy();val a=p.begin("r",Phase.TO_PICKUP,true,29)!!
   var seq=0L

@@ -33,6 +33,12 @@ internal class GuidancePolicy {
     }
     @Synchronized fun accepts(lease: Lease): Boolean = active == lease
     @Synchronized fun revoke() { active = null; pending = null; generation++ }
+    @Synchronized fun revokeIfCurrent(lease:Lease) { if(accepts(lease))revoke() }
+    @Synchronized fun suspendTracking(lease:Lease) {
+        if(!accepts(lease))return
+        pending=null;firstOffMs=-1;offCount=0
+        // Keep monotonic GPS sequence and budget across foreground transitions.
+    }
     @Synchronized fun observe(lease: Lease, fix: Fix, nowMs: Long): RerouteTicket? {
         if (!accepts(lease) || nowMs < 0 || fix.elapsedMs < 0 ||
             fix.elapsedMs > nowMs || nowMs - fix.elapsedMs > 5000 ||
