@@ -152,7 +152,8 @@ internal class EsriHostAttachment private constructor(
                 val panel=NavigationPanel(context,policy,lease,gate,{op,proof->
                     if(verifiedCurrent())openExisting(op,proof)
                 },{if(verifiedCurrent())external()})
-                val session=NavigationSession(owner,panel,policy,lease,tracker,speech){ticket,fix->
+                val geometry=checkNotNull(approvedRoute.routes.single().routeGeometry)
+                val session=NavigationSession(owner,panel,policy,lease,tracker,geometry,speech){ticket,fix->
                     if(verifiedCurrent())candidate?.requestReroute(ticket,fix)
                 }
                 val attachment=EsriHostAttachment(owner,panel,policy,lease,speech,session,authority,initialProof,reader,routes,mount)

@@ -5,6 +5,8 @@ import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.arcgismaps.location.Location
+import com.arcgismaps.geometry.Point
+import com.arcgismaps.geometry.Polyline
 import com.arcgismaps.navigation.RouteTracker
 import com.arcgismaps.tasks.networkanalysis.RouteResult
 import kotlinx.coroutines.CoroutineScope
@@ -25,17 +27,19 @@ internal interface HostSpeech {
     fun offer(lease:Lease,text:String,stillCurrent:()->Boolean)
     fun stop(lease:Lease)
 }
-internal data class HostFix(val location:Location,val sequence:Long,val elapsedMs:Long)
+internal data class HostFix(val position:Point,val location:Location?,val sequence:Long,val elapsedMs:Long)
 internal class NavigationSession(
     private val owner:LifecycleOwner,
     private val panel:NavigationPanel,
     private val policy:GuidancePolicy,
     private val lease:Lease,
     initialTracker:RouteTracker,
+    initialGeometry:Polyline,
     private val speech:HostSpeech,
     private val onRerouteRequested:(RerouteTicket,HostFix)->Unit
 ):DefaultLifecycleObserver {
     private var tracker=initialTracker
+    private var routeGeometry=initialGeometry
     private val boundary=SessionBoundary()
     private val surface=TrackerSurface(policy,lease)
     private val voice=VoiceGate(policy,lease)
@@ -48,6 +52,7 @@ internal class NavigationSession(
     private var lastSequence=-1L
     private var lastFixMs=-1L
     private var freshFixMs=-1L
+    private var positionFixMs=-1L
     private var gpsLostShown=false
     private val engineReadiness=SpeechReadiness()
     private fun mainThread(){check(Looper.myLooper()==Looper.getMainLooper())}
@@ -66,7 +71,7 @@ internal class NavigationSession(
         if(closed||!policy.accepts(lease))return
         val ticket=boundary.resume()?:return
         current=ticket
-        freshFixMs=-1;gpsLostShown=false
+        freshFixMs=-1;positionFixMs=-1;gpsLostShown=false
         val sessionTracker=tracker
         voice.setVisible(true)
         // The SDK may ask readiness from a different thread. Never touch the main-thread-only host audio permit there.
@@ -76,7 +81,7 @@ internal class NavigationSession(
                 while(accepts(ticket)){
                     delay(1000)
                     if(!accepts(ticket))break
-                    if(!fresh()&&!gpsLostShown){
+                    if((positionFixMs<0||SystemClock.elapsedRealtime()-positionFixMs !in 0L..5000L)&&!gpsLostShown){
                         gpsLostShown=true
                         voice.setEngineReady(false)
                         engineReadiness.clear()
@@ -108,13 +113,22 @@ internal class NavigationSession(
                     if(fix.sequence<=lastSequence||fix.elapsedMs<=lastFixMs||
                         fix.elapsedMs<0||fix.elapsedMs>now||now-fix.elapsedMs>5000)return@collect
                     lastSequence=fix.sequence;lastFixMs=fix.elapsedMs
+                    positionFixMs=fix.elapsedMs;gpsLostShown=false
+                    val location=fix.location
+                    if(location==null||!surface.validFix(location)){
+                        // Display the observed position and approved route, but no stale ETA,
+                        // snap, voice, arrival hint or reroute until motion is available.
+                        freshFixMs=-1;engineReadiness.clear();voice.setEngineReady(false)
+                        policy.suspendTracking(lease);speech.stop(lease)
+                        panel.showPositionOnly(fix.position,routeGeometry)
+                        return@collect
+                    }
                     // A validated first fix must make speech ready before trackLocation emits a maneuver.
-                    if(!surface.validFix(fix.location))return@collect
                     val ready=speech.ready()
                     voice.setEngineReady(ready)
                     freshFixMs=fix.elapsedMs;gpsLostShown=false
                     engineReadiness.update(ticket,fix.elapsedMs,ready)
-                    if(!surface.track(sessionTracker,fix.location)){
+                    if(!surface.track(sessionTracker,location)){
                         if(accepts(ticket)){
                             freshFixMs=-1;engineReadiness.clear();voice.setEngineReady(false)
                             policy.suspendTracking(lease);speech.stop(lease)
@@ -124,7 +138,7 @@ internal class NavigationSession(
                     }
                     if(!accepts(ticket)||!fresh())return@collect
                     val status=sessionTracker.trackingStatus.value?:return@collect
-                    policy.observe(lease,Fix(fix.sequence,fix.elapsedMs,fix.location.horizontalAccuracy,status.isOnRoute),SystemClock.elapsedRealtime())?.let { request->
+                    policy.observe(lease,Fix(fix.sequence,fix.elapsedMs,location.horizontalAccuracy,status.isOnRoute),SystemClock.elapsedRealtime())?.let { request->
                         if(accepts(ticket))onRerouteRequested(request,fix)
                     }
                 }
@@ -163,6 +177,7 @@ internal class NavigationSession(
         mainThread()
         val session=current?:return false
         if(!accepts(session)||ticket.lease!=lease||!policy.isPending(ticket))return false
+        val geometry=result.routes.singleOrNull()?.routeGeometry?:run{policy.complete(ticket);return false}
         val replacement=try { surface.create(result) } catch(_:Exception) {
             policy.complete(ticket)
             return false
@@ -170,7 +185,7 @@ internal class NavigationSession(
         if(!policy.complete(ticket))return false
         // Invalidate old collectors and queued speech before installing the new tracker.
         pause()
-        tracker=replacement
+        tracker=replacement;routeGeometry=geometry
         panel.clearGuidance("Rota atualizada · aguardando GPS")
         onResume(owner)
         return current!=null
@@ -185,7 +200,7 @@ internal class NavigationSession(
     private fun pause(){
         mainThread()
         val wasActive=current!=null
-        boundary.pause();current=null;freshFixMs=-1;gpsLostShown=false
+        boundary.pause();current=null;freshFixMs=-1;positionFixMs=-1;gpsLostShown=false
         engineReadiness.clear()
         voice.setVisible(false);voice.setEngineReady(false)
         foreground?.cancel();foreground=null

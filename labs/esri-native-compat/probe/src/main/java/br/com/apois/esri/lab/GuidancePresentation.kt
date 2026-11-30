@@ -3,6 +3,7 @@ package br.com.apois.esri.lab
 import android.os.Looper
 import com.arcgismaps.Color
 import com.arcgismaps.geometry.Polyline
+import com.arcgismaps.geometry.Point
 import com.arcgismaps.location.Location
 import com.arcgismaps.mapping.symbology.SimpleLineSymbol
 import com.arcgismaps.mapping.symbology.SimpleLineSymbolStyle
@@ -63,6 +64,12 @@ internal class RouteOverlay(private val mapView: MapView, private val policy: Gu
         remaining.geometry = frame.remaining
         traveled.geometry = frame.traveled
         vehicle.geometry=frame.displayLocation.position
+        return true
+    }
+    fun preview(point:Point,route:Polyline):Boolean {
+        check(Looper.myLooper()==Looper.getMainLooper())
+        if(closed||!attached||!policy.accepts(lease))return false
+        remaining.geometry=route;traveled.geometry=null;vehicle.geometry=point
         return true
     }
     fun clearProgress() {

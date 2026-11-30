@@ -62,19 +62,23 @@ object EsriHostIngress {
         if(mock||ms<=0||ms<maxOf(started,s.started)||ms<=s.last||ms>now||now-ms>5000||
             !fix.latitude.isFinite()||!fix.longitude.isFinite()||fix.latitude !in -90.0..90.0||
             fix.longitude !in -180.0..180.0||!fix.hasAccuracy()||!fix.accuracy.isFinite()||
-            fix.accuracy<=0f||fix.accuracy>30f||!fix.hasSpeed()||!fix.speed.isFinite()||fix.speed<0f||
-            !fix.hasBearing()||!fix.bearing.isFinite()||fix.bearing !in 0f..<360f||
+            fix.accuracy<=0f||fix.accuracy>30f||
             fix.time<=0||fix.time>System.currentTimeMillis()+5000||System.currentTimeMillis()-fix.time>30000)return
         if(s.last>=0&&ms-s.last<750)return
-        val converted=Location.create(
-            position=Point(fix.longitude,fix.latitude,SpatialReference.wgs84()),
+        val position=Point(fix.longitude,fix.latitude,SpatialReference.wgs84())
+        // A stationary device can report a precise position without motion.
+        // Do not manufacture north/zero speed or submit incomplete data to RouteTracker.
+        val speed=fix.speed.toDouble().takeIf{fix.hasSpeed()}
+        val course=fix.bearing.toDouble().takeIf{fix.hasBearing()}
+        val converted=if(MotionInput.usable(speed,course)) Location.create(
+            position=position,
             horizontalAccuracy=fix.accuracy.toDouble(),
             verticalAccuracy=if(fix.hasVerticalAccuracy())fix.verticalAccuracyMeters.toDouble() else Double.NaN,
-            speed=fix.speed.toDouble(),course=fix.bearing.toDouble(),
-            lastKnown=false,timestamp=Instant.ofEpochMilli(fix.time))
+            speed=checkNotNull(speed),course=checkNotNull(course),
+            lastKnown=false,timestamp=Instant.ofEpochMilli(fix.time)) else null
         s.last=ms
         if(subscriber===s&&source==id&&runCatching{s.current()}.getOrDefault(false)){
-            runCatching{s.submit(HostFix(converted,++s.sequence,ms))}.onFailure{drop()}
+            runCatching{s.submit(HostFix(position,converted,++s.sequence,ms))}.onFailure{drop()}
         }
     }
 }

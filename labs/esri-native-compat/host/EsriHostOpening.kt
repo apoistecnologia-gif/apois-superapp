@@ -69,7 +69,7 @@ internal class EsriHostOpening(
             if(!live()||!first.sameScope(mapProof)||!mapProof.current()||!stageMatches(mapProof)||!targetCurrent())return null
             val mapFix=EsriHostIngress.awaitInitial{live()&&mapProof.current()&&targetCurrent()}?:return null
             val approved=ApprovedTarget(leg,target.point,target.source)
-            val pos=mapFix.location.position
+            val pos=mapFix.position
             if(pos.spatialReference?.wkid!=4326)return null
             val mapIntent=RouteIntent(leg,ValePoint(pos.x,pos.y),approved,mapFix.elapsedMs)
             if(!mapIntent.valid(android.os.SystemClock.elapsedRealtime()))return null

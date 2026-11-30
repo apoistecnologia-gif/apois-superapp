@@ -5,6 +5,7 @@ import android.os.Looper
 import android.os.SystemClock
 import com.arcgismaps.mapping.Viewpoint
 import com.arcgismaps.geometry.Point
+import com.arcgismaps.geometry.Polyline
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -88,6 +89,14 @@ internal class NavigationPanel(
         // Arrival only a visual hint; never changes the operation gate.
         if (frame.arrivedHint) progress.text="Próximo ao ponto · confirme na corrida"
         return true
+    }
+    fun showPositionOnly(point:Point,route:Polyline) {
+        mainThread()
+        if(closed||!policy.accepts(lease)||!overlay.preview(point,route))return
+        latestPosition=point
+        if(following)center(point,false)
+        instruction.text="Posição localizada · aguardando direção e velocidade"
+        progress.text="Rota calculada · orientação aguardando movimento"
     }
     private fun center(point:Point,force:Boolean){
         val now=SystemClock.elapsedRealtime()

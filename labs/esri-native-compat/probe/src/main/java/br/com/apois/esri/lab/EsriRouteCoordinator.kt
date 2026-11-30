@@ -25,8 +25,10 @@ internal class EsriRouteCoordinator(
         (i.reroute==null||policy.isPending(i.reroute))&&runCatching{authority(i)}.getOrDefault(false)
     private val solver=ProxyRouteCandidate(policy,slot,issuer,::live)
     private fun intent(fix:HostFix,ticket:RerouteTicket?):RouteIntent? {
-        if(!TrackerSurface(policy,target.lease).validFix(fix.location))return null
-        val p=fix.location.position
+        // Initial route requires a verified fresh position, not motion.
+        // Reroutes still require a complete tracker-grade fix.
+        if(ticket!=null&&fix.location?.let{TrackerSurface(policy,target.lease).validFix(it)}!=true)return null
+        val p=fix.position
         if(p.spatialReference?.wkid!=4326)return null
         return RouteIntent(target.lease,ValePoint(p.x,p.y),target,fix.elapsedMs,ticket)
             .takeIf{it.valid(SystemClock.elapsedRealtime())&&live(it)}

@@ -27,7 +27,7 @@ internal class TrackerSurface(private val policy: GuidancePolicy, private val le
     }
     fun validFix(location:Location):Boolean = !location.lastKnown &&
         location.horizontalAccuracy.isFinite() && location.horizontalAccuracy > 0.0 && location.horizontalAccuracy <= 30.0 &&
-        location.speed.isFinite() && location.speed >= 0 && location.course.isFinite() && location.course >= 0.0 && location.course < 360.0
+        MotionInput.usable(location.speed,location.course)
     suspend fun track(tracker: RouteTracker, location: Location): Boolean = trackingLock.withLock {
         if (!policy.accepts(lease) || !validFix(location)) return@withLock false
         tracker.trackLocation(location).isSuccess && policy.accepts(lease)
