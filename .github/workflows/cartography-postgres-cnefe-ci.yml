@@ -12,12 +12,12 @@ jobs:
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
         env:
           POSTGRES_PASSWORD: disposable-ci-only
           POSTGRES_DB: cnefe_lab
         ports: ['5432:5432']
-        options: --health-cmd 'pg_isready -U postgres -d cnefe_lab' --health-interval 5s --health-timeout 3s --health-retries 15
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
