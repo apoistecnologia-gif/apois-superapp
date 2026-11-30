@@ -46,7 +46,7 @@ const loc=join(native,'DriverLocationService.java');
 const raw=read(loc);
 let s=once(raw,'private long labGpsSource = 0L;','private long labGpsSource = 0L;\n    private long esriGpsSource = 0L;');
 s=once(s,'labGpsEnd(); // every START invalidates old account/source epoch','labGpsEnd(); // every START invalidates old account/source epoch\n        esriGpsEnd();');
-s=once(s,'if (tracking) labGpsBegin();','if (tracking) labGpsBegin();\n        if (tracking && MainActivity.APOIS_ESRI_NAVIGATION_ENABLED) esriGpsBegin();');
+s=once(s,'if (tracking) labGpsBegin();','if (tracking) labGpsBegin();\n        if (tracking && labGpsSource != 0L && MainActivity.APOIS_ESRI_NAVIGATION_ENABLED && !MainActivity.APOIS_CONFIRMED_NAVIGATION_ENABLED) esriGpsBegin();');
 s=once(s,'                labGpsPublish(location);','                labGpsPublish(location);\n                if (MainActivity.APOIS_ESRI_NAVIGATION_ENABLED && tracking && esriGpsSource != 0L) {\n                    try { br.com.apois.esri.lab.EsriHostIngress.publish(esriGpsSource, location); }\n                    catch (RuntimeException | LinkageError ignored) { esriGpsEnd(); }\n                }');
 s=once(s,'    private void stopFromDriverAction() {\n        labGpsEnd();','    private void stopFromDriverAction() {\n        esriGpsEnd();\n        labGpsEnd();');
 s=once(s,'    public void onDestroy() {\n        labGpsEnd();','    public void onDestroy() {\n        esriGpsEnd();\n        labGpsEnd();');
@@ -63,6 +63,9 @@ s=once(s,'    private void labGpsBegin() {',`    private void esriGpsBegin() {
         catch (RuntimeException | LinkageError ignored) { }
     }
     private void labGpsBegin() {`);
+// The existing read-source stamp remains tied to the same service epoch. Both engines stay disabled.
+s=once(s,'if (!MainActivity.APOIS_CONFIRMED_NAVIGATION_ENABLED) return;','if (!MainActivity.APOIS_CONFIRMED_NAVIGATION_ENABLED && !MainActivity.APOIS_ESRI_NAVIGATION_ENABLED) return;');
+assert.ok(s.includes('NativeDriverReadSource.INSTANCE.bind(')&&s.includes('NativeDriverReadSource.INSTANCE.unbind('));
 for(const marker of ['requestLocationUpdates(','removeLocationUpdates(','queuePresenceSync(true, location);'])assert.equal(raw.split(marker).length,s.split(marker).length,marker);
 write(loc,s);
 for(const [p,h] of Object.entries(pins))assert.equal(hash(join(app,p)),h,p);

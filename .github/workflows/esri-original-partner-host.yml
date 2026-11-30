@@ -2,7 +2,7 @@ name: HML original Partner Esri disabled native compatibility
 on:
   push:
     branches: [lab/esri-native-compat-20261129]
-    paths: ['.github/workflows/esri-original-partner-host.yml','labs/esri-native-compat/host/**']
+    paths: ['.github/workflows/esri-original-partner-host.yml','labs/esri-native-compat/host/**','labs/esri-native-compat/probe/**']
   workflow_dispatch:
 permissions:
   contents: read
