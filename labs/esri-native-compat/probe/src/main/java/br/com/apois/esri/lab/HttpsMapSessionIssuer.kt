@@ -38,6 +38,7 @@ internal class HttpsMapSessionIssuer(
         override fun toString()="Capture(redacted)"
     }
     private val endpoint=URI("https://tbbzkrfupmqdywnzgnms.supabase.co/functions/v1/apois-esri-hml/map-session").toURL()
+    private val currentEndpoint=URI("https://tbbzkrfupmqdywnzgnms.supabase.co/functions/v1/apois-esri-hml/map-current").toURL()
     private val instance=UUID.randomUUID().toString()
     private val mutex=Mutex()
     private var cached:Pair<String,MapSession>?=null
@@ -50,7 +51,17 @@ internal class HttpsMapSessionIssuer(
         val started=SystemClock.elapsedRealtime()
         if(!live()||!GrantWire.validBearer(source.bearer)||source.sessionScope.isBlank())return@withLock null
         val body=GrantWire.body(intent,UUID.randomUUID().toString(),started)?:return@withLock null
-        cached?.let{if(it.first==source.sessionScope&&it.second.valid(started))return@withLock it.second}
+        cached?.let{
+            if(it.first==source.sessionScope&&it.second.valid(started)){
+                // The same map token may be used on the next leg only after
+                // server rechecks the ORIGINAL ride, session and map scope.
+                // A failed read never falls through to another billed issue.
+                val authorized=verifyCached(source,body,started,::live)
+                if(authorized&&live()&&it.second.valid(SystemClock.elapsedRealtime()))return@withLock it.second
+                cached=null
+                return@withLock null
+            }
+        }
         cached=null
         // At most one attempted upstream request per account/session in this instance.
         if(attemptedScope==source.sessionScope)return@withLock null
@@ -94,6 +105,44 @@ internal class HttpsMapSessionIssuer(
                 MapSessionWire.decode(raw,started,SystemClock.elapsedRealtime())?.also{cached=source.sessionScope to it}
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){null}
+    }
+    private suspend fun verifyCached(source:Capture,body:ByteArray,started:Long,live:()->Boolean):Boolean{
+        return try{
+            withTimeoutOrNull(4800L){
+                val raw=runInterruptible(Dispatchers.IO){
+                    val c=currentEndpoint.openConnection(Proxy.NO_PROXY) as HttpsURLConnection
+                    try{
+                        c.instanceFollowRedirects=false;c.useCaches=false;c.connectTimeout=1500;c.readTimeout=3000
+                        c.requestMethod="POST";c.doOutput=true
+                        c.setRequestProperty("Authorization",source.bearer)
+                        c.setRequestProperty("Content-Type","application/json")
+                        c.setRequestProperty("Accept","application/json")
+                        c.setRequestProperty("Accept-Encoding","identity")
+                        c.setRequestProperty("Cache-Control","no-store")
+                        c.setRequestProperty("X-APOIS-App-Instance",instance)
+                        c.setFixedLengthStreamingMode(body.size);c.outputStream.use{it.write(body)}
+                        if(c.responseCode!=200||c.url.toExternalForm()!=currentEndpoint.toExternalForm()||
+                            c.contentType?.substringBefore(';')?.trim()?.lowercase()!="application/json"||
+                            c.getHeaderField("Location")!=null||
+                            c.getHeaderField("Content-Encoding")?.let{it!="identity"}==true||
+                            c.getHeaderField("Cache-Control")?.contains("no-store",ignoreCase=true)!=true||
+                            c.contentLength>64)return@runInterruptible null
+                        c.inputStream.use{input->
+                            val out=ByteArrayOutputStream();val buffer=ByteArray(64)
+                            while(true){
+                                if(Thread.currentThread().isInterrupted||SystemClock.elapsedRealtime()-started>=4800L)return@runInterruptible null
+                                val n=input.read(buffer);if(n<0)break
+                                if(out.size()+n>64)return@runInterruptible null
+                                out.write(buffer,0,n)
+                            }
+                            out.toByteArray()
+                        }
+                    }finally{c.disconnect()}
+                }?:return@withTimeoutOrNull false
+                currentCoroutineContext().ensureActive()
+                live()&&raw.contentEquals("""{"current":true}""".toByteArray(Charsets.US_ASCII))
+            }==true
+        }catch(e:CancellationException){throw e}catch(_:Exception){false}
     }
     suspend fun close(){mutex.withLock{closed=true;cached=null}}
 }
