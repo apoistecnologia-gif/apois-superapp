@@ -5,11 +5,14 @@ import com.arcgismaps.navigation.RouteTracker
 import com.arcgismaps.tasks.networkanalysis.RouteParameters
 import com.arcgismaps.tasks.networkanalysis.RouteResult
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 // Compile-only SDK surface. No registration, credential, route solve, GPS subscription,
 // speech engine or backend call. A future lifecycle owner must cancel collectors and
 // atomically gate all callbacks, and submit replacement routes through the server.
 internal class TrackerSurface(private val policy: GuidancePolicy, private val lease: Lease) {
+    private val trackingLock = Mutex()
     fun configure(parameters: RouteParameters) {
         check(policy.accepts(lease))
         parameters.returnDirections = true
@@ -19,13 +22,14 @@ internal class TrackerSurface(private val policy: GuidancePolicy, private val le
     }
     fun create(result: RouteResult): RouteTracker {
         check(policy.accepts(lease))
+        require(result.routes.size == 1 && result.routes.first().directionManeuvers.isNotEmpty() && result.routes.first().stops.size >= 2 && result.routes.first().routeGeometry != null)
         return RouteTracker(routeResult = result, routeIndex = 0, skipCoincidentStops = true)
     }
-    suspend fun track(tracker: RouteTracker, location: Location): Boolean {
+    suspend fun track(tracker: RouteTracker, location: Location): Boolean = trackingLock.withLock {
         if (!policy.accepts(lease) || location.lastKnown ||
             !location.horizontalAccuracy.isFinite() || location.horizontalAccuracy !in 0.0..30.0 ||
-            !location.speed.isFinite() || location.speed < 0 || !location.course.isFinite()) return false
-        return tracker.trackLocation(location).isSuccess && policy.accepts(lease)
+            !location.speed.isFinite() || location.speed < 0 || !location.course.isFinite()) return@withLock false
+        tracker.trackLocation(location).isSuccess && policy.accepts(lease)
     }
     fun audioReady(tracker: RouteTracker, ready: () -> Boolean) {
         tracker.setSpeechEngineReadyCallback { policy.accepts(lease) && ready() }
