@@ -3,6 +3,7 @@
 import type {Transaction,DurableStore} from "./authority.ts";
 import type {Proof,RouteRequest} from "./core.ts";
 import type {ProofReader} from "./identity.ts";
+import type {MapGate} from "./map_session.ts";
 type Row=Record<string,unknown>;
 export interface SqlTx {query(sql:string,args:readonly (string|number|boolean)[]):Promise<Row[]>}
 export interface SqlConnection {transaction<T>(fn:(sql:SqlTx)=>Promise<T>):Promise<T>}
@@ -17,9 +18,14 @@ async function readProof(tx:SqlTx,actor:string,session:string,q:RouteRequest):Pr
  return {actor,session,ride:q.ride,phase:q.phase,driver:row.driver,evidence:row.evidence,source:row.source as Proof["source"],version,verifiedMs,target:q.destination};
 }
 function same(a:Proof|null,b:Proof){return !!a&&a.actor===b.actor&&a.session===b.session&&a.driver===b.driver&&a.ride===b.ride&&a.phase===b.phase&&a.evidence===b.evidence&&a.version===b.version&&a.source===b.source&&a.target.every((x,i)=>x===b.target[i])}
-export class PrivateSqlStore implements DurableStore,ProofReader{
+export class PrivateSqlStore implements DurableStore,ProofReader,MapGate{
  constructor(private db:SqlConnection){}
  async read(actor:string,session:string,q:RouteRequest){return this.db.transaction(tx=>readProof(tx,actor,session,q))}
+ // Same transaction binds the debit to the current original proof.
+ async reserve(q:RouteRequest,p:Proof,actorHash:string,instanceHash:string){
+  return this.db.transaction(async tx=>same(await readProof(tx,p.actor,p.session,q),p)&&yes(await tx.query("SELECT apois_esri_private.reserve_map($1::text,$2::text,$3::bigint) AS ok",[actorHash,instanceHash,p.verifiedMs])));
+ }
+ async current(q:RouteRequest,p:Proof){return this.db.transaction(async tx=>same(await readProof(tx,p.actor,p.session,q),p))}
  async transaction<T>(work:(t:Transaction)=>Promise<T>):Promise<T>{
   return this.db.transaction(tx=>work({
    verifyLive:async(q,p)=>same(await readProof(tx,p.actor,p.session,q),p),
