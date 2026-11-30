@@ -127,10 +127,15 @@ jobs:
           "$BT/aapt" dump badging "$APK" | node scripts/qa/verify-android-apk-badging-v1.mjs "$APP_PACKAGE" "$VC" "$VN"
           unzip -q "$APK" 'assets/public/*' -d "$RUNNER_TEMP/apois-passenger-apk-assets"
           B="$RUNNER_TEMP/apois-passenger-apk-assets/assets/public"
-          test -s "$B/index.html" && test -s "$B/modules/corridas/index.html" && test ! -e "$B/modules/entregas"
-          grep -Fq APOIS_CORRIDAS_ONLY_CLIENT_BOOT_V1 "$B/index.html"
-          grep -R -Fq 'tbbzkrfupmqdywnzgnms.supabase.co' "$B/modules/corridas"
-          if grep -R -Fq 'OFFLINE_BASELINE_QA' "$B/modules/corridas"; then exit 1; fi
+          test -s "$B/index.html" || { echo "::error::APK shell entry missing"; exit 1; }
+          test -s "$B/modules/corridas/index.html" || { echo "::error::APK Corridas entry missing"; exit 1; }
+          test ! -e "$B/modules/entregas" || { echo "::error::APK unexpected Entregas payload"; exit 1; }
+          echo APK_ISOLATED_MODULES_VERIFIED
+          grep -Fq APOIS_CORRIDAS_ONLY_CLIENT_BOOT_V1 "$B/index.html" || { echo "::error::APK original direct Corridas boot marker missing"; exit 1; }
+          echo APK_DIRECT_CORRIDAS_BOOT_VERIFIED
+          grep -R -Fq 'tbbzkrfupmqdywnzgnms.supabase.co' "$B/modules/corridas" || { echo "::error::Canonical Corridas Supabase host missing in APK"; exit 1; }
+          if grep -R -Fq 'OFFLINE_BASELINE_QA' "$B/modules/corridas"; then echo "::error::Offline fixture marker found in APK"; exit 1; fi
+          echo APK_CANONICAL_BACKEND_AND_NO_FIXTURE_VERIFIED
           node --input-type=module -e 'import {verifyMobileBundleAssets} from "./scripts/qa/verify-partner-static-assets-v1.mjs";verifyMobileBundleAssets(process.argv[1],["index.html","modules/corridas/index.html"],"HML Passenger")' "$B"
           mkdir -p "$RUNNER_TEMP/apois-test-apks"
           cp "$APK" "$RUNNER_TEMP/apois-test-apks/APOIS-Passageiro-HML.apk"
