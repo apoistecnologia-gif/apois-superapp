@@ -35,7 +35,7 @@ for(const kind of ['main','test']){
  const rel='src/'+kind+'/java/br/com/apois/esri/lab';
  const dst=join(module,rel);
  assert.ok(!existsSync(dst));cpSync(join(lab,'probe',rel),dst,{recursive:true});
- if(kind==='main')for(const file of ['EsriHostIngress.kt','EsriSharedSpeech.kt'])cpSync(join(lab,'host',file),join(dst,file));
+ if(kind==='main')for(const file of ['EsriHostIngress.kt','EsriSharedSpeech.kt','EsriHostAttachment.kt'])cpSync(join(lab,'host',file),join(dst,file));
 }
 const main=join(native,'MainActivity.java');
 let m=read(main);

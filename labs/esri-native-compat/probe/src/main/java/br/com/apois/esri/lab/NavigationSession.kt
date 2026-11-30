@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collect
@@ -46,6 +47,8 @@ internal class NavigationSession(
     private var closed=false
     private var lastSequence=-1L
     private var lastFixMs=-1L
+    private var freshFixMs=-1L
+    private var gpsLostShown=false
     private fun mainThread(){check(Looper.myLooper()==Looper.getMainLooper())}
     fun attach():Boolean {
         mainThread()
@@ -56,26 +59,41 @@ internal class NavigationSession(
         return true
     }
     private fun accepts(t:SessionTicket):Boolean=boundary.accepts(t)&&policy.accepts(lease)
+    private fun fresh():Boolean = freshFixMs>=0 && SystemClock.elapsedRealtime()-freshFixMs in 0L..5000L
     override fun onResume(owner:LifecycleOwner) {
         mainThread()
         if(closed||!policy.accepts(lease))return
         val ticket=boundary.resume()?:return
         current=ticket
+        freshFixMs=-1;gpsLostShown=false
         val sessionTracker=tracker
         voice.setVisible(true)
-        surface.audioReady(sessionTracker){accepts(ticket)&&voice.canOffer()&&speech.ready()}
+        surface.audioReady(sessionTracker){accepts(ticket)&&fresh()&&voice.canOffer()&&speech.ready()}
         foreground=scope.launch {
             launch {
+                while(accepts(ticket)){
+                    delay(1000)
+                    if(!accepts(ticket))break
+                    if(!fresh()&&!gpsLostShown){
+                        gpsLostShown=true
+                        voice.setEngineReady(false)
+                        policy.suspendTracking(lease)
+                        speech.stop(lease)
+                        panel.clearGuidance("GPS indisponível · aguardando sinal")
+                    }
+                }
+            }
+            launch {
                 observeGuidance(sessionTracker,policy,lease){frame->
-                    if(accepts(ticket))panel.render(frame)
+                    if(accepts(ticket)&&fresh())panel.render(frame)
                 }
             }
             launch {
                 surface.observeVoice(sessionTracker){_,text->
-                    if(accepts(ticket)){
+                    if(accepts(ticket)&&fresh()){
                         voice.setEngineReady(speech.ready())
                         voice.offer(text,SystemClock.elapsedRealtime())?.let { approved->
-                            speech.offer(lease,approved){accepts(ticket)&&voice.canOffer()}
+                            speech.offer(lease,approved){accepts(ticket)&&fresh()&&voice.canOffer()}
                         }
                     }
                 }
@@ -90,6 +108,7 @@ internal class NavigationSession(
                     // Check readiness before calling trackLocation, which may emit voice.
                     voice.setEngineReady(speech.ready())
                     if(!surface.track(sessionTracker,fix.location)||!accepts(ticket))return@collect
+                    freshFixMs=fix.elapsedMs;gpsLostShown=false
                     val status=sessionTracker.trackingStatus.value?:return@collect
                     policy.observe(lease,Fix(fix.sequence,fix.elapsedMs,fix.location.horizontalAccuracy,status.isOnRoute),SystemClock.elapsedRealtime())?.let { request->
                         if(accepts(ticket))onRerouteRequested(request,fix)
@@ -152,7 +171,7 @@ internal class NavigationSession(
     private fun pause(){
         mainThread()
         val wasActive=current!=null
-        boundary.pause();current=null
+        boundary.pause();current=null;freshFixMs=-1;gpsLostShown=false
         voice.setVisible(false);voice.setEngineReady(false)
         foreground?.cancel();foreground=null
         tracker.setSpeechEngineReadyCallback { false }
@@ -172,9 +191,9 @@ internal class NavigationSession(
         if(attached){
             owner.lifecycle.removeObserver(this)
             owner.lifecycle.removeObserver(panel.mapView)
-            panel.mapView.onDestroy(owner)
             attached=false
         }
+        panel.mapView.onDestroy(owner)
     }
     override fun onDestroy(owner:LifecycleOwner){close()}
 }
