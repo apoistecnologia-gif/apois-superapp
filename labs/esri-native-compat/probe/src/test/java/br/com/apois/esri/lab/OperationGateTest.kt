@@ -23,6 +23,19 @@ class OperationGateTest {
   assertNotNull(g.request(Operation.OPEN_ORIGINAL_RATING))
   assertNull(g.request(Operation.OPEN_ORIGINAL_RATING))
  }
+ @Test fun repeatedProofAndRegressionCannotReopenOperation() {
+  val g=OperationGate("r")
+  assertTrue(g.update(RideEvidence("r","motorista_chegou",1)))
+  assertNotNull(g.request(Operation.OPEN_ORIGINAL_PIN))
+  assertTrue(g.update(RideEvidence("r","motorista_chegou",2)))
+  assertNull(g.request(Operation.OPEN_ORIGINAL_PIN))
+  assertFalse(g.update(RideEvidence("r","motorista_a_caminho",3)))
+  assertTrue(g.update(RideEvidence("r","em_viagem",4)))
+  assertNotNull(g.request(Operation.OPEN_ORIGINAL_FINISH))
+  assertFalse(g.update(RideEvidence("r","motorista_chegou",5)))
+  assertTrue(g.update(RideEvidence("r","em_viagem",6)))
+  assertNull(g.request(Operation.OPEN_ORIGINAL_FINISH))
+ }
  @Test fun unknownAndCanceledFailClosed() {
   val g=OperationGate("r")
   assertTrue(g.update(RideEvidence("r","cancelada",1)))

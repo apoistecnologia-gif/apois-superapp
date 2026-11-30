@@ -6,6 +6,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.arcgismaps.location.Location
 import com.arcgismaps.navigation.RouteTracker
+import com.arcgismaps.tasks.networkanalysis.RouteResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,10 +30,11 @@ internal class NavigationSession(
     private val panel:NavigationPanel,
     private val policy:GuidancePolicy,
     private val lease:Lease,
-    private val tracker:RouteTracker,
+    initialTracker:RouteTracker,
     private val speech:HostSpeech,
     private val onRerouteRequested:(RerouteTicket,HostFix)->Unit
 ):DefaultLifecycleObserver {
+    private var tracker=initialTracker
     private val boundary=SessionBoundary()
     private val surface=TrackerSurface(policy,lease)
     private val voice=VoiceGate(policy,lease)
@@ -59,16 +61,17 @@ internal class NavigationSession(
         if(closed||!policy.accepts(lease))return
         val ticket=boundary.resume()?:return
         current=ticket
+        val sessionTracker=tracker
         voice.setVisible(true)
-        surface.audioReady(tracker){accepts(ticket)&&voice.canOffer()&&speech.ready()}
+        surface.audioReady(sessionTracker){accepts(ticket)&&voice.canOffer()&&speech.ready()}
         foreground=scope.launch {
             launch {
-                observeGuidance(tracker,policy,lease){frame->
+                observeGuidance(sessionTracker,policy,lease){frame->
                     if(accepts(ticket))panel.render(frame)
                 }
             }
             launch {
-                surface.observeVoice(tracker){_,text->
+                surface.observeVoice(sessionTracker){_,text->
                     if(accepts(ticket)){
                         voice.setEngineReady(speech.ready())
                         voice.offer(text,SystemClock.elapsedRealtime())?.let { approved->
@@ -86,8 +89,8 @@ internal class NavigationSession(
                     lastSequence=fix.sequence;lastFixMs=fix.elapsedMs
                     // Check readiness before calling trackLocation, which may emit voice.
                     voice.setEngineReady(speech.ready())
-                    if(!surface.track(tracker,fix.location)||!accepts(ticket))return@collect
-                    val status=tracker.trackingStatus.value?:return@collect
+                    if(!surface.track(sessionTracker,fix.location)||!accepts(ticket))return@collect
+                    val status=sessionTracker.trackingStatus.value?:return@collect
                     policy.observe(lease,Fix(fix.sequence,fix.elapsedMs,fix.location.horizontalAccuracy,status.isOnRoute),SystemClock.elapsedRealtime())?.let { request->
                         if(accepts(ticket))onRerouteRequested(request,fix)
                     }
@@ -102,16 +105,40 @@ internal class NavigationSession(
         if(!accepts(ticket))return false
         return fixes.tryEmit(ticket to fix)
     }
+    // The host must obtain a route from the approved Esri transport for this
+    // precise ticket, ride and phase. No service call is made by this module.
+    // Invalid, expired or returned-to-route replies cannot swap the tracker.
+    fun replaceRoute(ticket:RerouteTicket,result:RouteResult):Boolean {
+        mainThread()
+        val session=current?:return false
+        if(!accepts(session)||ticket.lease!=lease||!policy.isPending(ticket))return false
+        val replacement=try { surface.create(result) } catch(_:Exception) {
+            policy.complete(ticket)
+            return false
+        }
+        if(!policy.complete(ticket))return false
+        // Invalidate old collectors and queued speech before installing the new tracker.
+        pause()
+        tracker=replacement
+        onResume(owner)
+        return current!=null
+    }
+    fun rejectRoute(ticket:RerouteTicket):Boolean {
+        mainThread()
+        val session=current?:return false
+        return accepts(session)&&ticket.lease==lease&&policy.complete(ticket)
+    }
     override fun onPause(owner:LifecycleOwner){pause()}
     override fun onStop(owner:LifecycleOwner){pause()}
     private fun pause(){
         mainThread()
+        val wasActive=current!=null
         boundary.pause();current=null
         voice.setVisible(false);voice.setEngineReady(false)
         foreground?.cancel();foreground=null
         tracker.setSpeechEngineReadyCallback { false }
         policy.suspendTracking(lease)
-        speech.stop(lease)
+        if(wasActive)speech.stop(lease)
     }
     // Arrival hints never invoke this. The host calls it after authenticated
     // confirmation of terminal state/phase change or explicit fallback.

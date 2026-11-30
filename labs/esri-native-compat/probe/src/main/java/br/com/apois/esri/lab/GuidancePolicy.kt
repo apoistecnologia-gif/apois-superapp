@@ -61,6 +61,7 @@ internal class GuidancePolicy {
         total++; lastRequestMs = nowMs
         return RerouteTicket(lease,++serial).also { pending = it }
     }
+    @Synchronized fun isPending(ticket:RerouteTicket):Boolean = accepts(ticket.lease) && pending == ticket
     @Synchronized fun complete(ticket: RerouteTicket): Boolean {
         if (!accepts(ticket.lease) || pending != ticket) return false
         pending = null; firstOffMs = -1; offCount = 0

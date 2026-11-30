@@ -13,9 +13,15 @@ internal class OperationGate(private val rideId: String) {
     @Synchronized fun update(evidence: RideEvidence): Boolean {
         if (closed || terminal || evidence.rideId != rideId || evidence.generation < 0 ||
             current?.let { evidence.generation <= it.generation } == true) return false
+        val previousStage=stage()
+        val previousStatus=current?.status
+        // A late backend snapshot must not move a confirmed trip back to pickup.
+        if(previousStage==RideStage.TRIP && evidence.status in setOf("motorista_a_caminho","motorista_chegou"))return false
+        if(previousStage==RideStage.BOARDING && evidence.status=="motorista_a_caminho")return false
         current = evidence
         terminal = evidence.status == "finalizada" || evidence.status == "cancelada"
-        pending = null
+        // A refresh of the same phase is not permission to issue another operation.
+        if(previousStatus!=evidence.status && previousStage!=stage())pending = null
         return true
     }
     @Synchronized fun stage(): RideStage = when(current?.status) {
