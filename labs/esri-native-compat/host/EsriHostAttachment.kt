@@ -40,6 +40,7 @@ internal class EsriHostAttachment private constructor(
     private var closed=false
     private var detached=false
     private fun main(){check(Looper.myLooper()==Looper.getMainLooper())}
+    fun isDetached():Boolean {main();return closed&&detached}
     private fun current():Boolean = !closed&&runCatching{proof.current()&&authority()}.getOrDefault(false)
     internal fun authenticatedProof():EsriAuthenticatedProof? {main();return proof.takeIf{current()}}
     internal fun authorizedForRoute():Boolean {main();return current()&&policy.accepts(lease)&&owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)}

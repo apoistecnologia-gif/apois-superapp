@@ -38,6 +38,9 @@ internal class EsriHostOpening(
     private var active:EsriHostAttachment?=null
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private var closed=false
+    private var handoffStarted=false
+    fun detached():Boolean {main();return active?.isDetached()?:true}
+    fun handoffPending():Boolean {main();return handoffStarted}
     private fun main(){check(Looper.myLooper()==Looper.getMainLooper())}
     // Transport adapter for the existing WebView controller. The session
     // reference is native-owned; no caller-supplied status or operation data.
@@ -106,6 +109,7 @@ internal class EsriHostOpening(
                         val t=handoff.begin(op,evidence)
                         if(t!=null){
                             // Lock out opening of a new leg before closing this panel.
+                            handoffStarted=true
                             work.close()
                             val ack=runCatching{current.close()}.getOrDefault(false)
                             if(ack)active=null
@@ -124,6 +128,7 @@ internal class EsriHostOpening(
                     val current=active
                     val before=current?.authenticatedProof()
                     if(!closed&&current===candidate&&current!=null&&before!=null&&targetCurrent()){
+                        handoffStarted=true
                         work.close()
                         if(runCatching{current.close()}.getOrDefault(false)){
                             active=null
@@ -142,7 +147,9 @@ internal class EsriHostOpening(
         }catch(e:CancellationException){throw e}catch(_:Exception){return null}
         finally{
             if(!committed){
-                candidate?.close();coordinator?.close();lease?.let(policy::revokeIfCurrent)
+                // Keep a failed-detach owner for explicit cleanup acknowledgement.
+                candidate?.let{if(!runCatching{it.close()}.getOrDefault(false))active=it}
+                coordinator?.close();lease?.let(policy::revokeIfCurrent)
                 openedMap?.let(::releaseEsriMap)
                 work.finish(ticket)
             }

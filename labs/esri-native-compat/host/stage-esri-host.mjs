@@ -36,7 +36,7 @@ for(const kind of ['main','test']){
  const rel='src/'+kind+'/java/br/com/apois/esri/lab';
  const dst=join(module,rel);
  assert.ok(!existsSync(dst));cpSync(join(lab,'probe',rel),dst,{recursive:true});
- if(kind==='main')for(const file of ['EsriHostIngress.kt','EsriSharedSpeech.kt','EsriHostAttachment.kt','EsriRideVerification.kt','EsriHostOpening.kt','EsriPanelMount.kt','EsriNativeTransport.kt','EsriTargetResolver.kt'])cpSync(join(lab,'host',file),join(dst,file));
+ if(kind==='main')for(const file of ['EsriHostIngress.kt','EsriSharedSpeech.kt','EsriHostAttachment.kt','EsriRideVerification.kt','EsriHostOpening.kt','EsriPanelMount.kt','EsriNativeTransport.kt','EsriTargetResolver.kt','EsriOriginalHost.kt'])cpSync(join(lab,'host',file),join(dst,file));
 }
 const testDir=join(module,'src/test/java/br/com/apois/esri/lab');
 cpSync(join(lab,'host','EsriRideVerificationTest.kt'),join(testDir,'EsriRideVerificationTest.kt'));
@@ -47,7 +47,21 @@ const readerBytes=readFileSync(readerPath);
 const readerBlob=createHash('sha1').update('blob '+readerBytes.length+'\0').update(readerBytes).digest('hex');
 assert.equal(readerBlob,'42193427166bb800985582e910d5c93b9b14ba81');
 const reader=read(readerPath);
-const method=`    internal suspend fun verifyEsriState(rideId:String,expected:RoutingIdentity,stamp:NativeDriverReadSource.Stamp):br.com.apois.esri.lab.EsriVerifiedState? {
+const method=`    internal suspend fun esriIdentity(stamp:NativeDriverReadSource.Stamp):RoutingIdentity? {
+        if(!NativeDriverReadSource.current(stamp))return null
+        val capture=NativeDriverReadSource.capture()?:return null
+        return try {
+            val reads=HttpReads(approvedReadBase(capture.base,approvedHost),capture)
+            withTimeoutOrNull(5000L){
+                val user=reads.userId()?.takeIf{nativeRideUuid.matches(it)}?:return@withTimeoutOrNull null
+                val profile=reads.profile()?:return@withTimeoutOrNull null
+                if(profile.profileUserId!=user||!nativeRideUuid.matches(profile.driverId)||reads.userId()!=user||
+                    !NativeDriverReadSource.current(capture)||!NativeDriverReadSource.current(stamp))return@withTimeoutOrNull null
+                RoutingIdentity(user,profile.profileUserId,profile.driverId)
+            }
+        }catch(e:CancellationException){throw e}catch(_:Exception){null}
+    }
+    internal suspend fun verifyEsriState(rideId:String,expected:RoutingIdentity,stamp:NativeDriverReadSource.Stamp):br.com.apois.esri.lab.EsriVerifiedState? {
         if(!NativeDriverReadSource.current(stamp))return null
         val capture=NativeDriverReadSource.capture()?:return null
         return try {
@@ -65,6 +79,10 @@ write(readerPath,once(reader,'    private class HttpReads(',method+'    private 
 const main=join(native,'MainActivity.java');
 let m=read(main);
 m=once(m,'static final boolean APOIS_CONFIRMED_NAVIGATION_ENABLED=false;','static final boolean APOIS_CONFIRMED_NAVIGATION_ENABLED=false;\n    static final boolean APOIS_ESRI_NAVIGATION_ENABLED=false;');
+m=once(m,'if(APOIS_CONFIRMED_NAVIGATION_ENABLED)registerPlugin(ApoisConfirmedNavigationPlugin.class);',
+ 'if(APOIS_ESRI_NAVIGATION_ENABLED && !APOIS_CONFIRMED_NAVIGATION_ENABLED)registerPlugin(ApoisEsriNavigationPlugin.class);\\n        else if(APOIS_CONFIRMED_NAVIGATION_ENABLED && !APOIS_ESRI_NAVIGATION_ENABLED)registerPlugin(ApoisConfirmedNavigationPlugin.class);'.replace('\\n','\n'));
+const esriPlugin=join(native,'ApoisEsriNavigationPlugin.java');
+assert.ok(!existsSync(esriPlugin));cpSync(join(lab,'host','ApoisEsriNavigationPlugin.java'),esriPlugin);
 write(main,m);
 const loc=join(native,'DriverLocationService.java');
 const raw=read(loc);
