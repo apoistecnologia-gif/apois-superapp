@@ -56,7 +56,7 @@ internal class NavigationPanel(
             }
         }
         addView(action,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT))
-        external.text = "Abrir navegador externo"
+        external.text = "Voltar para escolher Google Maps ou Waze"
         addView(external,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT))
         action.setOnClickListener {
             if (!closed) {

@@ -39,8 +39,17 @@ internal class EsriHostOpening(
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private var closed=false
     private fun main(){check(Looper.myLooper()==Looper.getMainLooper())}
+    // Transport adapter for the existing WebView controller. The session
+    // reference is native-owned; no caller-supplied status or operation data.
+    suspend fun openForOriginal(context:Context,reference:EsriHandoffReference,identity:RoutingIdentity,
+        webSpeechStopped:Boolean,emit:(Map<String,Any>)->Unit):EsriHostAttachment?{
+        if(!reference.valid())return null
+        return open(context,reference.rideId,reference.phase,identity,webSpeechStopped,
+            {op,evidence->reference.event(op,evidence)?.let(emit)},
+            {evidence->reference.external(evidence)?.let(emit)})
+    }
     suspend fun open(context:Context,rideId:String,phase:Phase,identity:RoutingIdentity,
-        webSpeechStopped:Boolean,openExisting:(Operation,RideEvidence)->Unit,external:()->Unit):EsriHostAttachment?{
+        webSpeechStopped:Boolean,openExisting:(Operation,RideEvidence)->Unit,external:(RideEvidence)->Unit):EsriHostAttachment?{
         main()
         if(closed||!OPENING_ENABLED||Build.VERSION.SDK_INT<29||!webSpeechStopped)return null
         val ticket=work.begin()?:return null
@@ -113,11 +122,16 @@ internal class EsriHostOpening(
                     }
                 },{
                     val current=active
-                    if(!closed&&current===candidate&&current!=null&&current.authenticatedProof()!=null&&targetCurrent()){
+                    val before=current?.authenticatedProof()
+                    if(!closed&&current===candidate&&current!=null&&before!=null&&targetCurrent()){
                         work.close()
                         if(runCatching{current.close()}.getOrDefault(false)){
                             active=null
-                            if(hostCurrent()&&targetCurrent())external()
+                            scope.launch{
+                                val next=EsriAuthenticatedProof.read(reader,rideId,identity)
+                                if(!closed&&owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)&&
+                                    next!=null&&before.sameScope(next)&&next.current()&&stageMatches(next)&&hostCurrent()&&targetCurrent())external(next.evidence())
+                            }
                         }
                     }
                 })?:return null

@@ -24,3 +24,5 @@ Sources:
 - https://developers.arcgis.com/rest/users-groups-and-items/authentication/
 
 2026-11-30: Android route slot now points only to the proposed separate apois-esri-sdk-hml slug. The original apois-esri-hml grant issuer remains JWT protected. The SDK cannot receive the original session or access control endpoints through the route interceptor. Neither slug is operational through this host; separate live platform proof and activation approval are required.
+
+EsriHandoffReference and openForOriginal define the exact four-field native event and use verified post-detach proof. Finish is ESRI_OPEN_FINISH, deliberately not the legacy FINISH mutation. External requests return to the original provider controls, never launch another Activity automatically. No plugin is registered by this change.
