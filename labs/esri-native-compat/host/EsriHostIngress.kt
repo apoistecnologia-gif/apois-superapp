@@ -8,6 +8,8 @@ import com.arcgismaps.geometry.Point
 import com.arcgismaps.geometry.SpatialReference
 import com.arcgismaps.location.Location
 import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 
 // In-process, navigation-only ingress. Existing service retains its presence
 // and dispatch behavior. No API, location subscription, cache or credential.
@@ -35,6 +37,16 @@ object EsriHostIngress {
         val id=++epoch
         subscriber=Subscriber(id,active,SystemClock.elapsedRealtime(),current,submit,revoke)
         return id
+    }
+    // A fresh fix only, acquired through the existing service. No disk cache,
+    // second provider, old fix replay, or subscription left after cancellation.
+    internal suspend fun awaitInitial(current:()->Boolean):HostFix? {
+        main()
+        val result=CompletableDeferred<HostFix?>()
+        val id=subscribe(current,{fix->result.complete(fix);true},{result.complete(null)})?:return null
+        return try{
+            withTimeoutOrNull(5000L){result.await()}?.takeIf{runCatching{current()}.getOrDefault(false)}
+        }finally{unsubscribe(id);result.cancel()}
     }
     internal fun unsubscribe(id:Long){main();if(subscriber?.id==id)subscriber=null}
     private fun drop(){val old=subscriber;subscriber=null;old?.let{runCatching{it.revoke()}}}

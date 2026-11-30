@@ -39,6 +39,7 @@ internal class EsriHostAttachment private constructor(
     private var closed=false
     private fun main(){check(Looper.myLooper()==Looper.getMainLooper())}
     private fun current():Boolean = !closed&&runCatching{proof.current()&&authority()}.getOrDefault(false)
+    internal fun authorizedForRoute():Boolean {main();return current()&&policy.accepts(lease)&&owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)}
     private val handler=Handler(Looper.getMainLooper())
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val renewals=ProofRefreshGate()

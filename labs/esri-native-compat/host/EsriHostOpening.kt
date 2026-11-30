@@ -1,0 +1,87 @@
+package br.com.apois.esri.lab
+
+import android.content.Context
+import android.os.Build
+import android.os.Looper
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import br.com.apois.navigation.lab.NativeSupabaseRideReader
+import br.com.apois.navigation.lab.RoutingIdentity
+import com.arcgismaps.mapping.ArcGISMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
+// In-process only. Never installed by this HML build, no JS/Intent entry,
+// no global key, no fallback launch or real ride mutation. The supplied
+// issuer and target verifier must be server-authorized before activation.
+internal data class EsriTargetGrant(val point:ValePoint,val source:TargetSource,val current:()->Boolean)
+internal class EsriHostOpening(
+    private val owner:LifecycleOwner,
+    private val policy:GuidancePolicy,
+    private val reader:NativeSupabaseRideReader,
+    private val issuer:RouteCredentialIssuer,
+    private val resolveTarget:suspend (EsriAuthenticatedProof,Phase)->EsriTargetGrant?,
+    private val resolveMap:suspend ()->ArcGISMap?,
+    private val hostCurrent:()->Boolean
+){
+    private val work=OpenWorkGate()
+    private var active:EsriHostAttachment?=null
+    private fun main(){check(Looper.myLooper()==Looper.getMainLooper())}
+    suspend fun open(context:Context,rideId:String,phase:Phase,identity:RoutingIdentity,
+        webSpeechStopped:Boolean,openExisting:(Operation,RideEvidence)->Unit,external:()->Unit):EsriHostAttachment?{
+        main()
+        if(!OPENING_ENABLED||Build.VERSION.SDK_INT<29||!webSpeechStopped)return null
+        val ticket=work.begin()?:return null
+        var coordinator:EsriRouteCoordinator?=null
+        var lease:Lease?=null
+        var candidate:EsriHostAttachment?=null
+        var committed=false
+        fun live()=work.current(ticket)&&owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)&&runCatching{hostCurrent()}.getOrDefault(false)
+        try{
+            if(!live())return null
+            val first=EsriAuthenticatedProof.read(reader,rideId,identity)?:return null
+            fun stageMatches(p:EsriAuthenticatedProof)=when(phase){
+                Phase.TO_PICKUP -> p.state.status in setOf("motorista_a_caminho","motorista_chegou")
+                Phase.TO_DESTINATION -> p.state.status=="em_viagem"
+            }
+            if(!live()||!stageMatches(first)||!first.current())return null
+            val target=resolveTarget(first,phase)?:return null
+            fun targetCurrent()=runCatching{target.current()&&hostCurrent()}.getOrDefault(false)
+            if(!targetCurrent()||!target.point.inside()||target.source !in setOf(TargetSource.USER_PIN,TargetSource.ESRI_STORED_AUTHORIZED))return null
+            val map=resolveMap()?:return null
+            if(!live()||!first.current()||!targetCurrent())return null
+            val leg=policy.begin(rideId,phase,true,Build.VERSION.SDK_INT)?:return null
+            lease=leg
+            // Acquire the initial position only after the map/target checks.
+            val origin=EsriHostIngress.awaitInitial{live()&&first.current()&&targetCurrent()}?:return null
+            val preSolve=EsriAuthenticatedProof.read(reader,rideId,identity)?:return null
+            if(!live()||!first.sameScope(preSolve)||!preSolve.current()||!stageMatches(preSolve)||!targetCurrent())return null
+            val approved=ApprovedTarget(leg,target.point,target.source)
+            val routes=EsriRouteCoordinator(policy,approved,issuer){intent->
+                intent.lease==leg&&targetCurrent()&&(candidate?.authorizedForRoute()?: (live()&&preSolve.current()))
+            }
+            coordinator=routes
+            val prepared=routes.prepareInitial(origin)?:return null
+            currentCoroutineContext().ensureActive()
+            val finalProof=EsriAuthenticatedProof.read(reader,rideId,identity)?:return null
+            if(!live()||!preSolve.sameScope(finalProof)||!finalProof.current()||!stageMatches(finalProof)||!targetCurrent())return null
+            val attachment=EsriHostAttachment.open(context,owner,policy,leg,finalProof,reader,map,routes,prepared,
+                webSpeechStopped,::targetCurrent,openExisting,external)?:return null
+            candidate=attachment
+            if(!work.commit(ticket))return null
+            active=attachment;committed=true
+            return attachment
+        }catch(e:CancellationException){throw e}catch(_:Exception){return null}
+        finally{
+            if(!committed){
+                candidate?.close();coordinator?.close();lease?.let(policy::revokeIfCurrent)
+                work.finish(ticket)
+            }
+        }
+    }
+    // The future host must detach the view and obtain explicit close
+    // acknowledgement before external navigation or a new leg opens.
+    fun close(){main();work.close();active?.close();active=null}
+    companion object{private const val OPENING_ENABLED=false}
+}
