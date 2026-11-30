@@ -14,10 +14,10 @@ internal class GuidancePolicy {
     private var offCount = 0
     private var lastRequestMs: Long? = null
     private var total = 0
+    private var budgetRideId: String? = null
     private var serial = 0L
     private var pending: RerouteTicket? = null
     @Synchronized fun begin(rideId: String, phase: Phase, backendConfirmed: Boolean, sdkInt: Int): Lease? {
-        val sameRide = active?.rideId == rideId
         active = null
         generation++
         pending = null
@@ -25,8 +25,10 @@ internal class GuidancePolicy {
         lastFixMs = -1
         firstOffMs = -1
         offCount = 0
-        if (!sameRide) { total = 0; lastRequestMs = null }
         if (!backendConfirmed || sdkInt < 29 || rideId.isBlank()) return null
+        // Reopening or a rejected handoff cannot reset this ride's budget.
+        // A new ride identity must be authorized by the future host.
+        if (budgetRideId != rideId) { total = 0; lastRequestMs = null; budgetRideId = rideId }
         return Lease(rideId,generation,phase).also { active = it }
     }
     @Synchronized fun accepts(lease: Lease): Boolean = active == lease
@@ -41,6 +43,8 @@ internal class GuidancePolicy {
         if (gap || fix.onRoute || !fix.accuracyMeters.isFinite() ||
             fix.accuracyMeters < 0 || fix.accuracyMeters > 30) {
             offCount = 0; firstOffMs = -1
+            // A returned-to-route fix or unreliable continuity invalidates any pending replacement.
+            pending = null
             return null
         }
         if (firstOffMs < 0) firstOffMs = fix.elapsedMs

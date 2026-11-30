@@ -28,6 +28,24 @@ class GuidancePolicyTest {
   assertNull(p.observe(a,fix(6,14500),14500))
   assertNull(p.observe(a,fix(6,16000),16000))
  }
+ @Test fun sameRideBudgetSurvivesReopenAndInvalidTransition() {
+  val p=GuidancePolicy();val a=p.begin("r",Phase.TO_PICKUP,true,29)!!
+  p.observe(a,fix(1,1000),1000);p.observe(a,fix(2,2500),2500)
+  val ticket=p.observe(a,fix(3,4000),4000)!!
+  p.revoke()
+  assertNull(p.begin("invalid",Phase.TO_PICKUP,false,29))
+  val b=p.begin("r",Phase.TO_PICKUP,true,29)!!
+  assertFalse(p.complete(ticket))
+  p.observe(b,fix(1,5000),5000);p.observe(b,fix(2,6500),6500)
+  assertNull(p.observe(b,fix(3,8000),8000))
+ }
+ @Test fun returningToRouteInvalidatesReplacement() {
+  val p=GuidancePolicy();val a=p.begin("r",Phase.TO_PICKUP,true,29)!!
+  p.observe(a,fix(1,1000),1000);p.observe(a,fix(2,2500),2500)
+  val ticket=p.observe(a,fix(3,4000),4000)!!
+  assertNull(p.observe(a,fix(4,5000,on=true),5000))
+  assertFalse(p.complete(ticket))
+ }
  @Test fun singleFlightCooldownAndBound() {
   val p=GuidancePolicy();val a=p.begin("r",Phase.TO_PICKUP,true,29)!!
   var seq=0L
