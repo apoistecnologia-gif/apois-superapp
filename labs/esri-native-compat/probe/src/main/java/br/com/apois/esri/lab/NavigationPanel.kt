@@ -11,7 +11,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.arcgismaps.mapping.ArcGISMap
 import com.arcgismaps.mapping.view.MapView
-import kotlin.math.ceil
 
 // Isolated native view, no Activity/manifest registration, no default online map,
 // no credentials, no network requests, no GPS start and no ride mutation.
@@ -84,8 +83,8 @@ internal class NavigationPanel(
         latestPosition=frame.displayLocation.position
         if(following)center(frame.displayLocation.position,false)
         instruction.text=frame.maneuver ?: "Aguardando orientação"
-        val eta=frame.etaMinutes?.takeIf { it <= 1440 }?.let { "${ceil(it).toInt()} min" } ?: "Tempo indisponível"
-        progress.text=if (frame.onRoute) eta else "Fora da rota · confira o trajeto"
+        progress.text=if (frame.onRoute) GuidanceProgressText.describe(frame.remainingMeters,frame.etaMinutes)
+            else "Fora da rota · confira o trajeto"
         // Arrival only a visual hint; never changes the operation gate.
         if (frame.arrivedHint) progress.text="Próximo ao ponto · confirme na corrida"
         return true

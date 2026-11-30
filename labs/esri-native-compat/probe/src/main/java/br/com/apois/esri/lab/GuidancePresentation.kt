@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.collect
 internal class GuidanceFrame(
     val lease: Lease, val remaining: Polyline, val traveled: Polyline,
     val displayLocation: Location, val maneuver: String?,
-    val etaMinutes: Double?, val onRoute: Boolean, val arrivedHint: Boolean
+    val etaMinutes: Double?, val remainingMeters: Double?, val onRoute: Boolean, val arrivedHint: Boolean
 )
 internal suspend fun observeGuidance(tracker: RouteTracker, policy: GuidancePolicy,
     lease: Lease, deliver: (GuidanceFrame) -> Unit) {
@@ -31,8 +31,9 @@ internal suspend fun observeGuidance(tracker: RouteTracker, policy: GuidancePoli
             val maneuver = route.directionManeuvers.getOrNull(status.currentManeuverIndex)
             val progress = status.routeProgress
             val eta = status.destinationProgress.remainingTime.takeIf { it.isFinite() && it >= 0.0 }
+            val meters = status.destinationProgress.remainingDistance.distance.takeIf { it.isFinite() && it >= 0.0 }
             deliver(GuidanceFrame(lease,progress.remainingGeometry,progress.traversedGeometry,
-                status.displayLocation,maneuver?.directionText?.takeIf { it.isNotBlank() },eta,status.isOnRoute,
+                status.displayLocation,maneuver?.directionText?.takeIf { it.isNotBlank() },eta,meters,status.isOnRoute,
                 status.destinationStatus == DestinationStatus.Reached))
         }
     }
