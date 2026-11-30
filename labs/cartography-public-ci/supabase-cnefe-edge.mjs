@@ -3,10 +3,10 @@
 import {createPilotAuthorization} from './supabase-pilot-auth.mjs';
 import {createSupabaseStreetGateway} from './supabase-street-rpc.mjs';
 const response=(status,error)=>Response.json({error},{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
-export function createCnefeEdge({enabled=false,origin,publishableKey,serverKey,pilotIds,send=fetch,now=Date.now,quota=false}={}){
+export function createCnefeEdge({enabled=false,origin,publishableKey,serverKey,pilotIds,send=fetch,now=Date.now,quota=false,requireCurrentSession=false}={}){
  if(enabled!==true)return async()=>response(503,'search_disabled');
  if(publishableKey===serverKey)throw Error('credential_separation_required');
- const authorize=createPilotAuthorization({origin,publishableKey,pilotIds,send,now,returnActor:quota});
+ const authorize=createPilotAuthorization({origin,publishableKey,pilotIds,send,now,returnActor:quota,sessionKey:requireCurrentSession?serverKey:undefined});
  const gateway=createSupabaseStreetGateway({origin,serverKey,authorize,send,quota});
  return async req=>{
   const url=new URL(req.url);

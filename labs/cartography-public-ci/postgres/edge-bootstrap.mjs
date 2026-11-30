@@ -9,6 +9,6 @@ export function createCnefeEdgeFromEnv(getEnv,{send=fetch,now=Date.now}={}){
   const publishableKey=JSON.parse(getEnv('SUPABASE_PUBLISHABLE_KEYS')).default;
   const serverKey=JSON.parse(getEnv('SUPABASE_SECRET_KEYS')).default;
   const pilotIds=JSON.parse(getEnv('APOIS_CNEFE_PILOT_IDS'));
-  return createCnefeEdge({enabled:true,origin,publishableKey,serverKey,pilotIds,send,now,quota:true});
+  return createCnefeEdge({enabled:true,origin,publishableKey,serverKey,pilotIds,send,now,quota:true,requireCurrentSession:true});
  }catch{return unavailable}
 }
