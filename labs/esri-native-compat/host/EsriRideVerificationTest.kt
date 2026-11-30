@@ -27,7 +27,7 @@ class EsriRideVerificationTest {
         }
     }
     @Test fun wrongAssignmentCategoryAndMissingStopsRejected()=runBlocking {
-        for(value in listOf(row(owner=other),row(accepted=other),row(owner=null,accepted=null),row(stops=1),row(stops=null),row(category="motos"),row("pendente"))){
+        for(value in listOf(row(owner=other),row(accepted=other),row(owner=null,accepted=null),row(owner=null),row(accepted=null),row(stops=1),row(stops=null),row(category="motos"),row("pendente"))){
             assertNull(verifyEsriRideState(reads(value),ride,identity,{true},{1000L}))
         }
         assertNull(verifyEsriRideState(reads(row().copy(id=other)),ride,identity,{true},{1000L}))

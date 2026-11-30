@@ -47,6 +47,7 @@ class OperationGateTest {
  }
  @Test fun unknownAndCanceledFailClosed() {
   val g=OperationGate("r")
+  assertFalse(g.update(RideEvidence("r","pendente",0)))
   assertTrue(g.update(RideEvidence("r","cancelada",1)))
   assertNull(g.operation())
   g.dismiss();assertNull(g.operation())

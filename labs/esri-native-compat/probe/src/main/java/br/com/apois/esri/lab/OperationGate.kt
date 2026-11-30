@@ -13,6 +13,8 @@ internal class OperationGate(private val rideId: String) {
     @Synchronized fun update(evidence: RideEvidence): Boolean {
         if (closed || (terminal && evidence.status != current?.status) || evidence.rideId != rideId || evidence.generation < 0 ||
             current?.let { evidence.generation <= it.generation } == true) return false
+        // Only known authoritative states may advance an operation gate.
+        if(evidence.status !in setOf("motorista_a_caminho","motorista_chegou","em_viagem","finalizada","cancelada"))return false
         val previousStage=stage()
         val previousOperation=operationForStage(previousStage)
         // A late backend snapshot must not move a confirmed trip back to pickup.

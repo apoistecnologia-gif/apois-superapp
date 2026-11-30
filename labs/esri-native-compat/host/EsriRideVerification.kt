@@ -30,8 +30,9 @@ internal suspend fun verifyEsriRideState(
     if(identity!=expected)return null
     val row=reads.ride(rideId)?:return null
     if(!live()||row.id!=rideId||row.category!="carros"||row.intermediateStops!=0)return null
-    val owner=row.acceptedDriverId?:row.driverId
-    if(owner!=profile.driverId||row.driverId!=null&&row.driverId!=owner)return null
+    // Match the exact server pilot_proof predicate. A partially assigned
+    // ride is not sufficient to authorize a native route or original UI action.
+    if(row.driverId!=profile.driverId||row.acceptedDriverId!=profile.driverId)return null
     if(row.status !in setOf("motorista_a_caminho","motorista_chegou","em_viagem","finalizada","cancelada"))return null
     if(reads.userId()!=auth||!live())return null
     return EsriVerifiedState(identity,rideId,row.status,clock())

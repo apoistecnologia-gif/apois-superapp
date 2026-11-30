@@ -136,6 +136,13 @@ internal class EsriHostOpening(
     }
     // The future host must detach the view and obtain explicit close
     // acknowledgement before external navigation or a new leg opens.
-    fun close(){main();closed=true;scope.cancel();work.close();if(active?.close()!=false)active=null}
+    fun closeAcknowledged():Boolean{
+        main();closed=true;scope.cancel();work.close()
+        val current=active?:return true
+        val acknowledged=runCatching{current.close()}.getOrDefault(false)
+        if(acknowledged)active=null
+        return acknowledged
+    }
+    fun close(){closeAcknowledged()}
     companion object{private const val OPENING_ENABLED=false}
 }

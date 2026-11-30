@@ -80,6 +80,13 @@ internal class EsriHostAttachment private constructor(
         if(!next.current()||!proof.sameScope(next)||next.state.verifiedAt<=proof.state.verifiedAt)return false
         if(!session.applyEvidence(next.evidence()))return false
         proof=next
+        // Cancellation or a pickup-to-trip transition observed from the
+        // backend must never leave an inert navigation overlay over the
+        // original UI. The original controller owns the next operation.
+        if(OriginalSurfacePolicy.mustDetach(lease.phase,next.state.status)){
+            close()
+            return true
+        }
         if(!policy.accepts(lease)){
             sourceSubscription?.let(EsriHostIngress::unsubscribe)
             sourceSubscription=null
@@ -110,13 +117,19 @@ internal class EsriHostAttachment private constructor(
         routeEpoch++;routes.cancelReplacement();routeJob?.cancel();routeJob=null
     }
     fun close():Boolean{
-        main();if(closed)return detached
+        main()
+        // Retry ONLY physical removal after an earlier failed detach.
+        // Never revive the closed session, GPS, speech or route.
+        if(closed){
+            if(!detached)detached=runCatching{mount.detach(panel)}.getOrDefault(false)
+            return detached
+        }
         closed=true
         handler.removeCallbacks(heartbeat)
         renewals.close();refreshJob?.cancel();refreshJob=null;cancelReroute();routes.close();scope.cancel()
         sourceSubscription?.let(EsriHostIngress::unsubscribe);sourceSubscription=null
         owner.lifecycle.removeObserver(this)
-        try{session.close()}finally{try{speech.close()}finally{detached=mount.detach(panel)}}
+        try{session.close()}finally{try{speech.close()}finally{detached=runCatching{mount.detach(panel)}.getOrDefault(false)}}
         return detached
     }
     override fun onPause(owner:LifecycleOwner){
