@@ -27,7 +27,8 @@ internal class EsriHostOpening(
     private val owner:LifecycleOwner,
     private val policy:GuidancePolicy,
     private val reader:NativeSupabaseRideReader,
-    private val issuer:RouteCredentialIssuer,
+    private val slot:ProxyGrantSlot,
+    private val issuer:ProxyGrantIssuer,
     private val resolveTarget:suspend (EsriAuthenticatedProof,Phase)->EsriTargetGrant?,
     private val resolveMap:suspend ()->ArcGISMap?,
     private val hostCurrent:()->Boolean,
@@ -68,7 +69,7 @@ internal class EsriHostOpening(
             if(!live()||!first.sameScope(preSolve)||!preSolve.current()||!stageMatches(preSolve)||!targetCurrent())return null
             val origin=EsriHostIngress.awaitInitial{live()&&preSolve.current()&&targetCurrent()}?:return null
             val approved=ApprovedTarget(leg,target.point,target.source)
-            val routes=EsriRouteCoordinator(policy,approved,issuer){intent->
+            val routes=EsriRouteCoordinator(policy,approved,slot,issuer){intent->
                 intent.lease==leg&&targetCurrent()&&(candidate?.authorizedForRoute()?: (live()&&preSolve.current()))
             }
             coordinator=routes

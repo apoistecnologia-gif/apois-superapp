@@ -11,7 +11,8 @@ import kotlinx.coroutines.ensureActive
 internal class EsriRouteCoordinator(
     private val policy:GuidancePolicy,
     private val target:ApprovedTarget,
-    issuer:RouteCredentialIssuer,
+    slot:ProxyGrantSlot,
+    issuer:ProxyGrantIssuer,
     private val authority:(RouteIntent)->Boolean
 ){
     internal class Prepared internal constructor(internal val result:RouteResult,internal val at:Long,internal val intent:RouteIntent)
@@ -22,7 +23,7 @@ internal class EsriRouteCoordinator(
     private var inFlight:RouteWorkGate.Ticket?=null
     private fun live(i:RouteIntent):Boolean = !closed&&i.target==target&&policy.accepts(target.lease)&&
         (i.reroute==null||policy.isPending(i.reroute))&&runCatching{authority(i)}.getOrDefault(false)
-    private val solver=EsriRouteCandidate(policy,issuer,::live)
+    private val solver=ProxyRouteCandidate(policy,slot,issuer,::live)
     private fun intent(fix:HostFix,ticket:RerouteTicket?):RouteIntent? {
         if(!TrackerSurface(policy,target.lease).validFix(fix.location))return null
         val p=fix.location.position
