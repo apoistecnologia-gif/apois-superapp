@@ -25,12 +25,12 @@ internal object GrantWire {
         val a=i.origin;val z=i.target.point
         return """{"ride":"${i.lease.rideId}","phase":"$phase","request_id":"$requestId","origin":[${a.longitude},${a.latitude}],"destination":[${z.longitude},${z.latitude}],"kind":"$kind"}""".toByteArray(Charsets.UTF_8)
     }
-    fun credential(raw:ByteArray,bearer:String,started:Long,now:Long):ProxyGrantSlot.Credential?{
-        if(raw.size !in 1..256||raw.any{it.toInt() !in 32..126}||!validBearer(bearer)||started<0||now<started)return null
+    fun credential(raw:ByteArray,started:Long,now:Long):ProxyGrantSlot.Credential?{
+        if(raw.size !in 1..256||raw.any{it.toInt() !in 32..126}||started<0||now<started)return null
         val m=response.matchEntire(raw.toString(Charsets.US_ASCII))?:return null
         val ttl=m.groupValues[2].toLongOrNull()?:return null
         if(ttl !in 1L..10000L||started>Long.MAX_VALUE-ttl||now>=started+ttl)return null
-        return ProxyGrantSlot.Credential(bearer,m.groupValues[1],started+ttl)
+        return ProxyGrantSlot.Credential(m.groupValues[1],started+ttl)
     }
 }
 
@@ -89,7 +89,7 @@ internal class HttpsGrantIssuer(
                 }?:return@withTimeoutOrNull null
                 currentCoroutineContext().ensureActive()
                 if(!live())return@withTimeoutOrNull null
-                GrantWire.credential(raw,source.bearer,started,SystemClock.elapsedRealtime())
+                GrantWire.credential(raw,started,SystemClock.elapsedRealtime())
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){null}
     }

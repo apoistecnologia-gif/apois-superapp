@@ -5,23 +5,23 @@ import org.junit.Test
 class GrantWireTest{
     private val ride="10000000-0000-4000-8000-000000000001"
     private val req="10000000-0000-4000-8000-000000000002"
-    private val bearer="Bearer abc.def.ghi"
     private val g="a".repeat(43)
     private fun raw(ttl:Long=10000)=("""{"grant":"$g","max_age_ms":$ttl}""").toByteArray()
     @Test fun expiryMeasuredFromStart(){
-        val c=GrantWire.credential(raw(),bearer,1000,3500)!!
+        val c=GrantWire.credential(raw(),1000,3500)!!
         assertEquals(11000L,c.expiresMs)
         assertEquals(g,c.grant)
-        assertNull(GrantWire.credential(raw(),bearer,1000,11000))
-        assertNull(GrantWire.credential(raw(10001),bearer,1000,1001))
-        assertNull(GrantWire.credential(raw(),bearer,1000,999))
-        assertNull(GrantWire.credential(raw(),"wrong",1000,1001))
+        assertNull(GrantWire.credential(raw(),1000,11000))
+        assertNull(GrantWire.credential(raw(10001),1000,1001))
+        assertNull(GrantWire.credential(raw(),1000,999))
+        assertFalse(GrantWire.validBearer("wrong"))
+        assertTrue(GrantWire.validBearer("Bearer abc.def.ghi"))
     }
     @Test fun strictResponse(){
         for(s in listOf("""{"grant":"$g","max_age_ms":10000,"token":"extra"}""",
             """{"grant":"$g","grant":"$g","max_age_ms":10000}""",
             """{"grant":"$g","max_age_ms":0}""","x"+String(raw())," ".repeat(257))){
-            assertNull(GrantWire.credential(s.toByteArray(),bearer,1000,1001))
+            assertNull(GrantWire.credential(s.toByteArray(),1000,1001))
         }
     }
     @Test fun exactRideAndPhase(){

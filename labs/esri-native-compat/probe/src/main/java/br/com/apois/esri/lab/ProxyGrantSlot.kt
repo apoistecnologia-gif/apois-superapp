@@ -9,7 +9,7 @@ internal class ProxyGrantSlot(private val host:String) {
     companion object {
         const val ROOT="/apois/esri/v1/Route/NAServer/Route_World"
     }
-    internal class Credential(val bearer:String,val grant:String,val expiresMs:Long) {
+    internal class Credential(val grant:String,val expiresMs:Long) {
         override fun toString()="Credential(redacted)"
     }
     internal enum class Match { UNRELATED, ROOT, MODES, SOLVE, DENIED }
@@ -34,8 +34,7 @@ internal class ProxyGrantSlot(private val host:String) {
     }
     @Synchronized fun install(c:Credential,now:Long):Boolean {
         if(active!=null||now<0||c.expiresMs<=now||c.expiresMs-now>10000L||
-            !c.bearer.matches(Regex("Bearer [A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+"))||
-            c.bearer.length>8192||!c.grant.matches(Regex("[A-Za-z0-9_-]{43}")))return false
+            !c.grant.matches(Regex("[A-Za-z0-9_-]{43}")))return false
         active=c
         return true
     }

@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 class ProxyGrantSlotTest{
     private val slot=ProxyGrantSlot("fixture.apois.invalid")
-    private fun credential(expires:Long=11000)=ProxyGrantSlot.Credential("Bearer abc.def.ghi","a".repeat(43),expires)
+    private fun credential(expires:Long=11000)=ProxyGrantSlot.Credential("a".repeat(43),expires)
     @Test fun exactHostAndPaths(){
         val c=credential()
         assertTrue(slot.install(c,1000))
@@ -20,7 +20,7 @@ class ProxyGrantSlotTest{
     }
     @Test fun expiryAndShape(){
         assertFalse(slot.install(credential(11001),1000))
-        assertFalse(slot.install(ProxyGrantSlot.Credential("wrong","a".repeat(43),11000),1000))
+        assertFalse(slot.install(ProxyGrantSlot.Credential("wrong",11000),1000))
         assertTrue(slot.install(credential(),1000))
         assertNotNull(slot.authorize(slot.url,10999))
         assertNull(slot.authorize(slot.url,11000))
