@@ -2,7 +2,7 @@ name: CNEFE original search candidate adapter QA
 on:
   push:
     branches: [lab/cartography-public-ci-20261130]
-    paths: ['scripts/hml-map-migration/cnefe-places-core*','labs/cartography-public-ci/cnefe_readonly.py','labs/cartography-public-ci/test_cnefe_readonly.py','labs/cartography-public-ci/street-search-boundary*','.github/workflows/cartography-cnefe-adapter-ci.yml']
+    paths: ['scripts/hml-map-migration/cnefe-places-core*','scripts/hml-map-migration/cnefe-search-client.mjs','labs/cartography-public-ci/cnefe_worker.py','labs/cartography-public-ci/cnefe-lookup-bridge.mjs','labs/cartography-public-ci/build_cnefe_e2e_fixture.py','labs/cartography-public-ci/cnefe-e2e.test.mjs','labs/cartography-public-ci/cnefe_readonly.py','labs/cartography-public-ci/test_cnefe_readonly.py','labs/cartography-public-ci/street-search-boundary*','.github/workflows/cartography-cnefe-adapter-ci.yml']
 permissions:
   contents: read
 jobs:
@@ -17,4 +17,5 @@ jobs:
       - run: node --test scripts/hml-map-migration/cnefe-places-core.test.mjs scripts/hml-map-migration/regional-places-core.test.mjs
       - run: python3 -B labs/cartography-public-ci/test_cnefe_readonly.py
       - run: node --test labs/cartography-public-ci/street-search-boundary.test.mjs
+      - run: node --test labs/cartography-public-ci/cnefe-e2e.test.mjs
       - run: echo CNEFE_CANDIDATE_ADAPTER_ONLY_NO_RUNTIME_NO_DEPLOY

@@ -2,7 +2,7 @@ name: Public cartography isolated aggregate benchmarks
 on:
   push:
     branches: [lab/cartography-public-ci-20261130]
-    paths: ['labs/cartography-public-ci/**','.github/workflows/cartography-public-aggregate-ci.yml']
+    paths: ['labs/cartography-public-ci/cnefe_street_candidate.py','labs/cartography-public-ci/probe_ibge_cnefe.py','labs/cartography-public-ci/address_index_v2.py','.github/workflows/cartography-public-aggregate-ci.yml']
   workflow_dispatch:
 permissions:
   contents: read
