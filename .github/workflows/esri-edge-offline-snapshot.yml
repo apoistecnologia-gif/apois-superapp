@@ -32,6 +32,6 @@ jobs:
       - name: Compile and test without production environment
         working-directory: labs/esri-edge-offline-snapshot/
         run: |
-          deno check *.ts
-          deno test --no-prompt
+          deno check --node-modules-dir=none *.ts
+          deno test --node-modules-dir=none --no-prompt
           echo EDGE_OFFLINE_CHECKS_OK NO_DATABASE NO_ESRI_REQUEST NO_DEPLOY
