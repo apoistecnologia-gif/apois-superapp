@@ -1,0 +1,19 @@
+// Edge-compatible composition, with explicit route mapping and default-off switch.
+// Not deployed. All configuration must come from server-side environment secrets.
+import {createPilotAuthorization} from './supabase-pilot-auth.mjs';
+import {createSupabaseStreetGateway} from './supabase-street-rpc.mjs';
+const response=(status,error)=>Response.json({error},{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
+export function createCnefeEdge({enabled=false,origin,publishableKey,serverKey,pilotIds,send=fetch,now=Date.now}={}){
+ if(enabled!==true)return async()=>response(503,'search_disabled');
+ if(publishableKey===serverKey)throw Error('credential_separation_required');
+ const authorize=createPilotAuthorization({origin,publishableKey,pilotIds,send,now});
+ const gateway=createSupabaseStreetGateway({origin,serverKey,authorize,send});
+ return async req=>{
+  const url=new URL(req.url);
+  if(!['/apois-cnefe-hml','/functions/v1/apois-cnefe-hml'].includes(url.pathname))return response(404,'not_found');
+  if(!['GET','OPTIONS'].includes(req.method))return response(405,'method_not_allowed');
+  if(req.body||url.href.length>1500||url.hash||req.headers.has('content-encoding'))return response(400,'invalid_request');
+  const mapped=new URL('https://edge.invalid/maps/v2/street-search');mapped.search=url.search;
+  return gateway(new Request(mapped,{method:req.method,headers:req.headers,signal:req.signal}));
+ };
+}
