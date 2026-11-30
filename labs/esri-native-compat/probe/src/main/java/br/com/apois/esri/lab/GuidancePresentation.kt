@@ -61,6 +61,10 @@ internal class RouteOverlay(private val mapView: MapView, private val policy: Gu
         traveled.geometry = frame.traveled
         return true
     }
+    fun clearProgress() {
+        check(Looper.myLooper() == Looper.getMainLooper())
+        remaining.geometry=null;traveled.geometry=null
+    }
     fun close() {
         check(Looper.myLooper() == Looper.getMainLooper())
         closed = true

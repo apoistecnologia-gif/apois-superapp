@@ -98,6 +98,24 @@ internal class NavigationSession(
             }
         }
     }
+    // Existing host's authenticated backend proof is required. This does not
+    // fetch or mutate a ride. Terminal or new-phase evidence revokes this session,
+    // but preserves the operation panel for the host-owned PIN/rating handoff.
+    fun applyEvidence(evidence:RideEvidence):Boolean {
+        mainThread()
+        if(closed||!panel.applyEvidence(evidence))return false
+        val stage=panel.stage()
+        val compatible=when(lease.phase){
+            Phase.TO_PICKUP -> stage==RideStage.PICKUP||stage==RideStage.BOARDING
+            Phase.TO_DESTINATION -> stage==RideStage.TRIP
+        }
+        if(!compatible){
+            pause()
+            policy.revokeIfCurrent(lease)
+            panel.clearGuidance(if(stage==RideStage.TERMINAL)"Viagem encerrada" else "Confira a etapa da corrida")
+        }
+        return true
+    }
     // Existing host GPS service feeds this; no second location subscription.
     fun submitFix(fix:HostFix):Boolean {
         mainThread()
@@ -120,6 +138,7 @@ internal class NavigationSession(
         // Invalidate old collectors and queued speech before installing the new tracker.
         pause()
         tracker=replacement
+        panel.clearGuidance("Rota atualizada · aguardando GPS")
         onResume(owner)
         return current!=null
     }
@@ -138,7 +157,7 @@ internal class NavigationSession(
         foreground?.cancel();foreground=null
         tracker.setSpeechEngineReadyCallback { false }
         policy.suspendTracking(lease)
-        if(wasActive)speech.stop(lease)
+        if(wasActive){speech.stop(lease);panel.clearGuidance("Navegação pausada")}
     }
     // Arrival hints never invoke this. The host calls it after authenticated
     // confirmation of terminal state/phase change or explicit fallback.

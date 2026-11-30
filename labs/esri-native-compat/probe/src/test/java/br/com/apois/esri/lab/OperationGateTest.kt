@@ -23,6 +23,13 @@ class OperationGateTest {
   assertNotNull(g.request(Operation.OPEN_ORIGINAL_RATING))
   assertNull(g.request(Operation.OPEN_ORIGINAL_RATING))
  }
+ @Test fun arrivalRefreshDoesNotReopenPendingPin() {
+  val g=OperationGate("r")
+  assertTrue(g.update(RideEvidence("r","motorista_a_caminho",1)))
+  assertNotNull(g.request(Operation.OPEN_ORIGINAL_PIN))
+  assertTrue(g.update(RideEvidence("r","motorista_chegou",2)))
+  assertNull(g.request(Operation.OPEN_ORIGINAL_PIN))
+ }
  @Test fun repeatedProofAndRegressionCannotReopenOperation() {
   val g=OperationGate("r")
   assertTrue(g.update(RideEvidence("r","motorista_chegou",1)))

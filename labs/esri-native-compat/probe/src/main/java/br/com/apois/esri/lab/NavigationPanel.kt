@@ -71,6 +71,21 @@ internal class NavigationPanel(
         if (frame.arrivedHint) progress.text="Próximo ao ponto · confirme na corrida"
         return true
     }
+    // Existing authenticated host proof only; the native tracker cannot create it.
+    fun applyEvidence(evidence:RideEvidence):Boolean {
+        mainThread()
+        if(closed||evidence.rideId!=lease.rideId||!gate.update(evidence))return false
+        refreshOperation()
+        return true
+    }
+    fun stage():RideStage=gate.stage()
+    fun clearGuidance(message:String) {
+        mainThread()
+        overlay.clearProgress()
+        instruction.text=message
+        progress.text=""
+        refreshOperation()
+    }
     fun refreshOperation() {
         mainThread()
         val op=gate.operation()
