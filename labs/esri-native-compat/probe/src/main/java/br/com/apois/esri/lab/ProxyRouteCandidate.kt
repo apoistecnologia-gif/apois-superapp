@@ -17,10 +17,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 
-// Candidate only: SDK interceptor is NOT registered. It does not attach a
-// commercial token. It must not be activated until redirect/header/cache
-// semantics and actual SDK form/output compatibility are demonstrated.
-internal class ProxyRouteInterceptor(private val slot:ProxyGrantSlot):Interceptor {
+// Candidate only. Route traffic is short-circuited into a separately owned
+// HTTP transport, never sent using chain.proceed. No commercial token here.
+internal class ProxyRouteInterceptor(private val slot:ProxyGrantSlot,
+    private val transport:ControlledRouteTransport=ControlledRouteTransport()):Interceptor {
     override fun intercept(chain:Chain):Response {
         val req=chain.request()
         val match=slot.classify(req.url)
@@ -33,23 +33,10 @@ internal class ProxyRouteInterceptor(private val slot:ProxyGrantSlot):Intercepto
             throw IOException("route request shape denied")
         val credential=slot.dispatch(req.url,SystemClock.elapsedRealtime())
             ?:throw IOException("route authorization unavailable")
-        // Never share the original session with the SDK. Strip ambient credentials
-        // on the gateway route; redirect behavior still requires physical proof.
-        val builder=req.newBuilder()
-        // Construct an explicit header allowlist rather than guessing every
-        // credential header that a future SDK could add.
-        for(h in req.headers)if(!RouteRequestBoundary.safeHeader(h.name))builder.removeHeader(h.name)
-        val changed=builder
-            .setHeader("X-APOIS-Route-Grant",credential.grant)
-            .setHeader("Cache-Control","no-store")
-            .build()
-        val response=chain.proceed(changed)
-        // Does NOT prove redirects are prevented inside the SDK HTTP client.
-        // The runtime gate remains disabled pending instrumented proof.
-        if(response.code in 300..399||response.headers.any{it.name.equals("Location",true)}){
-            response.close();throw IOException("route redirect denied")
-        }
-        return response
+        // Route calls never proceed through the SDK HTTP client: its actual
+        // loopback test proved redirects bypass the SDK interceptor.
+        return transport.execute(req,credential)
+
     }
 }
 internal fun interface ProxyGrantIssuer {
