@@ -36,8 +36,32 @@ for(const kind of ['main','test']){
  const rel='src/'+kind+'/java/br/com/apois/esri/lab';
  const dst=join(module,rel);
  assert.ok(!existsSync(dst));cpSync(join(lab,'probe',rel),dst,{recursive:true});
- if(kind==='main')for(const file of ['EsriHostIngress.kt','EsriSharedSpeech.kt','EsriHostAttachment.kt'])cpSync(join(lab,'host',file),join(dst,file));
+ if(kind==='main')for(const file of ['EsriHostIngress.kt','EsriSharedSpeech.kt','EsriHostAttachment.kt','EsriRideVerification.kt'])cpSync(join(lab,'host',file),join(dst,file));
 }
+const testDir=join(module,'src/test/java/br/com/apois/esri/lab');
+cpSync(join(lab,'host','EsriRideVerificationTest.kt'),join(testDir,'EsriRideVerificationTest.kt'));
+// Reuse the existing private HttpReads implementation unchanged: add one
+// native-only verified-state method in the disposable reviewed source copy.
+const readerPath=join(module,'src/main/java/br/com/apois/navigation/lab/NativeSupabaseRideReader.kt');
+const readerBytes=readFileSync(readerPath);
+const readerBlob=createHash('sha1').update('blob '+readerBytes.length+'\0').update(readerBytes).digest('hex');
+assert.equal(readerBlob,'42193427166bb800985582e910d5c93b9b14ba81');
+const reader=read(readerPath);
+const method=`    internal suspend fun verifyEsriState(rideId:String,expected:RoutingIdentity,stamp:NativeDriverReadSource.Stamp):br.com.apois.esri.lab.EsriVerifiedState? {
+        if(!NativeDriverReadSource.current(stamp))return null
+        val capture=NativeDriverReadSource.capture()?:return null
+        return try {
+            val base=approvedReadBase(capture.base,approvedHost)
+            val reads=HttpReads(base,capture)
+            withTimeoutOrNull(5_000L) {
+                br.com.apois.esri.lab.verifyEsriRideState(reads,rideId,expected,
+                    {NativeDriverReadSource.current(capture)&&NativeDriverReadSource.current(stamp)},
+                    android.os.SystemClock::elapsedRealtime)
+            }
+        } catch(e:CancellationException){throw e} catch(_:Exception){null}
+    }
+`;
+write(readerPath,once(reader,'    private class HttpReads(',method+'    private class HttpReads('));
 const main=join(native,'MainActivity.java');
 let m=read(main);
 m=once(m,'static final boolean APOIS_CONFIRMED_NAVIGATION_ENABLED=false;','static final boolean APOIS_CONFIRMED_NAVIGATION_ENABLED=false;\n    static final boolean APOIS_ESRI_NAVIGATION_ENABLED=false;');

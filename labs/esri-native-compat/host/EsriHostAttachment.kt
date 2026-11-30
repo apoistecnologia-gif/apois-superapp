@@ -3,7 +3,6 @@ package br.com.apois.esri.lab
 import android.content.Context
 import android.os.Looper
 import android.os.Handler
-import br.com.apois.navigation.lab.NativeDriverReadSource
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -22,12 +21,13 @@ internal class EsriHostAttachment private constructor(
     private val speech:EsriSharedSpeech,
     private val session:NavigationSession,
     private val authority:()->Boolean,
-    private val sessionStamp:NativeDriverReadSource.Stamp
+    initialProof:EsriAuthenticatedProof
 ):DefaultLifecycleObserver {
+    private var proof=initialProof
     private var sourceSubscription:Long?=null
     private var closed=false
     private fun main(){check(Looper.myLooper()==Looper.getMainLooper())}
-    private fun current():Boolean = !closed&&runCatching{NativeDriverReadSource.current(sessionStamp)&&authority()}.getOrDefault(false)
+    private fun current():Boolean = !closed&&runCatching{proof.current()&&authority()}.getOrDefault(false)
     private val handler=Handler(Looper.getMainLooper())
     private val heartbeat=object:Runnable {
         override fun run(){
@@ -35,10 +35,12 @@ internal class EsriHostAttachment private constructor(
             handler.postDelayed(this,1000)
         }
     }
-    fun applyEvidence(proof:RideEvidence):Boolean {
+    fun applyEvidence(next:EsriAuthenticatedProof):Boolean {
         main()
         if(!current()){close();return false}
-        if(!session.applyEvidence(proof))return false
+        if(!next.current()||!proof.sameScope(next)||next.state.verifiedAt<=proof.state.verifiedAt)return false
+        if(!session.applyEvidence(next.evidence()))return false
+        proof=next
         if(!policy.accepts(lease)){
             sourceSubscription?.let(EsriHostIngress::unsubscribe)
             sourceSubscription=null
@@ -68,25 +70,25 @@ internal class EsriHostAttachment private constructor(
         // Independent fail-closed gate. No caller or flag can enable this prototype.
         private const val ATTACHMENT_ENABLED=false
         fun open(context:Context,owner:LifecycleOwner,policy:GuidancePolicy,lease:Lease,
-                 initialEvidence:RideEvidence,approvedMap:ArcGISMap,approvedRoute:RouteResult,
+                 initialProof:EsriAuthenticatedProof,approvedMap:ArcGISMap,approvedRoute:RouteResult,
                  webSpeechStopped:Boolean,authority:()->Boolean,
                  openExisting:(Operation,RideEvidence)->Unit,external:()->Unit,
                  reroute:(RerouteTicket,HostFix)->Unit):EsriHostAttachment? {
             check(Looper.myLooper()==Looper.getMainLooper())
             if(!ATTACHMENT_ENABLED||owner.lifecycle.currentState==Lifecycle.State.DESTROYED||
-                !policy.accepts(lease)||initialEvidence.rideId!=lease.rideId||
+                !policy.accepts(lease)||!initialProof.current()||initialProof.state.rideId!=lease.rideId||
                 !runCatching{authority()}.getOrDefault(false))return null
+            val initialEvidence=initialProof.evidence()
             val stageMatches=when(lease.phase){
                 Phase.TO_PICKUP -> initialEvidence.status in setOf("motorista_a_caminho","motorista_chegou")
                 Phase.TO_DESTINATION -> initialEvidence.status=="em_viagem"
             }
             if(!stageMatches)return null
-            val stamp=NativeDriverReadSource.stamp()?:return null
-            fun verifiedCurrent():Boolean=runCatching{NativeDriverReadSource.current(stamp)&&authority()}.getOrDefault(false)
+            var candidate:EsriHostAttachment?=null
+            fun verifiedCurrent():Boolean=runCatching{candidate?.current()?: (initialProof.current()&&authority())}.getOrDefault(false)
             if(!verifiedCurrent())return null
             val tracker=runCatching{TrackerSurface(policy,lease).create(approvedRoute)}.getOrNull()?:return null
             val speech=EsriSharedSpeech.acquire(lease,webSpeechStopped){policy.accepts(lease)&&verifiedCurrent()}?:return null
-            var candidate:EsriHostAttachment?=null
             try{
                 val gate=OperationGate(lease.rideId)
                 val panel=NavigationPanel(context,policy,lease,gate,{op,proof->
@@ -95,7 +97,7 @@ internal class EsriHostAttachment private constructor(
                 val session=NavigationSession(owner,panel,policy,lease,tracker,speech){ticket,fix->
                     if(verifiedCurrent())reroute(ticket,fix)
                 }
-                val attachment=EsriHostAttachment(owner,panel,policy,lease,speech,session,authority,stamp)
+                val attachment=EsriHostAttachment(owner,panel,policy,lease,speech,session,authority,initialProof)
                 candidate=attachment
                 check(panel.applyEvidence(initialEvidence))
                 check(panel.setApprovedMap(approvedMap))
