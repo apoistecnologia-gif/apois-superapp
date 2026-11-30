@@ -17,7 +17,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineStart
 import com.arcgismaps.mapping.ArcGISMap
-import com.arcgismaps.tasks.networkanalysis.RouteResult
 
 // Compile-only native binding. Not registered as a plugin/Activity. The verified
 // original ride controller must eventually supply evidence, a current account
@@ -45,6 +44,7 @@ internal class EsriHostAttachment private constructor(
     private val renewals=ProofRefreshGate()
     private var refreshJob:Job?=null
     private var routeJob:Job?=null
+    private var routeEpoch=0L
     private val heartbeat=object:Runnable {
         override fun run(){
             if(!current()){close();return}
@@ -89,27 +89,21 @@ internal class EsriHostAttachment private constructor(
         if(!current()||routeJob!=null||!policy.isPending(ticket)){
             session.rejectRoute(ticket);return
         }
+        val epoch=++routeEpoch
         routeJob=scope.launch(start=CoroutineStart.LAZY){
             try{
                 val result=routes.replacement(ticket,fix)
+                if(epoch!=routeEpoch)return@launch
                 if(current()&&result!=null&&policy.isPending(ticket))session.replaceRoute(ticket,result)
                 else session.rejectRoute(ticket)
             }catch(e:CancellationException){throw e}
-            catch(_:Exception){session.rejectRoute(ticket)}
-            finally{routeJob=null}
+            catch(_:Exception){if(epoch==routeEpoch)session.rejectRoute(ticket)}
+            finally{if(epoch==routeEpoch)routeJob=null}
         }
         routeJob?.start()
     }
     private fun cancelReroute(){
-        routes.cancelReplacement();routeJob?.cancel();routeJob=null
-    }
-    private fun replaceRoute(ticket:RerouteTicket,result:RouteResult):Boolean {
-        main();if(!current()){close();return false}
-        return session.replaceRoute(ticket,result)
-    }
-    private fun rejectRoute(ticket:RerouteTicket):Boolean {
-        main();if(!current()){close();return false}
-        return session.rejectRoute(ticket)
+        routeEpoch++;routes.cancelReplacement();routeJob?.cancel();routeJob=null
     }
     fun close(){
         main();if(closed)return
@@ -146,8 +140,8 @@ internal class EsriHostAttachment private constructor(
             fun verifiedCurrent():Boolean=runCatching{candidate?.current()?: (initialProof.current()&&authority())}.getOrDefault(false)
             if(!verifiedCurrent())return null
             val approvedRoute=routes.consumeInitial(prepared,lease)?:return null
-            val tracker=runCatching{TrackerSurface(policy,lease).create(approvedRoute)}.getOrNull()?:return null
-            val speech=EsriSharedSpeech.acquire(lease,webSpeechStopped){policy.accepts(lease)&&verifiedCurrent()}?:return null
+            val tracker=runCatching{TrackerSurface(policy,lease).create(approvedRoute)}.getOrNull()?:run{routes.close();return null}
+            val speech=EsriSharedSpeech.acquire(lease,webSpeechStopped){policy.accepts(lease)&&verifiedCurrent()}?:run{routes.close();return null}
             try{
                 val gate=OperationGate(lease.rideId)
                 val panel=NavigationPanel(context,policy,lease,gate,{op,proof->

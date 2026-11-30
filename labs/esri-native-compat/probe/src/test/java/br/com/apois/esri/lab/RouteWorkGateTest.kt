@@ -8,6 +8,8 @@ class RouteWorkGateTest {
     val a=g.beginInitial()!!
     assertNull(g.beginInitial());assertNull(g.beginReplacement())
     assertTrue(g.finish(a,true))
+    assertNull(g.beginReplacement())
+    assertTrue(g.consumeInitial());assertFalse(g.consumeInitial())
     assertNull(g.beginInitial())
     val b=g.beginReplacement()!!
     assertNull(g.beginReplacement())
@@ -22,7 +24,7 @@ class RouteWorkGateTest {
     assertFalse(g.finish(a,true))
     assertNull(g.beginReplacement());assertNull(g.beginInitial())
     val h=RouteWorkGate();val i=h.beginInitial()!!
-    assertTrue(h.finish(i,true))
+    assertTrue(h.finish(i,true));assertTrue(h.consumeInitial())
     val b=h.beginReplacement()!!
     h.cancel();assertFalse(h.finish(b,true))
     val c=h.beginReplacement()!!

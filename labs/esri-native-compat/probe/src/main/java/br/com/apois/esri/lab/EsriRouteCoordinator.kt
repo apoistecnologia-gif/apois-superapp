@@ -14,7 +14,7 @@ internal class EsriRouteCoordinator(
     issuer:RouteCredentialIssuer,
     private val authority:(RouteIntent)->Boolean
 ){
-    internal class Prepared internal constructor(internal val result:RouteResult,internal val at:Long)
+    internal class Prepared internal constructor(internal val result:RouteResult,internal val at:Long,internal val intent:RouteIntent)
     private val work=RouteWorkGate()
     private var issued:Prepared?=null
     private var consumed=false
@@ -39,7 +39,7 @@ internal class EsriRouteCoordinator(
             val result=solver.solve(i)?:return null
             currentCoroutineContext().ensureActive()
             if(!work.current(t)||!live(i))return null
-            val p=Prepared(result,SystemClock.elapsedRealtime())
+            val p=Prepared(result,SystemClock.elapsedRealtime(),i)
             issued=p;success=true
             return p
         }finally{
@@ -52,7 +52,8 @@ internal class EsriRouteCoordinator(
     fun consumeInitial(p:Prepared,lease:Lease):RouteResult? {
         val now=SystemClock.elapsedRealtime()
         if(closed||consumed||issued!==p||target.lease!=lease||!policy.accepts(lease)||
-            now<p.at||now-p.at>5000L)return null
+            now<p.at||now-p.at>5000L||!live(p.intent)){issued=null;return null}
+        if(!work.consumeInitial())return null
         consumed=true;issued=null
         return p.result
     }
