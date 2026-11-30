@@ -29,6 +29,15 @@ jobs:
           SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" >/dev/null
           cd labs/esri-native-compat
-          gradle :probe:checkDebugAarMetadata :probe:compileDebugKotlin :probe:testDebugUnitTest --no-daemon --stacktrace
+          if ! gradle :probe:checkDebugAarMetadata :probe:compileDebugKotlin :probe:testDebugUnitTest --no-daemon --stacktrace; then
+            # Report only public class signatures from the pinned SDK binary.
+            while IFS= read -r -d '' aar; do
+              tmp="$(mktemp)"
+              unzip -p "$aar" classes.jar > "$tmp" || { rm -f "$tmp"; continue; }
+              javap -public -classpath "$tmp" 'com.arcgismaps.httpcore.Response$Body' 'com.arcgismaps.httpcore.Response$Body$Builder' || true
+              rm -f "$tmp"
+            done < <(find "$HOME/.gradle/caches/modules-2/files-2.1/com.esri" -name '*.aar' -print0)
+            exit 1
+          fi
           test -z "$(find . -type f \( -name '*.apk' -o -name '*.aab' \) -print -quit)"
           echo ESRI_SDK_COMPILE_AND_POLICY_OK NO_APK NO_API_KEY NO_DEPLOY

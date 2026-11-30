@@ -19,7 +19,7 @@ const g=join(module,'build.gradle');
 let mg=read(g);
 mg=once(mg,'defaultConfig { minSdk = 25 }','defaultConfig { minSdk = 29 }');
 assert.match(mg,/defaultConfig\s*\{\s*minSdk\s*=\s*29\s*\}/);
-mg+="\ndependencies { implementation 'com.esri:arcgis-maps-kotlin:200.8.3'; implementation 'com.squareup.okhttp3:okhttp:4.12.0' }\n";
+mg+="\ndependencies { implementation 'com.esri:arcgis-maps-kotlin:200.8.3'; implementation 'com.squareup.okhttp3:okhttp:4.12.0'; testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0' }\n";
 write(g,mg);
 const root=join(android,'build.gradle');
 let rg=read(root);
