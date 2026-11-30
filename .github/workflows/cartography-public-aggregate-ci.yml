@@ -1,0 +1,58 @@
+name: Public cartography isolated aggregate benchmarks
+on:
+  push:
+    branches: [lab/cartography-public-ci-20261130]
+    paths: ['labs/cartography-public-ci/**','.github/workflows/cartography-public-aggregate-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cartography-public-aggregate-ci
+  cancel-in-progress: true
+jobs:
+  cnefe:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.private == false && github.ref == 'refs/heads/lab/cartography-public-ci-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Synthetic regression and aggregate public IBGE benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=labs/cartography-public-ci/cnefe_street_candidate.py
+          python3 -B "$p" --self-test
+          work=$(mktemp -d "$RUNNER_TEMP/cnefe-public.XXXXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          (ulimit -v 524288; timeout 240 python3 -B "$p" --index "$work/candidate.sqlite")
+          echo NO_PRIVATE_INFRASTRUCTURE_NO_ADDRESS_ARTIFACT_NO_DEPLOY
+  osm:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.private == false && github.ref == 'refs/heads/lab/cartography-public-ci-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify public data and isolated regional search index
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=labs/cartography-public-ci/address_index_v2.py
+          python3 -B "$p" --search-self-test
+          work=$(mktemp -d "$RUNNER_TEMP/osm-public.XXXXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          test "$(df -Pk "$work" | awk 'NR==2{print $4}')" -ge 8388608
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends osmium-tool python3-shapely
+          /usr/bin/python3 -c 'import shapely; assert int(shapely.__version__.split(".")[0])>=2'
+          /usr/bin/python3 -B "$p" --self-test
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --connect-timeout 15 --max-time 300 'https://download.geofabrik.de/south-america/brazil/nordeste/nordeste-261127.osm.pbf' -o "$work/source.osm.pbf"
+          test "$(stat -c %s "$work/source.osm.pbf")" = 446192268
+          printf '%s  %s\n' 'edd896e13cbafb17b11c589e8d72249e66e7ea6618db4cd54d1a655629decfcf' "$work/source.osm.pbf" | sha256sum -c -
+          osmium tags-filter --remove-tags "$work/source.osm.pbf" nwr/addr:housenumber nwr/addr:postcode nwr/place nwr/amenity nwr/shop nwr/healthcare nwr/tourism nwr/office nwr/leisure w/highway r/boundary=administrative -o "$work/search.osm.pbf"
+          osmium export --attributes=type,id --geometry-types=point,linestring,polygon -f geojsonseq "$work/search.osm.pbf" -o "$work/search.geojsonseq"
+          /usr/bin/python3 -B "$p" --features "$work/search.geojsonseq" --index "$work/address-v2.sqlite" --report "$work/report.json"
+          echo NO_PRIVATE_INFRASTRUCTURE_NO_ADDRESS_ARTIFACT_NO_DEPLOY
