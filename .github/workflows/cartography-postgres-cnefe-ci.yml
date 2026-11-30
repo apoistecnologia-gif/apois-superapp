@@ -42,4 +42,5 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -c "\\copy apois_cnefe_lab.alias FROM 'alias.csv' WITH (FORMAT csv)"
           psql -X -v ON_ERROR_STOP=1 -c 'ANALYZE apois_cnefe_lab.street; ANALYZE apois_cnefe_lab.alias;'
           psql -X -v ON_ERROR_STOP=1 -f "$src/postgres/benchmark.sql"
+          psql -X -v ON_ERROR_STOP=1 -f "$src/postgres/test-service-rpc.sql"
           echo NO_SUPABASE_CONNECTION_NO_PRODUCTION_WRITE_NO_ARTIFACT
