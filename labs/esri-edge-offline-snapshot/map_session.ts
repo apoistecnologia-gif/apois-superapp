@@ -11,7 +11,7 @@ const hash=async(s:string)=>[...new Uint8Array(await crypto.subtle.digest("SHA-2
 type Session={session_token:string;max_age_ms:number};
 export interface MapGate{
  reserve(q:RouteRequest,p:Proof,actorHash:string,instanceHash:string):Promise<boolean>;
- current(q:RouteRequest,p:Proof):Promise<boolean>;
+ current(q:RouteRequest,p:Proof,actorHash:string,instanceHash:string):Promise<boolean>;
 }
 async function json(res:Response,url:string):Promise<Record<string,unknown>>{
  if(!res.ok||res.redirected||(res.url&&res.url!==url)||!res.headers.get("content-type")?.toLowerCase().startsWith("application/json")||!res.body)throw Error("map_response");
@@ -42,10 +42,10 @@ export class MapSessionService{
    const fresh=()=>!!p&&this.clock()>=p.verifiedMs&&this.clock()-p.verifiedMs<=15000;
    if(!p||!fresh())return null;
    const actorHash=await hash("apois-esri-map-actor-v1:"+p.actor),instanceHash=await hash("apois-esri-map-instance-v1:"+p.actor+":"+instance);
-   if(!await this.gate.reserve(q,p,actorHash,instanceHash)||!fresh()||!await this.gate.current(q,p))return null;
+   if(!await this.gate.reserve(q,p,actorHash,instanceHash)||!fresh()||!await this.gate.current(q,p,actorHash,instanceHash))return null;
    const out=await this.provider.issue();
    // Never refund a possibly billed request, retry, log a token, or return the OAuth token.
-   if(!fresh()||!await this.gate.current(q,p))return null;
+   if(!fresh()||!await this.gate.current(q,p,actorHash,instanceHash))return null;
    return out;
   }catch{return null}
  }

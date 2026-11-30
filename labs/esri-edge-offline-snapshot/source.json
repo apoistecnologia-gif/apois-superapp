@@ -1,6 +1,6 @@
 {
   "repository": "apoistecnologia-gif/apois-openshift-hml",
-  "commit": "874beda07af61006700d100639d5b83cdc074df8",
+  "commit": "79a350cb19fd7d68d16db2a6aa45ada8a6b3cadf",
   "files": {
     "authority.ts": "e038e1dfbc87c15b62df1d160421be2c58fdd18a",
     "authority_test.ts": "2a3a5452e1c43e5b741deb783ce862503029a7bf",
@@ -13,13 +13,13 @@
     "identity_test.ts": "9df9216bf4337a8448052ba3b95b17c3a59f928c",
     "index.ts": "4c66acace893b7d33e182d2d37bd8b8fd032879b",
     "map_boundary_test.ts": "3787e9484ce21609c13a509a4d80b63ec31fd809",
-    "map_session.ts": "5841669132bab984c770edcbde093f8f9ce94dba",
+    "map_session.ts": "575d6cc97d03619752a9194aa99a51821ce17cea",
     "map_session_test.ts": "09aaea9d9100b526aeea900b79f8ef8e567b3301",
     "postgres_transport.ts": "44106bcdad21f32f92a71143e730841c59ce5280",
     "postgres_transport_test.ts": "79c5995465ecfb97b7a0d8e136b63f95f1c5985c",
     "provider.ts": "567c31c43c2d6798641bad122fffd2e2e27f700f",
     "provider_test.ts": "22ccc417cf594cbc452de6bf8fe935bb0a60ba8b",
-    "sql_store.ts": "954aae38e517a6d8904f20d3a967b3b249063507",
+    "sql_store.ts": "d89172f383f14e4a534794c8700233a056f10e19",
     "wire_policy.ts": "f6c8d59cbc69c728d3ccdb7fbb46c80fe1bdd9cf",
     "wire_policy_test.ts": "13a34c5421a169f42ab06c665cbe5d12169c48cb"
   }

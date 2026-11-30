@@ -25,7 +25,7 @@ export class PrivateSqlStore implements DurableStore,ProofReader,MapGate{
  async reserve(q:RouteRequest,p:Proof,actorHash:string,instanceHash:string){
   return this.db.transaction(async tx=>same(await readProof(tx,p.actor,p.session,q),p)&&yes(await tx.query("SELECT apois_esri_private.reserve_map($1::text,$2::text,$3::bigint) AS ok",[actorHash,instanceHash,p.verifiedMs])));
  }
- async current(q:RouteRequest,p:Proof){return this.db.transaction(async tx=>same(await readProof(tx,p.actor,p.session,q),p))}
+ async current(q:RouteRequest,p:Proof,actorHash:string,instanceHash:string){return this.db.transaction(async tx=>same(await readProof(tx,p.actor,p.session,q),p)&&yes(await tx.query("SELECT apois_esri_private.map_scope_current($1::text,$2::text) AS ok",[actorHash,instanceHash])))}
  async transaction<T>(work:(t:Transaction)=>Promise<T>):Promise<T>{
   return this.db.transaction(tx=>work({
    verifyLive:async(q,p)=>same(await readProof(tx,p.actor,p.session,q),p),
