@@ -3,10 +3,11 @@
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 const decode=t=>{try{const p=t.split('.')[1].replaceAll('-','+').replaceAll('_','/');return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(p),c=>c.charCodeAt(0))))}catch{return null}};
 const isToken=t=>typeof t==='string'&&t.length<=4096&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(t);
-export function createPilotAuthorization({origin,publishableKey,pilotIds,send=fetch,now=Date.now,returnActor=false,sessionKey}={}){
+export function createPilotAuthorization({origin,publishableKey,pilotIds,send=fetch,now=Date.now,returnActor=false,sessionKey,allowAllAuthenticated=false}={}){
  const u=new URL(origin);
- if(u.protocol!=='https:'||u.username||u.password||u.port||u.pathname!=='/'||u.search||u.hash||typeof publishableKey!=='string'||!/^sb_publishable_[A-Za-z0-9_-]{10,200}$/.test(publishableKey)||!Array.isArray(pilotIds)||pilotIds.length<1||pilotIds.length>20||!pilotIds.every(uuid)||new Set(pilotIds).size!==pilotIds.length||typeof send!=='function')throw Error('pilot_configuration_invalid');
+ if(u.protocol!=='https:'||u.username||u.password||u.port||u.pathname!=='/'||u.search||u.hash||typeof publishableKey!=='string'||!/^sb_publishable_[A-Za-z0-9_-]{10,200}$/.test(publishableKey)||typeof allowAllAuthenticated!=='boolean'||(allowAllAuthenticated?pilotIds!==undefined:(!Array.isArray(pilotIds)||pilotIds.length<1||pilotIds.length>20||!pilotIds.every(uuid)||new Set(pilotIds).size!==pilotIds.length))||typeof send!=='function')throw Error('pilot_configuration_invalid');
  if(sessionKey!==undefined&&(typeof sessionKey!=='string'||!/^sb_secret_[A-Za-z0-9_-]{10,200}$/.test(sessionKey)||sessionKey===publishableKey))throw Error('session_configuration_invalid');
+ if(allowAllAuthenticated&&sessionKey===undefined)throw Error('current_session_required_for_all_accounts');
  const issuer=u.origin+'/auth/v1',target=issuer+'/user',pilots=new Set(pilotIds);
  const sessionTarget=u.origin+'/rest/v1/rpc/apois_cnefe_lab_session_current_v1';
  async function sessionCurrent(c,signal){
@@ -17,7 +18,7 @@ export function createPilotAuthorization({origin,publishableKey,pilotIds,send=fe
   finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
   return !signal.aborted&&value.trim()==='true';
  }
- const claims=token=>{const c=isToken(token)?decode(token):null;return c&&c.iss===issuer&&c.role==='authenticated'&&(c.aud==='authenticated'||Array.isArray(c.aud)&&c.aud.length===1&&c.aud[0]==='authenticated')&&uuid(c.sub)&&uuid(c.session_id)&&Number.isSafeInteger(c.exp)&&c.exp>Math.floor(now()/1000)&&c.is_anonymous!==true&&pilots.has(c.sub)?c:null};
+ const claims=token=>{const c=isToken(token)?decode(token):null;return c&&c.iss===issuer&&c.role==='authenticated'&&(c.aud==='authenticated'||Array.isArray(c.aud)&&c.aud.length===1&&c.aud[0]==='authenticated')&&uuid(c.sub)&&uuid(c.session_id)&&Number.isSafeInteger(c.exp)&&c.exp>Math.floor(now()/1000)&&c.is_anonymous!==true&&(allowAllAuthenticated||pilots.has(c.sub))?c:null};
  let active=0;
  return async(token,{signal}={})=>{
   const c=claims(token);if(!c||signal?.aborted||active>=8)return false;

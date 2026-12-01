@@ -8,7 +8,8 @@ export function createCnefeEdgeFromEnv(getEnv,{send=fetch,now=Date.now}={}){
   if(origin!==getEnv('APOIS_CNEFE_EXPECTED_ORIGIN'))return unavailable;
   const publishableKey=JSON.parse(getEnv('SUPABASE_PUBLISHABLE_KEYS')).default;
   const serverKey=JSON.parse(getEnv('SUPABASE_SECRET_KEYS')).default;
-  const pilotIds=JSON.parse(getEnv('APOIS_CNEFE_PILOT_IDS'));
-  return createCnefeEdge({enabled:true,origin,publishableKey,serverKey,pilotIds,send,now,quota:true,requireCurrentSession:true});
+  const allowAllAuthenticated=getEnv('APOIS_CNEFE_ALL_AUTHENTICATED')==='true';
+  const pilotIds=allowAllAuthenticated?undefined:JSON.parse(getEnv('APOIS_CNEFE_PILOT_IDS'));
+  return createCnefeEdge({enabled:true,origin,publishableKey,serverKey,pilotIds,allowAllAuthenticated,send,now,quota:true,requireCurrentSession:true});
  }catch{return unavailable}
 }
