@@ -39,3 +39,26 @@ test('only explicit function route and methods allowed',async()=>{
  assert.equal((await h(request(token(),'/other'))).status,404);
  assert.equal((await h(new Request(origin+'/apois-cnefe-hml',{method:'POST',body:'x'}))).status,405);
 });
+
+test('hosted empty OPTIONS stream is valid; payload and wrong origin are denied',async()=>{
+ const h=createCnefeEdge({...cfg,send:async()=>{throw Error('unexpected upstream')}});
+ const cors={'origin':'https://localhost','access-control-request-method':'GET','access-control-request-headers':'authorization, apikey'};
+ const endpoint=origin+'/functions/v1/apois-cnefe-hml';
+ const r=await h(new Request(endpoint,{method:'OPTIONS',headers:cors,body:new Uint8Array(0)}));
+ assert.equal(r.status,204);
+ assert.equal(r.headers.get('access-control-allow-origin'),'https://localhost');
+ assert.equal(r.headers.get('access-control-allow-headers'),'authorization, apikey');
+ for(const headers of [{...cors,'content-length':'1'},{...cors,'transfer-encoding':'chunked'},{...cors,'content-encoding':'gzip'}]){
+  assert.equal((await h(new Request(endpoint,{method:'OPTIONS',headers}))).status,400);
+ }
+ assert.equal((await h(new Request(endpoint,{method:'OPTIONS',headers:cors,body:'x'}))).status,400);
+ assert.equal((await h(new Request(endpoint,{method:'OPTIONS',headers:{...cors,origin:'https://wrong.invalid'},body:new Uint8Array(0)}))).status,403);
+});
+test('empty hosted stream with identity encoding is normalized, stalled stream fails closed',async()=>{
+ const h=createCnefeEdge({...cfg,send:async()=>{throw Error('unexpected upstream')}});
+ const endpoint=origin+'/functions/v1/apois-cnefe-hml';
+ const headers={'origin':'https://localhost','access-control-request-method':'GET','access-control-request-headers':'authorization, apikey','content-length':'0','content-encoding':'identity'};
+ assert.equal((await h(new Request(endpoint,{method:'OPTIONS',headers,body:new Uint8Array(0)}))).status,204);
+ const body=new ReadableStream({pull(){}});
+ assert.equal((await h({url:endpoint,method:'OPTIONS',headers:new Headers(headers),signal:new AbortController().signal,body})).status,400);
+});
