@@ -1,0 +1,35 @@
+name: CNEFE private aggregate transfer for isolated import
+on:
+  push:
+    branches: [lab/cartography-public-ci-20261130]
+    paths: ['.github/workflows/cnefe-private-aggregate-transfer.yml']
+permissions:
+  contents: read
+jobs:
+  transfer:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/lab/cartography-public-ci-20261130' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Reproduce pinned official aggregate-only index
+        run: |
+          set -euo pipefail
+          umask 077
+          src="$GITHUB_WORKSPACE/labs/cartography-public-ci"
+          work="$RUNNER_TEMP/cnefe-private-transfer"
+          mkdir -m 700 "$work"
+          python3 -B "$src/cnefe_street_candidate.py" --index "$work/index.sqlite"
+          PYTHONPATH="$src" python3 -B "$src/postgres/export_aggregates.py" "$work/index.sqlite" "$work"
+          python3 -B "$src/prepare_private_transfer.py" "$work" prepare
+      - name: Transfer only aggregate batches to isolated private branch
+        env:
+          APOIS_PRIVATE_TRANSFER_TOKEN: ${{ secrets.APOIS_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 -B labs/cartography-public-ci/prepare_private_transfer.py "$RUNNER_TEMP/cnefe-private-transfer" transfer
+      - name: Remove disposable files
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/cnefe-private-transfer"
