@@ -2,7 +2,7 @@ name: PostgreSQL CNEFE migration feasibility
 on:
   push:
     branches: [lab/cartography-public-ci-20261130]
-    paths: ['labs/cartography-public-ci/postgres/**','.github/workflows/cartography-postgres-cnefe-ci.yml']
+    paths: ['labs/cartography-public-ci/postgres/**','labs/cartography-public-ci/supabase-*.mjs','labs/cartography-public-ci/street-search-boundary*.mjs','labs/cartography-public-ci/cnefe-postgres-edge-mobile.test.mjs','.github/workflows/cartography-postgres-cnefe-ci.yml']
 permissions:
   contents: read
 jobs:
