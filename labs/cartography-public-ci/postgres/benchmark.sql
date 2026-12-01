@@ -7,6 +7,9 @@ BEGIN
  OR has_table_privilege('authenticated','apois_cnefe_lab.street','SELECT')
  OR has_function_privilege('authenticated','apois_cnefe_lab.lookup(text,text,integer)','EXECUTE') THEN RAISE EXCEPTION 'client access exposed';END IF;
  IF EXISTS(SELECT 1 FROM apois_cnefe_lab.lookup('Rua Exemplo 12','2611101',20)) OR EXISTS(SELECT 1 FROM apois_cnefe_lab.lookup('Rua Exemplo','unknown',20)) OR EXISTS(SELECT 1 FROM apois_cnefe_lab.lookup('Rua Exemplo','2611101',21)) THEN RAISE EXCEPTION 'invalid input accepted';END IF;
+ IF NOT EXISTS(SELECT 1 FROM apois_cnefe_lab.lookup('Avenida 3','2611101',20)) THEN RAISE EXCEPTION 'numeric street missing';END IF;
+ IF EXISTS(SELECT 1 FROM apois_cnefe_lab.lookup('Avenida 3','2611101',20) r WHERE r->>'label' NOT IN ('AVENIDA 03','AVENIDA 3','AVENIDA 3 OU AVENIDA DO PETROLEO') OR r->>'municipality'<>'Petrolina' OR r->>'eligible_for_ride'<>'false' OR r->>'requires_confirmation'<>'true') THEN RAISE EXCEPTION 'unsafe numeric street';END IF;
+ IF NOT EXISTS(SELECT 1 FROM apois_cnefe_lab.lookup('Av. 7 de Setembro','2611101',20)) OR EXISTS(SELECT 1 FROM apois_cnefe_lab.lookup('Avenida 7 de Setembro 12','2611101',20)) THEN RAISE EXCEPTION 'numeric street / house distinction';END IF;
  IF (SELECT count(*) FROM apois_cnefe_lab.street)<>11112 THEN RAISE EXCEPTION 'unexpected aggregate count';END IF;
  IF NOT EXISTS(SELECT 1 FROM apois_cnefe_lab.alias WHERE kind='') THEN RAISE EXCEPTION 'empty street type lost';END IF;
  IF (SELECT count(*) FROM samples)<>1200 THEN RAISE EXCEPTION 'sample incomplete';END IF;

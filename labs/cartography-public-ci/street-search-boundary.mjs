@@ -3,6 +3,7 @@
 // must use a verified read-only IBGE index and honor cancellation.
 const cities=Object.freeze({'2611101':['Petrolina','PE'],'2918407':['Juazeiro','BA'],'2208007':['Picos','PI'],'2205003':['Itainópolis','PI']});
 const path='/maps/v2/street-search';
+const numericStreet=q=>/^(?:rua|r\.?|avenida|av\.?|travessa|trav\.?|tv\.?|alameda|al\.?|estrada|rodovia|rod\.?|praca|ladeira) [0-9]{1,4}(?: de [a-z]+(?: [a-z]+)*)?$/.test(q.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR').trim().replace(/\s+/g,' '));
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff'};
 const reply=(status,body)=>Response.json(body,{status,headers});
 const clean=s=>typeof s==='string'&&s.length<=160&&!/[\p{C}]/u.test(s);
@@ -32,7 +33,7 @@ export function createStreetSearchHandler({authorize,lookup,requireActor=false}=
   try{
    const identity=await authorize(auth.slice(7),{signal});
    if(signal.aborted||(requireActor?typeof identity!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(identity):identity!==true))return fail(401,'unauthorized');
-   const rows=/\d/.test(q)&&!/^\d{5}-?\d{3}$/.test(q.trim())?[]:await lookup(q,municipality,Number(limit),{signal,...(requireActor?{actor:identity}:{})});
+   const rows=/\d/.test(q)&&!/^\d{5}-?\d{3}$/.test(q.trim())&&!numericStreet(q)?[]:await lookup(q,municipality,Number(limit),{signal,...(requireActor?{actor:identity}:{})});
    if(signal.aborted||!Array.isArray(rows)||rows.length>Number(limit)||!rows.every(r=>valid(r,cities[municipality])))return fail(502,'invalid_candidate_response');
    if(await authorize(auth.slice(7),{signal})!==identity||signal.aborted)return fail(401,'unauthorized');
    // Explicit projection; never emit other fields from an upstream result.

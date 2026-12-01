@@ -35,10 +35,14 @@ test('real PostgreSQL session and quota RPC through Edge composition and mobile 
  const [prediction]=await core.searchPredictions(selected.q,selected.city);assert.ok(prediction);
  const details=await core.selectPrediction(prediction,selected.city);assert.equal(details.components.cidade,selected.name);assert.equal(details.eligibleForRide,false);assert.equal(details.requiresConfirmation,true);
  assert.equal(authChecks,2);assert.equal(sessionChecks,2);assert.equal(queries,1);
+ const [numeric]=await core.searchPredictions('Avenida 3','2611101');assert.ok(numeric);
+ const numericDetails=await core.selectPrediction(numeric,'2611101');assert.equal(numericDetails.components.cidade,'Petrolina');assert.equal(numericDetails.eligibleForRide,false);assert.equal(numericDetails.requiresConfirmation,true);
+ assert.deepEqual(await core.searchPredictions('Avenida 7 de Setembro 12','2611101'),[]);
+ assert.equal(queries,2);
  sql("UPDATE apois_cnefe_lab.quota_actor SET day_count=100 WHERE actor=:'actor'::uuid;",{actor:pilot});
- await assert.rejects(core.searchPredictions(selected.q,selected.city),/places_rate_limited/);assert.equal(queries,2);
+ await assert.rejects(core.searchPredictions(selected.q,selected.city),/places_rate_limited/);assert.equal(queries,3);
  sql("DELETE FROM auth.sessions WHERE id=:'sid'::uuid;",{sid:sessionId});
- await assert.rejects(core.searchPredictions(selected.q,selected.city),/places_search_unavailable/);assert.equal(queries,2);
+ await assert.rejects(core.searchPredictions(selected.q,selected.city),/places_search_unavailable/);assert.equal(queries,3);
  console.log('CNEFE_REAL_POSTGRES_EDGE_MOBILE_CONTRACT_OK');
 });
 test('mobile transport rejects private credentials and unknown routing modes',()=>{

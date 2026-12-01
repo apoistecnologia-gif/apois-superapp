@@ -45,7 +45,7 @@ BEGIN
 END $$;
 CREATE FUNCTION apois_cnefe_lab.lookup(p_query text,p_municipality text,p_limit integer DEFAULT 20)
 RETURNS SETOF jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,apois_cnefe_lab AS $$
-DECLARE q text; parts text[]; ts text; street_kind text:=''; compact_name text; prefix text; alias_count int; best int; key_count int; keys text[]; selected_ids text[]; recovered boolean:=false;
+DECLARE q text; q_alt text; parts text[]; ts text; street_kind text:=''; compact_name text; prefix text; alias_count int; best int; key_count int; keys text[]; selected_ids text[]; recovered boolean:=false;
 BEGIN
  IF p_query IS NULL OR length(trim(p_query)) NOT BETWEEN 3 AND 120 OR p_query~'[[:cntrl:]]'
  OR p_municipality IS NULL OR p_municipality NOT IN ('2611101','2918407','2208007','2205003')
@@ -59,8 +59,16 @@ BEGIN
  IF q~'^[0-9]{5}-?[0-9]{3}$' THEN
   SELECT array_agg(id ORDER BY observations DESC,id) INTO selected_ids FROM
    (SELECT id,observations FROM apois_cnefe_lab.street WHERE municipality_code=p_municipality AND postcode=replace(q,'-','') ORDER BY observations DESC,id LIMIT p_limit) s;
+ ELSIF q~'[[:digit:]]' THEN
+  -- Only official numeric street names. Never interpret a house number.
+  IF q!~'^(rua|avenida|travessa|alameda|estrada|rodovia|praca|ladeira) [0-9]{1,4}( de [a-z]+( [a-z]+)*)?$' THEN RETURN;END IF;
+  q_alt:=CASE WHEN q~'^[a-z]+ [0-9]( |$)' THEN regexp_replace(q,'^([a-z]+) ([0-9])','\1 0\2')
+   WHEN q~'^[a-z]+ 0[0-9]( |$)' THEN regexp_replace(q,'^([a-z]+) 0([0-9])','\1 \2') ELSE q END;
+  SELECT array_agg(id ORDER BY exact DESC,alternate DESC,observations DESC,id) INTO selected_ids FROM
+   (SELECT id,observations,(label_key=q) AS exact,(label_key=q_alt) AS alternate FROM apois_cnefe_lab.street
+   WHERE municipality_code=p_municipality AND (label_key IN (q,q_alt) OR label_key LIKE q||' ou %' OR label_key LIKE q_alt||' ou %')
+   ORDER BY exact DESC,alternate DESC,observations DESC,id LIMIT p_limit) s;
  ELSE
-  IF q~'[[:digit:]]' THEN RETURN; END IF;
   SELECT array_agg(w ORDER BY n) INTO parts FROM regexp_split_to_table(q,'[^[:alnum:]]+') WITH ORDINALITY t(w,n) WHERE w<>'';
   IF coalesce(cardinality(parts),0) NOT BETWEEN 1 AND 12 THEN RETURN; END IF;
   SELECT string_agg(quote_literal(w)||CASE WHEN n=cardinality(parts) THEN ':*' ELSE '' END,' & ' ORDER BY n) INTO ts FROM unnest(parts) WITH ORDINALITY t(w,n);

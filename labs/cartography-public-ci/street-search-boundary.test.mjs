@@ -18,3 +18,11 @@ test('wrong municipality, eligibility, stale auth and numbered searches',async()
  let checks=0;const stale=createStreetSearchHandler({authorize:async()=>++checks===1,lookup:async()=>[a]});assert.equal((await stale(request())).status,401);
  const h=createStreetSearchHandler({authorize:async()=>true,lookup:async()=>{throw Error('unexpected')}});const r=await h(request(url.replace('Exemplo','Exemplo+12')));assert.equal(r.status,200);assert.deepEqual((await r.json()).rows,[]);
 });
+
+test('official numeric names reach scoped lookup; house numbers do not',async()=>{
+ const seen=[];const h=createStreetSearchHandler({authorize:async()=>true,lookup:async(q,c)=>{seen.push([q,c]);return []}});
+ for(const q of ['Rua 15','Av. 3','Avenida 7 de Setembro','Praça 2','56309-412','Rua Exemplo 12','Avenida 7 de Setembro 12','Rua 15 99']){
+  const u=new URL(url);u.searchParams.set('q',q);assert.equal((await h(request(u.href))).status,200);
+ }
+ assert.deepEqual(seen.map(x=>x[0]),['Rua 15','Av. 3','Avenida 7 de Setembro','Praça 2','56309-412']);assert.ok(seen.every(x=>x[1]==='2611101'));
+});

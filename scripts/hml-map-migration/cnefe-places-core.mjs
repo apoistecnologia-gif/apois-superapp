@@ -9,6 +9,7 @@ const region=r=>r&&Number.isFinite(r.lat)&&Number.isFinite(r.lng)&&r.lat>=-18.6&
 const identity=s=>s&&typeof s.account==='string'&&s.account.length>0&&typeof s.token==='string'&&s.token.length>0;
 const same=(a,b)=>identity(a)&&identity(b)&&a.account===b.account&&a.token===b.token;
 const id=/^cnefe2022:street:[a-f0-9]{32}$/;
+const numericStreet=q=>/^(?:rua|r\.?|avenida|av\.?|travessa|trav\.?|tv\.?|alameda|al\.?|estrada|rodovia|rod\.?|praca|ladeira) [0-9]{1,4}(?: de [a-z]+(?: [a-z]+)*)?$/.test(q.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR').trim().replace(/\s+/g,' '));
 const validText=(s,max)=>typeof s==='string'&&s.length<=max&&!/[\u0000-\u001f\u007f]/u.test(s);
 function valid(r,code){
  const city=CITIES[code];
@@ -48,8 +49,8 @@ export function createCnefePlacesCore({session,search,clock=Date.now}){
  async searchPredictions(query,municipality,bias){
   cancel();if(!Object.hasOwn(CITIES,municipality))throw Error('places_municipality_required');
   const q=normalizeRegionalQuery(query);if(q.length<3)return [];if(q.length>120)throw Error('places_invalid_query');
-  // Never send a numbered query to a street-only source; exact CEP is allowed.
-  if(/\d/.test(q)&&!/^\d{5}-?\d{3}$/.test(q))return [];
+  // Official numeric street names and exact CEP only, never house numbers.
+  if(/\d/.test(q)&&!/^\d{5}-?\d{3}$/.test(q)&&!numericStreet(q))return [];
   const current=epoch,controller=new AbortController();active=controller;
   const ensure=()=>{if(current!==epoch||controller.signal.aborted)throw Error('places_cancelled');};
   try{
