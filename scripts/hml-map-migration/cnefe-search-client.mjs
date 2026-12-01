@@ -1,15 +1,18 @@
 // Candidate transport, not registered in an app. An operator-provided
 // reviewed HTTPS origin is mandatory; redirects and ambient cookies forbidden.
-export function createCnefeSearchClient({origin,session,send=fetch}={}){
+export function createCnefeSearchClient({origin,session,send=fetch,transport='regional',publishableKey}={}){
  const base=new URL(origin);
  if(base.protocol!=='https:'||base.username||base.password||base.port||base.pathname!=='/'||base.search||base.hash||typeof session!=='function'||typeof send!=='function')throw Error('search_configuration');
+ if(!['regional','supabase-edge'].includes(transport)||transport==='supabase-edge'&&(typeof publishableKey!=='string'||!/^sb_publishable_[A-Za-z0-9_-]{10,200}$/.test(publishableKey))||transport==='regional'&&publishableKey!==undefined)throw Error('search_configuration');
+ const route=transport==='supabase-edge'?'/functions/v1/apois-cnefe-hml':'/maps/v2/street-search';
  return async(account,q,municipality,limit,signal)=>{
   const initial=await session();
   if(!initial||initial.account!==account||typeof initial.token!=='string'||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(initial.token)||signal?.aborted)throw Error('places_cancelled');
-  const u=new URL('/maps/v2/street-search',base);
+  const u=new URL(route,base);
   u.search=new URLSearchParams({q,municipality,limit:String(limit)});
   const deadline=AbortSignal.timeout(5000),combined=signal?AbortSignal.any([signal,deadline]):deadline;
-  const res=await send(u.href,{method:'GET',headers:{authorization:'Bearer '+initial.token,accept:'application/json'},redirect:'error',credentials:'omit',cache:'no-store',signal:combined});
+  const res=await send(u.href,{method:'GET',headers:{authorization:'Bearer '+initial.token,accept:'application/json',...(transport==='supabase-edge'?{apikey:publishableKey}:{})},redirect:'error',credentials:'omit',cache:'no-store',signal:combined});
+  if(!combined.aborted&&!res.redirected&&(!res.url||res.url===u.href)&&res.status===429){await res.body?.cancel().catch(()=>{});throw Error('places_rate_limited');}
   if(combined.aborted||res.redirected||(res.url&&res.url!==u.href)||res.status!==200||!res.headers.get('content-type')?.startsWith('application/json')){await res.body?.cancel().catch(()=>{});throw Error('places_search_unavailable');}
   const reader=res.body?.getReader();if(!reader)throw Error('places_invalid_response');
   const chunks=[];let size=0;

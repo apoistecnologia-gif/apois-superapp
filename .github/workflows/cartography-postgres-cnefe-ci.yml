@@ -52,5 +52,6 @@ jobs:
           cp "$src/postgres/edge-bootstrap.test.mjs" "$work/edge/edge-bootstrap.test.mjs"
           sed -i 's|./edge-bootstrap.mjs|./bootstrap.mjs|' "$work/edge/edge-bootstrap.test.mjs"
           node --test "$work/edge/edge-bootstrap.test.mjs"
+          node --test "$src/cnefe-postgres-edge-mobile.test.mjs"
           bash "$src/postgres/test_migration_package.sh" "$src" "$work"
           echo NO_SUPABASE_CONNECTION_NO_PRODUCTION_WRITE_NO_ARTIFACT
