@@ -1,0 +1,36 @@
+name: CNEFE geographic ranking lab
+on:
+  push:
+    branches: [lab/cartography-public-ci-20261130]
+    paths:
+      - 'labs/cartography-public-ci/postgres/geographic-ranking*.sql'
+      - '.github/workflows/cnefe-geographic-ranking-lab.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_local_ci_only
+          POSTGRES_DB: cnefe_lab
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: disposable_local_ci_only
+      PGDATABASE: cnefe_lab
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test ranking on isolated synthetic data
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;'
+          psql -X -v ON_ERROR_STOP=1 -f labs/cartography-public-ci/postgres/schema.sql
+          psql -X -v ON_ERROR_STOP=1 -f labs/cartography-public-ci/postgres/geographic-ranking.sql
+          psql -X -v ON_ERROR_STOP=1 -f labs/cartography-public-ci/postgres/geographic-ranking.test.sql
