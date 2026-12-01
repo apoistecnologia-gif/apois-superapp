@@ -78,9 +78,9 @@ jobs:
           bun install --lockfile-only --ignore-scripts
           bun install --frozen-lockfile
           bun run typecheck
-          VITE_APOIS_CNEFE_HML=true VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
+          VITE_APOIS_CNEFE_HML=true VITE_APOIS_CNEFE_GEOGRAPHIC_HML=true VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
           grep -R -Fq 'Ruas IBGE' dist/assets
-          grep -R -Fq '/functions/v1/apois-cnefe-hml' dist/assets
+          grep -R -Fq '/functions/v1/apois-cnefe-geo-hml' dist/assets
           grep -R -Fq 'Local aproximado. Confira o pin no mapa antes de confirmar.' dist/assets
           grep -R -Fq 'Continuar com Google' dist/assets
           echo ORIGINAL_PASSENGER_CNEFE_COMPILE_OK_OFFLINE_NO_APK

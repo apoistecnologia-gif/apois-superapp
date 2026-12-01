@@ -20,7 +20,7 @@ test('mobile sends coarse coordinates; quota RPC keeps server key private',async
  const origin='https://example.invalid',token='a.b.c',session=async()=>({account:actor,token});
  const key='sb_publishable_disposable_test_only',secret='sb_secret_disposable_test_only';
  let seen;
- const search=createCnefeSearchClient({origin,session,transport:'supabase-edge',publishableKey:key,geographic:true,send:async(u,o)=>{const p=new URL(u).searchParams;seen=[p.get('bias_lat'),p.get('bias_lng')];assert.equal(o.headers.apikey,key);return Response.json({source:'IBGE_CNEFE_2022',candidate:true,rows:[]})}});
+ const search=createCnefeSearchClient({origin,session,transport:'supabase-edge',publishableKey:key,geographic:true,send:async(u,o)=>{const url=new URL(u);assert.equal(url.pathname,'/functions/v1/apois-cnefe-geo-hml');const p=url.searchParams;seen=[p.get('bias_lat'),p.get('bias_lng')];assert.equal(o.headers.apikey,key);return Response.json({source:'IBGE_CNEFE_2022',candidate:true,rows:[]})}});
  await search(actor,'Rua Exemplo','2611101',20,undefined,{lat:-9.391234,lng:-40.502345});assert.deepEqual(seen,['-9.39','-40.50']);
  assert.throws(()=>createSupabaseStreetLookup({origin,serverKey:secret,geographic:true}),/geographic_requires_quota/);
  const lookup=createSupabaseStreetLookup({origin,serverKey:secret,quota:true,geographic:true,send:async(u,o)=>{assert.match(u,/search_geo_quota_v2$/);assert.equal(o.headers.apikey,secret);assert.deepEqual(JSON.parse(o.body),{p_query:'Rua Exemplo',p_municipality:'2611101',p_limit:20,p_actor:actor,p_bias_lat:-9.39,p_bias_lng:-40.5});return Response.json({allowed:true,rows:[]})}});

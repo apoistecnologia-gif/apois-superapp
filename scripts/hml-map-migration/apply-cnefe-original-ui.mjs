@@ -22,7 +22,7 @@ export const cnefeEnabled = import.meta.env["VITE_APOIS_CNEFE_HML"] === "true" &
 };
 const cnefe=cnefeEnabled?createCnefePlacesCore({
   session:cnefeSession,
-  search:createCnefeSearchClient({origin:import.meta.env["VITE_SUPABASE_URL"],transport:"supabase-edge",publishableKey:import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],session:cnefeSession})
+  search:createCnefeSearchClient({origin:import.meta.env["VITE_SUPABASE_URL"],transport:"supabase-edge",publishableKey:import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],session:cnefeSession,geographic:import.meta.env["VITE_APOIS_CNEFE_GEOGRAPHIC_HML"] === "true"})
 }):undefined;
 const core=createScopedPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),enabled:cnefeEnabled});
 function normalizeError(error:unknown,fallback:PlacesErrorCode):PlacesError {`);
