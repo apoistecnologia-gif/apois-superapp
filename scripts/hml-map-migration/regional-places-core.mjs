@@ -114,7 +114,11 @@ export function createRegionalPlacesCore({session,search,clock=Date.now}) {
 // Explicit pin confirmation can use an authenticated search candidate as a label,
 // never as a grant of ride eligibility or a fabricated numbered address.
 export function confirmedSearchFallback(details,point,error,now=Date.now()) {
- if(!(error instanceof Error)||error.message!=='geocode_empty_result'||!details||details.source!=='osm_regional'||details.eligibleForRide!==false||!/^osm:node:[1-9][0-9]{0,23}$/.test(details.placeId||''))return null;
+ if(!(error instanceof Error)||error.message!=='geocode_empty_result'||!details||details.eligibleForRide!==false)return null;
+ const osm=details.source==='osm_regional'&&/^osm:node:[1-9][0-9]{0,23}$/.test(details.placeId||'');
+ const cnefe=details.source==='ibge_cnefe_street'&&details.requiresConfirmation===true&&/^cnefe2022:street:[a-f0-9]{32}$/.test(details.placeId||'')&&
+  ['Petrolina|PE','Juazeiro|BA','Picos|PI','Itainópolis|PI'].includes(clean(details.components?.cidade)+'|'+clean(details.components?.estado));
+ if(!osm&&!cnefe)return null;
  const selected={lat:details.latitude,lng:details.longitude},age=now-Date.parse(details.selectedAt);
  if(!regional(selected)||!regional(point)||!Number.isFinite(age)||age<0||age>120000||distance(selected,point)>10||!clean(details.label))return null;
  const label=clean(details.label)+' (aproximado)';
