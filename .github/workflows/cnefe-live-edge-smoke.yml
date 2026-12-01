@@ -1,0 +1,45 @@
+name: CNEFE hosted unauthenticated safety smoke
+on:
+  push:
+    branches: [lab/cnefe-live-edge-smoke-20261130]
+    paths: ['.github/workflows/cnefe-live-edge-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check deployed gateway without credentials or quota consumption
+        env:
+          TARGET: https://tbbzkrfupmqdywnzgnms.supabase.co/functions/v1/apois-cnefe-hml
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import urllib.request, urllib.error, os, json
+          endpoint=os.environ['TARGET']
+          def request(label,query='',headers=None,method='GET',expected=401,error=None):
+              r=urllib.request.Request(endpoint+query,headers=headers or {},method=method)
+              try:
+                  result=urllib.request.urlopen(r,timeout=10)
+              except urllib.error.HTTPError as e:
+                  result=e
+              with result:
+                  code=result.code
+                  payload=result.read(4097)
+                  assert len(payload)<=4096
+                  print(label,code)
+                  assert code==expected, f'{label}: unexpected HTTP {code}'
+                  if error is not None:
+                      data=json.loads(payload)
+                      assert data.get('error')==error and 'rows' not in data
+                  if method=='OPTIONS':
+                      assert result.headers.get('access-control-allow-origin')=='https://localhost'
+                      assert set(x.strip().lower() for x in result.headers.get('access-control-allow-headers','').split(','))=={'authorization','apikey'}
+          q='?q=Avenida&municipality=2611101'
+          request('no_token',q,error='unauthorized')
+          request('invalid_token',q,{'Authorization':'Bearer e30.e30.invalid'},error='unauthorized')
+          request('invalid_city','?q=Avenida&municipality=0000000',expected=400,error='invalid_query')
+          request('preflight',headers={'Origin':'https://localhost','Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'authorization, apikey'},method='OPTIONS',expected=204)
+          print('CNEFE_HOSTED_UNAUTHENTICATED_SAFETY_OK')
+          PY
