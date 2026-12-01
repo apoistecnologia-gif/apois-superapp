@@ -7,14 +7,17 @@ import assert from 'node:assert/strict';
 export function renderCnefeUiOverlay({types,screen,service,hook}){
  function once(s,a,b){assert.equal(s.split(a).length,2,'CNEFE overlay anchor drift: '+a);return s.replace(a,()=>b);}
  types=once(types,'| "osm_regional";','| "osm_regional" | "ibge_cnefe_street";');
+ types=once(types,'  | "places_configuration_missing"','  | "places_auth_required"\n  | "places_configuration_missing"');
+ types=once(types,'  places_configuration_missing:','  places_auth_required: "Sua sessão não foi autorizada para a busca. Entre novamente e tente outra vez.",\n  places_configuration_missing:');
  types=once(types,'eligibleForRide?: false;','eligibleForRide?: false;\n  requiresConfirmation?: true;');
  service=once(service,'import { createRegionalPlacesCore } from "./regional-places-core.mjs";',`import { createRegionalPlacesCore } from "./regional-places-core.mjs";
 import { createCnefePlacesCore } from "./cnefe-places-core.mjs";
 import { createCnefeSearchClient } from "./cnefe-search-client.mjs";
 import { createScopedPlacesCoordinator } from "./scoped-places-coordinator.mjs";
 export const cnefeEnabled = import.meta.env["VITE_APOIS_CNEFE_HML"] === "true" &&
+  import.meta.env["VITE_SUPABASE_URL"] === "https://tbbzkrfupmqdywnzgnms.supabase.co" &&
   typeof import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] === "string" &&
-  import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"].startsWith("sb_publishable_");`);
+  /^sb_publishable_[A-Za-z0-9_-]{10,200}$/.test(import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"]);`);
  service=once(service,'const core=createRegionalPlacesCore({','const regional=createRegionalPlacesCore({');
  service=once(service,'function normalizeError(error:unknown,fallback:PlacesErrorCode):PlacesError {',`const cnefeSession=async()=>{
   const s=await session();

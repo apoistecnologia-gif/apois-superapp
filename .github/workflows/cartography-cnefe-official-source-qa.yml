@@ -39,7 +39,7 @@ jobs:
         with:
           bun-version: '1.3.14'
       - name: Test candidate contracts and retained official pin confirmation
-        run: node --test migration/scripts/hml-map-migration/cnefe-places-core.test.mjs migration/scripts/hml-map-migration/cnefe-geographic-context.test.mjs migration/scripts/hml-map-migration/scoped-places-coordinator.test.mjs migration/scripts/hml-map-migration/confirmed-pin-cnefe.test.mjs
+        run: node --test migration/scripts/hml-map-migration/cnefe-search-client.test.mjs migration/scripts/hml-map-migration/cnefe-places-core.test.mjs migration/scripts/hml-map-migration/cnefe-geographic-context.test.mjs migration/scripts/hml-map-migration/scoped-places-coordinator.test.mjs migration/scripts/hml-map-migration/confirmed-pin-cnefe.test.mjs
       - name: Recreate exact source with dummy credentials and blocked service hosts
         working-directory: baseline
         run: |
