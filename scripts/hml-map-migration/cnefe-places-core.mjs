@@ -62,7 +62,7 @@ export function createCnefePlacesCore({session,search,clock=Date.now}){
   const ensure=()=>{if(current!==epoch||controller.signal.aborted)throw Error('places_cancelled');};
   try{
    const initial=await session();ensure();if(!identity(initial))throw Error('places_configuration_missing');
-   const result=await search(initial.account,q,municipality,20,controller.signal);ensure();
+   const result=await search(initial.account,q,municipality,20,controller.signal,bias);ensure();
    const after=await session();ensure();if(!same(initial,after))throw Error('places_cancelled');
    const items=cnefeSuggestions(result,q,municipality,bias);
    owner=initial;scope=municipality;expires=clock()+120000;rows=new Map(items.map(x=>[x.row.id,x.row]));

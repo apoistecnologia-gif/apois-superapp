@@ -4,6 +4,8 @@ on:
     branches: [lab/cartography-public-ci-20261130]
     paths:
       - 'labs/cartography-public-ci/postgres/geographic-ranking*.sql'
+      - 'labs/cartography-public-ci/*.mjs'
+      - 'scripts/hml-map-migration/cnefe*.mjs'
       - '.github/workflows/cnefe-geographic-ranking-lab.yml'
 permissions:
   contents: read
@@ -34,3 +36,5 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f labs/cartography-public-ci/postgres/schema.sql
           psql -X -v ON_ERROR_STOP=1 -f labs/cartography-public-ci/postgres/geographic-ranking.sql
           psql -X -v ON_ERROR_STOP=1 -f labs/cartography-public-ci/postgres/geographic-ranking.test.sql
+      - name: Geographic transport contract
+        run: node --test labs/cartography-public-ci/geographic-transport.test.mjs scripts/hml-map-migration/cnefe-geographic-context.test.mjs

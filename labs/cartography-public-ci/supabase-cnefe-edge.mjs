@@ -29,12 +29,13 @@ async function emptyRequestBody(req){
   if(reader){void reader.cancel().catch(()=>{});try{reader.releaseLock()}catch{}}
  }
 }
-export function createCnefeEdge({enabled=false,origin,publishableKey,serverKey,pilotIds,send=fetch,now=Date.now,quota=false,requireCurrentSession=false,allowAllAuthenticated=false}={}){
+export function createCnefeEdge({enabled=false,origin,publishableKey,serverKey,pilotIds,send=fetch,now=Date.now,quota=false,requireCurrentSession=false,allowAllAuthenticated=false,geographic=false}={}){
  if(enabled!==true)return async()=>response(503,'search_disabled');
  if(allowAllAuthenticated===true&&(quota!==true||requireCurrentSession!==true))throw Error('authenticated_mode_requires_quota_and_session');
+ if(geographic&&(quota!==true||requireCurrentSession!==true))throw Error('geographic_requires_quota_and_session');
  if(publishableKey===serverKey)throw Error('credential_separation_required');
  const authorize=createPilotAuthorization({origin,publishableKey,pilotIds,send,now,returnActor:quota,allowAllAuthenticated,sessionKey:requireCurrentSession?serverKey:undefined});
- const gateway=createSupabaseStreetGateway({origin,serverKey,authorize,send,quota});
+ const gateway=createSupabaseStreetGateway({origin,serverKey,authorize,send,quota,geographic});
  return async req=>{
   const url=new URL(req.url);
   if(!['/apois-cnefe-hml','/functions/v1/apois-cnefe-hml'].includes(url.pathname))return response(404,'not_found');
