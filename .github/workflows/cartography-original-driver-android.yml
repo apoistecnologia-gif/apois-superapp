@@ -1,5 +1,5 @@
 name: APOIS original driver cartography Android QA
-# HML rebuild after real Chromium vector render QA, run 46274223533.
+# Device QA only: preserve original driver, native lifecycle and external navigation; external map gateway not homologated.
 on:
   push:
     branches: [hml/restore-official-build-baselines-20261128]
@@ -478,7 +478,7 @@ jobs:
           cp "$apk" "$tmp/package/"
           cd "$tmp/package"
           sha256sum 'APOIS-Parceiro-TESTE.apk' > SHA256SUMS
-          printf '%s\n' 'ORIGINAL_BASELINE=328172f7a14101300de6adba8159436899c2ddd9' 'CARTOGRAPHY_ONLY=true' 'DEVICE_TEST_REQUIRED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
+          printf '%s\n' 'ORIGINAL_BASELINE=328172f7a14101300de6adba8159436899c2ddd9' 'CARTOGRAPHY_ONLY=true' 'DEVICE_TEST_REQUIRED=true' 'EXTERNAL_MAPS_AND_ROUTE_HML_BLOCKED=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
           tar -cf "$tmp/package.tar" 'APOIS-Parceiro-TESTE.apk' SHA256SUMS TEST-SCOPE.txt
           openssl cms -encrypt -binary -aes-256-gcm -in "$tmp/package.tar" -outform DER -out "$RUNNER_TEMP/cartography-encrypted/driver.cms" "$tmp/recipient.pem"
       - uses: actions/upload-artifact@v4

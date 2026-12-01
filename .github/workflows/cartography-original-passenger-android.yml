@@ -1,5 +1,5 @@
 name: APOIS original passenger cartography Android QA
-# HML build after renderer and native lifecycle source QA, run 46274223533.
+# Device QA only: verified source and shell run 46576982445; external map gateway and ride creation not homologated.
 on:
   push:
     branches: [hml/restore-official-build-baselines-20261128]
@@ -54,7 +54,7 @@ jobs:
           path: transport
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 341030b3a7b2d6802f5586bb3da3fbcaebd48454
+          ref: d1d0b75258c3b3a39ab73af2f11b475a95d6508c
           persist-credentials: false
           path: cnefe-verified
       - uses: actions/setup-node@v4
@@ -247,7 +247,8 @@ jobs:
           assert changed==expected,changed
           print('ORIGINAL_NON_CARTOGRAPHY_SOURCE_BYTE_IDENTICAL')
           PY
-          test "$(git -C ../cnefe-verified rev-parse HEAD)" = '341030b3a7b2d6802f5586bb3da3fbcaebd48454'
+          test "$(git -C ../cnefe-verified rev-parse HEAD)" = 'd1d0b75258c3b3a39ab73af2f11b475a95d6508c'
+          node --test ../cnefe-verified/scripts/hml-map-migration/cnefe-search-client.test.mjs ../cnefe-verified/scripts/hml-map-migration/cnefe-places-core.test.mjs ../cnefe-verified/scripts/hml-map-migration/cnefe-geographic-context.test.mjs ../cnefe-verified/scripts/hml-map-migration/scoped-places-coordinator.test.mjs ../cnefe-verified/scripts/hml-map-migration/confirmed-pin-cnefe.test.mjs
           node ../cnefe-verified/scripts/hml-map-migration/apply-cnefe-original-ui.mjs '.work/corridas'
           find '.work/corridas/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/cnefe-after.sha256"
           python3 - <<'PY'
@@ -279,9 +280,9 @@ jobs:
           bun install --lockfile-only --ignore-scripts
           bun install --frozen-lockfile
           bun run typecheck
-          VITE_APOIS_CNEFE_HML=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
+          VITE_APOIS_CNEFE_HML=true VITE_APOIS_CNEFE_GEOGRAPHIC_HML=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
           grep -R -Fq 'Ruas IBGE' 'dist/assets'
-          grep -R -Fq '/functions/v1/apois-cnefe-hml' 'dist/assets'
+          grep -R -Fq '/functions/v1/apois-cnefe-geo-hml' 'dist/assets'
           grep -R -Fq 'data-apois-regional-provider' 'dist/assets'
           grep -R -Fq 'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com' 'dist/assets'
           grep -R -Fq 'Continuar com Google' 'dist/assets'
@@ -463,7 +464,7 @@ jobs:
               module='assets/public/modules/corridas/'
               assert module+'index.html' in names
               files=[z.read(n) for n in names if n.startswith(module) and n.endswith('.js')]
-              for marker in (b'data-apois-regional-provider',b'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google',b'Ruas IBGE',b'/functions/v1/apois-cnefe-hml'):
+              for marker in (b'data-apois-regional-provider',b'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google',b'Ruas IBGE',b'/functions/v1/apois-cnefe-geo-hml'):
                   assert any(marker in f for f in files),marker
               assert not any(b'sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE' in f for f in files)
               assert len([n for n in names if n.endswith('/ic_launcher.png')])>=5
@@ -501,7 +502,7 @@ jobs:
           cp "$apk" "$tmp/package/"
           cd "$tmp/package"
           sha256sum 'APOIS-Cliente-Corridas-TESTE.apk' > SHA256SUMS
-          printf '%s\n' 'ORIGINAL_BASELINE=c96395de164e78109c0153d33b1276560a506771' 'CARTOGRAPHY_ONLY=true' 'DEVICE_TEST_REQUIRED=true' 'CNEFE_PILOT_BACKEND_DEPLOYMENT_REQUIRED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
+          printf '%s\n' 'ORIGINAL_BASELINE=c96395de164e78109c0153d33b1276560a506771' 'CARTOGRAPHY_ONLY=true' 'DEVICE_TEST_REQUIRED=true' 'CNEFE_GEOGRAPHIC_HML=true' 'EXTERNAL_MAPS_AND_ROUTE_HML_BLOCKED=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
           tar -cf "$tmp/package.tar" 'APOIS-Cliente-Corridas-TESTE.apk' SHA256SUMS TEST-SCOPE.txt
           openssl cms -encrypt -binary -aes-256-gcm -in "$tmp/package.tar" -outform DER -out "$RUNNER_TEMP/cartography-encrypted/passenger.cms" "$tmp/recipient.pem"
       - uses: actions/upload-artifact@v4
