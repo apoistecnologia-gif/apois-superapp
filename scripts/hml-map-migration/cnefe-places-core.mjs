@@ -10,6 +10,11 @@ const identity=s=>s&&typeof s.account==='string'&&s.account.length>0&&typeof s.t
 const same=(a,b)=>identity(a)&&identity(b)&&a.account===b.account&&a.token===b.token;
 const id=/^cnefe2022:street:[a-f0-9]{32}$/;
 const numericStreet=q=>/^(?:rua|r\.?|avenida|av\.?|travessa|trav\.?|tv\.?|alameda|al\.?|estrada|rodovia|rod\.?|praca|ladeira) [0-9]{1,4}(?: de [a-z]+(?: [a-z]+)*)?$/.test(q.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR').trim().replace(/\s+/g,' '));
+// Street type alone is not an address query. Avoid citywide arbitrary hits.
+export function hasCnefeStreetQuery(value){
+ const q=norm(normalizeRegionalQuery(value)).replace(/\.$/,'');
+ return q.length>=3&&!/^(?:rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|rod|praca|pça|ladeira)$/.test(q);
+}
 const validText=(s,max)=>typeof s==='string'&&s.length<=max&&!/[\u0000-\u001f\u007f]/u.test(s);
 function valid(r,code){
  const city=CITIES[code];
@@ -22,8 +27,10 @@ function distance(a,b){
  return Math.round(12742000*Math.asin(Math.sqrt(Math.min(1,Math.max(0,x)))));
 }
 function context(r,meters){
- const parts=[clean(r.locality),clean(r.municipality)+' – '+r.uf,'Rua aproximada · IBGE 2022'];
+ const locality=clean(r.locality);
+ const parts=[locality?'Localidade: '+locality:'',clean(r.municipality)+' – '+r.uf,'Rua aproximada · IBGE 2022'];
  if(r.match_type==='recovered_street_name')parts.push('Nome sugerido');
+ if(Number.isFinite(meters)&&meters>=10000)parts.push('Local distante — confira no mapa');
  if(Number.isFinite(meters))parts.push((meters<1000?meters+' m':(meters/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' km')+' de você (linha reta)');
  return parts.filter(Boolean).join(' · ');
 }
@@ -48,7 +55,7 @@ export function createCnefePlacesCore({session,search,clock=Date.now}){
  return {cancel,
  async searchPredictions(query,municipality,bias){
   cancel();if(!Object.hasOwn(CITIES,municipality))throw Error('places_municipality_required');
-  const q=normalizeRegionalQuery(query);if(q.length<3)return [];if(q.length>120)throw Error('places_invalid_query');
+  const q=normalizeRegionalQuery(query);if(!hasCnefeStreetQuery(q))return [];if(q.length>120)throw Error('places_invalid_query');
   // Official numeric street names and exact CEP only, never house numbers.
   if(/\d/.test(q)&&!/^\d{5}-?\d{3}$/.test(q)&&!numericStreet(q))return [];
   const current=epoch,controller=new AbortController();active=controller;
