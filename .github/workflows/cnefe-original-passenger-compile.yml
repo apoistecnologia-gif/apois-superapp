@@ -67,7 +67,7 @@ jobs:
               return {l.split('  ',1)[1].removeprefix('.work/corridas/'):l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
           a=read('before-cnefe.sha256');b=read('after-cnefe.sha256')
           assert not a.keys()-b.keys()
-          assert {k for k in a if a[k]!=b[k]}=={'src/types/places.ts','src/routes/_authenticated.buscar-destino.tsx','src/services/places/places-service.ts','src/hooks/use-destination-search.tsx'}
+          assert {k for k in a if a[k]!=b[k]}=={'src/types/places.ts','src/routes/_authenticated.buscar-destino.tsx','src/services/places/places-service.ts'}
           assert b.keys()-a.keys()=={'src/services/places/'+name for name in ['cnefe-places-core.mjs','cnefe-search-client.mjs','scoped-places-coordinator.mjs','cnefe-places-core.d.mts','cnefe-search-client.d.mts','scoped-places-coordinator.d.mts']}
           print('CNEFE_ONLY_ORIGINAL_SOURCE_CHANGES_VERIFIED')
           PY
