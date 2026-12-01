@@ -35,13 +35,17 @@ function normalizeError(error:unknown,fallback:PlacesErrorCode):PlacesError {`);
  hook=once(hook,'        const placesError = err as PlacesError;','        if(epoch!==searchEpoch.current)return;\n        const placesError = err as PlacesError;');
  hook=once(hook,'      } finally {\n        setIsLoading(false);','      } finally {\n        if(epoch===searchEpoch.current)setIsLoading(false);');
  hook=once(hook,'      setQueryState(cleanText);','      setQueryState(cleanText);\n      searchEpoch.current++;\n      placesService.cancelPendingSearch();\n      setSuggestions([]);\n      setIsLoading(false);');
- hook=once(hook,'    [location],','    [currentPosition],');
+ if(hook.includes('    [location],'))hook=once(hook,'    [location],','    [currentPosition],');
+ else assert.equal(hook.split('    [currentPosition],').length,2,'search dependencies drift');
  hook=once(hook,'      if (debounceTimer.current) clearTimeout(debounceTimer.current);','      searchEpoch.current++;\n      if (debounceTimer.current) clearTimeout(debounceTimer.current);');
  screen='import {cnefeEnabled} from "@/services/places/places-service";\nimport {CNEFE_MUNICIPALITIES} from "@/services/places/scoped-places-coordinator.mjs";\n'+screen;
  screen=once(screen,'  const [isPickingOnMap, setIsPickingOnMap] = useState(false);','  const [isPickingOnMap, setIsPickingOnMap] = useState(false);\n  const [searchMunicipality,setSearchMunicipality]=useState("");\n  useEffect(()=>{placesService.setSearchMunicipality(null);return ()=>placesService.setSearchMunicipality(null);},[]);');
  screen=once(screen,'if(details.source==="osm_regional"){','if(details.source==="osm_regional"||details.source==="ibge_cnefe_street"){\n        if(details.source==="ibge_cnefe_street"&&details.requiresConfirmation!==true)throw Error("places_invalid_location");');
- // Insert the selector beside the search field, using existing input anchor.
- screen=once(screen,'                <input\n                  ref={inputRef}',`                {cnefeEnabled&&<label className="block mb-2 text-sm text-white">
+ // Keep the selector OUTSIDE the relative search input row, so absolute
+ // loading and clear icons remain anchored to the original text input.
+ const row=/<div className="relative flex items-center">(?=\s*<div className="absolute left-4 z-10">)/g;
+ assert.equal([...screen.matchAll(row)].length,1,'search row anchor drift');
+ screen=screen.replace(row,()=>`{cnefeEnabled&&<label className="block text-sm text-white">
                   <span className="block mb-1">Fonte de pesquisa de endereços</span>
                   <select aria-label="Município para busca de ruas do IBGE" className="w-full rounded-lg bg-[#2a2a2a] p-2 text-white" value={searchMunicipality} disabled={isSelecting} onChange={e=>{
                     const next=e.target.value;
@@ -53,8 +57,7 @@ function normalizeError(error:unknown,fallback:PlacesErrorCode):PlacesError {`);
                     {CNEFE_MUNICIPALITIES.map(c=><option key={c.code} value={c.code}>Ruas IBGE · {c.label}</option>)}
                   </select>
                 </label>}
-                <input
-                  ref={inputRef}`);
+              <div className="relative flex items-center">`);
  return {types,screen,service,hook};
 }
 const here=dirname(fileURLToPath(import.meta.url));

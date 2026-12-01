@@ -1,0 +1,86 @@
+name: Original passenger CNEFE source compile QA
+on:
+  push:
+    branches: [lab/cartography-public-ci-20261130]
+    paths: ['scripts/hml-map-migration/**','.github/workflows/cnefe-original-passenger-compile.yml']
+permissions:
+  contents: read
+jobs:
+  passenger:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APOIS_LAUNCH_MODE: corridas_only
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+      CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
+      APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: migration
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: c96395de164e78109c0153d33b1276560a506771
+          persist-credentials: false
+          path: baseline
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/say-hello-buddy-23-84b5dcbf
+          ref: 81ba01c1fc82f40b7129cd22c4c66c2ab725655b
+          persist-credentials: false
+          path: transport
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Recreate exact source with dummy credentials and blocked service hosts
+        working-directory: baseline
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'c96395de164e78109c0153d33b1276560a506771'
+          for host in tbbzkrfupmqdywnzgnms.supabase.co vqtucstyduxrqjgyigfk.supabase.co ptgkwyyolrdgnqketkjj.supabase.co sbvhdgyuuperszlsllji.supabase.co maps.googleapis.com routes.googleapis.com places.googleapis.com apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          git submodule update --init --depth 1 -- sources/apois-corridas-passageiro
+          node scripts/build-isolated-module.mjs corridas
+      - name: Apply original overlays and verify CNEFE-only file changes
+        run: |
+          set -euo pipefail
+          node --check migration/scripts/hml-map-migration/apply-cnefe-original-ui.mjs
+          node migration/scripts/cartography-only/apply-renderer-only.mjs passenger baseline/.work/corridas transport
+          node migration/scripts/cartography-only/apply-route-only.mjs passenger baseline/.work/corridas
+          node migration/scripts/cartography-only/apply-search-only.mjs baseline/.work/corridas
+          node migration/scripts/cartography-only/apply-reverse-only.mjs baseline/.work/corridas
+          cd baseline
+          find .work/corridas/src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/before-cnefe.sha256"
+          node ../migration/scripts/hml-map-migration/apply-cnefe-original-ui.mjs .work/corridas
+          find .work/corridas/src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/after-cnefe.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(n):
+              return {l.split('  ',1)[1].removeprefix('.work/corridas/'):l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
+          a=read('before-cnefe.sha256');b=read('after-cnefe.sha256')
+          assert not a.keys()-b.keys()
+          assert {k for k in a if a[k]!=b[k]}=={'src/types/places.ts','src/routes/_authenticated.buscar-destino.tsx','src/services/places/places-service.ts','src/hooks/use-destination-search.tsx'}
+          assert b.keys()-a.keys()=={'src/services/places/'+name for name in ['cnefe-places-core.mjs','cnefe-search-client.mjs','scoped-places-coordinator.mjs','cnefe-places-core.d.mts','cnefe-search-client.d.mts','scoped-places-coordinator.d.mts']}
+          print('CNEFE_ONLY_ORIGINAL_SOURCE_CHANGES_VERIFIED')
+          PY
+      - name: Typecheck and compile original passenger with enabled pilot UI offline
+        working-directory: baseline/.work/corridas
+        run: |
+          set -euo pipefail
+          bun install --lockfile-only --ignore-scripts
+          bun install --frozen-lockfile
+          bun run typecheck
+          VITE_APOIS_CNEFE_HML=true VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
+          grep -R -Fq 'Ruas IBGE' dist/assets
+          grep -R -Fq '/functions/v1/apois-cnefe-hml' dist/assets
+          grep -R -Fq 'Local aproximado. Confira o pin no mapa antes de confirmar.' dist/assets
+          grep -R -Fq 'Continuar com Google' dist/assets
+          echo ORIGINAL_PASSENGER_CNEFE_COMPILE_OK_OFFLINE_NO_APK
