@@ -36,5 +36,11 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f labs/cartography-public-ci/postgres/schema.sql
           psql -X -v ON_ERROR_STOP=1 -f labs/cartography-public-ci/postgres/geographic-ranking.sql
           psql -X -v ON_ERROR_STOP=1 -f labs/cartography-public-ci/postgres/geographic-ranking.test.sql
+      - name: Shared quota compatibility
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f labs/cartography-public-ci/postgres/geographic-ranking-quota.fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f labs/cartography-public-ci/postgres/geographic-ranking-quota.sql
+          psql -X -v ON_ERROR_STOP=1 -f labs/cartography-public-ci/postgres/geographic-ranking-quota.test.sql
       - name: Geographic transport contract
         run: node --test labs/cartography-public-ci/geographic-transport.test.mjs scripts/hml-map-migration/cnefe-geographic-context.test.mjs
