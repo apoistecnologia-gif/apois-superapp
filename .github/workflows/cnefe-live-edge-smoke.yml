@@ -12,7 +12,7 @@ jobs:
     steps:
       - name: Check deployed gateway without credentials or quota consumption
         env:
-          TARGET: https://tbbzkrfupmqdywnzgnms.supabase.co/functions/v1/apois-cnefe-hml
+          TARGET: https://tbbzkrfupmqdywnzgnms.supabase.co/functions/v1/apois-cnefe-geo-hml
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -48,5 +48,9 @@ jobs:
           request('invalid_token',q,{'Authorization':'Bearer e30.e30.invalid'},error='unauthorized')
           request('invalid_city','?q=Avenida&municipality=0000000',expected=400,error='invalid_query')
           request('preflight',headers={'Origin':'https://localhost','Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'authorization, apikey'},method='OPTIONS',expected=204)
-          print('CNEFE_HOSTED_UNAUTHENTICATED_SAFETY_OK')
+          request('geo_no_token',q+'&bias_lat=-9.39&bias_lng=-40.50',error='unauthorized')
+          request('geo_partial_bias',q+'&bias_lat=-9.39',expected=400,error='invalid_bias')
+          request('geo_precise_bias',q+'&bias_lat=-9.39123&bias_lng=-40.50',expected=400,error='invalid_bias')
+          request('geo_duplicate_bias',q+'&bias_lat=-9.39&bias_lat=-9.38&bias_lng=-40.50',expected=400,error='invalid_bias')
+          print('CNEFE_GEO_HOSTED_UNAUTHENTICATED_SAFETY_OK')
           PY
