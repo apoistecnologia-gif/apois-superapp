@@ -4,7 +4,7 @@ on:
     branches: [lab/cartography-public-ci-20261130]
     paths: ['.github/workflows/cnefe-encrypted-transfer.yml']
 permissions:
-  contents: write
+  contents: read
 jobs:
   encrypt:
     if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.private == false
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Build and encrypt verified aggregate data
+      - name: Build verified aggregate data and encrypt with authenticated CMS
         run: |
           set -euo pipefail
           umask 077
@@ -24,30 +24,38 @@ jobs:
           python3 -B "$src/cnefe_street_candidate.py" --index "$work/index.sqlite"
           PYTHONPATH="$src" python3 -B "$src/postgres/export_aggregates.py" "$work/index.sqlite" "$work"
           python3 -B "$src/prepare_private_transfer.py" "$work" prepare
-          python3 -B "$src/encrypt_transfer.py" "$work/private-transfer" "$work/encrypted"
-      - name: Publish ciphertext only on dedicated branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          umask 077
-          dest="$RUNNER_TEMP/cnefe-transfer-repo"
-          git init "$dest"
-          cd "$dest"
-          git config user.name 'APOIS aggregate transfer'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git remote add origin https://github.com/apoistecnologia-gif/apois-superapp.git
-          git -c http.extraheader="AUTHORIZATION: bearer $GH_TOKEN" fetch --depth 1 origin refs/heads/lab/cnefe-encrypted-transfer-20261130
-          test "$(git rev-parse FETCH_HEAD)" = 'e2c8df0895b2986a134dc83866fb1f081a7dc8e2'
-          git checkout --detach FETCH_HEAD
-          mkdir -p cartography-transfer/encrypted
-          cp "$RUNNER_TEMP/cnefe-one-time/encrypted/"* cartography-transfer/encrypted/
-          test "$(find cartography-transfer/encrypted -type f | wc -l)" = 22
-          git add -- cartography-transfer/encrypted/
-          git diff --cached --name-only | grep -vE '^cartography-transfer/encrypted/(manifest[.]json|(street|alias)-[0-9]{3}[.]json[.]enc)$' && exit 1 || true
-          git commit -m 'data(hml): one-time encrypted aggregate transfer only'
-          git -c http.extraheader="AUTHORIZATION: bearer $GH_TOKEN" push origin HEAD:refs/heads/lab/cnefe-encrypted-transfer-20261130
-          echo ENCRYPTED_CNEFE_TRANSFER_COMMITTED
+          tar -C "$work/private-transfer" -cf "$work/aggregate.tar" .
+          cat > "$work/recipient.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIDMzCCAhugAwIBAgIUVSW8eqVCEJRoiLUlNntZCXdmITEwDQYJKoZIhvcNAQEL
+          BQAwKTEnMCUGA1UEAwweQVBPSVMgQ05FRkUgYWdncmVnYXRlIHRyYW5zZmVyMB4X
+          DTI2MTIwMTAwMzA1NVoXDTI2MTIwNDAwMzA1NVowKTEnMCUGA1UEAwweQVBPSVMg
+          Q05FRkUgYWdncmVnYXRlIHRyYW5zZmVyMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A
+          MIIBCgKCAQEAx8HsKMTGu/gBWJyEBOWJhhBeTgUfaPLh8toyhmeOqjXgy/kQkrwE
+          ozktrmuckjQSBJkYlKpBnz0A5UInLjlDwsRPjn6eMtznwyYxrPEsY89Pwy1Mcx+o
+          sVvEgjsCBsD1Qdd8oEg1Oym8Zs+2C3AXGdNgaMsEnmlqQgRpPUY7bkXF000k4OdK
+          GBnPA//tArDBXM5ysHPF8LJNTs7rrlWJHDew89k9dZXAYRcLSI7JTFv1ycKEpbiz
+          1PRn0vRU2OzeO7XyFfZqkXbQwFH2+E7a8mOXgwKwFMinPTy0qluXL9mwAubp0VOO
+          cH6ipOLIOhuQl6DrV+12oAQcWxCZH0q7UQIDAQABo1MwUTAdBgNVHQ4EFgQU8nV8
+          do31QqbMfz59SNIo8RQzRKEwHwYDVR0jBBgwFoAU8nV8do31QqbMfz59SNIo8RQz
+          RKEwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAQEAOIUaKW7nlB9f
+          bHRC5MRMoiXIX8oluA52iL7aa0sErWFtZqDSXVTzK1rqXNPDawRsPvabZbtjVFAN
+          mfWwmNETCrdgEa6CZAcEjPyp2yFATICHdazJyPH/NDzpiekaiZeajV1Rqnetsaxr
+          1UUWmtZodSpiJ6CxkboLuR7kyuBnxfX3I94V01YdNbSJdtPS0rPihwfUffInHvDI
+          tQMvJ03pkDZH00sHRDyinbSAGwT+HNPk7PiqTYseQwsv3BmDYYKjHuP1EzomzESm
+          nkbGA0wKAQ+tQSkPu/TY5HMONKAW2dgWtFrhVZXgoQB+wGhT8LbO/H+P/xoRaYpn
+          YhhSTX27fw==
+          -----END CERTIFICATE-----
+          PEM
+          openssl cms -encrypt -binary -aes-256-gcm -in "$work/aggregate.tar" -outform DER -out "$work/aggregate.cms" "$work/recipient.pem"
+          test -s "$work/aggregate.cms"
+          echo CNEFE_AUTHENTICATED_ENVELOPE_READY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cnefe-aggregate-encrypted-once
+          path: ${{ runner.temp }}/cnefe-one-time/aggregate.cms
+          retention-days: 2
+          if-no-files-found: error
       - name: Clean temporary data
         if: always()
-        run: rm -rf -- "$RUNNER_TEMP/cnefe-one-time" "$RUNNER_TEMP/cnefe-transfer-repo"
+        run: rm -rf -- "$RUNNER_TEMP/cnefe-one-time"
