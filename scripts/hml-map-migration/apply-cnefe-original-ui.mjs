@@ -24,7 +24,7 @@ const cnefe=cnefeEnabled?createCnefePlacesCore({
   session:cnefeSession,
   search:createCnefeSearchClient({origin:import.meta.env["VITE_SUPABASE_URL"],transport:"supabase-edge",publishableKey:import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],session:cnefeSession})
 }):undefined;
-const core=createScopedPlacesCoordinator({regional,cnefe,enabled:cnefeEnabled});
+const core=createScopedPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),enabled:cnefeEnabled});
 function normalizeError(error:unknown,fallback:PlacesErrorCode):PlacesError {`);
  service=once(service,'public resetSessionToken():void{core.cancel();}','public resetSessionToken():void{core.cancel();}\n  public setSearchMunicipality(code:string|null):void{core.setMunicipality(code);}');
  // The official generated hook already implements request sequencing,
