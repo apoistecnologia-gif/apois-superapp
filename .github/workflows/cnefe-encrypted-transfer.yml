@@ -1,0 +1,53 @@
+name: CNEFE one-time encrypted aggregate transfer
+on:
+  push:
+    branches: [lab/cartography-public-ci-20261130]
+    paths: ['.github/workflows/cnefe-encrypted-transfer.yml']
+permissions:
+  contents: write
+jobs:
+  encrypt:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and encrypt verified aggregate data
+        run: |
+          set -euo pipefail
+          umask 077
+          src="$GITHUB_WORKSPACE/labs/cartography-public-ci"
+          work="$RUNNER_TEMP/cnefe-one-time"
+          mkdir -m 700 "$work"
+          python3 -B "$src/cnefe_street_candidate.py" --index "$work/index.sqlite"
+          PYTHONPATH="$src" python3 -B "$src/postgres/export_aggregates.py" "$work/index.sqlite" "$work"
+          python3 -B "$src/prepare_private_transfer.py" "$work" prepare
+          python3 -B "$src/encrypt_transfer.py" "$work/private-transfer" "$work/encrypted"
+      - name: Publish ciphertext only on dedicated branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dest="$RUNNER_TEMP/cnefe-transfer-repo"
+          git init "$dest"
+          cd "$dest"
+          git config user.name 'APOIS aggregate transfer'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add origin https://github.com/apoistecnologia-gif/apois-superapp.git
+          git -c http.extraheader="AUTHORIZATION: bearer $GH_TOKEN" fetch --depth 1 origin refs/heads/lab/cnefe-encrypted-transfer-20261130
+          test "$(git rev-parse FETCH_HEAD)" = 'e2c8df0895b2986a134dc83866fb1f081a7dc8e2'
+          git checkout --detach FETCH_HEAD
+          mkdir -p cartography-transfer/encrypted
+          cp "$RUNNER_TEMP/cnefe-one-time/encrypted/"* cartography-transfer/encrypted/
+          test "$(find cartography-transfer/encrypted -type f | wc -l)" = 22
+          git add -- cartography-transfer/encrypted/
+          git diff --cached --name-only | grep -vE '^cartography-transfer/encrypted/(manifest[.]json|(street|alias)-[0-9]{3}[.]json[.]enc)$' && exit 1 || true
+          git commit -m 'data(hml): one-time encrypted aggregate transfer only'
+          git -c http.extraheader="AUTHORIZATION: bearer $GH_TOKEN" push origin HEAD:refs/heads/lab/cnefe-encrypted-transfer-20261130
+          echo ENCRYPTED_CNEFE_TRANSFER_COMMITTED
+      - name: Clean temporary data
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/cnefe-one-time" "$RUNNER_TEMP/cnefe-transfer-repo"
