@@ -9,13 +9,14 @@ jobs:
   passenger:
     if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.private == false && github.ref == 'refs/heads/hml/restore-official-build-baselines-20261128'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       APOIS_LAUNCH_MODE: corridas_only
       CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
       CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
       CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
       APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+      CORRIDAS_PUBLIC_APP_URL: https://tbbzkrfupmqdywnzgnms.supabase.co/functions/v1/public-ride-tracker
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -73,6 +74,25 @@ jobs:
           assert b.keys()-a.keys()=={'src/services/places/'+name for name in ['cnefe-places-core.mjs','cnefe-search-client.mjs','scoped-places-coordinator.mjs','cnefe-places-core.d.mts','cnefe-search-client.d.mts','scoped-places-coordinator.d.mts']}
           print('CNEFE_ONLY_ORIGINAL_SOURCE_CHANGES_VERIFIED')
           PY
+      - name: Preserve original native lifecycle and entry bridges before shell assembly
+        working-directory: baseline
+        run: |
+          set -euo pipefail
+          test -s .work/corridas/dist/index.html
+          cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
+          node --test ../migration/scripts/cartography-only/passenger-native-lifecycle.test.mjs
+          node ../migration/scripts/cartography-only/apply-passenger-native-lifecycle.mjs .work/corridas
+          find .work/corridas/src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/native-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(n):
+              return {l.split('  ',1)[1].removeprefix('.work/corridas/'):l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
+          a=read('after-cnefe.sha256');b=read('native-after.sha256')
+          assert a.keys()==b.keys()
+          assert {k for k in a if a[k]!=b[k]}=={'src/services/push/push-service.ts','src/hooks/use-location.tsx'}
+          print('NATIVE_LIFECYCLE_ONLY_SOURCE_CHANGES_VERIFIED')
+          PY
       - name: Typecheck and compile original passenger with enabled pilot UI offline
         working-directory: baseline/.work/corridas
         run: |
@@ -80,9 +100,25 @@ jobs:
           bun install --lockfile-only --ignore-scripts
           bun install --frozen-lockfile
           bun run typecheck
-          VITE_APOIS_CNEFE_HML=true VITE_APOIS_CNEFE_GEOGRAPHIC_HML=true VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
+          VITE_APOIS_CNEFE_HML=true VITE_APOIS_CNEFE_GEOGRAPHIC_HML=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
           grep -R -Fq 'Ruas IBGE' dist/assets
           grep -R -Fq '/functions/v1/apois-cnefe-geo-hml' dist/assets
           grep -R -Fq 'Local aproximado. Confira o pin no mapa antes de confirmar.' dist/assets
           grep -R -Fq 'Continuar com Google' dist/assets
           echo ORIGINAL_PASSENGER_CNEFE_COMPILE_OK_OFFLINE_NO_APK
+      - name: Compose original passenger shell without packaging Android
+        working-directory: baseline
+        run: |
+          set -euo pipefail
+          node ../migration/scripts/cartography-only/restore-official-entry-bridges.mjs "$RUNNER_TEMP/official-client-entry.html" .work/corridas/dist/index.html
+          node superapp/shell/build.mjs
+          node scripts/qa/verify-client-corridas-loading-v1.mjs superapp/shell/dist/modules/corridas/index.html
+          node --test scripts/qa/test-corridas-only-launch-v1.test.mjs --client
+          node --input-type=module -e "import {verifyClientBundleAssets} from './scripts/qa/verify-client-static-assets-v1.mjs'; verifyClientBundleAssets('superapp/shell/dist',['corridas']);"
+          test ! -e superapp/shell/dist/modules/entregas
+          grep -R -Fq '/functions/v1/apois-cnefe-geo-hml' superapp/shell/dist/modules/corridas/assets
+          grep -R -Fq 'data-apois-regional-provider' superapp/shell/dist/modules/corridas/assets
+          grep -R -Fq 'Continuar com Google' superapp/shell/dist/modules/corridas/assets
+          grep -Fq 'data-apois-corridas-google-callback-bridge' superapp/shell/dist/modules/corridas/index.html
+          test -z "$(find superapp/shell -type f \( -name '*.apk' -o -name '*.aab' \) -print -quit)"
+          echo ORIGINAL_CORRIDAS_SHELL_CNEFE_GEO_NATIVE_LIFECYCLE_QA_OK_NO_APK
