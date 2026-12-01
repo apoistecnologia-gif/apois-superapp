@@ -29,6 +29,13 @@ jobs:
                   payload=result.read(4097)
                   assert len(payload)<=4096
                   print(label,code)
+                  if code!=expected:
+                      try:
+                          p=json.loads(payload)
+                          print('SAFE_DIAGNOSTIC',label,code,{k:p[k] for k in ['error','code','message'] if k in p and isinstance(p[k],str) and len(p[k])<=180})
+                      except (ValueError,TypeError):
+                          print('SAFE_DIAGNOSTIC',label,code,'non_json')
+                      print('CORS_HEADER_PRESENT',bool(result.headers.get('access-control-allow-origin')))
                   assert code==expected, f'{label}: unexpected HTTP {code}'
                   if error is not None:
                       data=json.loads(payload)
