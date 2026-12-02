@@ -20,7 +20,7 @@ function validSession(s:Session|null):s is Session{
  }catch{return false}
 }
 function signature(p:Payload){return JSON.stringify(p)}
-export class PilotError extends Error{constructor(public readonly code:string){super(code)}}
+export class PilotError extends Error{readonly code:string;constructor(code:string){super(code);this.code=code}}
 const stop=(code:string):never=>{throw new PilotError(code)};
 export function createPilotRideClient({session,key,send=fetch}:{session:()=>Promise<Session|null>;key:string;send?:typeof fetch}){
  if(!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))throw new PilotError('pilot_configuration');
