@@ -34,7 +34,7 @@ export function createPilotRideClient({session,key,send=fetch}:{session:()=>Prom
    const text=await response.text();if(text.length>230000)return stop('pilot_unavailable');
    const data:unknown=JSON.parse(text);if(!record(data))return stop('pilot_unavailable');
    await check(s);
-   if(!response.ok||data.ok!==true){const code=data.error_code;return stop(typeof code==='string'&&/^[a-z0-9_]{1,80}$/.test(code)?code:'pilot_unavailable')}
+   if(!response.ok||data['ok']!==true){const code=data['error_code'];return stop(typeof code==='string'&&/^[a-z0-9_]{1,80}$/.test(code)?code:'pilot_unavailable')}
    return data;
   }catch(e){if(e instanceof PilotError)throw e;return stop('pilot_connection_uncertain')}finally{clearTimeout(timer)}
  }
@@ -45,12 +45,12 @@ export function createPilotRideClient({session,key,send=fetch}:{session:()=>Prom
    validate(p);const s=await auth();if(!current())return stop('pilot_review_changed');const started=Date.now();
    const a=await post(RECEIPT_URL,{action:'confirm_manual_pins',requestKey:p.request_key,origin:{lat:p.origin.lat,lng:p.origin.lng},destination:{lat:p.destination.lat,lng:p.destination.lng},category:'carros',paymentMethod:'cash',intermediates:[]},s);
    if(!current())return stop('pilot_review_changed');
-   if(typeof a.navigation_receipt!=='string'||a.navigation_receipt.length>4200||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(a.navigation_receipt)||typeof a.navigation_polyline!=='string'||a.navigation_polyline.length<2||a.navigation_polyline.length>200000||!positive(a.distanceMeters)||!positive(a.durationSeconds))return stop('pilot_invalid_receipt');
-   const q={receipt:a.navigation_receipt,polyline:a.navigation_polyline};
+   if(typeof a['navigation_receipt']!=='string'||a['navigation_receipt'].length>4200||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(a['navigation_receipt'])||typeof a['navigation_polyline']!=='string'||a['navigation_polyline'].length<2||a['navigation_polyline'].length>200000||!positive(a['distanceMeters'])||!positive(a['durationSeconds']))return stop('pilot_invalid_receipt');
+   const q={receipt:a['navigation_receipt'],polyline:a['navigation_polyline']};
    const price=await post(EDGE_URL,{...body(p,q),action:'navigation_quote',expected_price_cents:0},s);
    if(!current())return stop('pilot_review_changed');
-   const cents=price.fare_amount_cents,km=price.distance_km,min=price.duration_min;
-   if(price.quote!==true||price.request_key!==p.request_key||!positive(cents)||!Number.isSafeInteger(cents)||!positive(km)||!positive(min)||price.estimated_price!==cents/100||km!==Math.round(a.distanceMeters/1000*100)/100||min!==Math.max(1,Math.ceil(a.durationSeconds/60)))return stop('pilot_invalid_quote');
+   const cents=price['fare_amount_cents'],km=price['distance_km'],min=price['duration_min'];
+   if(price['quote']!==true||price['request_key']!==p.request_key||!positive(cents)||!Number.isSafeInteger(cents)||!positive(km)||!positive(min)||price['estimated_price']!==cents/100||km!==Math.round(a['distanceMeters']/1000*100)/100||min!==Math.max(1,Math.ceil(a['durationSeconds']/60)))return stop('pilot_invalid_quote');
    return {quote:{requestKey:p.request_key,cents,distanceKm:km,durationMin:min},...q,signature:signature(p),token:s.access_token,account:s.user.id,expiresAt:started+55000};
   },
   async submit(p:Payload,q:PilotPrepared,current:()=>boolean){
@@ -58,7 +58,7 @@ export function createPilotRideClient({session,key,send=fetch}:{session:()=>Prom
    // A previous uncertain submission must be retried with the original key.
    // The server resolves a committed request before checking receipt expiry.
    const result=await post(EDGE_URL,{...body(p,q),action:'navigation_create',expected_price_cents:q.quote.cents},s);
-   if(!uuid(result.rideId)||result.estimated_price!==q.quote.cents/100)return stop('pilot_connection_uncertain');
+   if(!uuid(result['rideId'])||result['estimated_price']!==q.quote.cents/100)return stop('pilot_connection_uncertain');
    return result;
   }
  }
