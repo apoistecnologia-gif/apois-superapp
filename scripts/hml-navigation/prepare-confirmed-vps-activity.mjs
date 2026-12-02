@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,realpathSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-const [h,l]=process.argv.slice(2).map(realpathSync);
+const [h,l]=process.argv.slice(2).map(value=>realpathSync(value));
 assert.equal(h,join(realpathSync(process.env.RUNNER_TEMP),'apois-compat-host'));
 assert.ok(l.endsWith('/pinned-navigation-lab/labs/apois-navigation'));
 const {confirmedOnlyPlugin}=await import(pathToFileURL(join(l,'host-compat/confirmed-only-plugin.mjs')).href);
