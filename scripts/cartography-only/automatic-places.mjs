@@ -47,7 +47,7 @@ export function visualVehiclePosition(key){
 }
 const isIdentity=s=>s&&typeof s.account==='string'&&typeof s.token==='string'&&s.account&&s.token;
 const same=(a,b)=>isIdentity(a)&&isIdentity(b)&&a.account===b.account&&a.token===b.token;
-const validId=(r,provider)=>typeof r?.placeId==='string'&&(provider==='osm'?/^osm:(?:node|way|relation):[1-9][0-9]{0,23}$/:/^cnefe2022:street:[a-f0-9]{32}$/).test(r.placeId);
+const validId=(r,provider)=>typeof r?.placeId==='string'&&(provider==='osm'?/^(?:osm:node:[1-9][0-9]{0,23}|osm:v2:(?:node|way|relation):[1-9][0-9]{0,23}:(?:place|address|street|poi))$/:/^cnefe2022:street:[a-f0-9]{32}$/).test(r.placeId);
 const errorCode=e=>e?.message??'';
 export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,session}){
  if(typeof session!=='function')throw Error('places_configuration_missing');
@@ -117,7 +117,7 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
   if(!same(initial,await session())||current!==epoch)throw Error('places_cancelled');
   const d=await (item.provider==='osm'?regional.selectPrediction(prediction):cnefe.selectPrediction(prediction,item.scope));
   if(!same(initial,await session())||current!==epoch)throw Error('places_cancelled');
-  if(d?.placeId!==prediction.placeId||d.eligibleForRide!==false||d.source!==(item.provider==='osm'?'osm_regional':'ibge_cnefe_street')||(item.provider==='ibge'&&d.requiresConfirmation!==true))throw Error('places_invalid_location');
+  if(d?.placeId!==prediction.placeId||d.eligibleForRide!==false||d.source!==(item.provider==='osm'?'osm_regional':'ibge_cnefe_street')||((item.provider==='ibge'||prediction.placeId.startsWith('osm:v2:'))&&d.requiresConfirmation!==true))throw Error('places_invalid_location');
   const label=friendlyPlaceLabel(d.label),subLabel=friendlyContext(d.subLabel);
   return {...d,label,subLabel,formattedAddress:[label,subLabel].filter(Boolean).join(' · '),name:label};
  }

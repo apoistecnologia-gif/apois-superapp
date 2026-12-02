@@ -14,7 +14,7 @@ export function normalizeRegionalQuery(value) {
   return prefix+' '+m[2];
 }
 const v2 = row => Object.hasOwn(row,'osm_type') || Object.hasOwn(row,'osm_id');
-const placeId = row => v2(row)?'osm:'+row.osm_type+':'+row.osm_id:'osm:node:'+row.osm_node_id;
+const placeId = row => v2(row)?'osm:v2:'+row.osm_type+':'+row.osm_id+':'+row.kind:'osm:node:'+row.osm_node_id;
 const cancelled = () => Error('places_cancelled');
 const valid = row => regional(row) && clean(row.label).length > 0 && clean(row.label).length <= 300 && row.eligible_for_ride === false &&
  (v2(row)?['node','way','relation'].includes(row.osm_type)&&typeof row.osm_id==='string'&&/^[1-9][0-9]{0,23}$/.test(row.osm_id)&&['place','address','street','poi'].includes(row.kind)&&row.candidate===true&&row.requires_confirmation===true:
@@ -116,7 +116,7 @@ export function createRegionalPlacesCore({session,search,clock=Date.now}) {
 // never as a grant of ride eligibility or a fabricated numbered address.
 export function confirmedSearchFallback(details,point,error,now=Date.now()) {
  if(!(error instanceof Error)||error.message!=='geocode_empty_result'||!details||details.eligibleForRide!==false)return null;
- const osm=details.source==='osm_regional'&&(/^osm:node:[1-9][0-9]{0,23}$/.test(details.placeId||'')||details.requiresConfirmation===true&&/^osm:(?:way|relation):[1-9][0-9]{0,23}$/.test(details.placeId||''));
+ const osm=details.source==='osm_regional'&&(/^osm:node:[1-9][0-9]{0,23}$/.test(details.placeId||'')||details.requiresConfirmation===true&&/^osm:v2:(?:node|way|relation):[1-9][0-9]{0,23}:(?:place|address|street|poi)$/.test(details.placeId||''));
  const cnefe=details.source==='ibge_cnefe_street'&&details.requiresConfirmation===true&&/^cnefe2022:street:[a-f0-9]{32}$/.test(details.placeId||'')&&
   ['Petrolina|PE','Juazeiro|BA','Picos|PI','Itainópolis|PI'].includes(clean(details.components?.cidade)+'|'+clean(details.components?.estado));
  if(!osm&&!cnefe)return null;

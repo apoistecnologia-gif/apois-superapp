@@ -14,7 +14,7 @@ test('V2 real object IDs survive selection, coarse bias and manual pin confirmat
  const regional=createRegionalPlacesCore({session,search});
  const combined=createAutomaticPlacesCoordinator({regional,session});
  const result=await combined.searchPredictions('Rodoviária de Picos',{lat:-7.0813,lng:-41.4618});
- assert.equal(result[0].placeId,'osm:relation:700');assert.equal(result[1].placeId,'osm:way:700');
+ assert.equal(result[0].placeId,'osm:v2:relation:700:poi');assert.equal(result[1].placeId,'osm:v2:way:700:street');
  const d=await combined.selectPrediction({...result[0],lat:0,lng:0});
  assert.equal(d.latitude,row.lat);assert.equal(d.requiresConfirmation,true);assert.equal(d.eligibleForRide,false);
  assert.ok(confirmedSearchFallback(d,{lat:row.lat,lng:row.lng},Error('geocode_empty_result')));
@@ -26,4 +26,13 @@ test('V2 cannot silently accept a legacy payload or an unauthorized response',as
   const search=createOsmV2SearchClient({origin,session:async()=>id,send:async()=>reply});
   await assert.rejects(search('a','Picos',20),new RegExp(code));
  }
+});
+
+test('same real object may have address and POI roles without lost rows or implicit confirmation',async()=>{
+ const rows=[{...row,osm_type:'node',osm_id:'13450590201',kind:'address',label:'Rua 15, 7',city:'Petrolina',uf:'PE',category:'',lat:-9.38,lng:-40.50},{...row,osm_type:'node',osm_id:'13450590201',kind:'poi',label:'HortiFruti Gadêlha',city:'Petrolina',uf:'PE',category:'marketplace',lat:-9.38,lng:-40.50}];
+ const session=async()=>id;const regional=createRegionalPlacesCore({session,search:async()=>rows});
+ const combined=createAutomaticPlacesCoordinator({regional,session});
+ const results=await combined.searchPredictions('56309-412');assert.equal(results.length,2);
+ assert.deepEqual(new Set(results.map(r=>r.placeId)),new Set(['osm:v2:node:13450590201:address','osm:v2:node:13450590201:poi']));
+ for(const r of results){const d=await combined.selectPrediction(r);assert.equal(d.requiresConfirmation,true);assert.equal(d.eligibleForRide,false);assert.equal(confirmedSearchFallback({...d,requiresConfirmation:false},{lat:d.latitude,lng:d.longitude},Error('geocode_empty_result')),null);}
 });
