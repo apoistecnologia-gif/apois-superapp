@@ -63,18 +63,21 @@ jobs:
           path: ${{ runner.temp }}/apois-vale-runtime-assets
       - name: Recover pinned previously verified private APK without recompiling Entregador
         env:
-          APOIS_REPO_TOKEN: ${{ secrets.APOIS_REPO_TOKEN }}
+          APOIS_BASELINE_READ_TOKEN: ${{ secrets.APOIS_HML_BASELINE_READ_TOKEN || secrets.APOIS_REPO_TOKEN }}
         run: |
           set -euo pipefail
-          test -n "$APOIS_REPO_TOKEN"
+          if [ -z "$APOIS_BASELINE_READ_TOKEN" ]; then
+            echo "Configure APOIS_HML_BASELINE_READ_TOKEN with Actions read access to apois-openshift-hml."
+            exit 1
+          fi
           umask 077
           dest="$RUNNER_TEMP/partner-original-private"
           mkdir -m 700 "$dest"
-          printf 'header = "Authorization: Bearer %s"\n' "$APOIS_REPO_TOKEN" > "$dest/github.curl"
-          unset APOIS_REPO_TOKEN
+          printf 'header = "Authorization: Bearer %s"\n' "$APOIS_BASELINE_READ_TOKEN" > "$dest/github.curl"
+          unset APOIS_BASELINE_READ_TOKEN
           if ! curl --config "$dest/github.curl" --location --fail --silent --show-error --connect-timeout 10 --max-time 180 --max-filesize 400000000 https://api.github.com/repos/apoistecnologia-gif/apois-openshift-hml/actions/artifacts/15561939532/zip -o "$dest/old.zip"; then
             rm -f "$dest/github.curl"
-            echo 'PRIVATE_BASELINE_ACCESS_REQUIRED_NO_COURIER_REBUILD'
+            echo 'PRIVATE_BASELINE_ACCESS_REQUIRED_NO_COURIER_REBUILD: verify APOIS_HML_BASELINE_READ_TOKEN has Actions read permission on apois-openshift-hml'
             exit 1
           fi
           rm -f "$dest/github.curl"
