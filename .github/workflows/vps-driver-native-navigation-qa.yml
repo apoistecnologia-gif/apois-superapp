@@ -41,6 +41,9 @@ jobs:
           cp 'scripts/hml-navigation/GuardedVpsRouteResolverTest.kt' "$base/probe/src/test/java/$pkg/GuardedVpsRouteResolverTest.kt"
           cp 'scripts/hml-navigation/GuardedVpsSessionTransport.kt' "$base/probe/src/main/java/$pkg/GuardedVpsSessionTransport.kt"
           cp 'scripts/hml-navigation/GuardedVpsSessionTransportTest.kt' "$base/probe/src/test/java/$pkg/GuardedVpsSessionTransportTest.kt"
+          cp 'scripts/hml-navigation/GuardedVpsHost.kt' "$base/probe/src/main/java/$pkg/GuardedVpsHost.kt"
+          cp 'scripts/hml-navigation/GuardedVpsHostModeTest.kt' "$base/probe/src/test/java/$pkg/GuardedVpsHostModeTest.kt"
+          node 'scripts/hml-navigation/apply-guarded-vps-host.mjs' "$base"
           cd "$base"
           gradle --no-daemon :probe:testDebugUnitTest
           echo VPS_NATIVE_FERROSTAR_CANDIDATE_QA_ONLY_NO_APK_NO_DEPLOY
