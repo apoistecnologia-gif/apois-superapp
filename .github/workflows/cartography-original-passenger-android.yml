@@ -263,7 +263,21 @@ jobs:
           assert b.keys()-a.keys()=={'src/services/places/'+name for name in ['cnefe-places-core.mjs','cnefe-search-client.mjs','scoped-places-coordinator.mjs','cnefe-places-core.d.mts','cnefe-search-client.d.mts','scoped-places-coordinator.d.mts']}
           print('CNEFE_ONLY_ORIGINAL_SOURCE_CHANGES_VERIFIED')
           PY
-          cp "$RUNNER_TEMP/cnefe-after.sha256" "$RUNNER_TEMP/cartography-after.sha256"
+          node --test ../migration/scripts/cartography-only/automatic-places.test.mjs
+          node ../migration/scripts/cartography-only/apply-passenger-search-ux.mjs '.work/corridas'
+          find '.work/corridas/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/search-ux-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(name):
+              return {line.split('  ',1)[1].removeprefix('.work/corridas/'):line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
+          a=read('cnefe-after.sha256');b=read('search-ux-after.sha256')
+          assert not a.keys()-b.keys()
+          assert {k for k in a if a[k]!=b[k]}=={'src/services/places/places-service.ts','src/routes/_authenticated.buscar-destino.tsx','src/components/pricing/CategorySelector.tsx'}
+          assert b.keys()-a.keys()=={'src/services/places/automatic-places.mjs','src/services/places/automatic-places.d.mts'}
+          print('SEARCH_AND_CATEGORY_PRESENTATION_ONLY_VERIFIED')
+          PY
+          cp "$RUNNER_TEMP/search-ux-after.sha256" "$RUNNER_TEMP/cartography-after.sha256"
           node ../migration/scripts/cartography-only/apply-passenger-native-lifecycle.mjs '.work/corridas'
           find '.work/corridas/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/native-after.sha256"
           python3 - <<'PY'
@@ -282,7 +296,7 @@ jobs:
           bun install --frozen-lockfile
           bun run typecheck
           VITE_APOIS_CNEFE_HML=true VITE_APOIS_CNEFE_GEOGRAPHIC_HML=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
-          grep -R -Fq 'Ruas IBGE' 'dist/assets'
+          grep -R -Fq 'Rua sem nome oficial' 'dist/assets'
           grep -R -Fq '/functions/v1/apois-cnefe-geo-hml' 'dist/assets'
           grep -R -Fq 'data-apois-regional-provider' 'dist/assets'
           grep -R -Fq 'cartografia-hml.apoisbrasil.com.br' 'dist/assets'
