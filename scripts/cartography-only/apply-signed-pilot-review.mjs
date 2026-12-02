@@ -14,9 +14,9 @@ h='import {createPilotRideClient,eligible,PilotError,type PilotPrepared,type Pil
 h=one(h,'  requestKey: string | null;','  requestKey: string | null;\n  navigationQuote?: PilotQuote | null;\n  legacyQuote?: LegacyFareQuote | null;');
 h=one(h,'confirmRide: (comfort?: RideComfortPreferences) =>','confirmRide: (comfort?: RideComfortPreferences, confirmedCents?: number | null) =>');
 h=one(h,'async (comfort?: RideComfortPreferences): Promise<RideRequestResponse | null>','async (comfort?: RideComfortPreferences, confirmedCents?: number | null): Promise<RideRequestResponse | null>');
-h=one(h,'  const activeSubmissionRef =','  const pilotRef = useRef<{prepared:PilotPrepared;attempted:boolean}|null>(null);\n  const activeSubmissionRef =');
+h=one(h,'  const activeSubmissionRef =','  const pilotRef = useRef<{prepared:PilotPrepared;attempted:boolean}|null>(null);\n  const legacyQuoteRef = useRef<LegacyFareQuote|null>(null);\n  useLayoutEffect(()=>{legacyQuoteRef.current=request.legacyQuote??null;},[request.legacyQuote]);\n  const activeSubmissionRef =');
 h=one(h,'        requestKey: uuidv4(),','        requestKey: uuidv4(),\n        navigationQuote: null,\n        legacyQuote: null,');
-h=one(h,'    if (hasChanged || !request.requestKey) {','    if (hasChanged || !request.requestKey) {\n      pilotRef.current=null;');
+h=one(h,'    if (hasChanged || !request.requestKey) {','    if (hasChanged || !request.requestKey) {\n      pilotRef.current=null;\n      legacyQuoteRef.current=null;');
 h=one(h,'        const { data, error } = await invokeRequestRideWithTimeout(payload);',`        // APOIS_PILOT_SIGNED_RECEIPT: only opted-in regional cash car pilot.
         // The original branch remains intact for all other rides.
         let data: unknown;
@@ -46,9 +46,10 @@ h=one(h,'        const { data, error } = await invokeRequestRideWithTimeout(payl
         }else{
           // The official v33 Edge recomputes the fare and rejects mismatches BEFORE insertion.
           const signature=JSON.stringify(payload);
-          const quote=request.legacyQuote;
+          const quote=legacyQuoteRef.current;
           const decision=decideLegacyFare({confirmedCents,previewTotal:liveConfirmRef.current.checkout.finalTotal,quote,requestKey:payload.request_key,signature});
           if(!decision.ok){
+            legacyQuoteRef.current=null;
             setRequest(previous=>({...previous,isSubmitting:false,legacyQuote:null,error:"Os dados ou valores mudaram. Confira o preço antes de confirmar novamente."}));
             return null;
           }
@@ -59,7 +60,7 @@ h=one(h,'        const { data, error } = await invokeRequestRideWithTimeout(payl
             return null; // No automatic resubmission: the passenger must see and accept this amount.
           }
         }`);
-h=one(h,'    activeSubmissionRef.current = null;\n    setRequest({','    activeSubmissionRef.current = null;\n    pilotRef.current=null;\n    setRequest({');
+h=one(h,'    activeSubmissionRef.current = null;\n    setRequest({','    activeSubmissionRef.current = null;\n    pilotRef.current=null;\n    legacyQuoteRef.current=null;\n    setRequest({');
 h=one(h,'const message = error instanceof Error && error.message === "request_timeout"','const message = error instanceof PilotError ? (error.code==="price_changed"?"O preço mudou. Confira a nova cotação antes de confirmar.":error.code==="pilot_review_changed"?"Os dados mudaram. Revise a solicitação.":"Não foi possível confirmar a cotação ou corrida. Confira a conexão e tente novamente sem alterar os pontos.") : error instanceof Error && error.message === "request_timeout"');
 v='import {pilotScope} from "@/lib/pilot-ride-client";\nimport {reviewedCents} from "@/lib/legacy-fare-guard.mjs";\n'+v;
 v=one(v,'  const { error, isSubmitting } = request;','  const { error, isSubmitting } = request;\n  const pilotQuote=request.navigationQuote?.requestKey===request.requestKey?request.navigationQuote:null;\n  const legacyQuote=request.legacyQuote?.requestKey===request.requestKey?request.legacyQuote:null;');
