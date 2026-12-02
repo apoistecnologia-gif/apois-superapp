@@ -98,4 +98,12 @@ for(const name of protectedFiles)assert.equal(hash(join(java,name)),before[name]
 assert.equal(hash(manifest),manifestBefore);
 assert.equal(hash(vars),varsBefore);
 verify();
+// Change only the role gate AFTER all baseline protected-file checks.
+const {patchDriverBubble}=await import(pathToFileURL(join(here,'apply-driver-no-overlay.mjs')).href);
+const bubble=join(java,'APOISReturnBubble.java');
+write(bubble,patchDriverBubble(read(bubble)));
+for(const name of protectedFiles.filter(n=>n!=='APOISReturnBubble.java'))assert.equal(hash(join(java,name)),before[name],name);
+assert.equal(hash(manifest),manifestBefore);
+verify();
 console.log('QA307_REAL_PARTNER_HOST_COMPOSED_ONLY_CONFIRMED_PLUGIN_NO_COURIER_OR_MANIFEST_CHANGE');
+console.log('DRIVER_NATIVE_BUBBLE_DISABLED_COURIER_OVERLAY_AND_GPS_PRESERVED');
