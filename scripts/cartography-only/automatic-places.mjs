@@ -85,18 +85,23 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
   const wanted=tokens(withoutCity),cityOnly=Boolean(city&&!wanted.length);
   const rank=x=>{
    const label=norm(x.r.primaryText),context=norm(x.r.secondaryText),words=tokens(label);
-   const knownCity=city&&(' '+context+' ').includes(' '+city+' ');
+   // V2 returns structured municipal names, so Juazeiro must not match
+   // Juazeiro do Norte. CNEFE already validates its explicit municipal scope.
+   const structured=x.provider==='osm'&&typeof x.r.regionalMunicipality==='string';
+   const actualCity=structured?norm(x.r.regionalMunicipality):x.provider==='ibge'&&scope?norm(cities.find(c=>c.code===scope)?.name):'';
+   const knownCity=city&&(actualCity?actualCity===city:String(x.r.secondaryText??'').split('·').some(part=>norm(part)===city||norm(part).replace(/ (?:pe|ba|pi)$/,'')===city));
+   const otherCity=Boolean(city&&actualCity&&actualCity!==city);
    const namedCity=city&&(' '+label+' ').includes(' '+city+' ');
    const meters=Number.isFinite(x.r.distanceMeters)?x.r.distanceMeters:Infinity;
    if(cityOnly){
     // A bare city query must not rank rural streets ahead of the named city.
-    return [label===city?0:namedCity?1:knownCity?2:3,knownCity?0:1,meters];
+    return [label===city&&!otherCity?0:namedCity&&!otherCity?1:knownCity?2:3,knownCity?0:otherCity?2:1,meters];
    }
    const missing=wanted.filter(t=>!words.includes(t)).length;
    const contextWords=tokens(context);
    const contextMatches=wanted.length>0&&wanted.every(t=>contextWords.includes(t));
    const exact=label===withoutCity||label===query?0:missing===0?1:missing<wanted.length||contextMatches?2:3;
-   const locality=city?(knownCity?0:namedCity?1:2):meters<=50000?0:1;
+   const locality=city?(knownCity?0:namedCity&&!otherCity?1:2):meters<=50000?0:1;
    // For explicitly named cities, relevance wins over distance to the user.
    // Never synthesize a POI or discard regional candidates.
    return [locality,exact,missing,meters];

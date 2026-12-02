@@ -57,6 +57,7 @@ export function regionalSuggestions(rows,query,bias) {
       placeId:placeId(row),primaryText:clean(row.label),secondaryText:context(row,distance),
       fullText:clean(row.label)+' · '+context(row,distance),
       types:row.kind==='address'?['address']:['geocode'],
+      ...(v2(row)?{regionalMunicipality:clean(row.city),regionalUf:clean(row.uf)}:{}),
       ...(Number.isFinite(distance)?{distanceMeters:distance}:{})
     }}));
 }

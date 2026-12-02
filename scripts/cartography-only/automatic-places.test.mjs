@@ -83,3 +83,10 @@ test('ambiguous GPS near the Petrolina/Juazeiro boundary does not guess a CNEFE 
  assert.equal(inferSearchScope('Rua Exemplo',{lat:-9.3891,lng:-40.5031}),'2611101');
  assert.equal(inferSearchScope('Rua Exemplo',{lat:-9.4167,lng:-40.5033}),'2918407');
 });
+
+test('exact municipality outranks Juazeiro do Norte even for a closer matching POI',async()=>{
+ const ba={...osm,placeId:'osm:v2:way:1057362930:poi',primaryText:'Supermercado Sacola Cheia',secondaryText:'Juazeiro · BA · supermercado',regionalMunicipality:'Juazeiro',regionalUf:'BA',distanceMeters:450000};
+ const ce={...osm,placeId:'osm:v2:node:14020839902:poi',primaryText:'Supermercado Juazeiro',secondaryText:'Juazeiro do Norte · CE · supermercado',regionalMunicipality:'Juazeiro do Norte',regionalUf:'CE',distanceMeters:10};
+ const rows=await make({regional:provider([ce,ba],'osm_regional'),enabled:false}).searchPredictions('Supermercado Juazeiro',bias);
+ assert.equal(rows[0].placeId,ba.placeId);assert.equal(rows[1].placeId,ce.placeId);
+});
