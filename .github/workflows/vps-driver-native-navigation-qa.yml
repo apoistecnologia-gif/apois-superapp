@@ -44,6 +44,9 @@ jobs:
           cp 'scripts/hml-navigation/GuardedVpsHost.kt' "$base/probe/src/main/java/$pkg/GuardedVpsHost.kt"
           cp 'scripts/hml-navigation/GuardedVpsHostModeTest.kt' "$base/probe/src/test/java/$pkg/GuardedVpsHostModeTest.kt"
           node 'scripts/hml-navigation/apply-guarded-vps-host.mjs' "$base"
+          cp 'scripts/hml-navigation/EarlyFinishPolicy.kt' "$base/probe/src/main/java/$pkg/EarlyFinishPolicy.kt"
+          cp 'scripts/hml-navigation/EarlyFinishPolicyTest.kt' "$base/probe/src/test/java/$pkg/EarlyFinishPolicyTest.kt"
+          node 'scripts/hml-navigation/apply-early-finish-ui.mjs' "$base"
           cd "$base"
           gradle --no-daemon :probe:testDebugUnitTest
           echo VPS_NATIVE_FERROSTAR_CANDIDATE_QA_ONLY_NO_APK_NO_DEPLOY
