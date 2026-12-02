@@ -10,7 +10,6 @@ import java.lang.ref.WeakReference
 /** Inactive candidate only. No JS-supplied host, URL, token or enable flag.
  * A stale Activity can never destroy another Activity's installed host. */
 object GuardedVpsHostLifecycle {
-    private const val ENABLED=false
     private const val BACKEND="tbbzkrfupmqdywnzgnms.supabase.co"
 
     class Attachment internal constructor():AutoCloseable {
@@ -30,10 +29,11 @@ object GuardedVpsHostLifecycle {
         }
     }
 
-    @JvmStatic fun attach(activity:Activity):Attachment{
+    @JvmStatic fun attach(activity:Activity):Attachment=attach(activity,false)
+    @JvmStatic fun attach(activity:Activity,enabled:Boolean):Attachment{
         check(Looper.myLooper()==Looper.getMainLooper())
         val result=Attachment()
-        if(!ENABLED)return result
+        if(!enabled)return result
         val owner=WeakReference(activity)
         val app=activity.applicationContext
         fun current()=result.current()&&owner.get()?.let{!it.isFinishing&&!it.isDestroyed}==true
@@ -44,7 +44,7 @@ object GuardedVpsHostLifecycle {
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         }.getOrDefault(false)
         // No speech until a verified handoff from the original voice service.
-        installGuardedVpsHostCandidate(ENABLED,BACKEND,::online,::current,{false},result::own)
+        installGuardedVpsHostCandidate(enabled,BACKEND,::online,::current,OfficialGuidanceHandoff::current,result::own)
         return result
     }
 }
