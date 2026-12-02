@@ -55,3 +55,31 @@ test('Rodoviária de Picos prioritizes named terminal in the explicitly requeste
  assert.equal(rows[0].placeId,station.placeId);
  assert.ok(rows.some(r=>r.placeId===other.placeId));
 });
+
+test('municipality suffix is not forwarded as a CNEFE street token; OSM keeps the full query',async()=>{
+ const seen=[];
+ const regional={...provider([],'osm_regional'),async searchPredictions(q){seen.push(['osm',q]);return []}};
+ const cnefe={...provider([],'ibge_cnefe_street'),async searchPredictions(q,scope){seen.push(['ibge',q,scope]);return []}};
+ const c=make({regional,cnefe});
+ for(const [query,street,code] of [
+  ['Rua Raul Lins, Petrolina - PE','Rua Raul Lins','2611101'],
+  ['Rua 15 Petrolina','Rua 15','2611101'],
+  ['56300-000, Petrolina','56300-000','2611101'],
+  ['Rua Exemplo, Itainopolis – PI.','Rua Exemplo','2205003'],
+  ['Rua Picos','Rua Picos','2205003']
+ ]){
+  seen.length=0;await c.searchPredictions(query,bias);
+  assert.deepEqual(seen,[['osm',query],['ibge',street,code]]);
+ }
+ for(const query of ['Picos','Petrolina - PI','Petrolina Juazeiro']){
+  seen.length=0;await c.searchPredictions(query,bias);
+  assert.deepEqual(seen,[['osm',query]]);
+ }
+});
+test('ambiguous GPS near the Petrolina/Juazeiro boundary does not guess a CNEFE municipality',()=>{
+ const midpoint={lat:(-9.3891-9.4167)/2,lng:(-40.5031-40.5033)/2};
+ assert.equal(inferSearchScope('Rua Exemplo',midpoint),null);
+ assert.equal(inferSearchScope('Rua Exemplo, Juazeiro - BA',midpoint),'2918407');
+ assert.equal(inferSearchScope('Rua Exemplo',{lat:-9.3891,lng:-40.5031}),'2611101');
+ assert.equal(inferSearchScope('Rua Exemplo',{lat:-9.4167,lng:-40.5033}),'2918407');
+});
