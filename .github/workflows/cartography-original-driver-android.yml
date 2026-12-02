@@ -3,7 +3,7 @@ name: APOIS original driver cartography Android QA — VPS pilot
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['.github/workflows/cartography-original-driver-android.yml', 'scripts/cartography-only/android-offline-launch-smoke.sh', 'scripts/cartography-only/apply-renderer-only.mjs', 'scripts/hml-map-migration/apply-driver-regional-renderer.mjs']
+    paths: ['.github/workflows/cartography-original-driver-android.yml', 'scripts/cartography-only/android-offline-launch-smoke.sh', 'scripts/cartography-only/apply-renderer-only.mjs', 'scripts/hml-map-migration/apply-driver-regional-renderer.mjs', 'scripts/hml-map-migration/RegionalMapSurface.tsx', 'scripts/hml-map-migration/premium-map-source.test.mjs']
 permissions:
   contents: read
 jobs:
@@ -261,6 +261,7 @@ jobs:
         run: |
           set -euo pipefail
           find '.work/partner-motorista/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/cartography-before.sha256"
+          node --test ../migration/scripts/hml-map-migration/premium-map-source.test.mjs ../migration/scripts/hml-map-migration/regional-map-recovery.test.mjs
           node ../migration/scripts/cartography-only/apply-renderer-only.mjs driver '.work/partner-motorista' ../transport
           grep -Fq 'APOIS_DRIVER_IDLE_GPS_CAMERA_V2' .work/partner-motorista/src/routes/motorista.app.tsx
           find '.work/partner-motorista/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/cartography-after.sha256"

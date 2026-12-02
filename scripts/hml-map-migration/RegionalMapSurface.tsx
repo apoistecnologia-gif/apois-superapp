@@ -43,30 +43,34 @@ function register(lib:Pick<typeof import("maplibre-gl"),"addProtocol"|"removePro
  }};
 }
 function makeStyle(id:string):StyleSpecification{
- return {version:8,name:"APOIS — cartografia regional",sources:{
+ return {version:8,name:"APOIS — cartografia premium HML",light:{anchor:"viewport",color:"#FFF9EF",intensity:0.42,position:[1.15,210,35]},sources:{
   regional:{type:"vector",tiles:[protocol+"://"+id+"/{z}/{x}/{y}"],bounds:[REGION.west,REGION.south,REGION.east,REGION.north],minzoom:6,maxzoom:15,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'},
   [routeSource]:{type:"geojson",data:routeGeometry([])},[markerSource]:{type:"geojson",data:markerGeometry([])}
  },layers:[
-  {id:"background",type:"background",paint:{"background-color":"#F4F2ED"}},
-  {id:"green",type:"fill",source:"regional","source-layer":"green",paint:{"fill-color":"#DDE9D8"}},
-  {id:"water",type:"fill",source:"regional","source-layer":"water",paint:{"fill-color":"#B2D8E5"}},
-  {id:"waterway",type:"line",source:"regional","source-layer":"waterway",paint:{"line-color":"#A5CDD9","line-width":1.4}},
-  {id:"buildings",type:"fill",source:"regional","source-layer":"buildings",minzoom:14,paint:{"fill-color":"#E5E1DB","fill-opacity":0.85}},
+  {id:"background",type:"background",paint:{"background-color":"#F2F4F0"}},
+  {id:"green",type:"fill",source:"regional","source-layer":"green",paint:{"fill-color":"#D7E9D5"}},
+  {id:"water",type:"fill",source:"regional","source-layer":"water",paint:{"fill-color":"#A9D7E8"}},
+  {id:"waterway",type:"line",source:"regional","source-layer":"waterway",paint:{"line-color":"#88BCD2","line-width":1.4}},
+  {id:"buildings",type:"fill",source:"regional","source-layer":"buildings",minzoom:14,paint:{"fill-color":"#E0DDD5","fill-opacity":0.85}},
   {id:"roads-outline",type:"line",source:"regional","source-layer":"roads",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#C2BDB6","line-width":["interpolate",["linear"],["zoom"],8,1.4,12,3,15,8,18,20]}},
-  {id:"roads",type:"line",source:"regional","source-layer":"roads",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":["match",["get","class"],["motorway","trunk","primary"],"#F8D8AA","#FFFFFF"],"line-width":["interpolate",["linear"],["zoom"],8,0.8,12,2,15,6,18,17]}},
+  {id:"roads",type:"line",source:"regional","source-layer":"roads",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":["match",["get","class"],["motorway","trunk","primary","motorway_link","trunk_link","primary_link"],"#F5D19A",["secondary","secondary_link","tertiary","tertiary_link"],"#FFF3D8","track","#ECE4D2","#FFFFFF"],"line-width":["interpolate",["linear"],["zoom"],8,0.8,12,2,15,6,18,17]}},
+  // Existing tiles contain footprints but no verified heights. Symbolic relief
+  // is deliberately small, opt-in, and identified as illustrative in the UI.
+  {id:"apois-buildings-relief",type:"fill-extrusion",source:"regional","source-layer":"buildings",minzoom:15,layout:{visibility:"none"},paint:{"fill-extrusion-color":"#D9D4CB","fill-extrusion-height":5,"fill-extrusion-base":0,"fill-extrusion-opacity":0.85}},
   // No glyph URL: MapLibre 5.13 rasterizes local glyphs with TinySDF.
-  {id:"place-label",type:"symbol",source:"regional","source-layer":"places",minzoom:9,filter:["has","name"],layout:{"text-field":["get","name"],"text-font":["sans-serif"],"text-size":12,"text-max-width":8},paint:{"text-color":"#34383C","text-halo-color":"#F4F2ED","text-halo-width":1.4}},
-  {id:"road-label",type:"symbol",source:"regional","source-layer":"roads",minzoom:13,filter:["has","name"],layout:{"symbol-placement":"line","text-field":["get","name"],"text-font":["sans-serif"],"text-size":11,"text-keep-upright":true},paint:{"text-color":"#53575A","text-halo-color":"#FFFFFF","text-halo-width":1.3}},
-  {id:"apois-route-halo",type:"line",source:routeSource,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#FFFFFF","line-width":11}},
-  {id:"apois-route-line",type:"line",source:routeSource,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#E51B23","line-width":7}},
+  {id:"place-label",type:"symbol",source:"regional","source-layer":"places",minzoom:9,filter:["has","name"],layout:{"text-field":["get","name"],"text-font":["sans-serif"],"text-size":["interpolate",["linear"],["zoom"],9,11,15,15],"text-max-width":10},paint:{"text-color":"#34383C","text-halo-color":"#F2F4F0","text-halo-width":1.4}},
+  {id:"road-label",type:"symbol",source:"regional","source-layer":"roads",minzoom:13,filter:["has","name"],layout:{"symbol-placement":"line","text-field":["get","name"],"text-font":["sans-serif"],"text-size":["interpolate",["linear"],["zoom"],13,10,17,13],"text-keep-upright":true,"symbol-spacing":250},paint:{"text-color":"#53575A","text-halo-color":"#FFFFFF","text-halo-width":1.3}},
+  {id:"apois-route-halo",type:"line",source:routeSource,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#FFFFFF","line-width":["interpolate",["linear"],["zoom"],7,6,12,9,17,12]}},
+  {id:"apois-route-line",type:"line",source:routeSource,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#D91C28","line-width":["interpolate",["linear"],["zoom"],7,3.5,12,5.5,17,8]}},
   {id:"apois-map-points",type:"circle",source:markerSource,paint:{"circle-radius":["match",["get","kind"],"driver",10,"nearby",5,"demand",9,8],"circle-color":["match",["get","kind"],"pickup","#2563EB","destination","#E51B23","driver",["case",["get","online"],"#E51B23","#94A3B8"],"nearby","#64748B","demand","#F87171","#E51B23"],"circle-stroke-width":2,"circle-stroke-color":"#FFFFFF"}},
+  {id:"apois-endpoint-labels",type:"symbol",source:markerSource,filter:["in",["get","kind"],["literal",["pickup","destination"]]],layout:{"text-field":["match",["get","kind"],"pickup","A","B"],"text-font":["sans-serif"],"text-size":10,"text-allow-overlap":true},paint:{"text-color":"#FFFFFF"}},
   {id:"apois-stop-labels",type:"symbol",source:markerSource,filter:["==",["get","kind"],"stop"],layout:{"text-field":["get","order"],"text-font":["sans-serif"],"text-size":10,"text-allow-overlap":true},paint:{"text-color":"#FFFFFF"}},
   {id:"apois-driver-heading",type:"symbol",source:markerSource,filter:["==",["get","kind"],"driver"],layout:{"text-field":"▲","text-font":["sans-serif"],"text-size":12,"text-rotate":["get","heading"],"text-rotation-alignment":"map","text-allow-overlap":true},paint:{"text-color":"#FFFFFF"}}
  ]};
 }
 type Props={
  center?:RegionalPoint|null;zoom?:number;markers?:readonly RegionalMarker[];route?:readonly RegionalPoint[];
- isStatic?:boolean;selectionMode?:boolean;selectionOrigin?:RegionalPoint|null;
+ isStatic?:boolean;selectionMode?:boolean;selectionOrigin?:RegionalPoint|null;allowPerspective?:boolean;
  onSelectionCenterChange?:(p:RegionalPoint|null)=>void;onMapChange?:(m:LibreMap|null)=>void;
 };
 async function currentSession(){
@@ -79,6 +83,8 @@ export function RegionalMapSurface(props:Props){
  const hostRef=useRef<HTMLDivElement>(null),ref=useRef<LibreMap|null>(null);
  const latest=useRef(props);latest.current=props;
  const [account,setAccount]=useState<string|null>(null),[attempt,setAttempt]=useState(0);
+ const [perspective,setPerspective]=useState(false);
+ const appliedPerspective=useRef<LibreMap|null>(null);
  const [loaded,setLoaded]=useState(false),[state,setState]=useState<"auth"|"loading"|"ready"|"empty"|"error">("auth");
  const [diagnosticCodes,setDiagnosticCodes]=useState<readonly string[]>([]);
  useEffect(()=>{
@@ -173,8 +179,25 @@ export function RegionalMapSurface(props:Props){
   if(props.isStatic){map.dragPan.disable();map.scrollZoom.disable();map.doubleClickZoom.disable();map.touchZoomRotate.disable();map.boxZoom.disable();map.keyboard.disable();}
   else{map.dragPan.enable();map.scrollZoom.enable();map.doubleClickZoom.enable();map.touchZoomRotate.enable();map.boxZoom.enable();map.keyboard.enable();map.touchZoomRotate.disableRotation();}
  },[loaded,props.isStatic]);
- return <div className="relative h-full min-h-0 w-full overflow-hidden bg-[#F4F2ED]" style={{position:"relative",width:"100%",height:"100%",minHeight:0,overflow:"hidden"}} data-apois-regional-provider="maplibre-pmtiles">
+ // APOIS_MAP_PREMIUM_RELIEF_V1 — no terrain, remote sprites or external tiles.
+ useEffect(()=>{
+  const map=ref.current;if(!loaded||!map)return;
+  const enabled=perspective&&props.allowPerspective&&!props.selectionMode&&!props.isStatic;
+  if(enabled){
+   map.setLayoutProperty("apois-buildings-relief","visibility","visible");
+   map.easeTo({pitch:35,duration:350});
+   appliedPerspective.current=map;
+  }else if(appliedPerspective.current===map){
+   map.setLayoutProperty("apois-buildings-relief","visibility","none");
+   map.easeTo({pitch:0,duration:300});
+   appliedPerspective.current=null;
+  }
+  if(!props.allowPerspective&&perspective)setPerspective(false);
+ },[loaded,perspective,props.allowPerspective,props.selectionMode,props.isStatic]);
+ return <div className="relative h-full min-h-0 w-full overflow-hidden bg-[#F2F4F0]" style={{position:"relative",width:"100%",height:"100%",minHeight:0,overflow:"hidden"}} data-apois-regional-provider="maplibre-pmtiles">
   <div ref={hostRef} className="absolute inset-0" style={{position:"absolute",inset:0,width:"100%",height:"100%"}} aria-label="Mapa APOIS"/>
+  {state==="ready"&&props.allowPerspective&&!props.selectionMode&&!props.isStatic&&<button type="button" aria-label={perspective?"Voltar ao mapa 2D":"Ativar perspectiva 3D ilustrativa"} aria-pressed={perspective} onClick={()=>setPerspective(v=>!v)}
+    className="absolute left-3 top-[34%] z-10 rounded-full border border-[#E2E4E8] bg-white px-3 py-2 text-xs font-bold text-[#30343B] shadow-md">{perspective?"2D · 3D ilustrativo":"3D"}</button>}
   {state!=="ready"&&<div role={state==="error"?"alert":"status"} data-apois-map-state={state}
     style={{position:"absolute",left:12,right:12,top:"40%",transform:"translateY(-50%)",zIndex:20}}
     className="rounded-[20px] border border-[#E2E4E8] bg-white/95 p-3 text-center text-sm font-semibold text-[#111827] shadow-lg">
