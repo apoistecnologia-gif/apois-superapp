@@ -9,7 +9,7 @@ test('exact duplicate collapses, homonyms remain distinct, GPS bias ranks actual
  assert.equal(s.length,2);
  assert.equal(s[0].row.lat,a.lat);
  assert.equal(s[0].suggestion.distanceMeters,0);
- assert.match(s[0].suggestion.secondaryText,/Localidade OSM/);
+ assert.match(s[0].suggestion.secondaryText,/Localidade · Confira a localização no mapa/);
  assert.notEqual(s[0].suggestion.secondaryText,s[1].suggestion.secondaryText);
 });
 test('exact accent-insensitive matches first; no city/state invented',()=>{
@@ -82,8 +82,10 @@ test('nearby known-context locality duplicates collapse, distinct addresses and 
  const rows=[row(10,-9.4,-40.5,{city:'Petrolina'}),row(11,-9.4001,-40.5001,{city:'Petrolina'}),row(12,-9.4001,-40.5001,{city:'Juazeiro'}),row(13,-9.4,-40.5,{kind:'address',city:'Petrolina'}),row(14,-9.4001,-40.5001,{kind:'address',city:'Petrolina'})];
  assert.equal(regionalSuggestions(rows,'Picos',{lat:-9.4,lng:-40.5}).length,4);
  const unknown=regionalSuggestions([a,b],'Picos',{lat:a.lat,lng:a.lng});
- assert.match(unknown[0].suggestion.secondaryText,/município não identificado.*0 m de você/);
+ assert.match(unknown[0].suggestion.secondaryText,/Confira a localização no mapa.*0 m de você \(linha reta\)/);
  assert.doesNotMatch(unknown[1].suggestion.secondaryText,/-\d+\.\d+/);
+ assert.equal(regionalDetails(unknown[0].row,new Date(0)).components.cidade,undefined);
+ assert.equal(regionalDetails(unknown[1].row,new Date(0)).components.cidade,undefined);
 });
 test('exact label and prefix outrank arbitrary matching tokens',()=>{
  const x=row(20,-7.08,-41.46,{label:'Petrolina'});
@@ -97,7 +99,7 @@ test('known-context distant results retain straight-line distance and neighbourh
  const near=row(32,-9.38,-40.49,{label:'Rua Exemplo',kind:'address',neighborhood:'Bairro Exemplo'});
  const [local,remote]=regionalSuggestions([far,near],'Rua Exemplo',{lat:-9.3817334,lng:-40.4968875});
  assert.equal(local.row.osm_node_id,'32');
- assert.match(local.suggestion.secondaryText,/Bairro Exemplo.*município não identificado.*linha reta/);
+ assert.match(local.suggestion.secondaryText,/Bairro Exemplo.*Confira a localização no mapa.*linha reta/);
  assert.match(remote.suggestion.secondaryText,/Município informado.*171,5 km de você \(linha reta\)/);
  assert.equal(regionalDetails(near,new Date(0)).components.cidade,undefined);
  assert.doesNotMatch(regionalDetails(far,new Date(0)).subLabel,/de você/);
