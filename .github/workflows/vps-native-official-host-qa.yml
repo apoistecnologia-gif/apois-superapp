@@ -1,0 +1,82 @@
+name: VPS native official driver host compile QA
+on:
+  push:
+    branches: [hml/vps-cartography-apps-20261201]
+    paths: ['scripts/hml-navigation/prepare-qa307-host.mjs','scripts/hml-navigation/apply-official-driver-gps-candidate.mjs','.github/workflows/vps-native-official-host-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  host:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: '3a5b96747a233103ac6d352fc802d051e4236ef2'
+          path: pinned-navigation-lab
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: '328172f7a14101300de6adba8159436899c2ddd9'
+          path: official-qa307
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/movvi-go-connect
+          ref: '9fc171050d8b5703540c49d19a8f1e9f5162775f'
+          token: ${{ secrets.APOIS_REPO_TOKEN }}
+          path: pinned-driver-source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - uses: actions/download-artifact@v4
+        with:
+          name: apois-vale-runtime-assets-inactive
+          run-id: 45750844751
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/apois-vale-runtime-assets
+      - name: Compose pinned guarded navigation and official QA307 native installer chain
+        shell: bash
+        run: |
+          set -euo pipefail
+          L="$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation"
+          B="$L/android"
+          P=br/com/apois/navigation/lab
+          H="$RUNNER_TEMP/apois-compat-host"
+          for name in GuardedVpsRouteResolver GuardedVpsSessionTransport GuardedVpsHost EarlyFinishPolicy OfficialDriverGpsBinding; do
+            cp "scripts/hml-navigation/$name.kt" "$B/probe/src/main/java/$P/"
+          done
+          for name in GuardedVpsRouteResolverTest GuardedVpsSessionTransportTest GuardedVpsHostModeTest EarlyFinishPolicyTest; do
+            cp "scripts/hml-navigation/$name.kt" "$B/probe/src/test/java/$P/"
+          done
+          node scripts/hml-navigation/apply-guarded-vps-host.mjs "$B"
+          node scripts/hml-navigation/apply-early-finish-ui.mjs "$B"
+          python3 scripts/hml-navigation/stage-vale-map.py "$RUNNER_TEMP/apois-vale-runtime-assets/apois-regional" "$B/probe/src/main/assets/apois-regional"
+          mkdir -p "$H/www"
+          cp "$L/host-compat/demo/"{index.html,main.mjs,scenario.mjs} "$H/www/"
+          (
+            cd "$H"
+            npm init -y >/dev/null
+            npm install --save-exact --no-audit --no-fund @capacitor/core@8.5.0 @capacitor/cli@8.5.0 @capacitor/android@8.5.0
+            printf '{"appId":"br.com.apois.navigation.compat.lab","appName":"APOIS compile QA","webDir":"www"}' > capacitor.config.json
+            npx cap add android
+          )
+          node "$L/host-compat/prepare-host.mjs" "$H" "$L"
+          node scripts/hml-navigation/prepare-qa307-host.mjs "$H" "$GITHUB_WORKSPACE/pinned-driver-source" "$GITHUB_WORKSPACE/official-qa307"
+          gradle -p "$H/android" :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace
+          python3 "$L/cartography/verify_merged_assets.py" "$B/probe/src/main/assets/apois-regional" "$H/android/app/build"
+          test -z "$(find "$H" -name '*.apk' -print -quit)"
+          echo QA307_NATIVE_HOST_COMPILE_ONLY_NO_APK_NO_DEPLOY

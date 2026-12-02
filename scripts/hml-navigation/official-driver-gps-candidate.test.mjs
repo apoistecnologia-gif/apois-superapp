@@ -14,8 +14,8 @@ test('real pinned driver source retains all original GPS and lifecycle operation
  assert.equal(after.split('queuePresenceSync(').length,before.split('queuePresenceSync(').length);
  assert.equal(after.split('driver_set_presence').length,before.split('driver_set_presence').length);
  assert.ok(after.indexOf(binding+'stop(this);')<after.indexOf('supabaseUrl = normalizeUrl('));
- assert.match(after,/if \(tracking\) br\.com\.apois\.navigation\.lab\.OfficialDriverGpsBinding\.publish\(DriverLocationService\.this, location\);/);
+ assert.match(after,/if \(tracking\) \{ try \{ br\.com\.apois\.navigation\.lab\.OfficialDriverGpsBinding\.publish\(DriverLocationService\.this, location\);/);
  assert.match(after,/private volatile String accessToken;/);
  assert.throws(()=>patchDriverGps(after));
- assert.throws(()=>patchDriverGps(before.replace('Location location = result.getLastLocation();','Location location = null;')));
+ assert.throws(()=>patchDriverGps(before.replace('                queuePresenceSync(true, location);','                queuePresenceSync(true, null);')));
 });

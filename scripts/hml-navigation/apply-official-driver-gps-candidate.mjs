@@ -11,16 +11,17 @@ export function patchDriverGps(source){
  const api='br.com.apois.navigation.lab.OfficialDriverGpsBinding';
  // Source may restart on the same instance; stop before replacing credentials.
  s=once(s,'        supabaseUrl = normalizeUrl(intent.getStringExtra(EXTRA_SUPABASE_URL));',
-  '        '+api+'.stop(this);\n        supabaseUrl = normalizeUrl(intent.getStringExtra(EXTRA_SUPABASE_URL));');
+  '        try { '+api+'.stop(this); } catch (RuntimeException | LinkageError ignored) { }\n        supabaseUrl = normalizeUrl(intent.getStringExtra(EXTRA_SUPABASE_URL));');
  // The existing network worker can refresh accessToken. The supplier reads
  // that variable live; volatile visibility prevents a stale main-thread read.
  s=once(s,'    private String accessToken;','    private volatile String accessToken;');
- s=once(s,'        startAsForeground();','        '+api+'.start(this, supabaseUrl, publishableKey, () -> accessToken);\n        startAsForeground();');
+ const token=source.includes('private void loadPersistedSessionTokens()')?'() -> getSharedPreferences(SESSION_PREFS, MODE_PRIVATE).getString(SESSION_ACCESS_KEY, "")':'() -> accessToken';
+ s=once(s,'        startLocationUpdates();','        startLocationUpdates();\n        if (tracking) { try { '+api+'.start(this, supabaseUrl, publishableKey, '+token+'); } catch (RuntimeException | LinkageError ignored) { } }');
  // Observe only fresh callbacks, never the saved location buffer or heartbeat.
- s=once(s,'                Location location = result.getLastLocation();',
-  '                Location location = result.getLastLocation();\n                if (tracking) '+api+'.publish(DriverLocationService.this, location);');
- s=once(s,'    private void stopFromDriverAction() {','    private void stopFromDriverAction() {\n        '+api+'.stop(this);');
- s=once(s,'    public void onDestroy() {','    public void onDestroy() {\n        '+api+'.stop(this);');
+ const after=source.includes('                qa235CheckPickupArrival(location);')?'                qa235CheckPickupArrival(location);':'                queuePresenceSync(true, location);';
+ s=once(s,after,after+'\n                if (tracking) { try { '+api+'.publish(DriverLocationService.this, location); } catch (RuntimeException | LinkageError ignored) { } }');
+ s=once(s,'    private void stopFromDriverAction() {','    private void stopFromDriverAction() {\n        try { '+api+'.stop(this); } catch (RuntimeException | LinkageError ignored) { }');
+ s=once(s,'    public void onDestroy() {','    public void onDestroy() {\n        try { '+api+'.stop(this); } catch (RuntimeException | LinkageError ignored) { }');
  return s;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
