@@ -34,6 +34,7 @@ jobs:
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
       FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64 }}
       APOIS_SUPERAPP_RIDES_PUSH_ENABLED: "0"
+      VITE_APOIS_NAVIGATION_PILOT: "1"
       CORRIDAS_PUBLIC_APP_URL: "https://tbbzkrfupmqdywnzgnms.supabase.co/functions/v1/public-ride-tracker"
 
     steps:
@@ -290,12 +291,26 @@ jobs:
           assert {k.removeprefix('.work/corridas/') for k in a if a[k]!=b[k]}=={'src/services/push/push-service.ts','src/hooks/use-location.tsx'}
           print('NATIVE_LIFECYCLE_ONLY_SOURCE_CHANGES_VERIFIED')
           PY
+          node --experimental-strip-types --test ../migration/scripts/cartography-only/pilot-ride-client.test.mjs
+          node ../migration/scripts/cartography-only/apply-signed-pilot-review.mjs '.work/corridas'
+          find '.work/corridas/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/signed-review-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(n):
+              return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
+          a=read('native-after.sha256');b=read('signed-review-after.sha256')
+          assert {k.removeprefix('.work/corridas/') for k in a if a[k]!=b.get(k)}=={'src/hooks/rides/use-ride-request.tsx','src/routes/_authenticated.revisar-solicitacao.tsx'}
+          assert b.keys()-a.keys()=={'.work/corridas/src/lib/pilot-ride-client.ts'}
+          assert not a.keys()-b.keys()
+          print('SIGNED_REVIEW_ONLY_SOURCE_BOUNDARY_VERIFIED')
+          PY
           cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
           cd '.work/corridas'
           bun install --lockfile-only --ignore-scripts
           bun install --frozen-lockfile
           bun run typecheck
-          VITE_APOIS_CNEFE_HML=true VITE_APOIS_CNEFE_GEOGRAPHIC_HML=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
+          VITE_APOIS_NAVIGATION_PILOT=1 VITE_APOIS_CNEFE_HML=true VITE_APOIS_CNEFE_GEOGRAPHIC_HML=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
           grep -R -Fq 'Rua sem nome oficial' 'dist/assets'
           grep -R -Fq '/functions/v1/apois-cnefe-geo-hml' 'dist/assets'
           grep -R -Fq 'data-apois-regional-provider' 'dist/assets'
@@ -479,7 +494,7 @@ jobs:
               module='assets/public/modules/corridas/'
               assert module+'index.html' in names
               files=[z.read(n) for n in names if n.startswith(module) and n.endswith('.js')]
-              for marker in (b'data-apois-regional-provider',b'cartografia-hml.apoisbrasil.com.br',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google','Rua sem nome oficial'.encode(),b'/functions/v1/apois-cnefe-geo-hml'):
+              for marker in (b'data-apois-regional-provider',b'cartografia-hml.apoisbrasil.com.br',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google','Rua sem nome oficial'.encode(),b'/functions/v1/apois-cnefe-geo-hml',b'/navigation/v1/receipt',b'request-ride-navigation-hml','Confirmar pontos e consultar preço'.encode()):
                   assert any(marker in f for f in files),marker
               assert not any(b'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com' in f for f in files), 'legacy cartography endpoint in final module'
               assert not any(b'sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE' in f for f in files)
@@ -523,14 +538,14 @@ jobs:
           cp "$apk" "$tmp/package/"
           cd "$tmp/package"
           sha256sum 'APOIS-Cliente-Corridas-TESTE.apk' > SHA256SUMS
-          printf '%s\n' 'ORIGINAL_BASELINE=c96395de164e78109c0153d33b1276560a506771' 'CARTOGRAPHY_ONLY=true' 'DEVICE_TEST_REQUIRED=true' 'CNEFE_GEOGRAPHIC_HML=true' 'VPS_EXTERNAL_PILOT_VERIFIED=true' 'MOBILE_NETWORK_ALLOWLIST_REQUIRED=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
+          printf '%s\n' 'ORIGINAL_BASELINE=c96395de164e78109c0153d33b1276560a506771' 'CARTOGRAPHY_ONLY=false' 'SIGNED_NAVIGATION_RECEIPT_PILOT=true' 'OFFICIAL_BACKEND_ACTIVATION_REQUIRED=true' 'DEVICE_TEST_REQUIRED=true' 'CNEFE_GEOGRAPHIC_HML=true' 'VPS_EXTERNAL_PILOT_VERIFIED=true' 'MOBILE_NETWORK_ALLOWLIST_REQUIRED=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
           tar -cf "$tmp/package.tar" 'APOIS-Cliente-Corridas-TESTE.apk' SHA256SUMS TEST-SCOPE.txt
           openssl cms -encrypt -binary -aes-256-gcm -in "$tmp/package.tar" -outform DER -out "$RUNNER_TEMP/cartography-encrypted/passenger.cms" "$tmp/recipient.pem"
       - uses: actions/upload-artifact@v4
         with:
-          name: apois-original-passenger-cnefe-direct-delivery-encrypted-vps-pilot
+          name: apois-passenger-signed-receipt-encrypted-vps-pilot
           path: ${{ runner.temp }}/cartography-encrypted/passenger.cms
-          retention-days: 2
+          retention-days: 7
           if-no-files-found: error
 
 # HML rebuild: verified map canvas dimensions and camera drag regression b97442e.
