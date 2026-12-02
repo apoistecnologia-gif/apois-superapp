@@ -1,0 +1,4 @@
+# Driver native navigation integration — HML candidate
+Source lab pinned: 3a5b96747a233103ac6d352fc802d051e4236ef2. Reuse real Ferrostar 0.59.0 and existing navigation UI/voice/GPS lifecycle.
+The VPS route resolver accepts only the current verified generation and independently approved target. The trusted native transport still must be implemented and connected to real authenticated target generation; no token bridge or direct Valhalla access.
+This first candidate tests source compatibility, not APK or live ride authority. Existing official apps and Google/Waze fallback stay unchanged. Initial pilot is passenger car, single leg, Vale PE/BA only; extension to other categories and intermediate stops requires explicit verified targets and appropriate costing. No production mutation. Do not enable the lab synthetic ride state machine in official APK.
