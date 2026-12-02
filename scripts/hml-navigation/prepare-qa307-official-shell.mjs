@@ -1,6 +1,6 @@
 // Integrate real official QA307 host after its unchanged installer chain.
 import assert from 'node:assert/strict';
-import {readFileSync,writeFileSync,cpSync,realpathSync,existsSync,readdirSync} from 'node:fs';
+import {readFileSync,writeFileSync,cpSync,realpathSync,existsSync,readdirSync,mkdirSync} from 'node:fs';
 import {resolve,join,dirname} from 'node:path';
 import {createHash} from 'node:crypto';
 import {pathToFileURL,fileURLToPath} from 'node:url';
