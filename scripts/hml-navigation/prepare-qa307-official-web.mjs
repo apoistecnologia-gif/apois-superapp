@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,realpathSync,cpSync,mkdirSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {execFileSync} from 'node:child_process';
-const [stage,lab,current]=process.argv.slice(2).map(p=>realpathSync(p));
+const [stage,lab,current,transport]=process.argv.slice(2).map(p=>realpathSync(p));
+assert.ok([5,6].includes(process.argv.length));
 const temp=realpathSync(process.env.RUNNER_TEMP);
 assert.equal(stage,join(temp,'apois-qa307-official'));
 assert.ok(lab.endsWith('/pinned-navigation-lab/labs/apois-navigation'));
@@ -37,6 +38,16 @@ assert.equal(halves.length,2);
 script=halves[0];
 assert.ok(!/npm run build:entregador|assembleDebug|assembleRelease|supabase (db push|functions deploy)/.test(script));
 const a='(cd "$ROOT" && node "$ROOT/scripts/verify-report05-motorista-security-v1.mjs")';
-script=once(script,a,a+'\nnode '+JSON.stringify(join(pinned,'prepare-qa290-web-voice.mjs'))+' "$MOTORISTA" '+JSON.stringify(join(temp,'qa307-web-tools'))+'\nnode '+JSON.stringify(join(pinned,'prepare-qa290-web-host.mjs'))+' "$MOTORISTA" '+JSON.stringify(join(temp,'qa307-web-tools')));
+const overlay='node '+JSON.stringify(join(pinned,'prepare-qa290-web-voice.mjs'))+' "$MOTORISTA" '+JSON.stringify(join(temp,'qa307-web-tools'))+'\nnode '+JSON.stringify(join(pinned,'prepare-qa290-web-host.mjs'))+' "$MOTORISTA" '+JSON.stringify(join(temp,'qa307-web-tools'));
+if(transport){
+ assert.equal(head(transport),'064419827a87c19991dab47d424b02a6c24a577d');
+ // Apply renderer against the exact original source AFTER its historical
+ // release gates. The voice and host patch is deliberately later so the
+ // provider overlay can enforce the known SHA256 of the original screen.
+ script+='\ncd "$ROOT"\nnode '+JSON.stringify(join(current,'scripts/cartography-only/apply-renderer-only.mjs'))+' driver "$MOTORISTA" '+JSON.stringify(transport)+'\n'+overlay+'\ncd "$MOTORISTA"\nbun install --lockfile-only --ignore-scripts\nbun install --frozen-lockfile\nbun run typecheck\nnpm run build:motorista\ngrep -R -Fq "data-apois-regional-provider" dist/client/assets\ngrep -R -Fq "cartografia-hml.apoisbrasil.com.br" dist/client/assets\necho QA307_DRIVER_RENDERER_AND_CONFIRMED_BRIDGE_TOGETHER\n';
+}else{
+ script=once(script,a,a+'\n'+overlay);
+}
+
 writeFileSync(join(stage,'.apois-qa307-vps-web.sh'),script);
 console.log('QA307_EXACT_MOTORISTA_ONLY_BUILD_PREPARED_NO_COURIER_BUILD');

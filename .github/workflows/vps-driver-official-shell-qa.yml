@@ -36,6 +36,12 @@ jobs:
           ref: 328172f7a14101300de6adba8159436899c2ddd9
           path: official-qa307
           persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/movvi-go-connect
+          ref: 064419827a87c19991dab47d424b02a6c24a577d
+          path: transport
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -70,7 +76,7 @@ jobs:
           done
           git -C "$stage" -c url."https://x-access-token:${APOIS_REPO_TOKEN}@github.com/".insteadOf=https://github.com/ submodule update --init --recursive
           unset APOIS_REPO_TOKEN
-          node scripts/hml-navigation/prepare-qa307-official-web.mjs "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$GITHUB_WORKSPACE"
+          node scripts/hml-navigation/prepare-qa307-official-web.mjs "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/transport"
           cd "$stage"
           bash .apois-qa307-vps-web.sh
           test ! -d .work/partner-entregador/dist
