@@ -1,10 +1,11 @@
 // Original Corridas CNEFE transport: never send account tokens to another
 // Supabase project. No redirects, ambient cookies or unbounded response body.
 const ORIGINAL_SUPABASE='https://tbbzkrfupmqdywnzgnms.supabase.co';
+const REGIONAL_ORIGIN='https://cartografia-hml.apoisbrasil.com.br';
 export function createCnefeSearchClient({origin,session,send=fetch,transport='regional',publishableKey,geographic=false}={}){
  const base=new URL(origin);
  if(base.protocol!=='https:'||base.username||base.password||base.port||base.pathname!=='/'||base.search||base.hash||typeof session!=='function'||typeof send!=='function')throw Error('search_configuration');
- if(!['regional','supabase-edge'].includes(transport)||transport==='supabase-edge'&&(base.origin!==ORIGINAL_SUPABASE||typeof publishableKey!=='string'||!/^sb_publishable_[A-Za-z0-9_-]{10,200}$/.test(publishableKey))||transport==='regional'&&publishableKey!==undefined)throw Error('search_configuration');
+ if(!['regional','supabase-edge'].includes(transport)||transport==='supabase-edge'&&(base.origin!==ORIGINAL_SUPABASE||typeof publishableKey!=='string'||!/^sb_publishable_[A-Za-z0-9_-]{10,200}$/.test(publishableKey))||transport==='regional'&&(base.origin!==REGIONAL_ORIGIN||publishableKey!==undefined))throw Error('search_configuration');
  if(geographic&&transport!=='supabase-edge')throw Error('geographic_requires_edge');
  const route=transport==='supabase-edge'?(geographic?'/functions/v1/apois-cnefe-geo-hml':'/functions/v1/apois-cnefe-hml'):'/maps/v2/street-search';
  return async(account,q,municipality,limit,signal,bias)=>{

@@ -44,3 +44,11 @@ test('deadline maps to timeout instead of empty results',async(t)=>{
  const client=createCnefeSearchClient({...options,send:async(_u,init)=>new Promise((_ok,fail)=>{init.signal.addEventListener('abort',()=>fail(Error('aborted')),{once:true});})});
  const p=query(client);await Promise.resolve();await Promise.resolve();t.mock.timers.tick(5000);await assert.rejects(p,/places_timeout/);
 });
+
+test('VPS regional transport is pinned and sends only the original account bearer, without geographic parameters',async()=>{
+ const origin='https://cartografia-hml.apoisbrasil.com.br';
+ for(const wrong of ['https://example.com','https://cartografia-hml.apoisbrasil.com.br.example.com','https://cartografia-hml.apoisbrasil.com.br:444'])assert.throws(()=>createCnefeSearchClient({origin:wrong,session:async()=>identity}),/search_configuration/);
+ const c=createCnefeSearchClient({origin,session:async()=>identity,send:async(url,init)=>{
+  const u=new URL(url);assert.equal(u.origin,origin);assert.equal(u.pathname,'/maps/v2/street-search');assert.deepEqual([...u.searchParams.keys()],['q','municipality','limit']);assert.equal(u.searchParams.get('municipality'),'2611101');assert.equal(init.headers.authorization,'Bearer '+identity.token);assert.equal(init.headers.apikey,undefined);assert.equal(init.redirect,'error');assert.equal(init.credentials,'omit');return response();
+ }});assert.deepEqual(await query(c),[]);
+});

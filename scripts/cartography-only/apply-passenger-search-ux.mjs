@@ -10,6 +10,11 @@ const read=p=>readFileSync(resolve(root,p),'utf8');
 const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'search UX anchor drift '+a.slice(0,100));return s.replace(a,()=>b)};
 const sp='src/services/places/places-service.ts',up='src/routes/_authenticated.buscar-destino.tsx',cp='src/components/pricing/CategorySelector.tsx',rp='src/services/places/regional-places-core.mjs',hp='src/routes/_authenticated.inicio.tsx';
 let service=read(sp),ui=read(up),cat=read(cp),regional=read(rp),home=read(hp);
+const cnefeClientPath='src/services/places/cnefe-search-client.mjs';
+const cnefeClient=readFileSync(resolve(here,'../hml-map-migration/cnefe-search-client.mjs'),'utf8');
+// Reuse the authenticated original session and the existing trusted maps origin.
+assert.ok(service.includes('import { MAPS_ORIGIN, isOriginalSession }'));
+service=once(service,'origin:import.meta.env["VITE_SUPABASE_URL"],transport:"supabase-edge",publishableKey:import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],session:cnefeSession,geographic:import.meta.env["VITE_APOIS_CNEFE_GEOGRAPHIC_HML"] === "true"','origin:MAPS_ORIGIN,transport:"regional",session:cnefeSession');
 service=once(service,'import { createScopedPlacesCoordinator } from "./scoped-places-coordinator.mjs";','import { createAutomaticPlacesCoordinator } from "./automatic-places.mjs";');
 service=once(service,'const core=createScopedPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),enabled:cnefeEnabled});','const core=createAutomaticPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),enabled:cnefeEnabled,session:cnefeSession});');
 service=once(service,'  public setSearchMunicipality(code:string|null):void{core.setMunicipality(code);}','');
@@ -40,7 +45,7 @@ const centerMarkup=home.slice(centerStart,centerEnd);
 assert.ok(centerMarkup.includes('refreshLocation()'));
 const updated=once(centerMarkup,'refreshLocation();','setMapRecenterNonce(n=>n+1); refreshLocation();');
 home=home.slice(0,centerStart)+updated+home.slice(centerEnd);
-for(const [p,s] of [[sp,service],[up,ui],[cp,cat],[hp,home]])writeFileSync(resolve(root,p),s);
+for(const [p,s] of [[sp,service],[up,ui],[cp,cat],[hp,home],[cnefeClientPath,cnefeClient]])writeFileSync(resolve(root,p),s);
 for(const name of ['automatic-places.mjs','automatic-places.d.mts']){
  const out=resolve(root,'src/services/places',name);assert.ok(!existsSync(out));writeFileSync(out,readFileSync(resolve(here,name)));
 }
