@@ -23,8 +23,8 @@ assert.ok(readFileSync(legacy,'utf8').includes('HML_ORIGIN'));
 const session=resolve(root,'src/lib/cartography-session.ts');
 assert.ok(!existsSync(session));
 writeFileSync(session,`// New dedicated map origin. Not the old HML auth/dispatch host.
-// Candidate only: no route has been published at this hostname.
-export const MAPS_ORIGIN="https://apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com";
+// Isolated VPS HML pilot; external authenticated test passed 2026-12-01. No production cutover.
+export const MAPS_ORIGIN="https://cartografia-hml.apoisbrasil.com.br";
 export const ORIGINAL_SUPABASE="https://tbbzkrfupmqdywnzgnms.supabase.co";
 export const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v);
 export const record=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==="object"&&!Array.isArray(v);
