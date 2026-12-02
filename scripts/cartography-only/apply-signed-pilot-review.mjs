@@ -46,13 +46,15 @@ h=one(h,'        const { data, error } = await invokeRequestRideWithTimeout(payl
 h=one(h,'    activeSubmissionRef.current = null;\n    setRequest({','    activeSubmissionRef.current = null;\n    pilotRef.current=null;\n    setRequest({');
 h=one(h,'const message = error instanceof Error && error.message === "request_timeout"','const message = error instanceof PilotError ? (error.code==="price_changed"?"O preço mudou. Confira a nova cotação antes de confirmar.":error.code==="pilot_review_changed"?"Os dados mudaram. Revise a solicitação.":"Não foi possível confirmar a cotação ou corrida. Confira a conexão e tente novamente sem alterar os pontos.") : error instanceof Error && error.message === "request_timeout"');
 v=one(v,'  const { error, isSubmitting } = request;','  const { error, isSubmitting } = request;\n  const pilotQuote=request.navigationQuote?.requestKey===request.requestKey?request.navigationQuote:null;');
-v=one(v,'{formatCurrency(checkout.finalTotal)}','{formatCurrency(pilotQuote?pilotQuote.cents/100:checkout.finalTotal)}');
+// The final official visual transforms wrap the original currency expression.
+const priceAt=v.indexOf('checkout.finalTotal');assert.ok(priceAt>v.indexOf('return ('));
+v=one(v,'checkout.finalTotal','(pilotQuote?pilotQuote.cents/100:checkout.finalTotal)');
 v=one(v,'<span>Solicitar corrida</span>','<span>{pilotQuote?"Confirmar corrida por "+formatCurrency(pilotQuote.cents/100):import.meta.env["VITE_APOIS_NAVIGATION_PILOT"]==="1"&&selectedCategory?.code==="carros"&&selectedMethod==="cash"&&orderedStops.length===0?"Confirmar pontos e consultar preço":"Solicitar corrida"}</span>');
 v=one(v,'        {error && (',`        {pilotQuote && (
-          <section role="status" className="rounded-2xl border border-white/20 bg-zinc-900 p-4 text-white">
+          <section role="status" className="rounded-2xl border border-[#E2E4E8] bg-white p-4 text-[#111827] shadow-sm">
             <h2 className="font-bold">Preço confirmado pelo servidor</h2>
             <p className="text-sm">{formatCurrency(pilotQuote.cents/100)} · {pilotQuote.distanceKm.toFixed(2)} km · {pilotQuote.durationMin} min</p>
-            <p className="text-xs text-zinc-300">Confira origem e destino acima. Confirme novamente para solicitar. Se a cotação expirar, será necessário revisar o novo valor.</p>
+            <p className="text-xs text-[#4B5563]">Confira origem e destino acima. Confirme novamente para solicitar. Se a cotação expirar, será necessário revisar o novo valor.</p>
           </section>
         )}
         {error && (`);
