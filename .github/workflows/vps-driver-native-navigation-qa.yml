@@ -61,5 +61,13 @@ jobs:
           node scripts/hml-navigation/apply-official-driver-gps-candidate.mjs "$PINNED_DRIVER_SERVICE"
           cp 'scripts/hml-navigation/OfficialDriverGpsBinding.kt' "$base/probe/src/main/java/$pkg/OfficialDriverGpsBinding.kt"
           cd "$base"
-          gradle --no-daemon :probe:testDebugUnitTest
+          log="$RUNNER_TEMP/apois-native-gradle.log"
+          if ! gradle --no-daemon :probe:testDebugUnitTest --stacktrace 2>&1 | tee "$log"; then
+            if grep -Eq "Plugin .* was not found|Could not resolve|Received status code (403|429|502|503|504)|Read timed out|Connection reset" "$log"; then
+              echo 'Dependency resolution failure: retry once with identical pinned versions and repositories'
+              gradle --no-daemon --refresh-dependencies :probe:testDebugUnitTest --stacktrace
+            else
+              exit 1
+            fi
+          fi
           echo VPS_NATIVE_FERROSTAR_CANDIDATE_QA_ONLY_NO_APK_NO_DEPLOY
