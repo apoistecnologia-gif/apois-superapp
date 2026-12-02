@@ -10,10 +10,12 @@ const one=(s,a,b)=>{assert.equal(s.split(a).length,2,'pilot anchor '+a);return s
 const hook='hooks/rides/use-ride-request.tsx',review='routes/_authenticated.revisar-solicitacao.tsx';
 let h=read(hook),v=read(review);
 assert.ok(h.includes('APOIS_REPORT09_SUBMIT_GUARD_V1')&&h.includes('APOIS_STOPS_REQUEST_V2')&&v.includes('APOIS_REPORT09_REVIEW_GUARD_V1'));
-h='import {createPilotRideClient,eligible,PilotError,type PilotPrepared,type PilotQuote} from "@/lib/pilot-ride-client";\n'+h;
-h=one(h,'  requestKey: string | null;','  requestKey: string | null;\n  navigationQuote?: PilotQuote | null;');
+h='import {createPilotRideClient,eligible,PilotError,type PilotPrepared,type PilotQuote} from "@/lib/pilot-ride-client";\nimport {decideLegacyFare,readLegacyCounterquote,type LegacyFareQuote} from "@/lib/legacy-fare-guard.mjs";\n'+h;
+h=one(h,'  requestKey: string | null;','  requestKey: string | null;\n  navigationQuote?: PilotQuote | null;\n  legacyQuote?: LegacyFareQuote | null;');
+h=one(h,'confirmRide: (comfort?: RideComfortPreferences) =>','confirmRide: (comfort?: RideComfortPreferences, confirmedCents?: number | null) =>');
+h=one(h,'async (comfort?: RideComfortPreferences): Promise<RideRequestResponse | null>','async (comfort?: RideComfortPreferences, confirmedCents?: number | null): Promise<RideRequestResponse | null>');
 h=one(h,'  const activeSubmissionRef =','  const pilotRef = useRef<{prepared:PilotPrepared;attempted:boolean}|null>(null);\n  const activeSubmissionRef =');
-h=one(h,'        requestKey: uuidv4(),','        requestKey: uuidv4(),\n        navigationQuote: null,');
+h=one(h,'        requestKey: uuidv4(),','        requestKey: uuidv4(),\n        navigationQuote: null,\n        legacyQuote: null,');
 h=one(h,'    if (hasChanged || !request.requestKey) {','    if (hasChanged || !request.requestKey) {\n      pilotRef.current=null;');
 h=one(h,'        const { data, error } = await invokeRequestRideWithTimeout(payload);',`        // APOIS_PILOT_SIGNED_RECEIPT: only opted-in regional cash car pilot.
         // The original branch remains intact for all other rides.
@@ -32,6 +34,7 @@ h=one(h,'        const { data, error } = await invokeRequestRideWithTimeout(payl
             setRequest(previous=>({...previous,isSubmitting:false,error:null,navigationQuote:prepared.quote}));
             return null; // Explicit second press required, no creation here.
           }
+          if(confirmedCents!==old.prepared.quote.cents)throw new PilotError("pilot_review_changed");
           old.attempted=true;
           try{data=await client.submit({...payload},old.prepared,current);}
           catch(e){
@@ -41,18 +44,40 @@ h=one(h,'        const { data, error } = await invokeRequestRideWithTimeout(payl
             throw e;
           }
         }else{
-          ({data,error}=await invokeRequestRideWithTimeout(payload));
+          // The official v33 Edge recomputes the fare and rejects mismatches BEFORE insertion.
+          const signature=JSON.stringify(payload);
+          const quote=request.legacyQuote;
+          const decision=decideLegacyFare({confirmedCents,previewTotal:liveConfirmRef.current.checkout.finalTotal,quote,requestKey:payload.request_key,signature});
+          if(!decision.ok){
+            setRequest(previous=>({...previous,isSubmitting:false,legacyQuote:null,error:"Os dados ou valores mudaram. Confira o preço antes de confirmar novamente."}));
+            return null;
+          }
+          ({data,error}=await invokeRequestRideWithTimeout({...payload,expected_price_cents:decision.cents}));
+          const counter=await readLegacyCounterquote(data,error);
+          if(counter!==null){
+            setRequest(previous=>previous.requestKey!==payload.request_key?previous:({...previous,isSubmitting:false,error:null,legacyQuote:{requestKey:payload.request_key,signature,cents:counter}}));
+            return null; // No automatic resubmission: the passenger must see and accept this amount.
+          }
         }`);
 h=one(h,'    activeSubmissionRef.current = null;\n    setRequest({','    activeSubmissionRef.current = null;\n    pilotRef.current=null;\n    setRequest({');
 h=one(h,'const message = error instanceof Error && error.message === "request_timeout"','const message = error instanceof PilotError ? (error.code==="price_changed"?"O preço mudou. Confira a nova cotação antes de confirmar.":error.code==="pilot_review_changed"?"Os dados mudaram. Revise a solicitação.":"Não foi possível confirmar a cotação ou corrida. Confira a conexão e tente novamente sem alterar os pontos.") : error instanceof Error && error.message === "request_timeout"');
-v='import {pilotScope} from "@/lib/pilot-ride-client";\n'+v;
-v=one(v,'  const { error, isSubmitting } = request;','  const { error, isSubmitting } = request;\n  const pilotQuote=request.navigationQuote?.requestKey===request.requestKey?request.navigationQuote:null;');
+v='import {pilotScope} from "@/lib/pilot-ride-client";\nimport {reviewedCents} from "@/lib/legacy-fare-guard.mjs";\n'+v;
+v=one(v,'  const { error, isSubmitting } = request;','  const { error, isSubmitting } = request;\n  const pilotQuote=request.navigationQuote?.requestKey===request.requestKey?request.navigationQuote:null;\n  const legacyQuote=request.legacyQuote?.requestKey===request.requestKey?request.legacyQuote:null;');
 v=one(v,'  const { orderedStops } = useRideStops();','  const { orderedStops } = useRideStops();\n  const inPilot=pilotScope(import.meta.env["VITE_APOIS_NAVIGATION_PILOT"]==="1",selectedCategory?.code,selectedMethod,orderedStops.length,route?.origin,route?.destination);');
 // The final official visual transforms wrap the original currency expression.
 const priceAt=v.indexOf('checkout.finalTotal');assert.ok(priceAt>v.indexOf('return ('));
-v=one(v,'checkout.finalTotal','(pilotQuote?pilotQuote.cents/100:checkout.finalTotal)');
-v=one(v,'<span>Solicitar corrida</span>','<span>{pilotQuote?"Confirmar corrida por "+formatCurrency(pilotQuote.cents/100):inPilot?"Confirmar pontos e consultar preço":"Solicitar corrida"}</span>');
-v=one(v,'        {error && (',`        {pilotQuote && (
+v=one(v,'checkout.finalTotal','(pilotQuote?pilotQuote.cents/100:legacyQuote?legacyQuote.cents/100:checkout.finalTotal)');
+v=one(v,'      const response = await confirmRide(comfort);','      const response = await confirmRide(comfort, pilotQuote?.cents ?? legacyQuote?.cents ?? reviewedCents(checkout.finalTotal));');
+v=one(v,'[confirmRide, comfort, checkout.readiness, isSubmitting, navigate, recoverActiveRide, walletState]','[confirmRide, comfort, checkout.readiness, checkout.finalTotal, pilotQuote, legacyQuote, isSubmitting, navigate, recoverActiveRide, walletState]');
+v=one(v,'<span>Solicitar corrida</span>','<span>{pilotQuote?"Confirmar corrida por "+formatCurrency(pilotQuote.cents/100):legacyQuote?"Confirmar corrida por "+formatCurrency(legacyQuote.cents/100):inPilot?"Confirmar pontos e consultar preço":"Solicitar corrida"}</span>');
+v=one(v,'        {error && (',`        {legacyQuote && (
+          <section role="status" className="rounded-2xl border border-[#E2E4E8] bg-white p-4 text-[#111827] shadow-sm">
+            <h2 className="font-bold">O preço foi atualizado pelo servidor</h2>
+            <p className="text-sm">{formatCurrency(legacyQuote.cents/100)}</p>
+            <p className="text-xs text-[#4B5563]">Nenhuma corrida foi solicitada nesta tentativa. Confira o novo preço e confirme novamente se concordar.</p>
+          </section>
+        )}
+        {pilotQuote && (
           <section role="status" className="rounded-2xl border border-[#E2E4E8] bg-white p-4 text-[#111827] shadow-sm">
             <h2 className="font-bold">Preço confirmado pelo servidor</h2>
             <p className="text-sm">{formatCurrency(pilotQuote.cents/100)} · {pilotQuote.distanceKm.toFixed(2)} km · {pilotQuote.durationMin} min</p>
@@ -62,5 +87,8 @@ v=one(v,'        {error && (',`        {pilotQuote && (
         {error && (`);
 const dest=file('lib/pilot-ride-client.ts');assert.ok(!existsSync(dest));
 copyFileSync(resolve(here,'pilot-ride-client.ts'),dest);
+for(const name of ['legacy-fare-guard.mjs','legacy-fare-guard.d.mts']){
+ const output=file('lib/'+name);assert.ok(!existsSync(output));copyFileSync(resolve(here,name),output);
+}
 writeFileSync(file(hook),h);writeFileSync(file(review),v);
 console.log('SIGNED_PILOT_RECEIPT_INTEGRATED_IN_OFFICIAL_PASSENGER_REVIEW_DEFAULT_OFF');
