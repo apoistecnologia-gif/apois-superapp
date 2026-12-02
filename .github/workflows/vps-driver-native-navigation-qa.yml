@@ -23,6 +23,14 @@ jobs:
           path: pinned-navigation-lab
           persist-credentials: false
           submodules: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/movvi-go-connect
+          ref: '9fc171050d8b5703540c49d19a8f1e9f5162775f'
+          token: ${{ secrets.APOIS_REPO_TOKEN }}
+          path: pinned-driver-source
+          persist-credentials: false
+          submodules: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -47,6 +55,11 @@ jobs:
           cp 'scripts/hml-navigation/EarlyFinishPolicy.kt' "$base/probe/src/main/java/$pkg/EarlyFinishPolicy.kt"
           cp 'scripts/hml-navigation/EarlyFinishPolicyTest.kt' "$base/probe/src/test/java/$pkg/EarlyFinishPolicyTest.kt"
           node 'scripts/hml-navigation/apply-early-finish-ui.mjs' "$base"
+          test "$(git -C pinned-driver-source rev-parse HEAD)" = '9fc171050d8b5703540c49d19a8f1e9f5162775f'
+          export PINNED_DRIVER_SERVICE="$PWD/pinned-driver-source/android-motorista/app/src/main/java/com/apois/motorista/DriverLocationService.java"
+          node --test scripts/hml-navigation/official-driver-gps-candidate.test.mjs
+          node scripts/hml-navigation/apply-official-driver-gps-candidate.mjs "$PINNED_DRIVER_SERVICE"
+          cp 'scripts/hml-navigation/OfficialDriverGpsBinding.kt' "$base/probe/src/main/java/$pkg/OfficialDriverGpsBinding.kt"
           cd "$base"
           gradle --no-daemon :probe:testDebugUnitTest
           echo VPS_NATIVE_FERROSTAR_CANDIDATE_QA_ONLY_NO_APK_NO_DEPLOY

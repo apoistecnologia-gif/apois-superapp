@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {patchDriverGps} from './apply-official-driver-gps-candidate.mjs';
+const path=process.env.PINNED_DRIVER_SERVICE;
+test('real pinned driver source retains all original GPS and lifecycle operations',()=>{
+ assert.ok(path,'pinned source required');
+ const before=readFileSync(path,'utf8'),after=patchDriverGps(before);
+ const binding='br.com.apois.navigation.lab.OfficialDriverGpsBinding.';
+ assert.equal(after.split(binding+'start(').length,2);
+ assert.equal(after.split(binding+'publish(').length,2);
+ assert.equal(after.split(binding+'stop(').length,4);
+ assert.equal(after.split('requestLocationUpdates(').length,before.split('requestLocationUpdates(').length);
+ assert.equal(after.split('queuePresenceSync(').length,before.split('queuePresenceSync(').length);
+ assert.equal(after.split('driver_set_presence').length,before.split('driver_set_presence').length);
+ assert.ok(after.indexOf(binding+'stop(this);')<after.indexOf('supabaseUrl = normalizeUrl('));
+ assert.match(after,/if \(tracking\) br\.com\.apois\.navigation\.lab\.OfficialDriverGpsBinding\.publish\(DriverLocationService\.this, location\);/);
+ assert.match(after,/private volatile String accessToken;/);
+ assert.throws(()=>patchDriverGps(after));
+ assert.throws(()=>patchDriverGps(before.replace('Location location = result.getLastLocation();','Location location = null;')));
+});
