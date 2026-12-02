@@ -9,10 +9,11 @@ const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'driver road preview ancho
 export function patchDriverRoadPreview(s){
  assert.ok(s.includes('APOIS_QA239_EXTERNAL_ROUTES_ONLY_V1')&&s.includes('APOIS_PARTNER_QA242_GPS_DISTANCE_HUD_V1'));
  assert.ok(!s.includes('APOIS_DRIVER_REGIONAL_ROAD_PREVIEW_V1'));
- s=once(s,'import { computeDriverRoute, type DriverRouteStep } from "@/lib/driverRoutes.mobile";','import type { DriverRouteStep } from "@/lib/driverRoutes.mobile";\nimport {computeRegionalDriverPreview as computeDriverRoute} from "@/lib/driver-road-preview";');
+ s='import {computeRegionalDriverPreview} from "@/lib/driver-road-preview";\n'+s;
  const start=s.indexOf('  // Rota da corrida ativa.'),end=s.indexOf('  // Voz de navegação',start);
  assert.ok(start>=0&&end>start);
  let effect=s.slice(start,end);
+ effect=once(effect,'callRoute({','computeRegionalDriverPreview({');
  effect=once(effect,'const qa239ExternalOnly=():boolean=>true;',[
   '// APOIS_DRIVER_REGIONAL_ROAD_PREVIEW_V1: only the authenticated HML car/no-stops pilot.',
   '    const qa239ExternalOnly=():boolean=>!active||active.category!=="carros"||',
@@ -53,7 +54,14 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const path=resolve(root,'src/routes/motorista.app.tsx');
  const recovery=readFileSync(resolve(root,'src/components/DriverActiveRideRecovery.tsx'),'utf8');
  assert.ok(recovery.includes('const qa239ExternalOnly=():boolean=>true;'),'secondary map must stay disabled');
- const changed=patchDriverRoadPreview(readFileSync(path,'utf8'));
+ const raw=readFileSync(path,'utf8');
+ let changed;
+ try{changed=patchDriverRoadPreview(raw);}catch(error){
+  const start=raw.indexOf('  // Rota da corrida ativa.'),end=raw.indexOf('  // Voz de navegação',start);
+  if(start>=0&&end>start)console.error('GENERATED_ROUTE_EFFECT_ANCHORS\n'+raw.slice(start,end));
+  console.error(raw.split('\n').filter(l=>/driverRoutes\.mobile|callRoute|qa242StraightKm|qa242-direct-distance|route=\{active|etaSeconds=\{etaSeconds\}/.test(l)).join('\n'));
+  throw error;
+ }
  const session=readFileSync(resolve(root,'src/lib/cartography-session.ts'),'utf8');
  assert.ok(session.includes('ORIGINAL_SUPABASE')&&session.includes('https://cartografia-hml.apoisbrasil.com.br'));
  let client=readFileSync(resolve(here,'../hml-map-migration/hml-regional-route-client.ts'),'utf8');
