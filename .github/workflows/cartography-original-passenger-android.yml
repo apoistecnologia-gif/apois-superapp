@@ -3,7 +3,7 @@ name: APOIS original passenger cartography Android QA — VPS pilot
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['.github/workflows/cartography-original-passenger-android.yml']
+    paths: ['.github/workflows/cartography-original-passenger-android.yml', 'scripts/cartography-only/android-offline-launch-smoke.sh', 'scripts/cartography-only/apply-renderer-only.mjs']
 permissions:
   contents: read
 jobs:
