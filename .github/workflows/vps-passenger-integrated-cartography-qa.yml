@@ -1,0 +1,99 @@
+name: Official passenger complete cartography and signed review QA
+on:
+  push:
+    branches: [hml/vps-cartography-apps-20261201]
+    paths: ['.github/workflows/vps-passenger-integrated-cartography-qa.yml','scripts/cartography-only/pilot-ride-client*','scripts/cartography-only/apply-signed-pilot-review.mjs']
+permissions:
+  contents: read
+jobs:
+  integrated:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APOIS_LAUNCH_MODE: corridas_only
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+      CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
+      APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: migration
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: c96395de164e78109c0153d33b1276560a506771
+          persist-credentials: false
+          path: baseline
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/say-hello-buddy-23-84b5dcbf
+          ref: 81ba01c1fc82f40b7129cd22c4c66c2ab725655b
+          persist-credentials: false
+          path: transport
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d1d0b75258c3b3a39ab73af2f11b475a95d6508c
+          path: cnefe-verified
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Test exact signed client and original address contracts
+        run: |
+          node --experimental-strip-types --test migration/scripts/cartography-only/pilot-ride-client.test.mjs migration/scripts/cartography-only/automatic-places.test.mjs migration/scripts/cartography-only/passenger-native-lifecycle.test.mjs migration/scripts/hml-map-migration/regional-places-core.test.mjs migration/scripts/hml-map-migration/hml-regional-route-client.test.mjs
+      - name: Rebuild actual Passenger baseline without access to operational services
+        working-directory: baseline
+        run: |
+          set -euo pipefail
+          for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          git submodule update --init --depth 1 -- sources/apois-corridas-passageiro
+          test "$(git -C sources/apois-corridas-passageiro rev-parse HEAD)" = 7b047f75a1a919a5336c0df6e0d60b14b02f2618
+          node scripts/build-isolated-module.mjs corridas
+      - name: Apply all previously approved cartography overlays and signed review in one official workspace
+        working-directory: baseline
+        run: |
+          set -euo pipefail
+          M=../migration/scripts/cartography-only
+          W=.work/corridas
+          node "$M/apply-renderer-only.mjs" passenger "$W" ../transport
+          node "$M/apply-route-only.mjs" passenger "$W"
+          node "$M/apply-search-only.mjs" "$W"
+          node "$M/apply-reverse-only.mjs" "$W"
+          node ../cnefe-verified/scripts/hml-map-migration/apply-cnefe-original-ui.mjs "$W"
+          node "$M/apply-passenger-search-ux.mjs" "$W"
+          node "$M/apply-passenger-native-lifecycle.mjs" "$W"
+          find "$W/src" -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/before-receipt.sha256"
+          node "$M/apply-signed-pilot-review.mjs" "$W"
+          find "$W/src" -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/after-receipt.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(n):
+              return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
+          a=read('before-receipt.sha256');b=read('after-receipt.sha256')
+          assert {k.removeprefix('.work/corridas/') for k in a if a[k]!=b.get(k)}=={'src/hooks/rides/use-ride-request.tsx','src/routes/_authenticated.revisar-solicitacao.tsx'}
+          assert b.keys()-a.keys()=={'.work/corridas/src/lib/pilot-ride-client.ts'}
+          assert not a.keys()-b.keys()
+          PY
+          cp "$W/dist/index.html" "$RUNNER_TEMP/official-client-entry.html"
+          cd "$W"
+          bun install --lockfile-only --ignore-scripts
+          bun install --frozen-lockfile
+          bun run typecheck
+          VITE_APOIS_CNEFE_HML=true VITE_APOIS_CNEFE_GEOGRAPHIC_HML=true VITE_APOIS_NAVIGATION_PILOT=1 VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY=OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
+          for marker in 'data-apois-regional-provider' '/maps/v1/route' '/maps/v1/search' '/maps/v1/reverse' '/navigation/v1/receipt' 'request-ride-navigation-hml' 'Confirmar pontos e consultar preço' 'Continuar com Google' 'Rua sem nome oficial'; do
+            grep -R -Fq "$marker" dist/assets
+          done
+          node ../../../migration/scripts/cartography-only/restore-official-entry-bridges.mjs "$RUNNER_TEMP/official-client-entry.html" dist/index.html
+          cd ../..
+          node superapp/shell/build.mjs
+          node scripts/qa/verify-client-corridas-loading-v1.mjs superapp/shell/dist/modules/corridas/index.html
+          grep -R -Fq 'request-ride-navigation-hml' superapp/shell/dist/modules/corridas
+          echo COMPLETE_OFFICIAL_PASSENGER_SHELL_CARTOGRAPHY_AND_RECEIPT_QA_NO_APK_NO_DEPLOY
