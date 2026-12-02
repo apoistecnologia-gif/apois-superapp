@@ -9,6 +9,9 @@ class GuardedVpsRouteResolverTest{
     private val grant=VpsNavigationGeneration(target,id(5),id(6),1)
     @Test fun acceptsOnlyIndependentCurrentGeneration(){
         assertTrue(grant.usable())
+        assertTrue(grant.copy(target=target.copy(source=RoutingTargetSource.CONFIRMED_PIN_OSM_ROUTE)).usable())
+        assertFalse(grant.copy(target=target.copy(source=RoutingTargetSource.GOOGLE)).usable())
+        assertFalse(grant.copy(target=target.copy(source=RoutingTargetSource.UNKNOWN)).usable())
         assertFalse(grant.copy(generation="invalid").usable())
         assertFalse(grant.copy(evidenceVersion=0).usable())
         assertFalse(grant.copy(evidenceId="invalid").usable())

@@ -31,13 +31,18 @@ internal fun parseVpsTarget(response:JSONObject,request:ConfirmedHostRequest):Vp
     val identity=RoutingIdentity(i.string("authUserId"),i.string("profileUserId"),i.string("driverId"))
     check(listOf(identity.authUserId,identity.profileUserId,identity.driverId).all(nativeRideUuid::matches))
     val e=t.getJSONObject("evidence")
-    check(e.exact("id","version","source","point")&&e.opt("source")=="INDEPENDENT_OSM")
+    check(e.exact("id","version","source","point"))
+    val source=when(e.opt("source")){
+        "INDEPENDENT_OSM"->RoutingTargetSource.INDEPENDENT_OSM
+        "CONFIRMED_PIN_OSM_ROUTE"->RoutingTargetSource.CONFIRMED_PIN_OSM_ROUTE
+        else->error("invalid evidence source")
+    }
     val version=(e.opt("version") as? Number)?.toDouble()?:error("invalid evidence")
     check(version.isFinite()&&version>=1&&version<=Int.MAX_VALUE&&version==version.toInt().toDouble())
     val p=e.getJSONObject("point")
     check(p.exact("lat","lon"))
     val target=ApprovedIndependentTarget(identity,request.rideId,request.phase,
-        RegionalPoint((p.opt("lat") as Number).toDouble(),(p.opt("lon") as Number).toDouble()),RoutingTargetSource.INDEPENDENT_OSM)
+        RegionalPoint((p.opt("lat") as Number).toDouble(),(p.opt("lon") as Number).toDouble()),source)
     VpsNavigationGeneration(target,t.string("generation"),e.string("id"),version.toInt()).also{
         check(it.usable()&&request.matches(it.target))
     }

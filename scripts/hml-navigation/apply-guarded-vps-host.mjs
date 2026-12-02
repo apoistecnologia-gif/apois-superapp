@@ -15,5 +15,15 @@ h=replace(h,'    val readyForOpening:()->Boolean={true}\n)','    val readyForOpe
 h=replace(h,'            if(config.localRoutingOnly){require(config.routeEndpoint.isEmpty()&&config.routeHost.isEmpty())}','            require(!(config.localRoutingOnly&&config.guardedVpsOnly))\n            if(config.localRoutingOnly||config.guardedVpsOnly){require(config.routeEndpoint.isEmpty()&&config.routeHost.isEmpty())}');
 h=replace(h,'if(!nativeRoutingModeMatches(config.localRoutingOnly,grant.localFactory!=null,grant.issuer!=null))return@launch','if(!navigationModeMatches(config.localRoutingOnly,config.guardedVpsOnly,grant.localFactory!=null,grant.guardedFactory!=null,grant.issuer!=null))return@launch');
 h=replace(h,'grant.verifyEvidence,grant.localFactory)','grant.verifyEvidence,grant.localFactory,grant.guardedFactory)');
+// New source explicitly allowed only in guarded host preparation. Legacy
+// capability/ offline hosts cannot adopt a confirmed pin under old semantics.
+p=replace(p,'source in setOf(RoutingTargetSource.INDEPENDENT_GPS,RoutingTargetSource.INDEPENDENT_OSM)','source in setOf(RoutingTargetSource.INDEPENDENT_GPS,RoutingTargetSource.INDEPENDENT_OSM,RoutingTargetSource.CONFIRMED_PIN_OSM_ROUTE)');
+p=replace(p,'    if(!target.usable()||target.identity!=expected)return false','    if(!target.usable()||target.identity!=expected)return false\n    if(target.source==RoutingTargetSource.CONFIRMED_PIN_OSM_ROUTE&&guardedFactory==null)return false');
+const initial=resolve(pkg,'InitialRoutePolicy.kt'),scope=resolve(pkg,'RouteCapabilityScope.kt');
+let i=readFileSync(initial,'utf8'),c=readFileSync(scope,'utf8');
+i=replace(i,'INDEPENDENT_GPS, INDEPENDENT_OSM, GOOGLE, UNKNOWN','INDEPENDENT_GPS, INDEPENDENT_OSM, GOOGLE, UNKNOWN, CONFIRMED_PIN_OSM_ROUTE');
+i=replace(i,'source in setOf(RoutingTargetSource.INDEPENDENT_GPS,RoutingTargetSource.INDEPENDENT_OSM) &&','source in setOf(RoutingTargetSource.INDEPENDENT_GPS,RoutingTargetSource.INDEPENDENT_OSM,RoutingTargetSource.CONFIRMED_PIN_OSM_ROUTE) &&');
+c=replace(c,'target.usable(region)&&region.contains(origin)','target.source!=RoutingTargetSource.CONFIRMED_PIN_OSM_ROUTE&&target.usable(region)&&region.contains(origin)');
+writeFileSync(initial,i);writeFileSync(scope,c);
 writeFileSync(prep,p);writeFileSync(host,h);
 console.log('GUARDED_VPS_HOST_COMPOSITION_DISPOSABLE_ONLY');

@@ -16,7 +16,7 @@ internal data class VpsNavigationGeneration(
     val evidenceId:String,
     val evidenceVersion:Int
 ){
-    fun usable():Boolean=target.usable()&&target.source==RoutingTargetSource.INDEPENDENT_OSM&&
+    fun usable():Boolean=target.usable()&&target.source in setOf(RoutingTargetSource.INDEPENDENT_OSM,RoutingTargetSource.CONFIRMED_PIN_OSM_ROUTE)&&
         nativeRideUuid.matches(generation)&&nativeRideUuid.matches(evidenceId)&&evidenceVersion>0
 }
 
