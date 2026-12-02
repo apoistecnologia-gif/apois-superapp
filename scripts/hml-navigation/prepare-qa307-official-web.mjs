@@ -22,6 +22,8 @@ for(const name of ['prepare-qa290-web-voice.mjs','prepare-qa290-web-host.mjs']){
  if(name.includes('web-host')){
   source=once(source,'assert.ok(app.includes("APOIS_DRIVER_HOME_PREMIUM_V1")&&app.includes("APOIS_DRIVER_RIDE_VIDEO_AUDIT_V1"));','assert.ok(app.includes("APOIS_PARTNER_QA235_ONE_NAVIGATION_V1")&&app.includes("APOIS_PARTNER_QA290_COMPACT_INCOMING_OFFER_V1"));');
   source=once(source,'const EXPERIMENTAL_INTERNAL_NAVIGATION:boolean=false;','const EXPERIMENTAL_INTERNAL_NAVIGATION:boolean=import.meta.env["VITE_APOIS_DRIVER_NAVIGATION_PILOT"]==="1" && import.meta.env["VITE_SUPABASE_URL"]==="https://tbbzkrfupmqdywnzgnms.supabase.co";');
+  source=once(source,"launch.launch({rideId,phase,openExternal})","launch.launch({rideId,phase,openExternal,allowExternalFallback:!EXPERIMENTAL_INTERNAL_NAVIGATION})");
+  source=once(source,"Navegação APOIS indisponível. Você pode escolher Google Maps ou Waze.","Navegação APOIS indisponível. Confira a conexão e tente novamente. A corrida permanece ativa.");
   // Existing verified ride operations stay in the web host. Never dispatch
   // payment, PIN, finish, arrival or rating from an untrusted native event.
  }
