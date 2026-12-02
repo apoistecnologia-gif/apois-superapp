@@ -8,7 +8,8 @@ permissions:
   contents: read
 jobs:
   build:
-    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201'
+    # Signed APK generation is an explicit release gate, not a side effect of a QA patch.
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && contains(github.event.head_commit.message, '[apois-build-apk]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -301,7 +302,7 @@ jobs:
               return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
           a=read('native-after.sha256');b=read('signed-review-after.sha256')
           assert {k.removeprefix('.work/corridas/') for k in a if a[k]!=b.get(k)}=={'src/hooks/rides/use-ride-request.tsx','src/routes/_authenticated.revisar-solicitacao.tsx'}
-          assert b.keys()-a.keys()=={'.work/corridas/src/lib/pilot-ride-client.ts'}
+          assert b.keys()-a.keys()=={'.work/corridas/src/lib/pilot-ride-client.ts','.work/corridas/src/lib/legacy-fare-guard.mjs','.work/corridas/src/lib/legacy-fare-guard.d.mts'}
           assert not a.keys()-b.keys()
           print('SIGNED_REVIEW_ONLY_SOURCE_BOUNDARY_VERIFIED')
           PY

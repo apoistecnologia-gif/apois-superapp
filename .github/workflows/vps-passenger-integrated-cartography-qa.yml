@@ -2,7 +2,7 @@ name: Official passenger complete cartography and signed review QA
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['.github/workflows/vps-passenger-integrated-cartography-qa.yml','scripts/cartography-only/pilot-ride-client*','scripts/cartography-only/apply-signed-pilot-review.mjs','scripts/hml-map-migration/regional-places-core.test.mjs']
+    paths: ['.github/workflows/vps-passenger-integrated-cartography-qa.yml','scripts/cartography-only/**','scripts/hml-map-migration/**']
 permissions:
   contents: read
 jobs:
@@ -45,7 +45,7 @@ jobs:
           bun-version: '1.3.14'
       - name: Test exact signed client and original address contracts
         run: |
-          node --experimental-strip-types --test migration/scripts/cartography-only/pilot-ride-client.test.mjs migration/scripts/cartography-only/automatic-places.test.mjs migration/scripts/cartography-only/passenger-native-lifecycle.test.mjs migration/scripts/hml-map-migration/regional-places-core.test.mjs migration/scripts/hml-map-migration/hml-regional-route-client.test.mjs
+          node --experimental-strip-types --test migration/scripts/cartography-only/pilot-ride-client.test.mjs migration/scripts/cartography-only/legacy-fare-guard.test.mjs migration/scripts/hml-map-migration/premium-map-source.test.mjs migration/scripts/cartography-only/automatic-places.test.mjs migration/scripts/cartography-only/passenger-native-lifecycle.test.mjs migration/scripts/hml-map-migration/regional-places-core.test.mjs migration/scripts/hml-map-migration/hml-regional-route-client.test.mjs
       - name: Rebuild actual Passenger baseline without access to operational services
         working-directory: baseline
         run: |
@@ -79,7 +79,7 @@ jobs:
               return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
           a=read('before-receipt.sha256');b=read('after-receipt.sha256')
           assert {k.removeprefix('.work/corridas/') for k in a if a[k]!=b.get(k)}=={'src/hooks/rides/use-ride-request.tsx','src/routes/_authenticated.revisar-solicitacao.tsx'}
-          assert b.keys()-a.keys()=={'.work/corridas/src/lib/pilot-ride-client.ts'}
+          assert b.keys()-a.keys()=={'.work/corridas/src/lib/pilot-ride-client.ts','.work/corridas/src/lib/legacy-fare-guard.mjs','.work/corridas/src/lib/legacy-fare-guard.d.mts'}
           assert not a.keys()-b.keys()
           PY
           cp "$W/dist/index.html" "$RUNNER_TEMP/official-client-entry.html"

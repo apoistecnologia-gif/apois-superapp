@@ -2,7 +2,7 @@ name: Official QA307 Motorista Ferrostar web bridge QA
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['scripts/hml-navigation/prepare-qa307-official-web.mjs','.github/workflows/vps-driver-official-web-qa.yml']
+    paths: ['scripts/hml-map-migration/**','scripts/cartography-only/apply-renderer-only.mjs','scripts/hml-navigation/**','scripts/hml-navigation/prepare-qa307-official-web.mjs','.github/workflows/vps-driver-official-web-qa.yml']
 permissions:
   contents: read
 jobs:

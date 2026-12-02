@@ -26,7 +26,7 @@ replace('const driverCameraHistory = new WeakMap<google.maps.Map, {origin: LatLn
 replace('  map: google.maps.Map,\n  position: LatLng & {heading?: number | null},','  map: LibreMap,\n  position: LatLng & {heading?: number | null},');
 // QA235 disabled updates between explicit recenters for external navigation.
 // Restore the existing bounded follow loop; drag/follow ownership stays in the route.
-replace('  // QA235: no continuous internal navigation camera while external map guides.\n  if(!immediate)return;','  // APOIS HML: continuous camera updates follow the existing GPS/gesture guards.');
+replace('  // QA235: no continuous internal navigation camera while external map guides.\n  if(!immediate)return;','  // APOIS HML: continuous camera updates follow the existing GPS/gesture guards.\n  ');
 section('  const actualRenderer=map.getRenderingType?.();','\n}\ntype RequestRemovalReason',[
 '  // HML: follow the vehicle in the integrated navigation perspective.',
 '  if(!isRegionalPoint(position))return;',
