@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createPilotRideClient,eligible,RECEIPT_URL,EDGE_URL} from './pilot-ride-client.ts';
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const token='x.'+Buffer.from(JSON.stringify({iss:'https://tbbzkrfupmqdywnzgnms.supabase.co/auth/v1',sub:id(1),session_id:id(2),role:'authenticated',exp:Math.floor(Date.now()/1000)+600})).toString('base64url')+'.y';
+const payload={action:'create',request_key:id(3),category:'carros',payment_method:'cash',origin:{lat:-9.3891,lng:-40.5031},destination:{lat:-9.4167,lng:-40.5033},intermediates:[]};
+test('two steps, official quote, immutable price/key, no fallback, unknown retry',async()=>{
+ let calls=[],active={access_token:token,user:{id:id(1)}},fail=false;
+ const client=createPilotRideClient({key:'sb_publishable_FIXTURE',session:async()=>active,send:async(url,opts)=>{
+  const body=JSON.parse(opts.body);calls.push([url,body]);assert.equal(opts.headers.authorization,'Bearer '+token);
+  if(url===RECEIPT_URL){assert.equal(opts.headers.apikey,undefined);return Response.json({ok:true,navigation_receipt:'abc.def',navigation_polyline:'abcd',distanceMeters:4663,durationSeconds:395.885})}
+  assert.equal(url,EDGE_URL);assert.equal(body.request_key,id(3));assert.equal(body.navigation_receipt,'abc.def');assert.equal(body.navigation_polyline,'abcd');
+  if(body.action==='navigation_quote'){assert.equal(body.expected_price_cents,0);return Response.json({ok:true,quote:true,request_key:id(3),fare_amount_cents:1372,estimated_price:13.72,distance_km:4.66,duration_min:7})}
+  assert.equal(body.action,'navigation_create');assert.equal(body.expected_price_cents,1372);if(fail)throw Error('lost response');
+  return Response.json({ok:true,rideId:id(4),estimated_price:13.72});
+ }});
+ assert.equal(eligible(false,payload),false);assert.equal(eligible(true,{...payload,payment_method:'pix'}),false);
+ const q=await client.prepare(payload,()=>true);assert.equal(q.quote.cents,1372);assert.equal(calls.length,2);
+ await assert.rejects(client.submit({...payload,request_key:id(8)},q,()=>true),/pilot_review_changed/);assert.equal(calls.length,2);
+ await assert.rejects(client.submit(payload,q,()=>false),/pilot_review_changed/);assert.equal(calls.length,2);
+ fail=true;await assert.rejects(client.submit(payload,q,()=>true),/pilot_connection_uncertain/);
+ fail=false;assert.equal((await client.submit(payload,q,()=>true)).rideId,id(4));assert.deepEqual(calls[2],calls[3]);
+ active=null;await assert.rejects(client.submit(payload,q,()=>true),/pilot_session/);assert.equal(calls.length,4);
+});
