@@ -54,6 +54,7 @@ jobs:
           node 'scripts/hml-navigation/apply-guarded-vps-host.mjs' "$base"
           cp 'scripts/hml-navigation/EarlyFinishPolicy.kt' "$base/probe/src/main/java/$pkg/EarlyFinishPolicy.kt"
           cp 'scripts/hml-navigation/EarlyFinishPolicyTest.kt' "$base/probe/src/test/java/$pkg/EarlyFinishPolicyTest.kt"
+          cp 'scripts/hml-navigation/OfficialGuidanceHandoffTest.kt' "$base/probe/src/test/java/$pkg/OfficialGuidanceHandoffTest.kt"
           node 'scripts/hml-navigation/apply-early-finish-ui.mjs' "$base"
           test "$(git -C pinned-driver-source rev-parse HEAD)" = '9fc171050d8b5703540c49d19a8f1e9f5162775f'
           export PINNED_DRIVER_SERVICE="$PWD/pinned-driver-source/android-motorista/app/src/main/java/com/apois/motorista/DriverLocationService.java"

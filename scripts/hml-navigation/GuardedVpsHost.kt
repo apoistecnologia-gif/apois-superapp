@@ -20,13 +20,14 @@ internal fun installGuardedVpsHostCandidate(enabled:Boolean=false,backendHost:St
     val config=NativeHostConfiguration(
         approvedBackendHost=backendHost,routeEndpoint="",routeHost="",online=online,
         grant={request->
+            val audioTicket=OfficialGuidanceHandoff.capture()
             val transport=GuardedVpsSessionTransport(backendHost)
             fun live()=transport.current()&&runCatching{hostCurrent()}.getOrDefault(false)
             if(!live())return@NativeHostConfiguration null
             val initial=transport.target(request)?:return@NativeHostConfiguration null
             if(!live())return@NativeHostConfiguration null
             NativeHostGrant(initial.target.identity,initial.target,::live,::live,null,
-                audioAuthorization={live()&&audioAuthorization()},
+                audioAuthorization={live()&&audioAuthorization()&&OfficialGuidanceHandoff.current(audioTicket)},
                 verifyEvidence={
                     val began=SystemClock.elapsedRealtime()
                     if(!live())null else {

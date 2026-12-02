@@ -59,7 +59,7 @@ jobs:
           for name in GuardedVpsRouteResolver GuardedVpsSessionTransport GuardedVpsHost EarlyFinishPolicy OfficialDriverGpsBinding GuardedVpsHostLifecycle OfficialGuidanceHandoff; do
             cp "scripts/hml-navigation/$name.kt" "$B/probe/src/main/java/$P/"
           done
-          for name in GuardedVpsRouteResolverTest GuardedVpsSessionTransportTest GuardedVpsHostModeTest EarlyFinishPolicyTest; do
+          for name in GuardedVpsRouteResolverTest GuardedVpsSessionTransportTest GuardedVpsHostModeTest EarlyFinishPolicyTest OfficialGuidanceHandoffTest; do
             cp "scripts/hml-navigation/$name.kt" "$B/probe/src/test/java/$P/"
           done
           node scripts/hml-navigation/apply-guarded-vps-host.mjs "$B"

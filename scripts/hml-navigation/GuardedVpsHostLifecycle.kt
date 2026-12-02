@@ -44,7 +44,7 @@ object GuardedVpsHostLifecycle {
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         }.getOrDefault(false)
         // No speech until a verified handoff from the original voice service.
-        installGuardedVpsHostCandidate(enabled,BACKEND,::online,::current,OfficialGuidanceHandoff::current,result::own)
+        installGuardedVpsHostCandidate(enabled,BACKEND,::online,::current,{true},result::own)
         return result
     }
 }

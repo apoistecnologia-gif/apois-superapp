@@ -34,7 +34,7 @@ assert.ok(!existsSync(dst));
 cpSync(src,dst,{recursive:true,filter:p=>!p.includes('/build/')&&!p.endsWith('/build')});
 const pkg=join(dst,'src/main/java/br/com/apois/navigation/lab'),test=join(dst,'src/test/java/br/com/apois/navigation/lab');
 for(const n of ['GuardedVpsRouteResolver','GuardedVpsSessionTransport','GuardedVpsHost','EarlyFinishPolicy','OfficialDriverGpsBinding','GuardedVpsHostLifecycle','OfficialGuidanceHandoff'])cpSync(join(here,n+'.kt'),join(pkg,n+'.kt'));
-for(const n of ['GuardedVpsRouteResolverTest','GuardedVpsSessionTransportTest','GuardedVpsHostModeTest','EarlyFinishPolicyTest'])cpSync(join(here,n+'.kt'),join(test,n+'.kt'));
+for(const n of ['GuardedVpsRouteResolverTest','GuardedVpsSessionTransportTest','GuardedVpsHostModeTest','EarlyFinishPolicyTest','OfficialGuidanceHandoffTest'])cpSync(join(here,n+'.kt'),join(test,n+'.kt'));
 // Existing transform checks the pinned lab path. Compose on that disposable
 // checkout first, then copy only the two resulting trusted sources.
 const pinned=join(lab,'android');
