@@ -59,19 +59,35 @@ test "$booted" = 1 || { echo ANDROID_SMOKE_BOOT_TIMEOUT; exit 1; }
 # Explicitly cut networking before installing the app. No real sessions.
 stage=offline_network
 echo "ANDROID_SMOKE_STAGE $stage"
+# Global mobile_data is not a reliable per-subscription connectivity indicator.
+# Keep radio disable commands, but require the ConnectivityService actual default
+# network to be absent. Missing/unrecognized output is a failure, never success.
+offline_state(){
+ local air wifi connectivity data
+ air=$(timeout 10 adb shell cmd connectivity airplane-mode 2>/dev/null | tr -d '\r') || return 1
+ wifi=$(timeout 10 adb shell settings get global wifi_on 2>/dev/null | tr -d '\r') || return 1
+ connectivity=$(timeout 15 adb shell dumpsys connectivity 2>/dev/null | tr -d '\r') || return 1
+ data=$(timeout 10 adb shell settings get global mobile_data 2>/dev/null | tr -d '\r') || data=unavailable
+ local air_ok=0 wifi_ok=0 default_absent=0
+ if [[ "$air" = enabled ]]; then air_ok=1; fi
+ if [[ "$wifi" = 0 ]]; then wifi_ok=1; fi
+ if grep -Eq '^[[:space:]]*Active default network: none[[:space:]]*$' <<<"$connectivity"; then default_absent=1; fi
+ case "$data" in 0|1|null) ;; *) data=unavailable;; esac
+ printf 'ANDROID_SMOKE_NETWORK_STATE airplane=%s wifi_disabled=%s no_default=%s mobile_data_setting=%s\n' "$air_ok" "$wifi_ok" "$default_absent" "$data"
+ [[ "$air_ok" = 1 && "$wifi_ok" = 1 && "$default_absent" = 1 ]]
+}
 offline=0
 deadline=$((SECONDS+90))
 while [ "$SECONDS" -lt "$deadline" ]; do
- if timeout 10 adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 &&
-    timeout 10 adb shell svc wifi disable >/dev/null 2>&1 &&
-    timeout 10 adb shell svc data disable >/dev/null 2>&1 &&
-    airplane=$(timeout 10 adb shell settings get global airplane_mode_on 2>/dev/null) &&
-    wifi=$(timeout 10 adb shell settings get global wifi_on 2>/dev/null) &&
-    data=$(timeout 10 adb shell settings get global mobile_data 2>/dev/null) &&
-    [ "$(printf '%s' "$airplane" | tr -d '\r')" = 1 ] &&
-    [ "$(printf '%s' "$wifi" | tr -d '\r')" = 0 ] &&
-    [ "$(printf '%s' "$data" | tr -d '\r')" = 0 ]; then
-   offline=1; break
+ if ! timeout 10 adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1; then
+   echo ANDROID_SMOKE_AIRPLANE_COMMAND_FAILED
+ elif ! timeout 10 adb shell svc wifi disable >/dev/null 2>&1; then
+   echo ANDROID_SMOKE_WIFI_COMMAND_FAILED
+ elif ! timeout 10 adb shell svc data disable >/dev/null 2>&1; then
+   echo ANDROID_SMOKE_DATA_COMMAND_FAILED
+ elif offline_state; then
+   sleep 2
+   if offline_state; then offline=1; break; fi
  fi
  sleep 2
 done
@@ -91,6 +107,7 @@ case "$component" in "$package/"*) ;; *) echo ANDROID_SMOKE_ACTIVITY_MISSING; ex
 for attempt in 1 2; do
  stage="launch_$attempt"
  echo "ANDROID_SMOKE_STAGE $stage"
+ offline_state || { echo ANDROID_SMOKE_NETWORK_RECONNECTED; exit 1; }
  adb shell am force-stop "$package"
  adb logcat -b crash -c
  start="$(adb shell am start -W -n "$component" | tr -d '\r')"
@@ -113,6 +130,7 @@ for attempt in 1 2; do
  if ! grep -Eq "(topResumedActivity|mResumedActivity).*$package/" <<<"$activities"; then
    echo ANDROID_SMOKE_NOT_FOREGROUND; exit 1
  fi
+ offline_state || { echo ANDROID_SMOKE_NETWORK_RECONNECTED; exit 1; }
  echo "ANDROID_OFFLINE_START_OK role=$package attempt=$attempt"
 done
 echo ANDROID_OFFLINE_NATIVE_LAUNCH_OK
