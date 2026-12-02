@@ -56,7 +56,7 @@ jobs:
           B="$L/android"
           P=br/com/apois/navigation/lab
           H="$RUNNER_TEMP/apois-compat-host"
-          for name in GuardedVpsRouteResolver GuardedVpsSessionTransport GuardedVpsHost EarlyFinishPolicy OfficialDriverGpsBinding GuardedVpsHostLifecycle; do
+          for name in GuardedVpsRouteResolver GuardedVpsSessionTransport GuardedVpsHost EarlyFinishPolicy OfficialDriverGpsBinding GuardedVpsHostLifecycle OfficialGuidanceHandoff; do
             cp "scripts/hml-navigation/$name.kt" "$B/probe/src/main/java/$P/"
           done
           for name in GuardedVpsRouteResolverTest GuardedVpsSessionTransportTest GuardedVpsHostModeTest EarlyFinishPolicyTest; do
