@@ -12,6 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
+      PARTNER_APP_PACKAGE: br.com.apois.parceiro
+      PARTNER_APP_LABEL: APOIS Parceiro
+      PARTNER_VERSION_CODE: '335'
+      PARTNER_VERSION_NAME: '1.0.28-qa.307'
       CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
       CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
       CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
