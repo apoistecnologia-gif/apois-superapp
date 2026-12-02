@@ -62,16 +62,27 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
   }
   if(!rows.length&&errors.length)throw errors[0];
   const query=norm(q);
+  const explicit=cities.find(c=>(' '+query+' ').includes(' '+norm(c.name)+' '));
+  const city=explicit?norm(explicit.name):'';
+  const withoutCity=city?(' '+query+' ').replace(' '+city+' ',' ').trim():query;
+  const tokens=value=>norm(value).split(' ').filter(t=>t&&!['de','da','do','das','dos','em','no','na','pi','pe','ba'].includes(t))
+    .map(t=>/^rodoviari[ao]s?$/.test(t)?'rodoviaria':t);
+  const wanted=tokens(withoutCity),cityOnly=Boolean(city&&!wanted.length);
   const rank=x=>{
-   const label=norm(x.r.primaryText),context=norm(x.r.secondaryText);
-   const explicit=cities.find(c=>(' '+query+' ').includes(' '+norm(c.name)+' '));
-   const wanted=explicit?query.replace(norm(explicit.name),'').trim():query;
-   const exact=label===wanted?0:label.startsWith(wanted)?1:context.includes(wanted)?2:3;
+   const label=norm(x.r.primaryText),context=norm(x.r.secondaryText),words=tokens(label);
+   const knownCity=city&&(' '+context+' ').includes(' '+city+' ');
+   const namedCity=city&&(' '+label+' ').includes(' '+city+' ');
    const meters=Number.isFinite(x.r.distanceMeters)?x.r.distanceMeters:Infinity;
-   // Prefer verified nearby candidates over far homonyms unless the user
-   // explicitly requested a supported municipality. Never discard remote results.
-   const locality=explicit?(context.includes(norm(explicit.name))?0:1):meters<=50000?0:1;
-   return [locality,exact,meters];
+   if(cityOnly){
+    // A bare city query must not rank rural streets ahead of the named city.
+    return [label===city?0:namedCity?1:knownCity?2:3,knownCity?0:1,meters];
+   }
+   const missing=wanted.filter(t=>!words.includes(t)).length;
+   const exact=label===withoutCity||label===query?0:missing===0?1:missing<wanted.length?2:3;
+   const locality=city?(knownCity?0:namedCity?1:2):meters<=50000?0:1;
+   // For explicitly named cities, relevance wins over distance to the user.
+   // Never synthesize a POI or discard regional candidates.
+   return [locality,exact,missing,meters];
   };
   rows.sort((a,b)=>{const x=rank(a),y=rank(b);for(let i=0;i<x.length;i++){if(x[i]!==y[i])return x[i]<y[i]?-1:1;}return a.provider==='osm'&&b.provider!=='osm'?-1:a.provider===b.provider?0:1});
   const selected=[];
