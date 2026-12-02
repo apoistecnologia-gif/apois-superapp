@@ -265,7 +265,7 @@ jobs:
           assert b.keys()-a.keys()=={'src/services/places/'+name for name in ['cnefe-places-core.mjs','cnefe-search-client.mjs','scoped-places-coordinator.mjs','cnefe-places-core.d.mts','cnefe-search-client.d.mts','scoped-places-coordinator.d.mts']}
           print('CNEFE_ONLY_ORIGINAL_SOURCE_CHANGES_VERIFIED')
           PY
-          node --test ../migration/scripts/cartography-only/automatic-places.test.mjs
+          node --test ../migration/scripts/cartography-only/automatic-places.test.mjs ../migration/scripts/hml-map-migration/cnefe-search-client.test.mjs
           node ../migration/scripts/cartography-only/apply-passenger-search-ux.mjs '.work/corridas'
           find '.work/corridas/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/search-ux-after.sha256"
           python3 - <<'PY'
@@ -275,7 +275,7 @@ jobs:
               return {line.split('  ',1)[1].removeprefix('.work/corridas/'):line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
           a=read('cnefe-after.sha256');b=read('search-ux-after.sha256')
           assert not a.keys()-b.keys()
-          assert {k for k in a if a[k]!=b[k]}=={'src/services/places/places-service.ts','src/routes/_authenticated.buscar-destino.tsx','src/components/pricing/CategorySelector.tsx','src/routes/_authenticated.inicio.tsx'}
+          assert {k for k in a if a[k]!=b[k]}=={'src/services/places/places-service.ts','src/services/places/cnefe-search-client.mjs','src/routes/_authenticated.buscar-destino.tsx','src/components/pricing/CategorySelector.tsx','src/routes/_authenticated.inicio.tsx'}
           assert b.keys()-a.keys()=={'src/services/places/automatic-places.mjs','src/services/places/automatic-places.d.mts'}
           print('SEARCH_AND_CATEGORY_PRESENTATION_ONLY_VERIFIED')
           PY
