@@ -39,6 +39,8 @@ jobs:
           pkg=br/com/apois/navigation/lab
           cp 'scripts/hml-navigation/GuardedVpsRouteResolver.kt' "$base/probe/src/main/java/$pkg/GuardedVpsRouteResolver.kt"
           cp 'scripts/hml-navigation/GuardedVpsRouteResolverTest.kt' "$base/probe/src/test/java/$pkg/GuardedVpsRouteResolverTest.kt"
+          cp 'scripts/hml-navigation/GuardedVpsSessionTransport.kt' "$base/probe/src/main/java/$pkg/GuardedVpsSessionTransport.kt"
+          cp 'scripts/hml-navigation/GuardedVpsSessionTransportTest.kt' "$base/probe/src/test/java/$pkg/GuardedVpsSessionTransportTest.kt"
           cd "$base"
           gradle --no-daemon :probe:testDebugUnitTest
           echo VPS_NATIVE_FERROSTAR_CANDIDATE_QA_ONLY_NO_APK_NO_DEPLOY
