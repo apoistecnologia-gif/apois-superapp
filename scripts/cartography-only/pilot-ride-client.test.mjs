@@ -12,7 +12,7 @@ test('two steps, official quote, immutable price/key, no fallback, unknown retry
   assert.equal(url,EDGE_URL);assert.equal(body.request_key,id(3));assert.equal(body.navigation_receipt,'abc.def');assert.equal(body.navigation_polyline,'abcd');
   if(body.action==='navigation_quote'){assert.equal(body.expected_price_cents,0);return Response.json({ok:true,quote:true,request_key:id(3),fare_amount_cents:1372,estimated_price:13.72,distance_km:4.66,duration_min:7})}
   assert.equal(body.action,'navigation_create');assert.equal(body.expected_price_cents,1372);if(fail)throw Error('lost response');
-  return Response.json({ok:true,rideId:id(4),estimated_price:13.72});
+  return Response.json({ok:true,rideId:id(4),estimated_price:13.72,fare_amount_cents:1372,distance_km:4.66,duration_min:7});
  }});
  assert.equal(eligible(false,payload),false);assert.equal(eligible(true,{...payload,payment_method:'pix'}),false);assert.equal(eligible(true,{...payload,origin:{lat:-23.55,lng:-46.63}}),false);assert.equal(eligible(true,{...payload,intermediates:[payload.origin]}),false);
  const q=await client.prepare(payload,()=>true);assert.equal(q.quote.cents,1372);assert.equal(calls.length,2);
@@ -21,4 +21,25 @@ test('two steps, official quote, immutable price/key, no fallback, unknown retry
  fail=true;await assert.rejects(client.submit(payload,q,()=>true),/pilot_connection_uncertain/);
  fail=false;assert.equal((await client.submit(payload,q,()=>true)).rideId,id(4));assert.deepEqual(calls[2],calls[3]);
  active=null;await assert.rejects(client.submit(payload,q,()=>true),/pilot_session/);assert.equal(calls.length,4);
+});
+
+test('creation and replay must match every confirmed metric, and oversized responses fail closed',async()=>{
+ const quote={ok:true,quote:true,request_key:id(3),fare_amount_cents:1372,estimated_price:13.72,distance_km:4.66,duration_min:7};
+ const good={ok:true,rideId:id(4),estimated_price:13.72,fare_amount_cents:1372,distance_km:4.66,duration_min:7};
+ let reply=Response.json(good);
+ const client=createPilotRideClient({key:'sb_publishable_FIXTURE',session:async()=>({access_token:token,user:{id:id(1)}}),send:async(url,opts)=>{
+  if(url===RECEIPT_URL)return Response.json({ok:true,navigation_receipt:'abc.def',navigation_polyline:'abcd',distanceMeters:4663,durationSeconds:395.885});
+  if(JSON.parse(opts.body).action==='navigation_quote')return Response.json(quote);
+  return reply;
+ }});
+ const q=await client.prepare(payload,()=>true);
+ for(const change of [{fare_amount_cents:1371},{distance_km:4.67},{duration_min:8},{fare_amount_cents:undefined}]){
+  reply=Response.json({...good,...change});
+  await assert.rejects(client.submit(payload,q,()=>true),/pilot_connection_uncertain/);
+ }
+ reply=Response.json({...good,reused:true});assert.equal((await client.submit(payload,q,()=>true)).reused,true);
+ reply=new Response('{}',{headers:{'content-type':'application/json','content-length':'600000'}});
+ await assert.rejects(client.submit(payload,q,()=>true),/pilot_unavailable/);
+ reply=new Response(new Uint8Array(600000),{headers:{'content-type':'application/json'}});
+ await assert.rejects(client.submit(payload,q,()=>true),/pilot_unavailable/);
 });

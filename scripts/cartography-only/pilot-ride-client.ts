@@ -34,7 +34,19 @@ export function createPilotRideClient({session,key,send=fetch}:{session:()=>Prom
   try{
    const response=await send(url,{method:'POST',headers:{authorization:'Bearer '+s.access_token,'content-type':'application/json',...(url===EDGE_URL?{apikey:key}:{})},body:JSON.stringify(body),signal:controller.signal,redirect:'error',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
    if(response.redirected||(response.url&&response.url!==url)||!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')??''))return stop('pilot_unavailable');
-   const text=await response.text();if(text.length>230000)return stop('pilot_unavailable');
+   // Bound the response before allocating or parsing it on low-memory phones.
+   const maxBytes=512*1024,declared=response.headers.get('content-length');
+   if(!response.body||declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>maxBytes))return stop('pilot_unavailable');
+   const reader=response.body.getReader(),chunks:Uint8Array[]=[];let total=0;
+   try{
+    for(;;){
+     if(controller.signal.aborted)return stop('pilot_connection_uncertain');
+     const {value,done}=await reader.read();if(done)break;
+     total+=value.byteLength;if(total>maxBytes)return stop('pilot_unavailable');chunks.push(value);
+    }
+   }finally{void reader.cancel().catch(()=>{});reader.releaseLock();}
+   const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+   const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);if(text.length>230000)return stop('pilot_unavailable');
    const data:unknown=JSON.parse(text);if(!record(data))return stop('pilot_unavailable');
    await check(s);
    if(!response.ok||data['ok']!==true){const code=data['error_code'];return stop(typeof code==='string'&&/^[a-z0-9_]{1,80}$/.test(code)?code:'pilot_unavailable')}
@@ -61,7 +73,9 @@ export function createPilotRideClient({session,key,send=fetch}:{session:()=>Prom
    // A previous uncertain submission must be retried with the original key.
    // The server resolves a committed request before checking receipt expiry.
    const result=await post(EDGE_URL,{...body(p,q),action:'navigation_create',expected_price_cents:q.quote.cents},s);
-   if(!uuid(result['rideId'])||result['estimated_price']!==q.quote.cents/100)return stop('pilot_connection_uncertain');
+   if(!uuid(result['rideId'])||result['estimated_price']!==q.quote.cents/100||
+      result['fare_amount_cents']!==q.quote.cents||result['distance_km']!==q.quote.distanceKm||
+      result['duration_min']!==q.quote.durationMin)return stop('pilot_connection_uncertain');
    return result;
   }
  }

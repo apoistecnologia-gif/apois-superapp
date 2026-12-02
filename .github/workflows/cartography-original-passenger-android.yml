@@ -3,7 +3,7 @@ name: APOIS original passenger cartography Android QA — VPS pilot
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['.github/workflows/cartography-original-passenger-android.yml', 'scripts/cartography-only/android-offline-launch-smoke.sh', 'scripts/cartography-only/apply-renderer-only.mjs', 'scripts/hml-map-migration/RegionalMapSurface.tsx', 'scripts/hml-map-migration/PassengerMap.tsx', 'scripts/hml-map-migration/premium-map-source.test.mjs', 'scripts/cartography-only/apply-passenger-search-ux.mjs', 'scripts/cartography-only/automatic-places*.mjs']
+    paths: ['.github/workflows/cartography-original-passenger-android.yml', 'scripts/cartography-only/android-offline-launch-smoke.sh', 'scripts/cartography-only/apply-renderer-only.mjs', 'scripts/hml-map-migration/RegionalMapSurface.tsx', 'scripts/hml-map-migration/PassengerMap.tsx', 'scripts/hml-map-migration/premium-map-source.test.mjs', 'scripts/cartography-only/apply-passenger-search-ux.mjs', 'scripts/cartography-only/automatic-places*.mjs', 'scripts/cartography-only/pilot-ride-client*', 'scripts/cartography-only/apply-signed-pilot-review.mjs', 'scripts/cartography-only/legacy-fare-guard*']
 permissions:
   contents: read
 jobs:
@@ -293,6 +293,7 @@ jobs:
           print('NATIVE_LIFECYCLE_ONLY_SOURCE_CHANGES_VERIFIED')
           PY
           node --experimental-strip-types --test ../migration/scripts/cartography-only/pilot-ride-client.test.mjs
+          node --experimental-strip-types --test ../migration/scripts/cartography-only/pilot-ride-client.test.mjs ../migration/scripts/cartography-only/legacy-fare-guard.test.mjs
           node ../migration/scripts/cartography-only/apply-signed-pilot-review.mjs '.work/corridas'
           find '.work/corridas/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/signed-review-after.sha256"
           python3 - <<'PY'
@@ -458,7 +459,8 @@ jobs:
           grep -R -Fq 'data-apois-client-login-stable-v2' "$TEMP_APK_ASSETS/assets/public/modules/corridas/assets" || { echo '[FAIL] APK: estabilização do login ausente'; exit 1; }
           grep -Fq 'id="apois-corridas-welcome-enter"' "$TEMP_APK_ASSETS/assets/public/index.html" || { echo '[FAIL] Cliente APK: botão Entrar funcional ausente'; exit 1; }
           grep -R -Fq 'data-apois-client-login-approved-v1' "$TEMP_APK_ASSETS/assets/public/modules/corridas/assets" || { echo '[FAIL] Cliente APK: login visual aprovado ausente'; exit 1; }
-          echo '[OK] Cliente APK contém boas-vindas e formulário de login real'          grep -R -Fq 'data-apois-corridas-auth-viewport-v2' "$TEMP_APK_ASSETS/assets/public/modules/corridas/assets" || { echo '[FAIL] Cliente APK: correção global de viewport ausente'; exit 1; }
+          echo '[OK] Cliente APK contém boas-vindas e formulário de login real'
+          grep -R -Fq 'data-apois-corridas-auth-viewport-v2' "$TEMP_APK_ASSETS/assets/public/modules/corridas/assets" || { echo '[FAIL] Cliente APK: correção global de viewport ausente'; exit 1; }
           for path in index.html modules/corridas/index.html; do
             grep -Fq 'data-apois-embedded-viewport-v1' "$TEMP_APK_ASSETS/assets/public/$path" || { echo "[FAIL] Cliente APK: proteção global ausente: $path"; exit 1; }
           done
