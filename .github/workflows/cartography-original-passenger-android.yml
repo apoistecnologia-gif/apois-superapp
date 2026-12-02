@@ -3,7 +3,7 @@ name: APOIS original passenger cartography Android QA — VPS pilot
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['.github/workflows/cartography-original-passenger-android.yml', 'scripts/cartography-only/android-offline-launch-smoke.sh', 'scripts/cartography-only/apply-renderer-only.mjs', 'scripts/hml-map-migration/RegionalMapSurface.tsx', 'scripts/hml-map-migration/PassengerMap.tsx', 'scripts/hml-map-migration/premium-map-source.test.mjs', 'scripts/cartography-only/apply-passenger-search-ux.mjs', 'scripts/cartography-only/automatic-places*.mjs', 'scripts/cartography-only/pilot-ride-client*', 'scripts/cartography-only/apply-signed-pilot-review.mjs', 'scripts/cartography-only/legacy-fare-guard*']
+    paths: ['.github/workflows/cartography-original-passenger-android.yml', 'scripts/cartography-only/android-offline-launch-smoke.sh', 'scripts/cartography-only/apply-renderer-only.mjs', 'scripts/hml-map-migration/RegionalMapSurface.tsx', 'scripts/hml-map-migration/PassengerMap.tsx', 'scripts/hml-map-migration/premium-map-source.test.mjs', 'scripts/cartography-only/apply-passenger-search-ux.mjs', 'scripts/cartography-only/automatic-places*.mjs', 'scripts/cartography-only/osm-v2-search-client*', 'scripts/hml-map-migration/regional-places-core*', 'scripts/cartography-only/pilot-ride-client*', 'scripts/cartography-only/apply-signed-pilot-review.mjs', 'scripts/cartography-only/legacy-fare-guard*']
 permissions:
   contents: read
 jobs:
@@ -265,7 +265,7 @@ jobs:
           assert b.keys()-a.keys()=={'src/services/places/'+name for name in ['cnefe-places-core.mjs','cnefe-search-client.mjs','scoped-places-coordinator.mjs','cnefe-places-core.d.mts','cnefe-search-client.d.mts','scoped-places-coordinator.d.mts']}
           print('CNEFE_ONLY_ORIGINAL_SOURCE_CHANGES_VERIFIED')
           PY
-          node --test ../migration/scripts/cartography-only/automatic-places.test.mjs ../migration/scripts/hml-map-migration/cnefe-search-client.test.mjs
+          node --test ../migration/scripts/cartography-only/automatic-places.test.mjs ../migration/scripts/cartography-only/osm-v2-search-client.test.mjs ../migration/scripts/hml-map-migration/regional-places-core.test.mjs ../migration/scripts/hml-map-migration/cnefe-search-client.test.mjs
           node ../migration/scripts/cartography-only/apply-passenger-search-ux.mjs '.work/corridas'
           find '.work/corridas/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/search-ux-after.sha256"
           python3 - <<'PY'
@@ -276,7 +276,7 @@ jobs:
           a=read('cnefe-after.sha256');b=read('search-ux-after.sha256')
           assert not a.keys()-b.keys()
           assert {k for k in a if a[k]!=b[k]}=={'src/services/places/places-service.ts','src/services/places/cnefe-search-client.mjs','src/routes/_authenticated.buscar-destino.tsx','src/components/pricing/CategorySelector.tsx','src/routes/_authenticated.inicio.tsx'}
-          assert b.keys()-a.keys()=={'src/services/places/automatic-places.mjs','src/services/places/automatic-places.d.mts'}
+          assert b.keys()-a.keys()=={'src/services/places/automatic-places.mjs','src/services/places/automatic-places.d.mts','src/services/places/osm-v2-search-client.mjs','src/services/places/osm-v2-search-client.d.mts'}
           print('SEARCH_AND_CATEGORY_PRESENTATION_ONLY_VERIFIED')
           PY
           cp "$RUNNER_TEMP/search-ux-after.sha256" "$RUNNER_TEMP/cartography-after.sha256"
@@ -312,9 +312,10 @@ jobs:
           bun install --lockfile-only --ignore-scripts
           bun install --frozen-lockfile
           bun run typecheck
-          VITE_APOIS_NAVIGATION_PILOT=1 VITE_APOIS_CNEFE_HML=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
+          VITE_APOIS_NAVIGATION_PILOT=1 VITE_APOIS_CNEFE_HML=true VITE_APOIS_OSM_SEARCH_V2=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
           grep -R -Fq 'Rua sem nome oficial' 'dist/assets'
           grep -R -Fq '/maps/v2/street-search' 'dist/assets'
+          grep -R -Fq '/maps/v2/search' 'dist/assets'
           grep -R -Fq 'data-apois-regional-provider' 'dist/assets'
           grep -R -Fq 'cartografia-hml.apoisbrasil.com.br' 'dist/assets'
           grep -R -Fq 'Continuar com Google' 'dist/assets'
