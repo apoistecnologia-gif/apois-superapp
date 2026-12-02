@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   native:
-    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.private == true
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
