@@ -43,3 +43,25 @@ test('creation and replay must match every confirmed metric, and oversized respo
  reply=new Response(new Uint8Array(600000),{headers:{'content-type':'application/json'}});
  await assert.rejects(client.submit(payload,q,()=>true),/pilot_unavailable/);
 });
+
+test('same authenticated session can refresh JWT and retry the exact committed request; another session cannot',async()=>{
+ const makeToken=(subject,session,n)=>'x.'+Buffer.from(JSON.stringify({iss:'https://tbbzkrfupmqdywnzgnms.supabase.co/auth/v1',sub:subject,session_id:session,role:'authenticated',exp:Math.floor(Date.now()/1000)+600+n})).toString('base64url')+'.y';
+ const first=makeToken(id(1),id(2),0),refresh=makeToken(id(1),id(2),10),secondRefresh=makeToken(id(1),id(2),20);
+ let active={access_token:first,user:{id:id(1)}},calls=[],lose=true;
+ const client=createPilotRideClient({key:'sb_publishable_FIXTURE',session:async()=>active,send:async(url,opts)=>{
+  const body=JSON.parse(opts.body);calls.push({url,body,auth:opts.headers.authorization});
+  if(url===RECEIPT_URL){active={access_token:refresh,user:{id:id(1)}};return Response.json({ok:true,navigation_receipt:'abc.def',navigation_polyline:'abcd',distanceMeters:4663,durationSeconds:395.885})}
+  if(body.action==='navigation_quote')return Response.json({ok:true,quote:true,request_key:id(3),fare_amount_cents:1372,estimated_price:13.72,distance_km:4.66,duration_min:7});
+  if(lose){lose=false;active={access_token:secondRefresh,user:{id:id(1)}};throw Error('lost response')}
+  return Response.json({ok:true,reused:true,rideId:id(4),estimated_price:13.72,fare_amount_cents:1372,distance_km:4.66,duration_min:7});
+ }});
+ const q=await client.prepare(payload,()=>true);
+ assert.equal(q.sessionId,id(2));assert.ok(!Object.hasOwn(q,'token'));assert.equal(calls[1].auth,'Bearer '+refresh);
+ await assert.rejects(client.submit(payload,q,()=>true),/pilot_connection_uncertain/);
+ assert.equal((await client.submit(payload,q,()=>true)).reused,true);
+ assert.deepEqual(calls[2].body,calls[3].body);assert.equal(calls[3].auth,'Bearer '+secondRefresh);
+ active={access_token:makeToken(id(1),id(9),30),user:{id:id(1)}};
+ await assert.rejects(client.submit(payload,q,()=>true),/pilot_review_changed/);assert.equal(calls.length,4);
+ active={access_token:makeToken(id(8),id(2),30),user:{id:id(8)}};
+ await assert.rejects(client.submit(payload,q,()=>true),/pilot_review_changed/);assert.equal(calls.length,4);
+});
