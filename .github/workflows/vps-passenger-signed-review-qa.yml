@@ -2,7 +2,7 @@ name: Official passenger signed pilot review QA
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['scripts/cartography-only/pilot-ride-client*','scripts/cartography-only/apply-signed-pilot-review.mjs','.github/workflows/vps-passenger-signed-review-qa.yml']
+    paths: ['scripts/cartography-only/pilot-ride-client*','scripts/cartography-only/legacy-fare-guard*','scripts/cartography-only/apply-signed-pilot-review.mjs','.github/workflows/vps-passenger-signed-review-qa.yml']
 permissions:
   contents: read
 jobs:
@@ -32,8 +32,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.14'
-      - name: Test signed client contract
-        run: node --experimental-strip-types --test migration/scripts/cartography-only/pilot-ride-client.test.mjs
+      - name: Test signed client and explicit fare consent contracts
+        run: node --experimental-strip-types --test migration/scripts/cartography-only/pilot-ride-client.test.mjs migration/scripts/cartography-only/legacy-fare-guard.test.mjs
       - name: Restore official Passenger only, with external production hosts blocked
         working-directory: baseline
         run: |
@@ -58,11 +58,13 @@ jobs:
               return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
           a=read('before.sha256');b=read('after.sha256')
           assert {k for k in a if a[k]!=b.get(k)}=={'src/hooks/rides/use-ride-request.tsx','src/routes/_authenticated.revisar-solicitacao.tsx'}
-          assert b.keys()-a.keys()=={'src/lib/pilot-ride-client.ts'}
+          assert b.keys()-a.keys()=={'src/lib/pilot-ride-client.ts','src/lib/legacy-fare-guard.mjs','src/lib/legacy-fare-guard.d.mts'}
           assert not a.keys()-b.keys()
           PY
           bun run typecheck
           VITE_APOIS_NAVIGATION_PILOT=1 VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
           grep -R -Fq 'request-ride-navigation-hml' dist/assets
           grep -R -Fq 'Confirmar pontos e consultar preço' dist/assets
+          grep -R -Fq 'expected_price_cents' dist/assets
+          grep -R -Fq 'O preço foi atualizado pelo servidor' dist/assets
           echo OFFICIAL_PASSENGER_SIGNED_REVIEW_SOURCE_QA_ONLY
