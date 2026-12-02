@@ -39,26 +39,53 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
   for(const p of nearbyDrivers??[])if(isRegionalPoint(p))result.push({...p,kind:"nearby"});
   return result;
  },[selectionMode,origin,destination,orderedStops,driverLocation,nearbyDrivers]);
- const [map,setMap]=useState<LibreMap|null>(null),lastFocus=useRef("");
- const followed=useRef<{p:RegionalPoint;at:number}|null>(null);
- useEffect(()=>{lastFocus.current="";followed.current=null;},[map]);
+ // APOIS_PASSENGER_ROUTE_CAMERA_V2: fit the itinerary once, preserve manual browsing.
+ const [map,setMap]=useState<LibreMap|null>(null);
+ const lastFocus=useRef(""),manual=useRef(false),followed=useRef<{p:RegionalPoint;at:number}|null>(null);
+ const fittedRoute=useRef<readonly RegionalPoint[]|null>(null);
+ const intent=JSON.stringify([selectionMode,focusPickup,isTrip,approachMode,
+  isRegionalPoint(destination)?lngLat(destination):null,
+  orderedStops.map(s=>[s.latitude,s.longitude])]);
+ useEffect(()=>{
+  lastFocus.current="";manual.current=false;followed.current=null;fittedRoute.current=null;
+  if(!map)return;
+  const onGesture=(e:{originalEvent?:unknown})=>{if(e.originalEvent){manual.current=true;}};
+  map.on("movestart",onGesture);
+  return()=>{map.off("movestart",onGesture);};
+ },[map]);
  useEffect(()=>{
   if(!map||selectionMode)return;
+  const changed=lastFocus.current!==intent;
+  if(changed){lastFocus.current=intent;manual.current=false;fittedRoute.current=null;followed.current=null;}
+  if(manual.current)return;
   const o=isRegionalPoint(origin),d=isRegionalPoint(destination),driver=isRegionalPoint(driverLocation);
-  const key=JSON.stringify([focusPickup,isTrip,approachMode,o?lngLat(origin):null,d?lngLat(destination):null,points.length?lngLat(points[0]!):null,points.length?lngLat(points[points.length-1]!):null]);
-  if(lastFocus.current===key)return;
-  lastFocus.current=key;
   if(focusPickup&&o){
+   if(!changed)return;
    const h=map.getContainer().clientHeight;
    map.easeTo({center:lngLat(origin),zoom:15.5,offset:[0,-Math.min(160,h*.2)],duration:400});
-  }else if(isTrip&&driver){map.easeTo({center:lngLat(driverLocation),zoom:16,duration:400});}
+  }else if(isTrip&&driver){if(changed)map.easeTo({center:lngLat(driverLocation),zoom:16,duration:400});}
   else if(o&&d){
-   const bounds=regionalBounds([origin,destination,...points]);
-   if(bounds){const el=map.getContainer();map.fitBounds(bounds,{padding:boundedPadding(el.clientWidth,el.clientHeight,{top:130,right:40,bottom:180,left:40}),maxZoom:16,duration:450});}
-  }else if(o){map.easeTo({center:lngLat(origin),zoom:15,duration:400});}
- },[map,origin,destination,points,focusPickup,isTrip,approachMode,selectionMode,driverLocation]);
+   // During preview, wait for actual geometry instead of fitting a guessed route.
+   if(points.length<2||fittedRoute.current===points)return;
+   // GPS-only recalculation must not jerk an already fitted viewport.
+   if(fittedRoute.current!==null&&!changed)return;
+   const bounds=regionalBounds([origin,destination,...points,...orderedStops.map(s=>({lat:s.latitude,lng:s.longitude}))]);
+   if(bounds){
+    const el=map.getContainer();
+    const h=el.clientHeight;
+    // The compact home overlays the bottom half of the full-screen map.
+    // Reserve a usable upper viewport, with bounded padding on small screens.
+    const bottom=isStatic?40:Math.round(h*.55);
+    map.fitBounds(bounds,{padding:boundedPadding(el.clientWidth,h,{top:Math.min(130,Math.round(h*.19)),right:32,bottom,left:32}),maxZoom:16,duration:450});
+    fittedRoute.current=points;
+   }
+  }else if(o&&!followed.current){
+   map.easeTo({center:lngLat(origin),zoom:15,duration:400});
+   followed.current={p:origin,at:Date.now()};
+  }
+ },[map,intent,origin,destination,points,orderedStops,focusPickup,isTrip,isStatic,approachMode,selectionMode,driverLocation]);
  useEffect(()=>{
-  if(!map||!isTrip||isStatic||selectionMode||!isRegionalPoint(driverLocation))return;
+  if(!map||!isTrip||isStatic||selectionMode||manual.current||!isRegionalPoint(driverLocation))return;
   const now=Date.now(),old=followed.current;
   if(old&&(now-old.at<1800||Math.hypot(old.p.lat-driverLocation.lat,old.p.lng-driverLocation.lng)<0.00007))return;
   followed.current={p:driverLocation,at:now};map.easeTo({center:lngLat(driverLocation),duration:600});
