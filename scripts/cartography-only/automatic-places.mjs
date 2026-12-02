@@ -78,7 +78,9 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
     return [label===city?0:namedCity?1:knownCity?2:3,knownCity?0:1,meters];
    }
    const missing=wanted.filter(t=>!words.includes(t)).length;
-   const exact=label===withoutCity||label===query?0:missing===0?1:missing<wanted.length?2:3;
+   const contextWords=tokens(context);
+   const contextMatches=wanted.length>0&&wanted.every(t=>contextWords.includes(t));
+   const exact=label===withoutCity||label===query?0:missing===0?1:missing<wanted.length||contextMatches?2:3;
    const locality=city?(knownCity?0:namedCity?1:2):meters<=50000?0:1;
    // For explicitly named cities, relevance wins over distance to the user.
    // Never synthesize a POI or discard regional candidates.
