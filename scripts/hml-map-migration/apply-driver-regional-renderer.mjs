@@ -25,12 +25,12 @@ replace('  BRAZIL_CENTER,\n  isBrazilCoordinate,\n  purgeForeignMapCache,\n  saf
 replace('const driverCameraHistory = new WeakMap<google.maps.Map, {origin: LatLng; heading: number | null; at: number}>();\nconst driverRasterWarningHistory = new WeakSet<google.maps.Map>();','const driverCameraHistory = new WeakMap<LibreMap, {origin: LatLng; heading: number | null; at: number}>();\nfunction smoothPanZoom(map:LibreMap,point:LatLng,zoom:number,duration:number){if(isRegionalPoint(point))map.easeTo({center:lngLat(point),zoom,duration});}');
 replace('  map: google.maps.Map,\n  position: LatLng & {heading?: number | null},','  map: LibreMap,\n  position: LatLng & {heading?: number | null},');
 section('  const actualRenderer=map.getRenderingType?.();','\n}\ntype RequestRemovalReason',[
-'  // Preserve QA235 external navigation ownership and stable north-up Android camera.',
+'  // HML: follow the vehicle in the integrated navigation perspective.',
 '  if(!isRegionalPoint(position))return;',
-'  const native=Capacitor.isNativePlatform();',
 '  try {',
-'    const target=native||!isRegionalPoint(center)?position:center;',
-'    map.jumpTo({center:lngLat(target),zoom:NAVIGATION_ZOOM,bearing:native?0:heading??0,pitch:native||nearDestination?0:25});',
+'    const target=isRegionalPoint(center)?center:position;',
+'    const direction=typeof heading==="number"&&Number.isFinite(heading)&&heading>=0?heading:map.getBearing();',
+'    map.easeTo({center:lngLat(target),zoom:NAVIGATION_ZOOM,bearing:direction,pitch:nearDestination?20:50,duration:350,essential:true});',
 '    driverCameraHistory.set(map,{origin:{lat:position.lat,lng:position.lng},heading,at:now});',
 '  } catch { map.panTo(lngLat(position)); }'].join('\n'));
 replace('  const mapRef = useRef<google.maps.Map | null>(null);','  const mapRef = useRef<LibreMap | null>(null);');
