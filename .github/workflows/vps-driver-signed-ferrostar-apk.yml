@@ -1,4 +1,5 @@
 name: APOIS signed Partner Ferrostar private envelope HML
+# Explicit private device QA build: managed Edge VPS installation confirmed; roster remains inactive.
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
