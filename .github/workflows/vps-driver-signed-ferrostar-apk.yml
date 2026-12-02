@@ -112,7 +112,7 @@ jobs:
           mkdir -p .work/partner-entregador/.output/public
           cp -a "$RUNNER_TEMP/partner-original-private/shell/modules/entregador/." .work/partner-entregador/.output/public/
           node superapp/partner-shell/build.mjs
-          python3 "$GITHUB_WORKSPACE/scripts/hml-navigation/reuse-private-partner-shell.py restore "$RUNNER_TEMP/partner-original-private" superapp/partner-shell/dist
+          python3 "$GITHUB_WORKSPACE/scripts/hml-navigation/reuse-private-partner-shell.py" restore "$RUNNER_TEMP/partner-original-private" superapp/partner-shell/dist
           node scripts/qa/verify-partner-static-assets-v1.mjs superapp/partner-shell/dist
           grep -R -Fq 'ApoisConfirmedNavigation' superapp/partner-shell/dist/modules/motorista
           echo EXACT_ORIGINAL_NON_DRIVER_WEB_ASSETS_REUSED
@@ -165,7 +165,7 @@ jobs:
           grep -Fq 'br.com.apois.parceiro.DriverLocationService' "$RUNNER_TEMP/partner-final-manifest.txt"
           grep -Fq 'br.com.apois.parceiro.CourierLocationService' "$RUNNER_TEMP/partner-final-manifest.txt"
           ! grep -Fq 'br.com.apois.navigation.lab.LabNavigationActivity' "$RUNNER_TEMP/partner-final-manifest.txt"
-          python3 "$GITHUB_WORKSPACE/scripts/hml-navigation/reuse-private-partner-shell.py verify "$RUNNER_TEMP/partner-original-private" "$apk"
+          python3 "$GITHUB_WORKSPACE/scripts/hml-navigation/reuse-private-partner-shell.py" verify "$RUNNER_TEMP/partner-original-private" "$apk"
           mkdir -p build
           cp "$apk" build/APOIS-Parceiro-TESTE.apk
           echo SIGNED_ORIGINAL_PACKAGE_COURIER_WEB_BYTE_IDENTICAL
