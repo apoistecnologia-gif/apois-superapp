@@ -1,0 +1,77 @@
+// Restore ONLY a road preview in the generated Motorista; Ferrostar remains the sole turn-by-turn owner.
+// Keep old recovery component disabled. No backend mutations, fare changes or Entregador edits.
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,realpathSync,existsSync} from 'node:fs';
+import {resolve,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const here=dirname(fileURLToPath(import.meta.url));
+const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'driver road preview anchor '+a);return s.replace(a,()=>b);};
+export function patchDriverRoadPreview(s){
+ assert.ok(s.includes('APOIS_QA239_EXTERNAL_ROUTES_ONLY_V1')&&s.includes('APOIS_PARTNER_QA242_GPS_DISTANCE_HUD_V1'));
+ assert.ok(!s.includes('APOIS_DRIVER_REGIONAL_ROAD_PREVIEW_V1'));
+ s=once(s,'import { computeDriverRoute, type DriverRouteStep } from "@/lib/driverRoutes.mobile";','import type { DriverRouteStep } from "@/lib/driverRoutes.mobile";\nimport {computeRegionalDriverPreview as computeDriverRoute} from "@/lib/driver-road-preview";');
+ const start=s.indexOf('  // Rota da corrida ativa.'),end=s.indexOf('  // Voz de navegação',start);
+ assert.ok(start>=0&&end>start);
+ let effect=s.slice(start,end);
+ effect=once(effect,'const qa239ExternalOnly=():boolean=>true;',[
+  '// APOIS_DRIVER_REGIONAL_ROAD_PREVIEW_V1: only the authenticated HML car/no-stops pilot.',
+  '    const qa239ExternalOnly=():boolean=>!active||active.category!=="carros"||',
+  '      (active.intermediates!==null&&(!Array.isArray(active.intermediates)||active.intermediates.length>0))||',
+  '      !["motorista_a_caminho","motorista_chegou","em_viagem"].includes(active.status)||',
+  '      import.meta.env["VITE_APOIS_DRIVER_NAVIGATION_PILOT"]!=="1";'
+ ].join('\n'));
+ effect=once(effect,'      lastRouteRequestKeyRef.current = null;\n      setPolyline(previous => previous.length ? [] : previous);','      lastRouteRequestKeyRef.current = null;\n      lastFitKeyRef.current=null;\n      setRouteSteps(previous=>previous.length?[]:previous);\n      setPolyline(previous => previous.length ? [] : previous);');
+ effect=once(effect,'    const samePhase = prior?.phase === fitKey;','    const samePhase = prior?.phase === fitKey;\n    if(!samePhase){lastFitKeyRef.current=null;setPolyline([]);setRouteSteps([]);setLegKm(null);setEtaSeconds(null);}');
+ effect=once(effect,'|| (elapsedMs >= 180000 && (movedKm >= 0.45 || (prior?.failed === true && prior.failures < 2)));','|| (elapsedMs >= 30000 && movedKm >= 0.12) || (prior?.failed===true && elapsedMs >= 60000);');
+ // Never retain a failed geometry/ETA as if it were current. Reconnect retries stay bounded.
+ effect=once(effect,'        if (lastFitKeyRef.current !== fitKey) {\n          setPolyline([]); setRouteSteps([]); setLegKm(null); setEtaSeconds(null);\n        }','        lastFitKeyRef.current=null;\n        setPolyline([]); setRouteSteps([]); setLegKm(null); setEtaSeconds(null);');
+ // Preserve original epoch/phase checks, deviation confirmation, and user-owned camera after first fit.
+ effect=once(effect,'        focusRoute(points);','        if(lastFitKeyRef.current!==fitKey)focusRoute(points);');
+ effect=effect.replaceAll('Não foi possível traçar a rota agora. Use navegação externa.','Não foi possível atualizar a rota rodoviária. Confira a conexão.');
+ for(const marker of ['routeRequestEpochRef.current !== requestEpoch','qa222AdvanceDeviation','setLegKm(res.distanceMeters / 1000)','setEtaSeconds(res.durationSeconds)'])assert.ok(effect.includes(marker),marker);
+ assert.doesNotMatch(effect,/const fallback = \[pos, dest\]|\(km \/ 35\)/);
+ s=s.slice(0,start)+effect+s.slice(end);
+ for(const target of ['origin','destination']){
+  s=once(s,'legKm={qa242StraightKm(position,{lat:active.'+target+'_lat,lng:active.'+target+'_lng})}','legKm={activeRouteKey&&lastFitKeyRef.current===activeRouteKey?legKm:null}');
+ }
+ const old='<span data-apois-qa242-direct-distance="true" title="Distância aproximada em linha reta, não distância pelas ruas">{qa242FormatDistance(legKm)}</span>';
+ assert.equal(s.split(old).length,3);
+ s=s.replaceAll(old,'<span data-apois-road-preview="valhalla" title="Distância rodoviária calculada pelo Valhalla">{legKm===null?"Rota rodoviária indisponível":legKm<1?Math.round(legKm*1000)+" m":legKm.toFixed(1).replace(".",",")+" km"}</span>');
+ s=once(s,'route={active?polyline:EMPTY_ROUTE}','route={active&&activeRouteKey===lastFitKeyRef.current?polyline:EMPTY_ROUTE}');
+ // No fabricated ETA on either HUD during a phase transition.
+ for(const component of ['PickupNavOverlay','ActiveTripNavOverlay']){
+  const a=s.indexOf('<'+component),b=s.indexOf('etaSeconds={etaSeconds}',a);
+  assert.ok(a>=0&&b>a&&b-a<12000,component);
+  s=s.slice(0,b)+'etaSeconds={activeRouteKey&&lastFitKeyRef.current===activeRouteKey?etaSeconds:null}'+s.slice(b+'etaSeconds={etaSeconds}'.length);
+ }
+ assert.ok(!s.includes('qa242StraightKm(position,')&&!s.includes('data-apois-qa242-direct-distance'));
+ for(const marker of ['onConfirm={submitPin}','onConfirm={handleComplete}','clearDriverRouteVisuals','useDriverBroadcast','ApoisExternalNavigation'])assert.ok(s.includes(marker),marker);
+ return s;
+}
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ const root=realpathSync(process.argv[2]);assert.ok(root.replaceAll('\\','/').endsWith('/.work/partner-motorista'));
+ const path=resolve(root,'src/routes/motorista.app.tsx');
+ const recovery=readFileSync(resolve(root,'src/components/DriverActiveRideRecovery.tsx'),'utf8');
+ assert.ok(recovery.includes('const qa239ExternalOnly=():boolean=>true;'),'secondary map must stay disabled');
+ const changed=patchDriverRoadPreview(readFileSync(path,'utf8'));
+ const session=readFileSync(resolve(root,'src/lib/cartography-session.ts'),'utf8');
+ assert.ok(session.includes('ORIGINAL_SUPABASE')&&session.includes('https://cartografia-hml.apoisbrasil.com.br'));
+ let client=readFileSync(resolve(here,'../hml-map-migration/hml-regional-route-client.ts'),'utf8');
+ client=once(client,'export const ROUTE_ORIGIN="https://apois-mobile-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com";','import {MAPS_ORIGIN,isOriginalSession} from "./cartography-session";\nexport const ROUTE_ORIGIN=MAPS_ORIGIN;');
+ client=once(client,'return !!s&&uuid(s.user.id)','return !!s&&isOriginalSession(s)&&uuid(s.user.id)');
+ const adapter=[
+ 'import {supabase} from "@/integrations/supabase/client";',
+ 'import {MAPS_ORIGIN,isOriginalSession} from "./cartography-session";',
+ 'import {createRegionalRouteClient,type RegionalRouteRequest} from "./hml-regional-route-client";',
+ 'import type {DriverRouteStep} from "./driverRoutes.mobile";',
+ 'export async function computeRegionalDriverPreview({data}:{data:RegionalRouteRequest}){',
+ ' const client=createRegionalRouteClient({origin:MAPS_ORIGIN,session:async()=>{const {data,error}=await supabase.auth.getSession();return error||!isOriginalSession(data.session)?null:data.session;}});',
+ ' const route=await client(data);',
+ ' return {...route,steps:route.steps.map((s):DriverRouteStep=>({...s,maneuver:null}))};',
+ '}',''].join('\n');
+ for(const [name,content] of [['hml-regional-route-client.ts',client],['driver-road-preview.ts',adapter]]){
+  const dest=resolve(root,'src/lib',name);assert.ok(!existsSync(dest),name);writeFileSync(dest,content,{flag:'wx'});
+ }
+ writeFileSync(path,changed);
+ console.log('DRIVER_REGIONAL_ROAD_PREVIEW_CAR_NO_STOPS_NO_FAKE_DISTANCE_NO_VOICE_OR_AUTHORITY_CHANGE');
+}
