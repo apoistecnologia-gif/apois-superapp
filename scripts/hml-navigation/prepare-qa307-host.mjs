@@ -62,8 +62,7 @@ try {
     "install-partner-external-navigation.mjs",
     "install-partner-qa235-native-auto-arrival.mjs",
     "install-partner-qa236-return-notification-v1.mjs",
-    "install-partner-qa239-native-bubble.mjs",
-    "install-partner-native-qa280.mjs"
+    "install-partner-qa239-native-bubble.mjs"
   ];
   // Validate the actual installer ordering against the canonical launcher.
   const launcher=readFileSync(join(repo,"scripts/install-partner-launcher.mjs"),"utf8");
@@ -76,6 +75,12 @@ try {
     });
     assert.equal(run.status,0,"QA307 chain failed: "+name);
   }
+  // QA307 runs this independent, read-only verifier after the launcher.
+  // It is not imported by the launcher and must not be mistaken for an installer.
+  const qa307Workflow=readFileSync(join(repo,".github/workflows/apois-partner-android.yml"),"utf8");
+  assert.ok(qa307Workflow.indexOf("node scripts/install-partner-native-qa280.mjs")>qa307Workflow.indexOf("node scripts/install-partner-launcher.mjs"));
+  const initialGate=spawnSync(process.execPath,[join(repo,"scripts/install-partner-native-qa280.mjs")],{cwd:stage,stdio:"inherit"});
+  assert.equal(initialGate.status,0,"QA280 pre-instrumentation gate failed");
   const hash=file=>createHash("sha256").update(readFileSync(file)).digest("hex");
   const shared=["CourierLocationService.java","CourierLocationPlugin.java","APOISExternalNavigationPlugin.java","APOISReturnBubble.java","DriverLocationPlugin.java"];
   const before=Object.fromEntries(shared.map(name=>[name,hash(join(java,name))]));
