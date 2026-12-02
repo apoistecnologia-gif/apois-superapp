@@ -1,0 +1,41 @@
+// Compile the official QA307 Motorista web chain; do not build or patch Entregador.
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,realpathSync,cpSync,mkdirSync} from 'node:fs';
+import {resolve,join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+const [stage,lab,current]=process.argv.slice(2).map(realpathSync);
+const temp=realpathSync(process.env.RUNNER_TEMP);
+assert.equal(stage,join(temp,'apois-qa307-official'));
+assert.ok(lab.endsWith('/pinned-navigation-lab/labs/apois-navigation'));
+const head=p=>execFileSync('git',['-C',p,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
+assert.equal(head(stage),'328172f7a14101300de6adba8159436899c2ddd9');
+assert.equal(head(join(stage,'sources/apois-corridas-motorista-admin')),'9fc171050d8b5703540c49d19a8f1e9f5162775f');
+assert.equal(head(join(lab,'../../..')),'3a5b96747a233103ac6d352fc802d051e4236ef2');
+const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'QA307 anchor '+a);return s.replace(a,()=>b)};
+const from=join(lab,'host-compat'),to=join(temp,'qa307-confirmed-tools');
+cpSync(from,to,{recursive:true});
+for(const name of ['prepare-qa290-web-voice.mjs','prepare-qa290-web-host.mjs']){
+ const f=join(to,name);
+ let source=readFileSync(f,'utf8');
+ source=once(source,'apois-qa290-web/.work/partner-motorista','apois-qa307-official/.work/partner-motorista');
+ if(name.includes('web-host')){
+  source=once(source,'const EXPERIMENTAL_INTERNAL_NAVIGATION:boolean=false;','const EXPERIMENTAL_INTERNAL_NAVIGATION:boolean=import.meta.env["VITE_APOIS_DRIVER_NAVIGATION_PILOT"]==="1" && import.meta.env["VITE_SUPABASE_URL"]==="https://tbbzkrfupmqdywnzgnms.supabase.co";');
+  // Existing verified ride operations stay in the web host. Never dispatch
+  // payment, PIN, finish, arrival or rating from an untrusted native event.
+ }
+ writeFileSync(f,source);
+}
+// Voice test copies the pinned helper and fixture. Keep actual generated Java
+// unchanged by the web phase; the real unified shell has its own DriverVoice.
+const pinned=join(temp,'qa307-web-tools','labs/apois-navigation/host-compat');
+mkdirSync(join(pinned,'..'),{recursive:true});
+cpSync(to,pinned,{recursive:true});
+let script=readFileSync(join(stage,'scripts/build-partner-release.sh'),'utf8');
+const halves=script.split('# ---------------- Entregador ----------------');
+assert.equal(halves.length,2);
+script=halves[0];
+assert.ok(!/npm run build:entregador|assembleDebug|assembleRelease|supabase (db push|functions deploy)/.test(script));
+const a='(cd "$ROOT" && node "$ROOT/scripts/verify-report05-motorista-security-v1.mjs")';
+script=once(script,a,a+'\nnode '+JSON.stringify(join(pinned,'prepare-qa290-web-voice.mjs'))+' "$MOTORISTA" '+JSON.stringify(join(temp,'qa307-web-tools'))+'\nnode '+JSON.stringify(join(pinned,'prepare-qa290-web-host.mjs'))+' "$MOTORISTA" '+JSON.stringify(join(temp,'qa307-web-tools')));
+writeFileSync(join(stage,'.apois-qa307-vps-web.sh'),script);
+console.log('QA307_EXACT_MOTORISTA_ONLY_BUILD_PREPARED_NO_COURIER_BUILD');

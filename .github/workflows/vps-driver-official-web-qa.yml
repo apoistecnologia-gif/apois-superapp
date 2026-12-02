@@ -1,0 +1,60 @@
+name: Official QA307 Motorista Ferrostar web bridge QA
+on:
+  push:
+    branches: [hml/vps-cartography-apps-20261201]
+    paths: ['scripts/hml-navigation/prepare-qa307-official-web.mjs','.github/workflows/vps-driver-official-web-qa.yml']
+permissions:
+  contents: read
+jobs:
+  driver:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APOIS_REPO_TOKEN: ${{ secrets.APOIS_REPO_TOKEN }}
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+      CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
+      VITE_APOIS_PARTNER_VECTOR_MAP_ID: 1af3628136c58ef870ba9d1a
+      VITE_APOIS_PARTNER_CLOUD_STYLE_VERIFIED: 'true'
+      VITE_APOIS_DRIVER_NAVIGATION_PILOT: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3a5b96747a233103ac6d352fc802d051e4236ef2
+          path: pinned-navigation-lab
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 328172f7a14101300de6adba8159436899c2ddd9
+          path: official-qa307
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Rebuild official Motorista without touching Entregas or live services
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$APOIS_REPO_TOKEN"
+          stage="$RUNNER_TEMP/apois-qa307-official"
+          mv official-qa307 "$stage"
+          for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          git -C "$stage" -c url."https://x-access-token:${APOIS_REPO_TOKEN}@github.com/".insteadOf=https://github.com/ submodule update --init --recursive
+          unset APOIS_REPO_TOKEN
+          node scripts/hml-navigation/prepare-qa307-official-web.mjs "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$GITHUB_WORKSPACE"
+          cd "$stage"
+          bash .apois-qa307-vps-web.sh
+          test ! -d .work/partner-entregador/dist
+          test ! -d .work/partner-entregador/.output
+          grep -R -Fq 'Navegação APOIS' .work/partner-motorista/dist/client
+          grep -R -Fq 'ApoisConfirmedNavigation' .work/partner-motorista/dist/client
+          echo QA307_OFFICIAL_DRIVER_WEB_BRIDGE_COMPILED_NO_APK_NO_DEPLOY
