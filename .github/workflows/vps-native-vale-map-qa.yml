@@ -1,0 +1,61 @@
+name: VPS native navigation verified Vale basemap QA
+on:
+  push:
+    branches: [hml/vps-cartography-apps-20261201]
+    paths: ['scripts/hml-navigation/stage-vale-map.py','.github/workflows/vps-native-vale-map-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  map:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: '3a5b96747a233103ac6d352fc802d051e4236ef2'
+          path: pinned-navigation-lab
+          persist-credentials: false
+          submodules: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: apois-vale-runtime-assets-inactive
+          run-id: 45750844751
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/apois-vale-runtime-assets
+      - name: Verify exact historical map pack, stage map only and reject tampering
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=pinned-navigation-lab/labs/apois-navigation
+          src="$RUNNER_TEMP/apois-vale-runtime-assets/apois-regional"
+          dest="$base/android/probe/src/main/assets/apois-regional"
+          python3 scripts/hml-navigation/stage-vale-map.py "$src" "$dest"
+          test ! -e "$base/android/probe/src/main/assets/apois-vale-data"
+          cp -a "$src" "$RUNNER_TEMP/tampered"
+          printf x >> "$RUNNER_TEMP/tampered/vale.pmtiles"
+          if python3 scripts/hml-navigation/stage-vale-map.py "$RUNNER_TEMP/tampered" "$RUNNER_TEMP/apois-regional"; then
+            echo MAP_TAMPERING_NOT_REJECTED; exit 1
+          fi
+          test ! -e "$RUNNER_TEMP/apois-regional"
+          echo MAP_TAMPERING_REJECTED
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - name: Verify actual Android merged map assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=pinned-navigation-lab/labs/apois-navigation
+          gradle -p "$base/android" :probe:mergeDebugAssets --no-daemon
+          python3 "$base/cartography/verify_merged_assets.py" "$base/android/probe/src/main/assets/apois-regional" "$base/android/probe/build"
+          test -z "$(find "$base/android" -name '*.apk' -print -quit)"
+          echo VERIFIED_ANDROID_NATIVE_MAP_ASSET_MERGE_ONLY_NO_APK
