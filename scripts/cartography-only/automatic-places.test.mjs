@@ -40,3 +40,18 @@ test('presentation never invents street numbers or vehicle category',()=>{
  for(const k of ['carro','carros'])assert.equal(visualVehiclePosition(k),'0%');
  assert.equal(visualVehiclePosition('unknown'),null);
 });
+
+test('bare Picos query prefers the named city instead of a nearby rural street',async()=>{
+ const town={...osm,placeId:'osm:node:101',primaryText:'Picos',secondaryText:'Município não identificado',distanceMeters:41000};
+ const rural={...osm,placeId:'osm:node:102',primaryText:'Vila Rural',secondaryText:'Picos – PI',distanceMeters:100};
+ const rows=await make({regional:provider([rural,town],'osm_regional')}).searchPredictions('Picos',bias);
+ assert.equal(rows[0].placeId,town.placeId);
+});
+test('Rodoviária de Picos prioritizes named terminal in the explicitly requested municipality',async()=>{
+ const rural={...osm,placeId:'osm:node:103',primaryText:'Vila Rural',secondaryText:'Picos – PI',distanceMeters:100};
+ const station={...osm,placeId:'osm:node:104',primaryText:'Terminal Rodoviário',secondaryText:'Centro · Picos – PI',distanceMeters:45000};
+ const other={...osm,placeId:'osm:node:105',primaryText:'Rodoviária',secondaryText:'Petrolina – PE',distanceMeters:20};
+ const rows=await make({regional:provider([rural,other,station],'osm_regional')}).searchPredictions('Rodoviária de Picos',bias);
+ assert.equal(rows[0].placeId,station.placeId);
+ assert.ok(rows.some(r=>r.placeId===other.placeId));
+});
