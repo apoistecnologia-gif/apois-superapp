@@ -1,0 +1,16 @@
+export function reviewedCents(amount){const cents=typeof amount==='number'?Math.round(amount*100):NaN;return Number.isSafeInteger(cents)&&cents>0?cents:null;}
+export function decideLegacyFare({confirmedCents,previewTotal,quote,requestKey,signature}){
+ if(!Number.isSafeInteger(confirmedCents)||confirmedCents<=0)return {ok:false,reason:'invalid'};
+ if(quote&&(quote.requestKey!==requestKey||quote.signature!==signature))return {ok:false,reason:'stale'};
+ const expected=quote?quote.cents:reviewedCents(previewTotal);
+ if(!Number.isSafeInteger(expected)||expected<=0||expected!==confirmedCents)return {ok:false,reason:'changed'};
+ return {ok:true,cents:expected};
+}
+export async function readLegacyCounterquote(data,error){
+ try{
+  let value=data;
+  if(error){const response=error.context;if(!response||response.status!==409||typeof response.clone!=='function')return null;value=await response.clone().json();}
+  if(!value||value.ok!==false||value.error_code!=='price_changed'||!Number.isSafeInteger(value.fare_amount_cents)||value.fare_amount_cents<=0||reviewedCents(value.estimated_price)!==value.fare_amount_cents)return null;
+  return value.fare_amount_cents;
+ }catch{return null;}
+}
