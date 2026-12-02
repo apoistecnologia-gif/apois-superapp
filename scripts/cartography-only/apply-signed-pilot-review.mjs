@@ -45,11 +45,13 @@ h=one(h,'        const { data, error } = await invokeRequestRideWithTimeout(payl
         }`);
 h=one(h,'    activeSubmissionRef.current = null;\n    setRequest({','    activeSubmissionRef.current = null;\n    pilotRef.current=null;\n    setRequest({');
 h=one(h,'const message = error instanceof Error && error.message === "request_timeout"','const message = error instanceof PilotError ? (error.code==="price_changed"?"O preço mudou. Confira a nova cotação antes de confirmar.":error.code==="pilot_review_changed"?"Os dados mudaram. Revise a solicitação.":"Não foi possível confirmar a cotação ou corrida. Confira a conexão e tente novamente sem alterar os pontos.") : error instanceof Error && error.message === "request_timeout"');
+v='import {pilotScope} from "@/lib/pilot-ride-client";\n'+v;
 v=one(v,'  const { error, isSubmitting } = request;','  const { error, isSubmitting } = request;\n  const pilotQuote=request.navigationQuote?.requestKey===request.requestKey?request.navigationQuote:null;');
+v=one(v,'  const { orderedStops } = useRideStops();','  const { orderedStops } = useRideStops();\n  const inPilot=pilotScope(import.meta.env["VITE_APOIS_NAVIGATION_PILOT"]==="1",selectedCategory?.code,selectedMethod,orderedStops.length,route?.origin,route?.destination);');
 // The final official visual transforms wrap the original currency expression.
 const priceAt=v.indexOf('checkout.finalTotal');assert.ok(priceAt>v.indexOf('return ('));
 v=one(v,'checkout.finalTotal','(pilotQuote?pilotQuote.cents/100:checkout.finalTotal)');
-v=one(v,'<span>Solicitar corrida</span>','<span>{pilotQuote?"Confirmar corrida por "+formatCurrency(pilotQuote.cents/100):import.meta.env["VITE_APOIS_NAVIGATION_PILOT"]==="1"&&selectedCategory?.code==="carros"&&selectedMethod==="cash"&&orderedStops.length===0?"Confirmar pontos e consultar preço":"Solicitar corrida"}</span>');
+v=one(v,'<span>Solicitar corrida</span>','<span>{pilotQuote?"Confirmar corrida por "+formatCurrency(pilotQuote.cents/100):inPilot?"Confirmar pontos e consultar preço":"Solicitar corrida"}</span>');
 v=one(v,'        {error && (',`        {pilotQuote && (
           <section role="status" className="rounded-2xl border border-[#E2E4E8] bg-white p-4 text-[#111827] shadow-sm">
             <h2 className="font-bold">Preço confirmado pelo servidor</h2>

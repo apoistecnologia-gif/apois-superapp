@@ -14,7 +14,7 @@ test('two steps, official quote, immutable price/key, no fallback, unknown retry
   assert.equal(body.action,'navigation_create');assert.equal(body.expected_price_cents,1372);if(fail)throw Error('lost response');
   return Response.json({ok:true,rideId:id(4),estimated_price:13.72});
  }});
- assert.equal(eligible(false,payload),false);assert.equal(eligible(true,{...payload,payment_method:'pix'}),false);
+ assert.equal(eligible(false,payload),false);assert.equal(eligible(true,{...payload,payment_method:'pix'}),false);assert.equal(eligible(true,{...payload,origin:{lat:-23.55,lng:-46.63}}),false);assert.equal(eligible(true,{...payload,intermediates:[payload.origin]}),false);
  const q=await client.prepare(payload,()=>true);assert.equal(q.quote.cents,1372);assert.equal(calls.length,2);
  await assert.rejects(client.submit({...payload,request_key:id(8)},q,()=>true),/pilot_review_changed/);assert.equal(calls.length,2);
  await assert.rejects(client.submit(payload,q,()=>false),/pilot_review_changed/);assert.equal(calls.length,2);

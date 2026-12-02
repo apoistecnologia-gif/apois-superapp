@@ -11,7 +11,10 @@ const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v);
 const positive=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 const point=(v:Point)=>v&&Number.isFinite(v.lat)&&Number.isFinite(v.lng)&&v.lat>=-9.65&&v.lat<=-9.10&&v.lng>=-40.8&&v.lng<=-40.2;
-export const eligible=(enabled:boolean,p:Payload)=>enabled&&p.category==='carros'&&p.payment_method==='cash'&&Array.isArray(p.intermediates)&&p.intermediates.length===0;
+export function pilotScope(enabled:boolean,category:string|null|undefined,method:string|null|undefined,stops:number,origin:Point|null|undefined,destination:Point|null|undefined):boolean{
+ return enabled&&category==='carros'&&method==='cash'&&stops===0&&!!origin&&!!destination&&point(origin)&&point(destination);
+}
+export const eligible=(enabled:boolean,p:Payload)=>Array.isArray(p.intermediates)&&pilotScope(enabled,p.category,p.payment_method,p.intermediates.length,p.origin,p.destination);
 function validSession(s:Session|null):s is Session{
  if(!s||!uuid(s.user.id)||typeof s.access_token!=='string'||s.access_token.length>4096)return false;
  try{const p=s.access_token.split('.');if(p.length!==3||p.some(x=>!/^[A-Za-z0-9_-]+$/.test(x)))return false;
