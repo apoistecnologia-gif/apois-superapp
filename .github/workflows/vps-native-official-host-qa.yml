@@ -2,7 +2,7 @@ name: VPS native official driver host compile QA
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['scripts/hml-navigation/prepare-qa307-host.mjs','scripts/hml-navigation/apply-official-driver-gps-candidate.mjs','.github/workflows/vps-native-official-host-qa.yml']
+    paths: ['scripts/hml-navigation/prepare-qa307-host.mjs','scripts/hml-navigation/GuardedVpsHost*.kt','scripts/hml-navigation/prepare-confirmed-vps-activity.mjs','scripts/hml-navigation/apply-official-driver-gps-candidate.mjs','.github/workflows/vps-native-official-host-qa.yml']
 permissions:
   contents: read
   actions: read
@@ -56,7 +56,7 @@ jobs:
           B="$L/android"
           P=br/com/apois/navigation/lab
           H="$RUNNER_TEMP/apois-compat-host"
-          for name in GuardedVpsRouteResolver GuardedVpsSessionTransport GuardedVpsHost EarlyFinishPolicy OfficialDriverGpsBinding; do
+          for name in GuardedVpsRouteResolver GuardedVpsSessionTransport GuardedVpsHost EarlyFinishPolicy OfficialDriverGpsBinding GuardedVpsHostLifecycle; do
             cp "scripts/hml-navigation/$name.kt" "$B/probe/src/main/java/$P/"
           done
           for name in GuardedVpsRouteResolverTest GuardedVpsSessionTransportTest GuardedVpsHostModeTest EarlyFinishPolicyTest; do
@@ -76,6 +76,7 @@ jobs:
           )
           node "$L/host-compat/prepare-host.mjs" "$H" "$L"
           node scripts/hml-navigation/prepare-qa307-host.mjs "$H" "$GITHUB_WORKSPACE/pinned-driver-source" "$GITHUB_WORKSPACE/official-qa307"
+          node scripts/hml-navigation/prepare-confirmed-vps-activity.mjs "$H" "$L"
           gradle -p "$H/android" :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace
           python3 "$L/cartography/verify_merged_assets.py" "$B/probe/src/main/assets/apois-regional" "$H/android/app/build"
           test -z "$(find "$H" -name '*.apk' -print -quit)"

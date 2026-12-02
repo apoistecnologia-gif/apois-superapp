@@ -13,10 +13,11 @@ internal fun navigationModeMatches(localOnly:Boolean,guardedOnly:Boolean,local:B
     else !guarded&&nativeRoutingModeMatches(localOnly,local,issuer)
 
 internal fun installGuardedVpsHostCandidate(enabled:Boolean=false,backendHost:String,
-    online:()->Boolean,hostCurrent:()->Boolean,audioAuthorization:()->Boolean):Boolean{
+    online:()->Boolean,hostCurrent:()->Boolean,audioAuthorization:()->Boolean,
+    onInstalled:(NativeHostConfiguration)->Unit={}):Boolean{
     if(!enabled)return false
     check(Looper.myLooper()==Looper.getMainLooper())
-    return NativeConfirmedHost.install(NativeHostConfiguration(
+    val config=NativeHostConfiguration(
         approvedBackendHost=backendHost,routeEndpoint="",routeHost="",online=online,
         grant={request->
             val transport=GuardedVpsSessionTransport(backendHost)
@@ -40,6 +41,10 @@ internal fun installGuardedVpsHostCandidate(enabled:Boolean=false,backendHost:St
                     else transport.resolver(initial){live()&&current()}
                 }
             )
-        },guardedVpsOnly=true
-    ))
+        },guardedVpsOnly=true,
+        readyForOpening={runCatching{hostCurrent()&&online()&&NativeDriverReadSource.stamp()!=null}.getOrDefault(false)}
+    )
+    if(!NativeConfirmedHost.install(config))return false
+    try{onInstalled(config)}catch(e:Exception){NativeConfirmedHost.destroyOwned(config);throw e}
+    return true
 }

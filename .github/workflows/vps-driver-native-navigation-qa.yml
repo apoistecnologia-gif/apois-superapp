@@ -60,6 +60,7 @@ jobs:
           node --test scripts/hml-navigation/official-driver-gps-candidate.test.mjs
           node scripts/hml-navigation/apply-official-driver-gps-candidate.mjs "$PINNED_DRIVER_SERVICE"
           cp 'scripts/hml-navigation/OfficialDriverGpsBinding.kt' "$base/probe/src/main/java/$pkg/OfficialDriverGpsBinding.kt"
+          cp 'scripts/hml-navigation/GuardedVpsHostLifecycle.kt' "$base/probe/src/main/java/$pkg/GuardedVpsHostLifecycle.kt"
           cd "$base"
           log="$RUNNER_TEMP/apois-native-gradle.log"
           if ! gradle --no-daemon :probe:testDebugUnitTest --stacktrace 2>&1 | tee "$log"; then
