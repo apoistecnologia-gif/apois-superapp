@@ -37,7 +37,7 @@ replace('  const mapRef = useRef<google.maps.Map | null>(null);','  const mapRef
 replace('  const driverRouteOverlayRefs = useRef<Set<google.maps.Polyline>>(new Set());\n  function clearDriverRouteVisuals() {\n    driverRouteOverlayRefs.current.forEach((line) => line.setMap(null));\n    driverRouteOverlayRefs.current.clear();','  function clearDriverRouteVisuals() {\n    clearRegionalRoute(mapRef.current);');
 replace('if (!initialMapCenter && position && isBrazilCoordinate(position.lat, position.lng))','if (!initialMapCenter && isRegionalPoint(position))');
 replace('() => initialMapCenter ?? BRAZIL_CENTER,','() => initialMapCenter ?? REGIONAL_DEFAULT_CENTER,');
-replace('    const listener = google.maps.event.addListener(map, "dragstart", onDragStart);\n    return () => { google.maps.event.removeListener(listener); };\n  }, [initialMapCenter]);','    map.on("dragstart",onDragStart);\n    return () => { map.off("dragstart",onDragStart); };\n  }, [initialMapCenter,mapReadyNonce]);');
+replace('    const listener = google.maps.event.addListener(map, "dragstart", onDragStart);\n    return () => { google.maps.event.removeListener(listener); };\n  }, [initialMapCenter]);','    const onZoomStart=(event:{originalEvent?:unknown})=>{if(event.originalEvent)onDragStart();};\n    map.on("dragstart",onDragStart);\n    map.on("zoomstart",onZoomStart);\n    return () => { map.off("dragstart",onDragStart); map.off("zoomstart",onZoomStart); };\n  }, [initialMapCenter,mapReadyNonce]);');
 replace('haversineKm({ lat: center.lat(), lng: center.lng() }, position)','haversineKm({ lat: center.lat, lng: center.lng }, position)');
 replace('    mapRef.current.panTo(position);','    if(isRegionalPoint(position))mapRef.current.panTo(lngLat(position));');
 replace('    const navMap = map as google.maps.Map & { setHeading?: (heading: number) => void; setTilt?: (tilt: number) => void };\n','');
@@ -73,11 +73,29 @@ section('        <MovviMap navigationMode={inNavigationMode}','        </DriverM
 '                navigationModeKeyRef.current=String(active?.id??"ride")+"-"+String(active?.status??"status");',
 '                lastNavigationPositionRef.current={lat:position.lat,lng:position.lng};',
 '                applyNavigationCamera(m,position,polyline,activeNavigationDestination,true);',
-'              }else smoothPanZoom(m,position,16,450);',
+'              }',
 '            }',
 '          }}/>',
 ''].join('\n'));
-replace('  const autoFollowRef = useRef(true);','  useEffect(()=>{if(initialMapCenter&&mapRef.current)smoothPanZoom(mapRef.current,initialMapCenter,16,450);},[initialMapCenter]);\n  const autoFollowRef = useRef(true);');
+// Idle camera must use the latest GPS, not the frozen initial position.
+// Map readiness and GPS may arrive in either order. Keep active ride camera ownership.
+replace('  const autoFollowRef = useRef(true);','  const autoFollowRef = useRef(true);\n  const idleCameraMapRef = useRef<LibreMap|null>(null);');
+replace('  }, [initialMapCenter,mapReadyNonce]);','  }, [initialMapCenter,mapReadyNonce]);\n\n'+[
+'  // APOIS_DRIVER_IDLE_GPS_CAMERA_V2 — first current GPS and subsequent idle movement.',
+'  useEffect(()=>{',
+'    const map=mapRef.current;',
+'    if(!map||!isRegionalPoint(position)||active||incoming||!autoFollowRef.current)return;',
+'    if(idleCameraMapRef.current!==map){',
+'      smoothPanZoom(map,position,16,450);',
+'      idleCameraMapRef.current=map;',
+'      return;',
+'    }',
+'    const center=map.getCenter();',
+'    if(haversineKm({lat:center.lat,lng:center.lng},position)>0.025){',
+'      map.easeTo({center:lngLat(position),duration:450});',
+'    }',
+'  },[position,mapReadyNonce,active,incoming]);',
+''].join('\n'));
 assert.doesNotMatch(s,/google\.maps|<MovviMap\s|<Polyline\s|<OverlayView\s|driverRouteOverlayRefs|@react-google-maps\/api/);
 for(const marker of ['APOIS_PARTNER_QA290_COMPACT_INCOMING_OFFER_V1','APOIS_DRIVER_PREMIUM_HOME_V1','ApoisSlideAction','ApoisPickupPin','ApoisExternalNavigation','callComplete','clearDriverRouteVisuals','data-apois-driver-main-map-owner'])assert.ok(s.includes(marker),marker);
 const pkg=JSON.parse(readFileSync(resolve(root,pkgPath),'utf8'));assert.ok(!pkg.dependencies['maplibre-gl']&&!pkg.dependencies.pmtiles);
