@@ -8,8 +8,8 @@ const root=realpathSync(process.argv[2]),here=dirname(fileURLToPath(import.meta.
 assert.ok(root.replaceAll('\\','/').endsWith('/.work/corridas'));
 const read=p=>readFileSync(resolve(root,p),'utf8');
 const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'search UX anchor drift '+a.slice(0,100));return s.replace(a,()=>b)};
-const sp='src/services/places/places-service.ts',up='src/routes/_authenticated.buscar-destino.tsx',cp='src/components/pricing/CategorySelector.tsx',rp='src/services/places/regional-places-core.mjs';
-let service=read(sp),ui=read(up),cat=read(cp),regional=read(rp);
+const sp='src/services/places/places-service.ts',up='src/routes/_authenticated.buscar-destino.tsx',cp='src/components/pricing/CategorySelector.tsx',rp='src/services/places/regional-places-core.mjs',hp='src/routes/_authenticated.inicio.tsx';
+let service=read(sp),ui=read(up),cat=read(cp),regional=read(rp),home=read(hp);
 service=once(service,'import { createScopedPlacesCoordinator } from "./scoped-places-coordinator.mjs";','import { createAutomaticPlacesCoordinator } from "./automatic-places.mjs";');
 service=once(service,'const core=createScopedPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),enabled:cnefeEnabled});','const core=createAutomaticPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),enabled:cnefeEnabled,session:cnefeSession});');
 service=once(service,'  public setSearchMunicipality(code:string|null):void{core.setMunicipality(code);}','');
@@ -22,9 +22,25 @@ assert.ok(ui.includes('details.source==="ibge_cnefe_street"')&&ui.includes('setR
 assert.doesNotMatch(ui,/searchMunicipality|Busca regional \(OSM\)|setSearchMunicipality/);
 // Presentation only: singular and plural category keys represent the same art.
 cat=once(cat,'import { vehicleSprite } from "@/assets/categoryVehicleData";','import { vehicleSprite } from "@/assets/categoryVehicleData";\nimport {visualVehiclePosition} from "@/services/places/automatic-places.mjs";');
-cat=once(cat,'const spritePosition = servicePosition[cat.key] ?? servicePosition.carros;','const spritePosition = visualVehiclePosition(cat.key) ?? servicePosition[cat.key] ?? servicePosition.carros;');
+const matches=[...cat.matchAll(/const spritePosition\s*=\s*([^;\r\n]+);/g)];
+assert.equal(matches.length,1,'category sprite declaration drift');
+assert.ok(matches[0][1].includes('servicePosition'),'category sprite source drift');
+cat=cat.replace(matches[0][0],()=> 'const spritePosition = visualVehiclePosition(cat.code) ?? visualVehiclePosition(cat.key) ?? ('+matches[0][1]+');');
 regional=once(regional,"const label=clean(details.label)+' (aproximado)';","const label=clean(details.label)+' (aproximado)';"); // retain confirmation source and tolerance
-for(const [p,s] of [[sp,service],[up,ui],[cp,cat]])writeFileSync(resolve(root,p),s);
+assert.ok(home.includes('data-apois-reference-home-v2')&&home.includes('apois-kit-home-panel'));
+home=once(home,'function InicioPage() {','function InicioPage() {\n  const [mapRecenterNonce,setMapRecenterNonce]=useState(0);');
+home=once(home,'<PassengerMap','<PassengerMap recenterNonce={mapRecenterNonce}');
+const centerButton=[...home.matchAll(/<button\b[^>]*aria-label="Centralizar minha localização"[^>]*>/g)];
+// Arrow function syntax contains '>'; anchor the label and inspect the immediate preceding handler instead.
+const centerLabel='aria-label="Centralizar minha localização"';
+assert.equal(home.split(centerLabel).length,2);
+const centerEnd=home.indexOf(centerLabel),centerStart=home.lastIndexOf('<button',centerEnd);
+assert.ok(centerStart>=0);
+const centerMarkup=home.slice(centerStart,centerEnd);
+assert.ok(centerMarkup.includes('refreshLocation()'));
+const updated=once(centerMarkup,'refreshLocation();','setMapRecenterNonce(n=>n+1); refreshLocation();');
+home=home.slice(0,centerStart)+updated+home.slice(centerEnd);
+for(const [p,s] of [[sp,service],[up,ui],[cp,cat],[hp,home]])writeFileSync(resolve(root,p),s);
 for(const name of ['automatic-places.mjs','automatic-places.d.mts']){
  const out=resolve(root,'src/services/places',name);assert.ok(!existsSync(out));writeFileSync(out,readFileSync(resolve(here,name)));
 }

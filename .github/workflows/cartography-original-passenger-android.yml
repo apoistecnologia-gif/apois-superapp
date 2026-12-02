@@ -273,7 +273,7 @@ jobs:
               return {line.split('  ',1)[1].removeprefix('.work/corridas/'):line.split('  ',1)[0] for line in (temp/name).read_text().splitlines()}
           a=read('cnefe-after.sha256');b=read('search-ux-after.sha256')
           assert not a.keys()-b.keys()
-          assert {k for k in a if a[k]!=b[k]}=={'src/services/places/places-service.ts','src/routes/_authenticated.buscar-destino.tsx','src/components/pricing/CategorySelector.tsx'}
+          assert {k for k in a if a[k]!=b[k]}=={'src/services/places/places-service.ts','src/routes/_authenticated.buscar-destino.tsx','src/components/pricing/CategorySelector.tsx','src/routes/_authenticated.inicio.tsx'}
           assert b.keys()-a.keys()=={'src/services/places/automatic-places.mjs','src/services/places/automatic-places.d.mts'}
           print('SEARCH_AND_CATEGORY_PRESENTATION_ONLY_VERIFIED')
           PY
@@ -479,7 +479,7 @@ jobs:
               module='assets/public/modules/corridas/'
               assert module+'index.html' in names
               files=[z.read(n) for n in names if n.startswith(module) and n.endswith('.js')]
-              for marker in (b'data-apois-regional-provider',b'cartografia-hml.apoisbrasil.com.br',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google',b'Ruas IBGE',b'/functions/v1/apois-cnefe-geo-hml'):
+              for marker in (b'data-apois-regional-provider',b'cartografia-hml.apoisbrasil.com.br',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google','Rua sem nome oficial'.encode(),b'/functions/v1/apois-cnefe-geo-hml'):
                   assert any(marker in f for f in files),marker
               assert not any(b'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com' in f for f in files), 'legacy cartography endpoint in final module'
               assert not any(b'sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE' in f for f in files)

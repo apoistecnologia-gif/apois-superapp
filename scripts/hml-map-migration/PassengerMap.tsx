@@ -13,10 +13,11 @@ interface PassengerMapProps{
  driverLocation:(RegionalPoint&{heading?:number})|undefined;isStatic:boolean|undefined;
  isTrip?:boolean;approachMode?:boolean;nearbyDrivers?:RegionalPoint[]|undefined;
  journeyRoutePoints?:RegionalPoint[]|undefined;focusPickup?:boolean;selectionMode?:boolean;
+ recenterNonce?:number;
  onSelectionCenterChange?:(point:RegionalPoint|null)=>void;
 }
 function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPolyline,driverLocation,isStatic=false,
- isTrip=false,approachMode=false,nearbyDrivers,journeyRoutePoints,focusPickup=false,selectionMode=false,onSelectionCenterChange}:PassengerMapProps){
+ isTrip=false,approachMode=false,nearbyDrivers,journeyRoutePoints,focusPickup=false,selectionMode=false,recenterNonce=0,onSelectionCenterChange}:PassengerMapProps){
  const {location}=useLocation(),{route}=useRoute(),{orderedStops}=useRideStops(),{destination:globalDestination}=useDestination();
  const origin=useMemo(()=>givenOrigin??(location?{lat:location.latitude,lng:location.longitude}:null),[givenOrigin?.lat,givenOrigin?.lng,location?.latitude,location?.longitude]);
  const destination=useMemo(()=>givenDestination??(globalDestination?{lat:globalDestination.latitude,lng:globalDestination.longitude}:null),[givenDestination?.lat,givenDestination?.lng,globalDestination?.latitude,globalDestination?.longitude]);
@@ -43,6 +44,7 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
  const [map,setMap]=useState<LibreMap|null>(null);
  const lastFocus=useRef(""),manual=useRef(false),followed=useRef<{p:RegionalPoint;at:number}|null>(null);
  const fittedRoute=useRef<readonly RegionalPoint[]|null>(null);
+ const seenRecenter=useRef(recenterNonce);
  const intent=JSON.stringify([selectionMode,focusPickup,isTrip,approachMode,
   isRegionalPoint(destination)?lngLat(destination):null,
   orderedStops.map(s=>[s.latitude,s.longitude])]);
@@ -57,8 +59,13 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
   if(!map||selectionMode)return;
   const changed=lastFocus.current!==intent;
   if(changed){lastFocus.current=intent;manual.current=false;fittedRoute.current=null;followed.current=null;}
-  if(manual.current)return;
   const o=isRegionalPoint(origin),d=isRegionalPoint(destination),driver=isRegionalPoint(driverLocation);
+  if(seenRecenter.current!==recenterNonce&&o){
+   seenRecenter.current=recenterNonce;manual.current=true;
+   map.easeTo({center:lngLat(origin),zoom:15.5,duration:400});
+   return;
+  }
+  if(manual.current)return;
   if(focusPickup&&o){
    if(!changed)return;
    const h=map.getContainer().clientHeight;
@@ -75,15 +82,20 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
     const h=el.clientHeight;
     // The compact home overlays the bottom half of the full-screen map.
     // Reserve a usable upper viewport, with bounded padding on small screens.
-    const bottom=isStatic?40:Math.round(h*.55);
-    map.fitBounds(bounds,{padding:boundedPadding(el.clientWidth,h,{top:Math.min(130,Math.round(h*.19)),right:32,bottom,left:32}),maxZoom:16,duration:450});
+    const home=el.closest('[data-apois-reference-home-v2]');
+    const panel=home?.querySelector('.apois-kit-home-panel');
+    const rect=el.getBoundingClientRect(),panelRect=panel?.getBoundingClientRect();
+    const badge=home?.querySelector('[data-apois-qa217-route-distance]')?.getBoundingClientRect();
+    const bottom=panelRect?Math.max(24,Math.round(rect.bottom-panelRect.top+18)):isStatic?40:Math.round(h*.55);
+    const top=badge?Math.max(50,Math.round(badge.bottom-rect.top+18)):Math.min(130,Math.round(h*.19));
+    map.fitBounds(bounds,{padding:boundedPadding(el.clientWidth,h,{top,right:32,bottom,left:32}),maxZoom:16,duration:450});
     fittedRoute.current=points;
    }
   }else if(o&&!followed.current){
    map.easeTo({center:lngLat(origin),zoom:15,duration:400});
    followed.current={p:origin,at:Date.now()};
   }
- },[map,intent,origin,destination,points,orderedStops,focusPickup,isTrip,isStatic,approachMode,selectionMode,driverLocation]);
+ },[map,intent,origin,destination,points,orderedStops,focusPickup,isTrip,isStatic,approachMode,selectionMode,driverLocation,recenterNonce]);
  useEffect(()=>{
   if(!map||!isTrip||isStatic||selectionMode||manual.current||!isRegionalPoint(driverLocation))return;
   const now=Date.now(),old=followed.current;
