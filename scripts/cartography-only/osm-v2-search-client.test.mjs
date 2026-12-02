@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createOsmV2SearchClient} from './osm-v2-search-client.mjs';
+import {createRegionalPlacesCore,confirmedSearchFallback} from '../hml-map-migration/regional-places-core.mjs';
+import {createAutomaticPlacesCoordinator} from './automatic-places.mjs';
+const origin='https://cartografia-hml.apoisbrasil.com.br',id={account:'a',token:'qa.only.fixture'};
+const row={osm_type:'relation',osm_id:'700',kind:'poi',label:'Terminal Municipal',street:'',house_number:'',city:'Picos',uf:'PI',neighborhood:'',postcode:'',category:'rodoviária',geometry:'Polygon',place_type:'',lat:-7.08,lng:-41.46,candidate:true,eligible_for_ride:false,requires_confirmation:true};
+test('V2 real object IDs survive selection, coarse bias and manual pin confirmation',async()=>{
+ let identity=id,rows=[row,{...row,osm_type:'way',kind:'street',label:'Rua Exemplo'}];
+ const session=async()=>identity;
+ const search=createOsmV2SearchClient({origin,session,send:async(url,opts)=>{
+  const u=new URL(url);assert.equal(u.pathname,'/maps/v2/search');assert.equal(u.searchParams.get('lat'),'-7.08');assert.equal(opts.headers.authorization,'Bearer '+id.token);return Response.json({source:'OSM_PBF_V2',candidate:true,rows});
+ }});
+ const regional=createRegionalPlacesCore({session,search});
+ const combined=createAutomaticPlacesCoordinator({regional,session});
+ const result=await combined.searchPredictions('Rodoviária de Picos',{lat:-7.0813,lng:-41.4618});
+ assert.equal(result[0].placeId,'osm:relation:700');assert.equal(result[1].placeId,'osm:way:700');
+ const d=await combined.selectPrediction({...result[0],lat:0,lng:0});
+ assert.equal(d.latitude,row.lat);assert.equal(d.requiresConfirmation,true);assert.equal(d.eligibleForRide,false);
+ assert.ok(confirmedSearchFallback(d,{lat:row.lat,lng:row.lng},Error('geocode_empty_result')));
+ identity={...id,token:'new.only.fixture'};await assert.rejects(combined.selectPrediction(result[0]),/cancelled/);
+ identity=id;rows=[{...row,eligible_for_ride:true}];await assert.rejects(combined.searchPredictions('Rodoviária de Picos',{lat:-7.0813,lng:-41.4618}),/invalid_response/);
+});
+test('V2 cannot silently accept a legacy payload or an unauthorized response',async()=>{
+ for(const [reply,code] of [[Response.json({}, {status:401}),'auth_required'],[Response.json({source:'OSM_PBF',candidate:true,rows:[]}),'invalid_response']]){
+  const search=createOsmV2SearchClient({origin,session:async()=>id,send:async()=>reply});
+  await assert.rejects(search('a','Picos',20),new RegExp(code));
+ }
+});

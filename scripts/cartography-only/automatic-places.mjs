@@ -47,7 +47,7 @@ export function visualVehiclePosition(key){
 }
 const isIdentity=s=>s&&typeof s.account==='string'&&typeof s.token==='string'&&s.account&&s.token;
 const same=(a,b)=>isIdentity(a)&&isIdentity(b)&&a.account===b.account&&a.token===b.token;
-const validId=(r,provider)=>typeof r?.placeId==='string'&&(provider==='osm'?/^osm:node:[1-9][0-9]{0,23}$/:/^cnefe2022:street:[a-f0-9]{32}$/).test(r.placeId);
+const validId=(r,provider)=>typeof r?.placeId==='string'&&(provider==='osm'?/^osm:(?:node|way|relation):[1-9][0-9]{0,23}$/:/^cnefe2022:street:[a-f0-9]{32}$/).test(r.placeId);
 const errorCode=e=>e?.message??'';
 export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,session}){
  if(typeof session!=='function')throw Error('places_configuration_missing');

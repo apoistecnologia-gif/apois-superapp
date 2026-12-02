@@ -13,11 +13,12 @@ export function normalizeRegionalQuery(value) {
   const prefix={r:'Rua',av:'Avenida',rod:'Rodovia',trav:'Travessa',tv:'Travessa',al:'Alameda',praca:'Praça','pça':'Praça'}[m[1].toLocaleLowerCase('pt-BR')];
   return prefix+' '+m[2];
 }
-const placeId = row => 'osm:node:' + row.osm_node_id;
+const v2 = row => Object.hasOwn(row,'osm_type') || Object.hasOwn(row,'osm_id');
+const placeId = row => v2(row)?'osm:'+row.osm_type+':'+row.osm_id:'osm:node:'+row.osm_node_id;
 const cancelled = () => Error('places_cancelled');
-const valid = row => regional(row) && typeof row.osm_node_id === 'string' &&
-  /^[1-9][0-9]{0,23}$/.test(row.osm_node_id) && ['place','address'].includes(row.kind) &&
-  clean(row.label).length > 0 && clean(row.label).length <= 300 && row.eligible_for_ride === false;
+const valid = row => regional(row) && clean(row.label).length > 0 && clean(row.label).length <= 300 && row.eligible_for_ride === false &&
+ (v2(row)?['node','way','relation'].includes(row.osm_type)&&typeof row.osm_id==='string'&&/^[1-9][0-9]{0,23}$/.test(row.osm_id)&&['place','address','street','poi'].includes(row.kind)&&row.candidate===true&&row.requires_confirmation===true:
+ typeof row.osm_node_id==='string'&&/^[1-9][0-9]{0,23}$/.test(row.osm_node_id)&&['place','address'].includes(row.kind));
 function distance(a,b) {
   if(!regional(a)||!regional(b)) return Infinity;
   const rad = Math.PI/180, dlat=(a.lat-b.lat)*rad, dlng=(a.lng-b.lng)*rad;
@@ -26,8 +27,8 @@ function distance(a,b) {
 }
 function context(row,meters=Infinity) {
   const city=clean(row.city), neighborhood=clean(row.neighborhood);
-  const parts=[neighborhood,city].filter((v,i,a)=>v&&a.findIndex(x=>comparable(x)===comparable(v))===i);
-  const kind=row.kind==='place'?'Localidade':'Endereço';
+  const parts=[neighborhood,city,...(v2(row)?[clean(row.uf),clean(row.category)]:[])].filter((v,i,a)=>v&&a.findIndex(x=>comparable(x)===comparable(v))===i);
+  const kind=({place:'Localidade',address:'Endereço',street:'Rua aproximada',poi:'Estabelecimento'})[row.kind];
   const distanceLabel=Number.isFinite(meters)?(meters<1000?meters+' m':(meters/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' km')+' de você (linha reta)':null;
   // A neighbourhood is not a municipality; keep the lack of city explicit.
   // Distance must also appear for known-context candidates, so an exact
@@ -43,7 +44,7 @@ export function regionalSuggestions(rows,query,bias) {
     .sort((a,b)=> relevance(a.row)-relevance(b.row) ||
       (a.distance===b.distance ? 0 : a.distance<b.distance?-1:1) || a.index-b.index)
     .filter(({row})=>{
-      const key=JSON.stringify([row.kind,comparable(row.label),comparable(row.city),comparable(row.neighborhood),row.lat.toFixed(6),row.lng.toFixed(6)]);
+      const key=JSON.stringify([row.kind,comparable(row.label),comparable(row.city),comparable(row.neighborhood),row.lat.toFixed(6),row.lng.toFixed(6),v2(row)?placeId(row):'']);
       const id=placeId(row);
       if(ids.has(id)||seen.has(key))return false;
       // Only collapse nearby locality nodes with the same known context; never
@@ -64,9 +65,9 @@ export function regionalDetails(row, now=new Date()) {
   const label=clean(row.label),subLabel=context(row),formattedAddress=label+' · '+subLabel;
   return {placeId:placeId(row),latitude:row.lat,longitude:row.lng,label,subLabel,
     formattedAddress,name:label,components:{...(clean(row.city)?{cidade:clean(row.city)}:{}),
-      ...(clean(row.neighborhood)?{bairro:clean(row.neighborhood)}:{})},
+      ...(clean(row.neighborhood)?{bairro:clean(row.neighborhood)}:{}),...(v2(row)&&clean(row.uf)?{estado:clean(row.uf)}:{})},
     types:row.kind==='address'?['address']:['geocode'],selectedAt:now.toISOString(),
-    source:'osm_regional',eligibleForRide:false};
+    source:'osm_regional',eligibleForRide:false,...(v2(row)?{requiresConfirmation:true}:{})};
 }
 // Single account-scoped, short-lived selection set. Never trust caller-supplied coordinates.
 export function createRegionalPlacesCore({session,search,clock=Date.now}) {
@@ -86,10 +87,10 @@ export function createRegionalPlacesCore({session,search,clock=Date.now}) {
       try{
         const initial=await session();ensure();
         if(!identity(initial))throw Error('places_configuration_missing');
-        let rows=await search(initial.account,q,20,abort.signal);ensure();
+        let rows=await search(initial.account,q,20,abort.signal,bias);ensure();
         // A source may store the abbreviated form literally. Only retry empty
         // results; never retry authorization or transport failures.
-        if(Array.isArray(rows)&&rows.length===0&&q!==raw){rows=await search(initial.account,raw,20,abort.signal);ensure();}
+        if(Array.isArray(rows)&&rows.length===0&&q!==raw){rows=await search(initial.account,raw,20,abort.signal,bias);ensure();}
         const after=await session();ensure();
         if(!matches(initial,after))throw cancelled();
         const result=regionalSuggestions(rows,q,bias);
@@ -115,7 +116,7 @@ export function createRegionalPlacesCore({session,search,clock=Date.now}) {
 // never as a grant of ride eligibility or a fabricated numbered address.
 export function confirmedSearchFallback(details,point,error,now=Date.now()) {
  if(!(error instanceof Error)||error.message!=='geocode_empty_result'||!details||details.eligibleForRide!==false)return null;
- const osm=details.source==='osm_regional'&&/^osm:node:[1-9][0-9]{0,23}$/.test(details.placeId||'');
+ const osm=details.source==='osm_regional'&&(/^osm:node:[1-9][0-9]{0,23}$/.test(details.placeId||'')||details.requiresConfirmation===true&&/^osm:(?:way|relation):[1-9][0-9]{0,23}$/.test(details.placeId||''));
  const cnefe=details.source==='ibge_cnefe_street'&&details.requiresConfirmation===true&&/^cnefe2022:street:[a-f0-9]{32}$/.test(details.placeId||'')&&
   ['Petrolina|PE','Juazeiro|BA','Picos|PI','Itainópolis|PI'].includes(clean(details.components?.cidade)+'|'+clean(details.components?.estado));
  if(!osm&&!cnefe)return null;
