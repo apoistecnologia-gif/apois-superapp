@@ -28,7 +28,7 @@ export function patchDriverRoadPreview(s){
   '    if(!navigator.onLine){',
   '      routeRequestEpochRef.current+=1;routeRefreshRef.current=null;lastRouteRequestKeyRef.current=null;',
   '      roadPreviewKey.current=null;roadDeviationRef.current=null;',
-  '      setPolyline(previous=>previous.length?[]:previous);setRouteSteps(previous=>previous.length?[]:previous);',
+  '      setPolyline(previous=>previous.length?[]:previous);',
   '      setLegKm(null);setEtaSeconds(null);return;',
   '    }',
   '    const pos = position;'
