@@ -7,7 +7,10 @@ package="$2"
 case "$package" in br.com.apois.app|br.com.apois.parceiro) ;; *) exit 2;; esac
 test -s "$apk"
 test "${GITHUB_ACTIONS:-}" = true
-test "${GITHUB_REF:-}" = refs/heads/hml/restore-official-build-baselines-20261128
+case "${GITHUB_REF:-}" in
+  refs/heads/hml/restore-official-build-baselines-20261128|refs/heads/hml/vps-cartography-apps-20261201) ;;
+  *) echo "ANDROID_SMOKE_REF_NOT_ALLOWED"; exit 1;;
+esac
 test -e /dev/kvm || { echo "ANDROID_SMOKE_UNAVAILABLE_KVM"; exit 1; }
 if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then sudo chmod 0666 /dev/kvm; fi
 sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
