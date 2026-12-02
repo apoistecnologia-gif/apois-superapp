@@ -1,14 +1,14 @@
-name: APOIS original driver cartography Android QA
+name: APOIS original driver cartography Android QA — VPS pilot
 # Device QA only: preserve original driver, native lifecycle and external navigation; external map gateway not homologated.
 on:
   push:
-    branches: [hml/restore-official-build-baselines-20261128]
+    branches: [hml/vps-cartography-apps-20261201]
     paths: ['.github/workflows/cartography-original-driver-android.yml']
 permissions:
   contents: read
 jobs:
   build:
-    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/restore-official-build-baselines-20261128'
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -282,7 +282,7 @@ jobs:
           bun run typecheck
           VITE_APP_ROLE=motorista VITE_ENABLE_NATIVE_PUSH=true VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" bun run 'build:motorista'
           grep -R -Fq 'data-apois-regional-provider' 'dist/client/assets'
-          grep -R -Fq 'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com' 'dist/client/assets'
+          grep -R -Fq 'cartografia-hml.apoisbrasil.com.br' 'dist/client/assets'
           grep -R -Fq 'Continuar com Google' 'dist/client/assets'
           grep -R -Fq "$CORRIDAS_VITE_SUPABASE_URL" 'dist/client/assets'
           grep -R -Fq "$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" 'dist/client/assets'
@@ -435,8 +435,9 @@ jobs:
               module='assets/public/modules/motorista/'
               assert module+'index.html' in names
               files=[z.read(n) for n in names if n.startswith(module) and n.endswith('.js')]
-              for marker in (b'data-apois-regional-provider',b'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google'):
+              for marker in (b'data-apois-regional-provider',b'cartografia-hml.apoisbrasil.com.br',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google'):
                   assert any(marker in f for f in files),marker
+              assert not any(b'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com' in f for f in files), 'legacy cartography endpoint in final module'
               assert not any(b'sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE' in f for f in files)
               assert len([n for n in names if n.endswith('/ic_launcher.png')])>=5
               cfg=json.loads(z.read('assets/capacitor.config.json'))
@@ -478,12 +479,12 @@ jobs:
           cp "$apk" "$tmp/package/"
           cd "$tmp/package"
           sha256sum 'APOIS-Parceiro-TESTE.apk' > SHA256SUMS
-          printf '%s\n' 'ORIGINAL_BASELINE=328172f7a14101300de6adba8159436899c2ddd9' 'CARTOGRAPHY_ONLY=true' 'DEVICE_TEST_REQUIRED=true' 'EXTERNAL_MAPS_AND_ROUTE_HML_BLOCKED=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
+          printf '%s\n' 'ORIGINAL_BASELINE=328172f7a14101300de6adba8159436899c2ddd9' 'CARTOGRAPHY_ONLY=true' 'DEVICE_TEST_REQUIRED=true' 'VPS_EXTERNAL_PILOT_VERIFIED=true' 'MOBILE_NETWORK_ALLOWLIST_REQUIRED=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
           tar -cf "$tmp/package.tar" 'APOIS-Parceiro-TESTE.apk' SHA256SUMS TEST-SCOPE.txt
           openssl cms -encrypt -binary -aes-256-gcm -in "$tmp/package.tar" -outform DER -out "$RUNNER_TEMP/cartography-encrypted/driver.cms" "$tmp/recipient.pem"
       - uses: actions/upload-artifact@v4
         with:
-          name: apois-original-driver-cartography-encrypted
+          name: apois-original-driver-cartography-encrypted-vps-pilot
           path: ${{ runner.temp }}/cartography-encrypted/driver.cms
           retention-days: 2
           if-no-files-found: error
