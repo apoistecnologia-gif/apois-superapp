@@ -24,6 +24,9 @@ replace('import {\n  InterpolatedDriverMarker,\n  PlacePinMarker,\n} from "@/com
 replace('  BRAZIL_CENTER,\n  isBrazilCoordinate,\n  purgeForeignMapCache,\n  safePoint,\n  safeSymbol,','  isBrazilCoordinate,\n  purgeForeignMapCache,');
 replace('const driverCameraHistory = new WeakMap<google.maps.Map, {origin: LatLng; heading: number | null; at: number}>();\nconst driverRasterWarningHistory = new WeakSet<google.maps.Map>();','const driverCameraHistory = new WeakMap<LibreMap, {origin: LatLng; heading: number | null; at: number}>();\nfunction smoothPanZoom(map:LibreMap,point:LatLng,zoom:number,duration:number){if(isRegionalPoint(point))map.easeTo({center:lngLat(point),zoom,duration});}');
 replace('  map: google.maps.Map,\n  position: LatLng & {heading?: number | null},','  map: LibreMap,\n  position: LatLng & {heading?: number | null},');
+// QA235 disabled updates between explicit recenters for external navigation.
+// Restore the existing bounded follow loop; drag/follow ownership stays in the route.
+replace('  // QA235: no continuous internal navigation camera while external map guides.\n  if(!immediate)return;','  // APOIS HML: continuous camera updates follow the existing GPS/gesture guards.');
 section('  const actualRenderer=map.getRenderingType?.();','\n}\ntype RequestRemovalReason',[
 '  // HML: follow the vehicle in the integrated navigation perspective.',
 '  if(!isRegionalPoint(position))return;',
