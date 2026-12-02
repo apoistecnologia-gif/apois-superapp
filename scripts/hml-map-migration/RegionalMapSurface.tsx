@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import type {Map as LibreMap,GeoJSONSource,StyleSpecification} from "maplibre-gl";
+import type {Map as LibreMap,Marker as LibreMarker,GeoJSONSource,StyleSpecification} from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {supabase} from "@/integrations/supabase/client";
 import {HML_ORIGIN,uuid} from "@/lib/hml-mobile-transport";
@@ -51,18 +51,18 @@ function makeStyle(id:string):StyleSpecification{
   {id:"green",type:"fill",source:"regional","source-layer":"green",paint:{"fill-color":"#D7E9D5"}},
   {id:"water",type:"fill",source:"regional","source-layer":"water",paint:{"fill-color":"#A9D7E8"}},
   {id:"waterway",type:"line",source:"regional","source-layer":"waterway",paint:{"line-color":"#88BCD2","line-width":1.4}},
-  {id:"buildings",type:"fill",source:"regional","source-layer":"buildings",minzoom:14,paint:{"fill-color":"#E0DDD5","fill-opacity":0.85}},
-  {id:"roads-outline",type:"line",source:"regional","source-layer":"roads",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#C2BDB6","line-width":["interpolate",["linear"],["zoom"],8,1.4,12,3,15,8,18,20]}},
-  {id:"roads",type:"line",source:"regional","source-layer":"roads",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":["match",["get","class"],["motorway","trunk","primary","motorway_link","trunk_link","primary_link"],"#F5D19A",["secondary","secondary_link","tertiary","tertiary_link"],"#FFF3D8","track","#ECE4D2","#FFFFFF"],"line-width":["interpolate",["linear"],["zoom"],8,0.8,12,2,15,6,18,17]}},
+  {id:"buildings",type:"fill",source:"regional","source-layer":"buildings",minzoom:15,paint:{"fill-color":"#E4E3DF","fill-opacity":0.55}},
+  {id:"roads-outline",type:"line",source:"regional","source-layer":"roads",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#C2BDB6","line-width":["interpolate",["linear"],["zoom"],8,1.1,12,2.4,15,6.5,18,16]}},
+  {id:"roads",type:"line",source:"regional","source-layer":"roads",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":["match",["get","class"],["motorway","trunk","primary","motorway_link","trunk_link","primary_link"],"#F5D19A",["secondary","secondary_link","tertiary","tertiary_link"],"#FFF3D8","track","#ECE4D2","#FFFFFF"],"line-width":["interpolate",["linear"],["zoom"],8,0.7,12,1.6,15,4.8,18,13]}},
   // Existing tiles contain footprints but no verified heights. Symbolic relief
   // is deliberately small, opt-in, and identified as illustrative in the UI.
   {id:"apois-buildings-relief",type:"fill-extrusion",source:"regional","source-layer":"buildings",minzoom:15,layout:{visibility:"none"},paint:{"fill-extrusion-color":"#D9D4CB","fill-extrusion-height":5,"fill-extrusion-base":0,"fill-extrusion-opacity":0.85}},
   // No glyph URL: MapLibre 5.13 rasterizes local glyphs with TinySDF.
   {id:"place-label",type:"symbol",source:"regional","source-layer":"places",minzoom:9,filter:["has","name"],layout:{"text-field":["get","name"],"text-font":["sans-serif"],"text-size":["interpolate",["linear"],["zoom"],9,11,15,15],"text-max-width":10},paint:{"text-color":"#34383C","text-halo-color":"#F2F4F0","text-halo-width":1.4}},
-  {id:"road-label",type:"symbol",source:"regional","source-layer":"roads",minzoom:13,filter:["has","name"],layout:{"symbol-placement":"line","text-field":["get","name"],"text-font":["sans-serif"],"text-size":["interpolate",["linear"],["zoom"],13,10,17,13],"text-keep-upright":true,"symbol-spacing":250},paint:{"text-color":"#53575A","text-halo-color":"#FFFFFF","text-halo-width":1.3}},
+  {id:"road-label",type:"symbol",source:"regional","source-layer":"roads",minzoom:14,filter:["has","name"],layout:{"symbol-placement":"line","text-field":["get","name"],"text-font":["sans-serif"],"text-size":["interpolate",["linear"],["zoom"],13,10,17,13],"text-keep-upright":true,"symbol-spacing":420},paint:{"text-color":"#53575A","text-halo-color":"#FFFFFF","text-halo-width":1.3}},
   {id:"apois-route-halo",type:"line",source:routeSource,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#FFFFFF","line-width":["interpolate",["linear"],["zoom"],7,6,12,9,17,12]}},
   {id:"apois-route-line",type:"line",source:routeSource,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#D91C28","line-width":["interpolate",["linear"],["zoom"],7,3.5,12,5.5,17,8]}},
-  {id:"apois-map-points",type:"circle",source:markerSource,paint:{"circle-radius":["match",["get","kind"],"driver",10,"nearby",5,"demand",9,8],"circle-color":["match",["get","kind"],"pickup","#2563EB","destination","#E51B23","driver",["case",["get","online"],"#E51B23","#94A3B8"],"nearby","#64748B","demand","#F87171","#E51B23"],"circle-stroke-width":2,"circle-stroke-color":"#FFFFFF"}},
+  {id:"apois-map-points",type:"circle",source:markerSource,paint:{"circle-radius":["match",["get","kind"],"driver",10,"nearby",5,"demand",9,8],"circle-color":["match",["get","kind"],"pickup","#2563EB","destination","#E51B23","driver",["case",["boolean",["get","online"],false],"#E51B23","#94A3B8"],"nearby","#64748B","demand","#F87171","#E51B23"],"circle-stroke-width":2,"circle-stroke-color":"#FFFFFF"}},
   {id:"apois-endpoint-labels",type:"symbol",source:markerSource,filter:["in",["get","kind"],["literal",["pickup","destination"]]],layout:{"text-field":["match",["get","kind"],"pickup","A","B"],"text-font":["sans-serif"],"text-size":10,"text-allow-overlap":true},paint:{"text-color":"#FFFFFF"}},
   {id:"apois-stop-labels",type:"symbol",source:markerSource,filter:["==",["get","kind"],"stop"],layout:{"text-field":["get","order"],"text-font":["sans-serif"],"text-size":10,"text-allow-overlap":true},paint:{"text-color":"#FFFFFF"}},
   {id:"apois-driver-heading",type:"symbol",source:markerSource,filter:["==",["get","kind"],"driver"],layout:{"text-field":"▲","text-font":["sans-serif"],"text-size":12,"text-rotate":["get","heading"],"text-rotation-alignment":"map","text-allow-overlap":true},paint:{"text-color":"#FFFFFF"}}
@@ -82,6 +82,7 @@ async function currentSession(){
 export function RegionalMapSurface(props:Props){
  const hostRef=useRef<HTMLDivElement>(null),ref=useRef<LibreMap|null>(null);
  const latest=useRef(props);latest.current=props;
+ const vehicleRef=useRef<{map:LibreMap;marker:LibreMarker;arrow:HTMLSpanElement}|null>(null);
  const [account,setAccount]=useState<string|null>(null),[attempt,setAttempt]=useState(0);
  const [perspective,setPerspective]=useState(false);
  const appliedPerspective=useRef<LibreMap|null>(null);
@@ -112,6 +113,7 @@ export function RegionalMapSurface(props:Props){
    if(disposed)return;disposed=true;alive=false;
    if(timeout!==undefined)window.clearTimeout(timeout);
    observer?.disconnect();removeCanvasListeners?.();latest.current.onMapChange?.(null);publishSelection(null);
+   if(vehicleRef.current?.map===map){vehicleRef.current?.marker.remove();vehicleRef.current=null;}
    source.dispose();map?.remove();map=undefined;ref.current=null;unregister?.();
   };
   setDiagnosticCodes([]);setLoaded(false);setState("loading");publishSelection(null);
@@ -174,6 +176,33 @@ export function RegionalMapSurface(props:Props){
   (map.getSource(markerSource) as GeoJSONSource|undefined)?.setData(markerGeometry(props.markers));
   (map.getSource(routeSource) as GeoJSONSource|undefined)?.setData(routeGeometry(props.route));
  },[loaded,props.markers,props.route]);
+ // Keep the assigned vehicle visible without relying on style glyphs or symbol collision.
+ // Only validated coordinates from the existing GPS/ride feed are used.
+ useEffect(()=>{
+  const map=ref.current;if(!loaded||!map)return;
+  const point=props.markers?.find(p=>p.kind==="driver"&&isRegionalPoint(p));
+  if(!point){vehicleRef.current?.marker.remove();vehicleRef.current=null;return;}
+  let live=true;
+  void import("maplibre-gl").then(({Marker})=>{
+   if(!live||ref.current!==map)return;
+   let owner=vehicleRef.current;
+   if(!owner||owner.map!==map){
+    owner?.marker.remove();
+    const el=document.createElement("div");el.setAttribute("aria-label","Localização do veículo");
+    Object.assign(el.style,{width:"28px",height:"28px",borderRadius:"50%",border:"3px solid white",background:"#D91C28",boxShadow:"0 1px 6px #0006",display:"grid",placeItems:"center",pointerEvents:"none",boxSizing:"border-box"});
+    const arrow=document.createElement("span");
+    Object.assign(arrow.style,{width:"0",height:"0",borderLeft:"6px solid transparent",borderRight:"6px solid transparent",borderBottom:"12px solid white"});
+    el.appendChild(arrow);
+    const marker=new Marker({element:el,anchor:"center",rotationAlignment:"map",pitchAlignment:"viewport"}).setLngLat(lngLat(point)).addTo(map);
+    owner={map,marker,arrow};vehicleRef.current=owner;
+   }
+   const heading=typeof point.heading==="number"&&Number.isFinite(point.heading)&&point.heading>=0?point.heading:null;
+   owner.arrow.style.visibility=heading===null?"hidden":"visible";
+   owner.marker.getElement().style.background=point.online===false?"#64748B":"#D91C28";
+   owner.marker.setLngLat(lngLat(point)).setRotation(heading??0);
+  }).catch(()=>{ /* GeoJSON circle remains available as a fallback. */ });
+  return()=>{live=false;};
+ },[loaded,props.markers]);
  useEffect(()=>{
   const map=ref.current;if(!map||!loaded)return;
   if(props.isStatic){map.dragPan.disable();map.scrollZoom.disable();map.doubleClickZoom.disable();map.touchZoomRotate.disable();map.boxZoom.disable();map.keyboard.disable();}
@@ -185,7 +214,7 @@ export function RegionalMapSurface(props:Props){
   const enabled=perspective&&props.allowPerspective&&!props.selectionMode&&!props.isStatic;
   if(enabled){
    map.setLayoutProperty("apois-buildings-relief","visibility","visible");
-   map.easeTo({pitch:35,duration:350});
+   map.easeTo({pitch:50,duration:350});
    appliedPerspective.current=map;
   }else if(appliedPerspective.current===map){
    map.setLayoutProperty("apois-buildings-relief","visibility","none");
