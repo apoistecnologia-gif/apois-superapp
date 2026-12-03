@@ -31,6 +31,14 @@ function searchContext(query,bias){
  return {city:null,scope:best&&best.km<=40&&next.km-best.km>=2?best.c.code:null,streetQuery:raw};
 }
 export function inferSearchScope(query,bias){return searchContext(query,bias).scope;}
+// Explicit POI terms are not street names. Preserve street-prefixed queries
+// ("Rua Hospital", "Avenida Rodoviária") and ambiguous names.
+function isExplicitPoiQuery(query){
+ const q=norm(query);
+ if(/^(?:rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|rod|praca|ladeira)\b/u.test(q))return false;
+ return /^(?:rodoviaria|terminal rodoviari[oa]|hospital|farmacia|drogaria|supermercado|restaurante|escola|clinica|posto de combustivel|hotel)(?:\s|$)/u.test(q);
+}
+
 export function friendlyPlaceLabel(label){
  const s=String(label??'').trim();
  if(/^rua sem (?:denomina[cç][aã]o|nome)(?:\s+\d+)?$/i.test(s)){
@@ -61,7 +69,7 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
   if(!isIdentity(initial))throw Error('places_configuration_missing');
   const context=searchContext(q,bias),scope=enabled&&cnefe?context.scope:null;
   const jobs=[{provider:'osm',promise:regional.searchPredictions(q,bias)}];
-  if(scope&&context.streetQuery.trim().length>=3)jobs.push({provider:'ibge',promise:cnefe.searchPredictions(context.streetQuery,scope,bias)});
+  if(scope&&!isExplicitPoiQuery(q)&&context.streetQuery.trim().length>=3)jobs.push({provider:'ibge',promise:cnefe.searchPredictions(context.streetQuery,scope,bias)});
   const result=await Promise.allSettled(jobs.map(j=>j.promise));
   const after=await session();
   if(current!==epoch||!same(initial,after))throw Error('places_cancelled');

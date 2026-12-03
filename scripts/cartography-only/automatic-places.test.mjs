@@ -90,3 +90,16 @@ test('exact municipality outranks Juazeiro do Norte even for a closer matching P
  const rows=await make({regional:provider([ce,ba],'osm_regional'),enabled:false}).searchPredictions('Supermercado Juazeiro',bias);
  assert.equal(rows[0].placeId,ba.placeId);assert.equal(rows[1].placeId,ce.placeId);
 });
+
+test('explicit POI search never waits for or fails due to street-only CNEFE provider',async()=>{
+ const terminal={...osm,placeId:'osm:v2:way:12345:poi',primaryText:'Terminal Rodoviário de Picos',secondaryText:'Picos · PI · rodoviária',regionalMunicipality:'Picos',regionalUf:'PI',distanceMeters:45000};
+ let streetCalls=0;
+ const failing={...provider([],'ibge_cnefe_street'),async searchPredictions(){streetCalls++;throw Error('places_invalid_response')}};
+ const c=make({regional:provider([terminal],'osm_regional'),cnefe:failing});
+ for(const q of ['Rodoviária','Rodoviária de Picos','Terminal Rodoviário Picos','Hospital Picos','Farmácia Picos']){
+   const rows=await c.searchPredictions(q,bias);assert.equal(rows[0].placeId,terminal.placeId);
+ }
+ assert.equal(streetCalls,0);
+ await assert.rejects(c.searchPredictions('Rua Hospital, Picos',bias),/invalid_response/);
+ assert.equal(streetCalls,1);
+});
