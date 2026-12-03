@@ -96,6 +96,28 @@ const brandedSelectionMarkup=once(selectionPinMarkup,selectionIcons[0][0],offici
 ui=ui.slice(0,selectionPinStart)+brandedSelectionMarkup+ui.slice(selectionConfirm);
 ui='import apoisOfficialSelectionLogo from "@/assets/apoisOfficialLogoData";\n'+ui;
 assert.equal(ui.split('data-apois-official-selection-pin="true"').length,2);
+// Surface map-confirmation errors above the Android navigation bar.
+// Do not relax the existing authenticated candidate, 10 m or expiry guards.
+ui=once(ui,'  const [isPickingOnMap, setIsPickingOnMap] = useState(false);',`  const [isPickingOnMap, setIsPickingOnMap] = useState(false);
+  const [mapSelectionFeedback,setMapSelectionFeedback]=useState<string|null>(null);
+  useEffect(()=>{if(!isPickingOnMap)setMapSelectionFeedback(null);},[isPickingOnMap]);`);
+ui=once(ui,'  const handleConfirmMapSelection = async () => {','  const handleConfirmMapSelection = async () => {\\n    setMapSelectionFeedback(null);');
+const confirmHandlerStart=ui.indexOf('  const handleConfirmMapSelection = async () => {');
+const confirmHandlerEnd=ui.indexOf('\\n\\n  const getFavoriteIcon',confirmHandlerStart);
+assert.ok(confirmHandlerStart>=0&&confirmHandlerEnd>confirmHandlerStart,'map confirmation handler drift');
+let confirmHandler=ui.slice(confirmHandlerStart,confirmHandlerEnd);
+confirmHandler=once(confirmHandler,'toast.error(error instanceof Error ? error.message : "Não foi possível confirmar o ponto escolhido.");',`const code=error instanceof Error?error.message:"";
+      const message=code==="geocode_empty_result"
+        ?"Não encontramos um endereço identificado neste ponto. Volte à busca, selecione o local novamente ou mova o mapa para uma via identificada."
+        :code==="geocode_authentication_required"
+        ?"Sua sessão não foi autorizada. Entre novamente e tente outra vez."
+        :["geocode_timeout","geocode_network_error","geocode_service_unavailable","geocode_rate_limited"].includes(code)
+        ?"Não foi possível consultar o endereço agora. Confira a conexão e tente novamente."
+        :"Não foi possível confirmar o ponto escolhido. Confira a posição e tente novamente.";
+      setMapSelectionFeedback(message);`);
+ui=ui.slice(0,confirmHandlerStart)+confirmHandler+ui.slice(confirmHandlerEnd);
+ui=once(ui,selectionPinAnchor,`{isPickingOnMap&&mapSelectionFeedback&&<div role="alert" data-apois-map-selection-feedback="true" className="pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-red-200 bg-white p-3 text-sm font-medium text-[#8B1C1C] shadow-lg">{mapSelectionFeedback}</div>}
+      `+selectionPinAnchor);
 const hookPath='src/hooks/use-destination-search.tsx';let hook=read(hookPath);
 hook=once(hook,'  const requestSequence = useRef(0);','  const requestSequence = useRef(0);\n  const latestTypedQuery=useRef("");');
 hook=once(hook,'    setQueryState("");','    latestTypedQuery.current="";\n    setQueryState("");');
