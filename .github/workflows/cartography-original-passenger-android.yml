@@ -4,7 +4,7 @@ name: APOIS original passenger cartography Android QA — VPS pilot
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['.github/workflows/cartography-original-passenger-android.yml', 'scripts/cartography-only/android-offline-launch-smoke.sh', 'scripts/cartography-only/restore-official-entry-bridges.mjs', 'scripts/cartography-only/apply-passenger-recovery-proof.mjs', 'scripts/cartography-only/passenger-recovery-proof*', 'scripts/cartography-only/apply-renderer-only.mjs', 'scripts/hml-map-migration/RegionalMapSurface.tsx', 'scripts/hml-map-migration/PassengerMap.tsx', 'scripts/hml-map-migration/premium-map-source.test.mjs', 'scripts/cartography-only/apply-passenger-search-ux.mjs', 'scripts/cartography-only/apply-passenger-pickup-intent.mjs', 'scripts/cartography-only/pickup-intent*', 'scripts/cartography-only/pix-direct-methods*', 'scripts/cartography-only/apply-pix-direct-passenger.mjs', 'scripts/cartography-only/apply-passenger-read-model.mjs', 'scripts/cartography-only/passenger-read-model*', 'scripts/cartography-only/apply-passenger-native-lifecycle.mjs', 'scripts/cartography-only/passenger-native-lifecycle.test.mjs', 'scripts/cartography-only/automatic-places*.mjs', 'scripts/cartography-only/osm-v2-search-client*', 'scripts/hml-map-migration/regional-places-core*', 'scripts/cartography-only/pilot-ride-client*', 'scripts/cartography-only/apply-signed-pilot-review.mjs', 'scripts/cartography-only/legacy-fare-guard*']
+    paths: ['.github/workflows/cartography-original-passenger-android.yml', 'scripts/cartography-only/android-offline-launch-smoke.sh', 'scripts/cartography-only/restore-official-entry-bridges.mjs', 'scripts/cartography-only/apply-passenger-recovery-proof.mjs', 'scripts/cartography-only/passenger-recovery-proof*', 'scripts/cartography-only/apply-passenger-email-return.mjs', 'scripts/cartography-only/passenger-email-return*', 'scripts/cartography-only/PassengerEmailReturnNotice.tsx', 'scripts/cartography-only/install-passenger-email-return-bridge.mjs', 'scripts/cartography-only/apply-renderer-only.mjs', 'scripts/hml-map-migration/RegionalMapSurface.tsx', 'scripts/hml-map-migration/PassengerMap.tsx', 'scripts/hml-map-migration/premium-map-source.test.mjs', 'scripts/cartography-only/apply-passenger-search-ux.mjs', 'scripts/cartography-only/apply-passenger-pickup-intent.mjs', 'scripts/cartography-only/pickup-intent*', 'scripts/cartography-only/pix-direct-methods*', 'scripts/cartography-only/apply-pix-direct-passenger.mjs', 'scripts/cartography-only/apply-passenger-read-model.mjs', 'scripts/cartography-only/passenger-read-model*', 'scripts/cartography-only/apply-passenger-native-lifecycle.mjs', 'scripts/cartography-only/passenger-native-lifecycle.test.mjs', 'scripts/cartography-only/automatic-places*.mjs', 'scripts/cartography-only/osm-v2-search-client*', 'scripts/hml-map-migration/regional-places-core*', 'scripts/cartography-only/pilot-ride-client*', 'scripts/cartography-only/apply-signed-pilot-review.mjs', 'scripts/cartography-only/legacy-fare-guard*']
 permissions:
   contents: read
 jobs:
@@ -367,6 +367,8 @@ jobs:
           PY
           node --experimental-strip-types --test ../migration/scripts/cartography-only/passenger-recovery-proof.test.mjs
           node ../migration/scripts/cartography-only/apply-passenger-recovery-proof.mjs .work/corridas
+          node --experimental-strip-types --test ../migration/scripts/cartography-only/passenger-email-return.test.mjs
+          node ../migration/scripts/cartography-only/apply-passenger-email-return.mjs .work/corridas
           cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
           cd '.work/corridas'
           bun install --lockfile-only --ignore-scripts
@@ -386,6 +388,7 @@ jobs:
           node ../../../migration/scripts/cartography-only/restore-official-entry-bridges.mjs "$RUNNER_TEMP/official-client-entry.html" dist/index.html
           cd ../..
           node 'superapp/shell/build.mjs'
+          node --experimental-strip-types ../migration/scripts/cartography-only/install-passenger-email-return-bridge.mjs superapp/shell/dist
           node scripts/qa/verify-client-corridas-loading-v1.mjs superapp/shell/dist/modules/corridas/index.html
           grep -R -Fq 'data-apois-regional-provider' 'superapp/shell/dist/modules/corridas'
           echo OFFICIAL_ORIGINAL_SHELL_CARTOGRAPHY_VERIFIED

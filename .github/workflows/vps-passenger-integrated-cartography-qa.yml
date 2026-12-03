@@ -112,6 +112,8 @@ jobs:
           PY
           node --experimental-strip-types --test ../migration/scripts/cartography-only/passenger-recovery-proof.test.mjs
           node ../migration/scripts/cartography-only/apply-passenger-recovery-proof.mjs .work/corridas
+          node --experimental-strip-types --test ../migration/scripts/cartography-only/passenger-email-return.test.mjs
+          node ../migration/scripts/cartography-only/apply-passenger-email-return.mjs .work/corridas
           cp "$W/dist/index.html" "$RUNNER_TEMP/official-client-entry.html"
           cd "$W"
           bun install --lockfile-only --ignore-scripts
@@ -125,6 +127,7 @@ jobs:
           node ../../../migration/scripts/cartography-only/restore-official-entry-bridges.mjs "$RUNNER_TEMP/official-client-entry.html" dist/index.html
           cd ../..
           node superapp/shell/build.mjs
+          node --experimental-strip-types ../migration/scripts/cartography-only/install-passenger-email-return-bridge.mjs superapp/shell/dist
           node scripts/qa/verify-client-corridas-loading-v1.mjs superapp/shell/dist/modules/corridas/index.html
           grep -R -Fq 'request-ride-navigation-hml' superapp/shell/dist/modules/corridas
           echo COMPLETE_OFFICIAL_PASSENGER_SHELL_CARTOGRAPHY_AND_RECEIPT_QA_NO_APK_NO_DEPLOY
