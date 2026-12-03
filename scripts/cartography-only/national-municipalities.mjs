@@ -45,6 +45,14 @@ export function resolveMunicipalityQuery(query){
   // "Rua Picos" is a street name, not an explicit destination city.
   if(streetPrefix.test(normalizeMunicipality(street))&&!separated&&!uf)return {city:null,streetQuery:raw,blockLocal:false};
   const scoped=uf?matches.filter(c=>c.uf===uf):matches;
+  // An unqualified bare name can also be an unfinished regional name: "Itai"
+  // is the exact SP municipality Itaí and the prefix of Itainópolis/PI.
+  // Do not consume that prefix as a non-regional city, nor guess local CNEFE.
+  // A qualified UF or explicit city suffix retains the original hard boundary.
+  if(!uf&&!street&&start===0&&key.length>=3&&scoped.length===1&&!isRegionalCartographyUf(scoped[0].uf)&&
+    [...byName.entries()].some(([name,rows])=>name!==key&&name.startsWith(key)&&rows.some(row=>isRegionalCartographyUf(row.uf)))){
+   return {city:null,streetQuery:raw,blockLocal:true};
+  }
   if(scoped.length!==1)return {city:null,streetQuery:raw,blockLocal:true};
   // Do not choose a city from two unqualified bare municipality names.
   if(street&&!separated&&!uf&&byName.has(normalizeMunicipality(street)))return {city:null,streetQuery:raw,blockLocal:true};
