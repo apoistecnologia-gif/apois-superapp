@@ -69,7 +69,7 @@ export function patchGpsRecovery(s){
  s=s.replaceAll(before,'publishPermission(');
  s=one(s,'permissionRef.current=value;\n    publishPermission(value);','permissionRef.current=value;\n    setPermissionState(value);');
  s=one(s,'    if (!mountedRef.current) return false;','    if (!mountedRef.current || permissionRef.current!=="granted") return false;\n    if (!Number.isFinite(nextLocation.timestamp) || Date.now()-nextLocation.timestamp>30000 || nextLocation.timestamp>Date.now()+5000 || nextLocation.timestamp<latestAcceptedFixRef.current) return false;\n    latestAcceptedFixRef.current=nextLocation.timestamp;');
- s=one(s,'      if (permission === "prompt" || permission === "unknown") {\n        try {','      if ((permission === "prompt" || permission === "unknown") && !startupPermissionAskedRef.current) {\n        startupPermissionAskedRef.current=true;\n        try {');
+ s=one(s,'      if (permission === "prompt" || permission === "unknown") {\n        try {','      const allowInitialPrompt=!startupPermissionAskedRef.current;\n      startupPermissionAskedRef.current=true;\n      if ((permission === "prompt" || permission === "unknown") && allowInitialPrompt) {\n        try {');
  s=one(s,'      if (normalized === "granted") {\n        await refreshLocation();','      if (normalized === "granted") {\n        setWatchEpoch(n=>n+1);\n        await refreshLocation();');
  s=one(s,'  }, [checkPermissions, refreshLocation, updateLocationState]);',`  }, [checkPermissions, refreshLocation, updateLocationState, watchEpoch, publishPermission]);
 
