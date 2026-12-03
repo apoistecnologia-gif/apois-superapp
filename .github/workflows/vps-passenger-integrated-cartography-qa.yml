@@ -97,6 +97,19 @@ jobs:
           assert b.keys()-a.keys()=={'.work/corridas/src/lib/pickup-intent.ts'}
           print('GPS_FIRST_MANUAL_PICKUP_ONLY_SOURCE_BOUNDARY_VERIFIED')
           PY
+          node --test $M/pix-direct-methods.test.mjs
+          node $M/apply-pix-direct-passenger.mjs "$W"
+          find .work/corridas/src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/pix-direct-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(n):return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
+          a=read('pickup-intent-after.sha256');b=read('pix-direct-after.sha256')
+          assert not a.keys()-b.keys()
+          assert {k for k in a if a[k]!=b[k]}=={'.work/corridas/src/types/payments.ts','.work/corridas/src/services/payments/payment-config.ts','.work/corridas/src/services/payments/payment-service.ts','.work/corridas/src/hooks/use-payment-methods.tsx','.work/corridas/src/routes/_authenticated.revisar-solicitacao.tsx'}
+          assert b.keys()-a.keys()=={'.work/corridas/src/services/payments/pix-direct-methods.mjs','.work/corridas/src/services/payments/pix-direct-methods.d.mts'}
+          print('PIX_DIRECT_PASSENGER_ONLY_SOURCE_BOUNDARY_VERIFIED')
+          PY
           cp "$W/dist/index.html" "$RUNNER_TEMP/official-client-entry.html"
           cd "$W"
           bun install --lockfile-only --ignore-scripts
