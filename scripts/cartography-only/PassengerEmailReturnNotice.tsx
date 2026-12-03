@@ -11,12 +11,12 @@ export function PassengerEmailReturnNotice({result,onContinue}:{result:EmailRetu
   let active=true;
   void (async()=>{
    try{
-    let intent:EmailIntent|null=null;try{intent=JSON.parse(localStorage.getItem(INTENT_KEY)??"null");}catch{}
+    let intent:EmailIntent|null=null;let rawIntent:string|null=null;try{rawIntent=localStorage.getItem(INTENT_KEY);intent=JSON.parse(rawIntent??"null");}catch{}
     const {data,error}=await supabase.auth.getUser();
     const current=await supabase.auth.getSession();
     const valid=!error&&!current.error&&data.user?.id===current.data.session?.user.id&&await emailChangeVerified(intent,data.user);
     if(!active)return;
-    if(valid){setMessage("O servidor confirmou o novo e-mail desta conta.");try{localStorage.removeItem(INTENT_KEY);}catch{}}
+    if(valid){setMessage("O servidor confirmou o novo e-mail desta conta.");try{if(localStorage.getItem(INTENT_KEY)===rawIntent)localStorage.removeItem(INTENT_KEY);}catch{}}
     else setMessage("A alteração ainda não foi confirmada neste aplicativo. Confira as mensagens de confirmação ou entre na conta que solicitou a alteração.");
    }catch{if(active)setMessage("Não foi possível consultar a alteração. Confira sua conexão e volte ao perfil.");}
   })();
