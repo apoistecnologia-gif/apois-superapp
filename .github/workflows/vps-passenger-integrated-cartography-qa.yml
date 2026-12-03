@@ -82,6 +82,20 @@ jobs:
           assert b.keys()-a.keys()=={'.work/corridas/src/lib/pilot-ride-client.ts','.work/corridas/src/lib/legacy-fare-guard.mjs','.work/corridas/src/lib/legacy-fare-guard.d.mts'}
           assert not a.keys()-b.keys()
           PY
+          node --experimental-strip-types --test "$M/pickup-intent.test.mjs"
+          node "$M/apply-passenger-pickup-intent.mjs" "$W"
+          find .work/corridas/src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/pickup-intent-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(n):
+              return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
+          a=read('after-receipt.sha256');b=read('pickup-intent-after.sha256')
+          assert not a.keys()-b.keys()
+          assert {k for k in a if a[k]!=b[k]}=={'.work/corridas/src/hooks/use-pickup-address.tsx','.work/corridas/src/hooks/use-route.tsx','.work/corridas/src/routes/_authenticated.buscar-destino.tsx','.work/corridas/src/routes/_authenticated.inicio.tsx','.work/corridas/src/components/map/PassengerMap.tsx','.work/corridas/src/hooks/rides/use-ride-request.tsx','.work/corridas/src/routes/_authenticated.corrida.$rideId.tsx','.work/corridas/src/components/rides/RideStopsInput.tsx'}
+          assert b.keys()-a.keys()=={'.work/corridas/src/lib/pickup-intent.ts'}
+          print('GPS_FIRST_MANUAL_PICKUP_ONLY_SOURCE_BOUNDARY_VERIFIED')
+          PY
           cp "$W/dist/index.html" "$RUNNER_TEMP/official-client-entry.html"
           cd "$W"
           bun install --lockfile-only --ignore-scripts
