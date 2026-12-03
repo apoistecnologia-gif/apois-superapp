@@ -4,3 +4,5 @@ export function createAutomaticPlacesCoordinator(o:{regional:RegionalCore;cnefe?
 export function friendlyPlaceLabel(s:string):string;
 export function friendlyContext(s:string):string;
 export function visualVehiclePosition(s:string):string|null;
+
+export function searchPickupDisplay(label:string|null|undefined,position:{latitude:number;longitude:number}|null|undefined,loading:boolean,error:string|null|undefined):string;
