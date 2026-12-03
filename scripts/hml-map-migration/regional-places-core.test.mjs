@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRegionalPlacesCore,regionalSuggestions,regionalDetails,confirmedSearchFallback,normalizeRegionalQuery} from './regional-places-core.mjs';
+import {createRegionalPlacesCore,regionalSuggestions,regionalDetails,confirmedSearchFallback,normalizeRegionalQuery,groupRegionalSuggestions} from './regional-places-core.mjs';
 const row=(id,lat,lng,more={})=>({osm_node_id:String(id),kind:'place',label:'Picos',city:null,neighborhood:null,lat,lng,eligible_for_ride:false,...more});
 const a=row(1,-7.0769,-41.4667),b=row(2,-9.40,-40.5),c=row(3,-7.0769,-41.4667);
 const sessionA={account:'a',token:'access-a'},sessionB={account:'b',token:'access-b'};
@@ -105,14 +105,41 @@ test('known-context distant results retain straight-line distance and neighbourh
  assert.doesNotMatch(regionalDetails(far,new Date(0)).subLabel,/de você/);
 });
 
- test('POI category presentation uses Portuguese and conservatively collapses node/polygon duplicates',()=>{
+ test('POI category presentation uses Portuguese and preserves node/polygon identities',()=>{
  const p={...a,osm_type:'node',osm_id:'501',kind:'poi',label:'Loja Exemplo',category:'car_repair',city:'Picos',uf:'PI',candidate:true,requires_confirmation:true};
  const duplicate={...p,osm_type:'way',osm_id:'502',lat:p.lat+.0001};
  const distant={...p,osm_id:'503',lat:p.lat+.01};
  const unknown={...p,osm_id:'504',label:'Outro local',category:'unrecognized_tag'};
  const rows=regionalSuggestions([p,duplicate,distant,unknown],'Loja Exemplo');
- assert.equal(rows.length,3);assert.match(rows[0].suggestion.secondaryText,/Oficina mecânica/);
+ assert.equal(rows.length,4);assert.equal(groupRegionalSuggestions(rows.map(x=>x.suggestion)).length,3);assert.match(rows[0].suggestion.secondaryText,/Oficina mecânica/);
  assert.match(rows.find(x=>x.row.osm_id==='504').suggestion.secondaryText,/Estabelecimento/);
  assert.doesNotMatch(rows.find(x=>x.row.osm_id==='504').suggestion.secondaryText,/unrecognized_tag/);
  assert.match(regionalDetails(p).subLabel,/Oficina mecânica/);
  });
+
+test('nearby references group without losing original IDs, including shopping areas and named terminals',()=>{
+ const poi=(id,type,label,category,lat,lng,kind='poi')=>({...a,osm_type:type,osm_id:String(id),kind,label,category,lat,lng,city:'Município QA',uf:'PI',geometry:type==='node'?'Point':'MultiPolygon',candidate:true,requires_confirmation:true});
+ const rows=[
+ poi(701,'node','Terminal municipal','rodoviária',-7.0783,-41.4619),
+ poi(702,'way','Terminal nome oficial','rodoviária',-7.0778,-41.4617),
+ poi(703,'way','Shopping Exemplo','mall',-7.079,-41.46),
+ poi(704,'relation','Shopping Exemplo','',-7.079,-41.4602,'place'),
+ poi(705,'way','Shopping Exemplo','mall',-7.0794,-41.4601),
+ poi(706,'node','Cinema Shopping Exemplo','cinema',-7.079,-41.46),
+ poi(707,'node','UBS Exemplo','hospital',-7.08,-41.46),
+ poi(708,'node','Shopping Exemplo','mall',-7.10,-41.46)
+ ];
+ const raw=regionalSuggestions(rows,'Exemplo').map(x=>x.suggestion);
+ const groups=groupRegionalSuggestions(raw);
+ assert.equal(groups.length,5);assert.equal(groups.flatMap(g=>g.items).length,rows.length);
+ assert.equal(new Set(groups.flatMap(g=>g.items.map(s=>s.placeId))).size,rows.length);
+ assert.ok(groups.some(g=>g.label?.startsWith('Rodoviárias próximas')&&g.items.length===2));
+ assert.ok(groups.some(g=>g.label?.startsWith('Shopping Exemplo')&&g.items.length===3));
+ assert.match(raw.find(x=>x.placeId.includes(':707:')).secondaryText,/UBS · classificação a verificar/);
+ assert.doesNotMatch(raw.find(x=>x.placeId.includes(':707:')).secondaryText,/· Hospital(?: ·|$)/);
+});
+test('prefix matches complete lexical tokens without changing numbered address semantics',()=>{
+ const x=row(801,-7.4,-41.47,{label:'Itainópolis',city:'Itainópolis'});
+ const y=row(802,-7.4,-41.47,{label:'Rua Itai',city:'Outro'});
+ assert.equal(regionalSuggestions([y,x],'Itai')[0].row.osm_node_id,'801');
+});
