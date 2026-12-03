@@ -138,3 +138,12 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
  }
  return {cancel,searchPredictions,selectPrediction};
 }
+
+// UI-only pickup status; never grants ride eligibility or substitutes a coordinate.
+export function searchPickupDisplay(label,position,loading,error){
+ const valid=position&&Number.isFinite(position.latitude)&&Number.isFinite(position.longitude)&&Math.abs(position.latitude)<=90&&Math.abs(position.longitude)<=180;
+ if(valid&&typeof label==='string'&&label.trim())return label.trim();
+ if(valid)return 'Localização disponível — endereço não identificado';
+ if(loading&&!error)return 'Buscando sua localização...';
+ return 'Localização indisponível';
+}
