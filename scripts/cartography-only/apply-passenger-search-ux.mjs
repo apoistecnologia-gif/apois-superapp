@@ -122,6 +122,11 @@ ui=once(ui,selectionPinAnchor,`{isPickingOnMap&&mapSelectionFeedback&&<div role=
 ui=once(ui,'toast.info("Local aproximado. Confira o pin no mapa antes de confirmar.");','toast.info("Ajuste o marcador para o local desejado.");');
 ui=once(ui,selectionPinAnchor,`{isPickingOnMap&&regionalCandidateCenter&&!mapSelectionFeedback&&<div role="status" data-apois-selection-guidance="true" className="pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl bg-white/95 p-3 text-sm text-[#374151] shadow-md"><span className="block font-semibold text-[#111111]">Ajuste o marcador para o local desejado</span><span className="block text-xs">O resultado é uma referência de localização. Confira o ponto exato antes de confirmar.</span></div>}
       `+selectionPinAnchor);
+// HML-PAX-018: never confuse missing reverse address with a pending GPS fix.
+// Read existing provider state; do not modify location, route, or dispatch.
+ui='import {useLocation as useSearchPickupLocation} from "@/hooks/use-location";\nimport {searchPickupDisplay} from "@/services/places/automatic-places.mjs";\n'+ui;
+ui=once(ui,'  const inputRef = useRef<HTMLInputElement>(null);','  const inputRef = useRef<HTMLInputElement>(null);\n  const searchPickupLocation=useSearchPickupLocation();');
+ui=once(ui,'{pickupLabel || "Buscando sua localização..."}','{searchPickupDisplay(pickupLabel,searchPickupLocation.location,searchPickupLocation.isLoading,searchPickupLocation.error)}');
 const hookPath='src/hooks/use-destination-search.tsx';let hook=read(hookPath);
 hook=once(hook,'  const requestSequence = useRef(0);','  const requestSequence = useRef(0);\n  const latestTypedQuery=useRef("");');
 hook=once(hook,'    setQueryState("");','    latestTypedQuery.current="";\n    setQueryState("");');
