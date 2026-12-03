@@ -103,9 +103,10 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
     // A bare city query must not rank rural streets ahead of the named city.
     return [label===city&&!otherCity?0:namedCity&&!otherCity?1:knownCity?2:3,knownCity?0:otherCity?2:1,meters];
    }
-   const missing=wanted.filter(t=>!words.includes(t)).length;
+   const matchesToken=(wordList,t,index)=>wordList.includes(t)||(index===wanted.length-1&&/^\p{L}{3,}$/u.test(t)&&wordList.some(w=>w.startsWith(t)));
+   const missing=wanted.filter((t,i)=>!matchesToken(words,t,i)).length;
    const contextWords=tokens(context);
-   const contextMatches=wanted.length>0&&wanted.every(t=>contextWords.includes(t));
+   const contextMatches=wanted.length>0&&wanted.every((t,i)=>matchesToken(contextWords,t,i));
    const exact=label===withoutCity||label===query?0:missing===0?1:missing<wanted.length||contextMatches?2:3;
    const locality=city?(knownCity?0:namedCity&&!otherCity?1:2):meters<=50000?0:1;
    // For explicitly named cities, relevance wins over distance to the user.
