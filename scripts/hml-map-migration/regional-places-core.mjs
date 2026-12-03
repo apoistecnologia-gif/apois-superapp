@@ -25,9 +25,29 @@ function distance(a,b) {
   const x=Math.sin(dlat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dlng/2)**2;
   return Math.round(12742000*Math.asin(Math.sqrt(Math.min(1,Math.max(0,x)))));
 }
+// Translate known OSM category tags without modifying names or inferring an unknown business type.
+const categoryLabels=new Map(Object.entries({
+  hospital:'Hospital',clinic:'Clínica','clínica':'Clínica',doctors:'Consultório','consultório':'Consultório',pharmacy:'Farmácia','farmácia':'Farmácia',
+  school:'Escola',escola:'Escola',kindergarten:'Creche',creche:'Creche',university:'Universidade',universidade:'Universidade',
+  fuel:'Posto de combustível','posto de combustível':'Posto de combustível',restaurant:'Restaurante',restaurante:'Restaurante','fast food':'Lanchonete',lanchonete:'Lanchonete',
+  cafe:'Café','café':'Café',supermarket:'Supermercado',supermercado:'Supermercado',convenience:'Mercado',mercado:'Mercado',bakery:'Padaria',padaria:'Padaria',
+  hotel:'Hotel',bank:'Banco',banco:'Banco',police:'Delegacia',delegacia:'Delegacia','bus station':'Rodoviária','rodoviária':'Rodoviária',
+  'bus stop':'Parada de ônibus','car repair':'Oficina mecânica','car wash':'Lava-jato',hairdresser:'Cabeleireiro',beauty:'Salão de beleza',clothes:'Loja de roupas',
+  'place of worship':'Local de culto',dentist:'Dentista',veterinary:'Veterinária',parking:'Estacionamento','post office':'Correios',
+  'fire station':'Corpo de bombeiros',library:'Biblioteca',bar:'Bar',pub:'Bar',butcher:'Açougue',florist:'Floricultura',
+  'ice cream':'Sorveteria',optician:'Ótica',electronics:'Loja de eletrônicos',mall:'Shopping center',museum:'Museu',cinema:'Cinema',
+  'sports centre':'Centro esportivo',park:'Parque',guesthouse:'Pousada','guest house':'Pousada',hostel:'Hostel',motel:'Motel',
+  'town hall':'Prefeitura',courthouse:'Fórum',marketplace:'Feira ou mercado',laundry:'Lavanderia',hardware:'Loja de ferragens',
+  furniture:'Loja de móveis',books:'Livraria',shoes:'Loja de calçados',mobile_phone:'Loja de celulares','mobile phone':'Loja de celulares'
+}));
+function categoryLabel(row){
+  if(row.kind!=='poi')return '';
+  const key=clean(row.category).toLocaleLowerCase('pt-BR').replace(/_/g,' ');
+  return categoryLabels.get(key)||'Estabelecimento';
+}
 function context(row,meters=Infinity) {
   const city=clean(row.city), neighborhood=clean(row.neighborhood);
-  const parts=[neighborhood,city,...(v2(row)?[clean(row.uf),clean(row.category)]:[])].filter((v,i,a)=>v&&a.findIndex(x=>comparable(x)===comparable(v))===i);
+  const parts=[neighborhood,city,...(v2(row)?[clean(row.uf),categoryLabel(row)]:[])].filter((v,i,a)=>v&&a.findIndex(x=>comparable(x)===comparable(v))===i);
   const kind=({place:'Localidade',address:'Endereço',street:'Rua aproximada',poi:'Estabelecimento'})[row.kind];
   const distanceLabel=Number.isFinite(meters)?(meters<1000?meters+' m':(meters/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' km')+' de você (linha reta)':null;
   // A neighbourhood is not a municipality; keep the lack of city explicit.
@@ -38,7 +58,7 @@ function context(row,meters=Infinity) {
 export function regionalSuggestions(rows,query,bias) {
   if(!Array.isArray(rows)||rows.length>20||!rows.every(valid)) throw Error('places_invalid_response');
   const exact=comparable(normalizeRegionalQuery(query));
-  const seen=new Set(), ids=new Set(), places=[];
+  const seen=new Set(), ids=new Set(), places=[], pois=[];
   const relevance=row=>{const label=comparable(row.label);return label===exact?0:label.startsWith(exact+' ')?1:2;};
   return rows.map((row,index)=>({row,index,distance:distance(row,bias)}))
     .sort((a,b)=> relevance(a.row)-relevance(b.row) ||
@@ -51,6 +71,10 @@ export function regionalSuggestions(rows,query,bias) {
       // merge numbered addresses, or homonyms in different municipalities.
       if(row.kind==='place'&&clean(row.city)&&places.some(p=>comparable(p.label)===comparable(row.label)&&comparable(p.city)===comparable(row.city)&&comparable(p.neighborhood)===comparable(row.neighborhood)&&distance(p,row)<=100))return false;
       if(row.kind==='place')places.push(row);
+      // Node/polygon duplicates: same known city, exact name/category, within 40 m.
+      // Never merge numbered addresses or different business branches far apart.
+      if(row.kind==='poi'&&clean(row.city)&&clean(row.uf)&&clean(row.category)&&pois.some(p=>comparable(p.label)===comparable(row.label)&&comparable(p.city)===comparable(row.city)&&p.uf===row.uf&&comparable(p.category)===comparable(row.category)&&distance(p,row)<=40))return false;
+      if(row.kind==='poi')pois.push(row);
       ids.add(id);seen.add(key);return true;
     })
     .map(({row,distance})=>({row:{...row},suggestion:{

@@ -117,6 +117,10 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
   rows.sort((a,b)=>{const x=rank(a),y=rank(b);for(let i=0;i<x.length;i++){if(x[i]!==y[i])return x[i]<y[i]?-1:1;}return a.provider==='osm'&&b.provider!=='osm'?-1:a.provider===b.provider?0:1});
   const selected=[];
   for(const {r,provider} of rows){
+   // Explicit municipality is a hard guard for structured V2 candidates.
+   // Keep legacy/unknown context visible with its existing confirmation warning.
+   if(context.city&&provider==='osm'&&typeof r.regionalMunicipality==='string'&&r.regionalMunicipality.trim()&&norm(r.regionalMunicipality)!==city)continue;
+   if(context.city&&provider==='osm'&&r.regionalUf&&r.regionalUf!==({'2611101':'PE','2918407':'BA','2208007':'PI','2205003':'PI'})[context.city.code])continue;
    if(allowed.has(r.placeId))continue;
    allowed.set(r.placeId,{provider,scope});
    selected.push({...r,primaryText:friendlyPlaceLabel(r.primaryText),secondaryText:friendlyContext(r.secondaryText),fullText:friendlyPlaceLabel(r.primaryText)+' · '+friendlyContext(r.secondaryText)});

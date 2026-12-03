@@ -88,7 +88,7 @@ test('exact municipality outranks Juazeiro do Norte even for a closer matching P
  const ba={...osm,placeId:'osm:v2:way:1057362930:poi',primaryText:'Supermercado Sacola Cheia',secondaryText:'Juazeiro · BA · supermercado',regionalMunicipality:'Juazeiro',regionalUf:'BA',distanceMeters:450000};
  const ce={...osm,placeId:'osm:v2:node:14020839902:poi',primaryText:'Supermercado Juazeiro',secondaryText:'Juazeiro do Norte · CE · supermercado',regionalMunicipality:'Juazeiro do Norte',regionalUf:'CE',distanceMeters:10};
  const rows=await make({regional:provider([ce,ba],'osm_regional'),enabled:false}).searchPredictions('Supermercado Juazeiro',bias);
- assert.equal(rows[0].placeId,ba.placeId);assert.equal(rows[1].placeId,ce.placeId);
+ assert.equal(rows[0].placeId,ba.placeId);assert.equal(rows.length,1);await assert.rejects(make().selectPrediction(ce),/details_unavailable/);
 });
 
 test('explicit POI search never waits for or fails due to street-only CNEFE provider',async()=>{
@@ -102,4 +102,12 @@ test('explicit POI search never waits for or fails due to street-only CNEFE prov
  assert.equal(streetCalls,0);
  await assert.rejects(c.searchPredictions('Rua Hospital, Picos',bias),/invalid_response/);
  assert.equal(streetCalls,1);
+});
+
+test('explicit scope excludes structured wrong cities and states even if no matching rows',async()=>{
+ const wrong={...osm,placeId:'osm:v2:node:700:poi',primaryText:'Hospital',regionalMunicipality:'Juazeiro do Norte',regionalUf:'CE'};
+ const badUf={...wrong,placeId:'osm:v2:node:701:poi',regionalMunicipality:'Juazeiro',regionalUf:'CE'};
+ const c=make({regional:provider([wrong,badUf],'osm_regional'),enabled:false});
+ assert.deepEqual(await c.searchPredictions('Hospital Juazeiro',bias),[]);
+ await assert.rejects(c.selectPrediction(wrong),/details_unavailable/);
 });

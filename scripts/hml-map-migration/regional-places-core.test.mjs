@@ -104,3 +104,15 @@ test('known-context distant results retain straight-line distance and neighbourh
  assert.equal(regionalDetails(near,new Date(0)).components.cidade,undefined);
  assert.doesNotMatch(regionalDetails(far,new Date(0)).subLabel,/de você/);
 });
+
+ test('POI category presentation uses Portuguese and conservatively collapses node/polygon duplicates',()=>{
+ const p={...a,osm_type:'node',osm_id:'501',kind:'poi',label:'Loja Exemplo',category:'car_repair',city:'Picos',uf:'PI',candidate:true,requires_confirmation:true};
+ const duplicate={...p,osm_type:'way',osm_id:'502',lat:p.lat+.0001};
+ const distant={...p,osm_id:'503',lat:p.lat+.01};
+ const unknown={...p,osm_id:'504',label:'Outro local',category:'unrecognized_tag'};
+ const rows=regionalSuggestions([p,duplicate,distant,unknown],'Loja Exemplo');
+ assert.equal(rows.length,3);assert.match(rows[0].suggestion.secondaryText,/Oficina mecânica/);
+ assert.match(rows.find(x=>x.row.osm_id==='504').suggestion.secondaryText,/Estabelecimento/);
+ assert.doesNotMatch(rows.find(x=>x.row.osm_id==='504').suggestion.secondaryText,/unrecognized_tag/);
+ assert.match(regionalDetails(p).subLabel,/Oficina mecânica/);
+ });
