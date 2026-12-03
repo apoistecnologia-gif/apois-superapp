@@ -161,11 +161,12 @@ pickupHook=once(pickupHook,"if (err instanceof Error && err.message === \"geocod
 pickupHook=once(pickupHook,"setStatus(addressKnownRef.current ? \"success\" : \"error\");","setStatus(addressKnownRef.current ? \"success\" : \"error\");\n        if (err instanceof Error && err.message === \"geocode_empty_result\") setError(\"Nenhum endereço identificado na base cartográfica neste ponto.\");");
 // GPS and reverse geocoding are separate: never present a stale reference as the current pickup.
 pickupHook='import {useAuth as usePickupAuth} from "@/hooks/use-auth";\n'+pickupHook;
-pickupHook=once(pickupHook,'  const { location } = useLocation();',`  const { location } = useLocation();
+pickupHook=once(pickupHook,'  const { location } = useLocation();',`  const { location,permissionState:pickupPermission } = useLocation();
   const {user:pickupUser}=usePickupAuth();
   const pickupAccount=pickupUser?.id??null;
   const latestPickupFixRef=useRef(location);
   const latestPickupAccountRef=useRef(pickupAccount);
+  const referenceAccountRef=useRef<string|null>(null);
   latestPickupFixRef.current=location;
   latestPickupAccountRef.current=pickupAccount;`);
 pickupHook=once(pickupHook,'    const now = Date.now();',`    const requestAccount=latestPickupAccountRef.current;
@@ -178,6 +179,8 @@ pickupHook=once(pickupHook,'      const { data: reverse, error: reverseError } =
 pickupHook=once(pickupHook,'    } catch (err: any) {','    } catch (err: any) {\n      if(!stillCurrent())return;');
 pickupHook=once(pickupHook,'          const verifiedAddress = typeof nativeResult?.address === "string"','          if(!stillCurrent())return;\n          const verifiedAddress = typeof nativeResult?.address === "string"');
 pickupHook=once(pickupHook,'      if (!nativeRecovered) {','      if (!nativeRecovered && stillCurrent()) {');
+assert.equal(pickupHook.split('addressKnownRef.current = true;').length,3,'pickup success anchors drift');
+pickupHook=pickupHook.replaceAll('addressKnownRef.current = true;','referenceAccountRef.current=requestAccount; addressKnownRef.current = true;');
 pickupHook=once(pickupHook,'  return (\n    <PickupAddressContext.Provider',`  // A permission loss or account change invalidates the reference, not the physical GPS.
   useEffect(()=>{
     lastGeocodeRef.current=null;lastAttemptRef.current=null;unmappedAttemptRef.current=null;addressKnownRef.current=false;
@@ -185,11 +188,11 @@ pickupHook=once(pickupHook,'  return (\n    <PickupAddressContext.Provider',`  /
     setStatus("idle");setError(null);
   },[pickupAccount]);
   useEffect(()=>{
-    if(location)return;
+    if(pickupPermission==="granted"||pickupPermission==="unknown"||pickupPermission==="prompt")return;
     lastGeocodeRef.current=null;lastAttemptRef.current=null;unmappedAttemptRef.current=null;addressKnownRef.current=false;
     setAddress(null);setPickupLabel(null);setPickupShortLabel(null);setPickupPlaceId(null);
     setStatus("idle");setError(null);
-  },[!!location]);
+  },[pickupPermission]);
   const reconnectAddressRef=useRef(refreshAddress);
   reconnectAddressRef.current=refreshAddress;
   useEffect(()=>{
@@ -204,7 +207,7 @@ pickupHook=once(pickupHook,'  return (\n    <PickupAddressContext.Provider',`  /
     document.addEventListener("visibilitychange",recover);
     return ()=>{if(timer)clearTimeout(timer);window.removeEventListener("online",recover);document.removeEventListener("visibilitychange",recover);};
   },[]);
-  const referenceCurrent=!!pickupAccount&&!!location&&!!lastGeocodeRef.current&&distanceMeters(lastGeocodeRef.current,location)<40;
+  const referenceCurrent=!!pickupAccount&&pickupAccount===referenceAccountRef.current&&!!location&&!!lastGeocodeRef.current&&distanceMeters(lastGeocodeRef.current,location)<40;
   return (
     <PickupAddressContext.Provider`);
 for(const field of ['address','pickupLabel','pickupShortLabel','pickupPlaceId']){
@@ -219,7 +222,7 @@ home=once(home,"<div className=\"mx-auto mb-2 h-1 w-10 rounded-full bg-[#C9CDD3]
 home=once(home,"<CategorySelector />","{deviceOffline ? <p className=\"rounded-xl bg-[#F3F4F6] p-3 text-xs text-[#586272]\">Categorias disponíveis quando a conexão retornar.</p> : <CategorySelector />}");
 home=once(home,"disabled={!checkout.readiness || !!routeError}","disabled={deviceOffline || !checkout.readiness || !!routeError}");
 home=once(home,"checkout.readiness && !routeError ? \"bg-[#E51B23] text-white\"","!deviceOffline && checkout.readiness && !routeError ? \"bg-[#E51B23] text-white\"");
-home=once(home,"{addressStatus === \"error\" && pickupAddressError === \"Nenhum endereço identificado na base cartográfica neste ponto.\" ? \"Endereço não identificado nesta região\" : currentAddressText}","{deviceOffline ? \"Sem conexão para consultar endereço\" : addressStatus === \"error\" && pickupAddressError === \"Nenhum endereço identificado na base cartográfica neste ponto.\" ? \"Endereço não identificado nesta região\" : currentAddressText}");
+home=once(home,"{addressStatus === \"error\" && pickupAddressError === \"Nenhum endereço identificado na base cartográfica neste ponto.\" ? \"Endereço não identificado nesta região\" : currentAddressText}","{deviceOffline ? \"Sem conexão para consultar endereço\" : !location ? (isLocating || permissionState === \"unknown\" ? \"Obtendo sua localização...\" : \"Localização indisponível\") : addressStatus === \"error\" && pickupAddressError === \"Nenhum endereço identificado na base cartográfica neste ponto.\" ? \"Endereço não identificado nesta região\" : currentAddressText}");
 // HML-PAX-049: re-fetch existing category catalog on offline-to-online, without remounting the authenticated app.
 home='import { useRef as useReconnectRef } from "react";\nimport { useRideCategories as useReconnectCategories } from "@/hooks/use-ride-categories";\n'+home;
 home=once(home,'function InicioPage() {',`function InicioPage() {
