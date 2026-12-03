@@ -111,3 +111,20 @@ test('explicit scope excludes structured wrong cities and states even if no matc
  assert.deepEqual(await c.searchPredictions('Hospital Juazeiro',bias),[]);
  await assert.rejects(c.selectPrediction(wrong),/details_unavailable/);
 });
+
+test('regional destinations do not call local CNEFE and reject structured wrong-state or wrong-city rows',async()=>{
+ const far={...osm,placeId:'osm:v2:node:812:poi',primaryText:'Hospital Exemplo',regionalMunicipality:'Natal',regionalUf:'RN',distanceMeters:850000};
+ const near={...far,placeId:'osm:v2:node:813:poi',regionalMunicipality:'Petrolina',regionalUf:'PE',distanceMeters:30};
+ let calls=0;const cnefe={...provider([],'ibge_cnefe_street'),async searchPredictions(){calls++;return []}};
+ const c=make({regional:provider([near,far],'osm_regional'),cnefe});
+ assert.deepEqual((await c.searchPredictions('Hospital Natal RN',bias)).map(x=>x.placeId),[far.placeId]);
+ assert.equal(calls,0);
+ assert.equal(inferSearchScope('Rua Exemplo, São Luís - MA',bias),null);
+ assert.equal(inferSearchScope('Rua Exemplo, Sao Luis - MA',bias),null);
+ assert.equal(inferSearchScope('Rua Exemplo, Juazeiro do Norte - CE',bias),null);
+ assert.equal(inferSearchScope('Rua Exemplo, Juazeiro - BA',bias),'2918407');
+ const ce={...far,regionalMunicipality:'Juazeiro do Norte',regionalUf:'CE'};
+ const ba={...near,regionalMunicipality:'Juazeiro',regionalUf:'BA'};
+ const d=make({regional:provider([ba,ce],'osm_regional'),cnefe});
+ assert.deepEqual((await d.searchPredictions('Hospital Juazeiro do Norte CE',bias)).map(x=>x.placeId),[ce.placeId]);
+});

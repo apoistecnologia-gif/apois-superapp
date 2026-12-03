@@ -1,29 +1,35 @@
 // HML combined search: retain each provider's own selection and session guards.
 const cities=Object.freeze([
- {code:'2611101',name:'Petrolina',lat:-9.3891,lng:-40.5031},
- {code:'2918407',name:'Juazeiro',lat:-9.4167,lng:-40.5033},
- {code:'2208007',name:'Picos',lat:-7.0769,lng:-41.4667},
- {code:'2205003',name:'Itainópolis',lat:-7.446,lng:-41.478}
+ {code:'2611101',uf:'PE',name:'Petrolina',lat:-9.3891,lng:-40.5031},
+ {code:'2918407',uf:'BA',name:'Juazeiro',lat:-9.4167,lng:-40.5033},
+ {code:'2208007',uf:'PI',name:'Picos',lat:-7.0769,lng:-41.4667},
+ {code:'2205003',uf:'PI',name:'Itainópolis',lat:-7.446,lng:-41.478}
 ]);
+const regionalCities=Object.freeze([...cities,
+ ...[['Teresina','PI'],['São Luís','MA'],['Imperatriz','MA'],['Açailândia','MA'],['Natal','RN'],['Mossoró','RN'],['Recife','PE'],['Caruaru','PE'],['Salvador','BA'],['Feira de Santana','BA'],['Fortaleza','CE'],['Juazeiro do Norte','CE'],['João Pessoa','PB'],['Campina Grande','PB'],['Maceió','AL'],['Aracaju','SE']].map(([name,uf])=>({name,uf}))
+].sort((a,b)=>b.name.length-a.name.length));
 const norm=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const dist=(a,b)=>Math.hypot((a.lat-b.lat)*111.32,(a.lng-b.lng)*111.32*Math.cos(b.lat*Math.PI/180));
 // An explicitly named municipality is a scope, not a street-name token.
 // Only consume a trailing municipality; preserve internal names and CEP punctuation.
 function searchContext(query,bias){
  const raw=String(query??'').normalize('NFC').trim(),q=norm(raw);
- const named=cities.filter(c=>(' '+q+' ').includes(' '+norm(c.name)+' '));
- for(const c of cities){
-  const name=c.name==='Itainópolis'?'Itain[oó]polis':c.name;
-  const match=raw.match(new RegExp('(?:^|[\\s,;–—-])'+name+'(?:\\s*[,;–—-]?\\s*(PE|BA|PI))?\\s*[,.;]?\\s*$','iu'));
+ // A known remote city is a search scope, not an IBGE-enabled municipality.
+ const folded=raw.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+ const matched=regionalCities.filter(c=>(' '+q+' ').includes(' '+norm(c.name)+' '));
+ const named=matched.filter(c=>!matched.some(other=>other!==c&&(' '+norm(other.name)+' ').includes(' '+norm(c.name)+' ')));
+ for(const c of regionalCities){
+  const match=folded.match(new RegExp('(?:^|[\\s,;–—-])'+norm(c.name)+'(?:\\s*[,;–—-]?\\s*(al|ba|ce|ma|pb|pe|pi|rn|se))?\\s*[,.;]?\\s*$','u'));
   if(!match)continue;
   const street=raw.slice(0,match.index).replace(/[\s,;–—-]+$/u,'').trim();
-  const uf=({'2611101':'PE','2918407':'BA','2208007':'PI','2205003':'PI'})[c.code];
-  if(match[1]&&match[1].toUpperCase()!==uf)return {city:null,scope:null,streetQuery:raw};
-  // "Rua Picos" may be the actual street name, not a city qualifier.
+  if(match[1]&&match[1].toUpperCase()!==c.uf)return {city:null,scope:null,streetQuery:raw};
   if(/^(?:rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|rod|praca|ladeira)$/u.test(norm(street))&&!/[;,–—-]/u.test(match[0][0]))break;
   if(named.length>1&&!/[,;–—-]\s*$/u.test(raw.slice(0,match.index+1)))return {city:null,scope:null,streetQuery:raw};
-  return {city:c,scope:c.code,streetQuery:street};
+  return {city:c,scope:c.code??null,streetQuery:street};
  }
+ // Never use the user's local CNEFE index for a known remote municipality,
+ // even if its name is not trailing or its explicit state is incompatible.
+ if(named.some(c=>!c.code))return {city:null,scope:null,streetQuery:raw};
  // GPS proximity is a heuristic, not proof of municipal boundaries.
  // A close tie (notably Petrolina/Juazeiro) is insufficient to choose a city.
  if(named.length>1||!bias||!Number.isFinite(bias.lat)||!Number.isFinite(bias.lng)||Math.abs(bias.lat)>90||Math.abs(bias.lng)>180)return {city:null,scope:null,streetQuery:raw};
@@ -88,7 +94,7 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
   const query=norm(q);
   const city=context.city?norm(context.city.name):'';
   const withoutCity=city?norm(context.streetQuery):query;
-  const tokens=value=>norm(value).split(' ').filter(t=>t&&!['de','da','do','das','dos','em','no','na','pi','pe','ba'].includes(t))
+  const tokens=value=>norm(value).split(' ').filter(t=>t&&!['de','da','do','das','dos','em','no','na','al','ba','ce','ma','pb','pe','pi','rn','se'].includes(t))
     .map(t=>/^rodoviari[ao]s?$/.test(t)?'rodoviaria':t);
   const wanted=tokens(withoutCity),cityOnly=Boolean(city&&!wanted.length);
   const rank=x=>{
@@ -97,7 +103,7 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
    // Juazeiro do Norte. CNEFE already validates its explicit municipal scope.
    const structured=x.provider==='osm'&&typeof x.r.regionalMunicipality==='string';
    const actualCity=structured?norm(x.r.regionalMunicipality):x.provider==='ibge'&&scope?norm(cities.find(c=>c.code===scope)?.name):'';
-   const knownCity=city&&(actualCity?actualCity===city:String(x.r.secondaryText??'').split('·').some(part=>norm(part)===city||norm(part).replace(/ (?:pe|ba|pi)$/,'')===city));
+   const knownCity=city&&(actualCity?actualCity===city:String(x.r.secondaryText??'').split('·').some(part=>norm(part)===city||norm(part).replace(/ (?:al|ba|ce|ma|pb|pe|pi|rn|se)$/,'')===city));
    const otherCity=Boolean(city&&actualCity&&actualCity!==city);
    const namedCity=city&&(' '+label+' ').includes(' '+city+' ');
    const meters=Number.isFinite(x.r.distanceMeters)?x.r.distanceMeters:Infinity;
@@ -120,7 +126,7 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
    // Explicit municipality is a hard guard for structured V2 candidates.
    // Keep legacy/unknown context visible with its existing confirmation warning.
    if(context.city&&provider==='osm'&&typeof r.regionalMunicipality==='string'&&r.regionalMunicipality.trim()&&norm(r.regionalMunicipality)!==city)continue;
-   if(context.city&&provider==='osm'&&r.regionalUf&&r.regionalUf!==({'2611101':'PE','2918407':'BA','2208007':'PI','2205003':'PI'})[context.city.code])continue;
+   if(context.city&&provider==='osm'&&r.regionalUf&&r.regionalUf!==context.city.uf)continue;
    if(allowed.has(r.placeId))continue;
    allowed.set(r.placeId,{provider,scope});
    selected.push({...r,primaryText:friendlyPlaceLabel(r.primaryText),secondaryText:friendlyContext(r.secondaryText),fullText:friendlyPlaceLabel(r.primaryText)+' · '+friendlyContext(r.secondaryText)});
