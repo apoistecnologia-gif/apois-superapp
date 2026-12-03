@@ -18,3 +18,24 @@ export function resolvePickup<T extends PickupPoint>(choice:PickupChoice,account
 export function currentPickupRoute(routeIntent:string,pickupIntent:string,manual:ManualPickupPoint|null,origin:{lat:number;lng:number}|null):boolean{
  return routeIntent===pickupIntent&&(!manual||!!origin&&origin.lat===manual.latitude&&origin.lng===manual.longitude);
 }
+
+ // HML-PAX-001/010: an authenticated empty/ambiguous reverse lookup is not an
+ // address. Only a deliberate second confirmation of the very same visible pin
+ // may retain the coordinates, with an honest non-address label. No eligibility.
+ export type MapPoint={lat:number;lng:number};
+ export type MapSession={user:{id:string};access_token:string};
+ export type UnmappedOffer={point:MapPoint;account:string;token:string;requestId:number;expiresAt:number};
+ export const UNMAPPED_LABEL="Ponto no mapa — endereço não identificado";
+ const validMapPoint=(p:MapPoint|null)=>!!p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-18.6&&p.lat<=-1&&p.lng>=-46.8&&p.lng<=-34.5;
+ const samePoint=(a:MapPoint,b:MapPoint)=>a.lat===b.lat&&a.lng===b.lng;
+ export function offerUnmappedPoint(point:MapPoint,session:MapSession,requestId:number,now=Date.now()):UnmappedOffer{
+  if(!validMapPoint(point)||!session.user.id||!session.access_token||!Number.isSafeInteger(requestId)||!Number.isFinite(now))throw Error("geocode_invalid_coordinates");
+  return {point:{...point},account:session.user.id,token:session.access_token,requestId,expiresAt:now+120000};
+ }
+ export function acceptsUnmappedPoint(offer:UnmappedOffer|null,point:MapPoint,session:MapSession,requestId:number,now=Date.now()){
+  return !!offer&&validMapPoint(point)&&samePoint(offer.point,point)&&offer.account===session.user.id&&offer.token===session.access_token&&requestId===offer.requestId+1&&Number.isFinite(now)&&now>=offer.expiresAt-120000&&now<=offer.expiresAt;
+ }
+ export function canOfferUnmappedPoint(error:unknown,savingFavorite:boolean){
+  return !savingFavorite&&error instanceof Error&&error.message==="geocode_empty_result";
+ }
+ export function unmappedReference(){return {label:UNMAPPED_LABEL,address:UNMAPPED_LABEL,subLabel:"",components:{}};}
