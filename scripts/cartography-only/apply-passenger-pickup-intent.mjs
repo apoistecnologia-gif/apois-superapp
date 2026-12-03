@@ -52,6 +52,11 @@ edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
  s=one(s,'    stop: search["stop"] === true || search["stop"] === "true",','    stop: search["stop"] === true || search["stop"] === "true",\n    ...(search["pickup"]===true||search["pickup"]==="true"?{pickup:true as const}:{}),');
  s=one(s,'  const { stop: isStopSelection } = Route.useSearch();','  const {stop,pickup}=Route.useSearch();\n  const isPickupSelection=pickup===true;\n  const isStopSelection=stop&&!isPickupSelection;');
  s=one(s,'  const { pickupLabel } = usePickupAddress();','  const {pickupLabel,effectivePickup,selectManualPickup,clearManualPickup}=usePickupAddress();');
+ s='import {offerUnmappedPoint,acceptsUnmappedPoint,canOfferUnmappedPoint,unmappedReference,UNMAPPED_LABEL,type UnmappedOffer} from "@/lib/pickup-intent";\n'+s;
+ s=one(s,'  const selectionCenterRef = useRef<{ lat: number; lng: number } | null>(null);','  const selectionCenterRef = useRef<{ lat: number; lng: number } | null>(null);\n  const unmappedOfferRef=useRef<UnmappedOffer|null>(null);\n  const [unmappedOffered,setUnmappedOffered]=useState(false);');
+ s=one(s,'    selectionCenterRef.current = point;','    const previous=selectionCenterRef.current;\n    if(!point||!previous||point.lat!==previous.lat||point.lng!==previous.lng){mapRequestSequenceRef.current++;unmappedOfferRef.current=null;setUnmappedOffered(false);setMapSelectionFeedback(null);}\n    selectionCenterRef.current = point;');
+ s=one(s,'  const handleClose = () => {','  const handleClose = () => {\n    mapRequestSequenceRef.current++;unmappedOfferRef.current=null;setUnmappedOffered(false);');
+ s=one(s,'if(!isPickingOnMap)setMapSelectionFeedback(null);','if(!isPickingOnMap){setMapSelectionFeedback(null);unmappedOfferRef.current=null;setUnmappedOffered(false);}');
  s=one(s,'const completeAddressSelection=(details: DestinationAddress): boolean => {','const completeAddressSelection=(details: DestinationAddress,confirmedOnMap=false): boolean => {');
  s=one(s,'    let historySaved=false;',[ 
  '    if(isPickupSelection){',
@@ -63,14 +68,30 @@ edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
  '      }',
  '      selectManualPickup(details);handleClose();return true;',
  '    }',
+ '    if(confirmedOnMap&&details.source==="map_selection"&&details.formattedAddress===UNMAPPED_LABEL){handleFinalSelection(details);return true;}',
  '    let historySaved=false;'
  ].join('\n'));
  s=one(s,'const beginSaving=(target:"home"|"briefcase"|"heart")=>{','const beginSaving=(target:"home"|"briefcase"|"heart")=>{\n    if(isPickupSelection){inputRef.current?.focus();return;}');
- s=one(s,'      // Reuse the existing authenticated reverse-geocoding service; no new provider.','      const pickupBefore=isPickupSelection?(await cartographySupabase.auth.getSession()).data.session:null;\n      if(isPickupSelection&&(!pickupBefore||!isCartographySession(pickupBefore)))throw Error("geocode_authentication_required");\n      // Reuse the existing authenticated reverse-geocoding service; no new provider.');
- s=one(s,'      const stillCurrent = selectionCenterRef.current;','      if(isPickupSelection){const after=(await cartographySupabase.auth.getSession()).data.session;if(!pickupBefore||!after||!isCartographySession(after)||after.user.id!==pickupBefore.user.id||after.access_token!==pickupBefore.access_token)throw Error("geocode_authentication_required");}\n      const stillCurrent = selectionCenterRef.current;');
+ s=one(s,'      // Reuse the existing authenticated reverse-geocoding service; no new provider.',`      const pickupBefore=(await cartographySupabase.auth.getSession()).data.session;
+      if(!pickupBefore||!isCartographySession(pickupBefore))throw Error("geocode_authentication_required");
+      const pendingOffer=unmappedOfferRef.current;
+      unmappedOfferRef.current=null;setUnmappedOffered(false);
+      const confirmedUnmapped=!saveTarget&&acceptsUnmappedPoint(pendingOffer,point,pickupBefore,requestId);
+      // Reuse the existing authenticated reverse-geocoding service; no new provider.`.replaceAll("\\n","\n"));
+ s=one(s,'const address = await geocodingService.resolvePickupAddress(point).catch','const address = confirmedUnmapped ? unmappedReference() : await geocodingService.resolvePickupAddress(point).catch');
+ s=one(s,'        return fallback;\n      });','        return fallback;\n      }).catch((error:unknown)=>{if(canOfferUnmappedPoint(error,!!saveTarget))return null;throw error;});');
+ s=one(s,'      const stillCurrent = selectionCenterRef.current;','      const after=(await cartographySupabase.auth.getSession()).data.session;\n      if(!after||!isCartographySession(after)||after.user.id!==pickupBefore.user.id||after.access_token!==pickupBefore.access_token)throw Error("geocode_authentication_required");\n      const stillCurrent = selectionCenterRef.current;');
+ s=one(s,'      const formattedAddress = String(address.address || address.label || "").trim();',`      if(!address){
+        unmappedOfferRef.current=offerUnmappedPoint(point,after,requestId);
+        setUnmappedOffered(true);
+        setMapSelectionFeedback("Não há endereço identificado neste ponto. Confira o marcador. Se estiver correto, confirme o ponto sem endereço. A disponibilidade de corrida será verificada separadamente.");
+        return;
+      }
+      const formattedAddress = String(address.address || address.label || "").trim();`);
+ s=one(s,'isResolvingMapSelection ? "Identificando endereço..." : isStopSelection ? "Confirmar parada" : "Confirmar destino"','isResolvingMapSelection ? "Identificando endereço..." : unmappedOffered?"Confirmar ponto sem endereço":isStopSelection ? "Confirmar parada" : "Confirmar destino"');
  s=one(s,'if (completeAddressSelection(details)) {','if (completeAddressSelection(details,true)) {');
  s=one(s,'toast.success(isStopSelection ? "Parada selecionada no mapa." : "Destino selecionado no mapa.");','toast.success(isPickupSelection?"Embarque selecionado no mapa.":isStopSelection ? "Parada selecionada no mapa." : "Destino selecionado no mapa.");');
- s=one(s,'isStopSelection ? "Confirmar parada" : "Confirmar destino"','isPickupSelection?"Confirmar embarque":isStopSelection ? "Confirmar parada" : "Confirmar destino"');
+ s=one(s,'unmappedOffered?"Confirmar ponto sem endereço":isStopSelection ? "Confirmar parada" : "Confirmar destino"','unmappedOffered?"Confirmar ponto sem endereço":isPickupSelection?"Confirmar embarque":isStopSelection ? "Confirmar parada" : "Confirmar destino"');
  s=one(s,'{isStopSelection ? "Adicionar Parada" : "Para onde vamos?"}','{isPickupSelection?"Alterar embarque":isStopSelection ? "Adicionar Parada" : "Para onde vamos?"}');
  s=one(s,'placeholder={isStopSelection ? "Onde parar?" : "Para onde vamos?"}','placeholder={isPickupSelection?"Onde deseja embarcar?":isStopSelection ? "Onde parar?" : "Para onde vamos?"}');
  s=one(s,'origin={regionalCandidateCenter??undefined}','origin={regionalCandidateCenter??(isPickupSelection&&effectivePickup?{lat:effectivePickup.latitude,lng:effectivePickup.longitude}:undefined)}');
