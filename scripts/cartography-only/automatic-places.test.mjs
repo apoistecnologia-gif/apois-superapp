@@ -35,7 +35,10 @@ test('one empty source can be complemented; auth failure is never hidden',async(
 });
 test('presentation never invents street numbers or vehicle category',()=>{
  assert.equal(friendlyPlaceLabel('RUA SEM DENOMINACAO 11'),'Rua sem nome oficial (11)');
- assert.match(friendlyContext(ibge.secondaryText),/Localização aproximada/);
+ assert.equal(friendlyContext(ibge.secondaryText),'Centro · Itainópolis – PI · Trecho da via');
+ assert.equal(friendlyContext(ibge.secondaryText+' · 8,5 km de você (linha reta)'),'Centro · Itainópolis – PI · Trecho da via · 8,5 km de você (linha reta)');
+ assert.equal(friendlyContext('Localidade OSM · município não identificado'),'Localidade · Município não identificado');
+ assert.equal(friendlyContext('Picos · PI · Rodoviária · 33 km de você (linha reta)'),'Picos · PI · Rodoviária · 33 km de você (linha reta)');
  for(const k of ['moto','motos'])assert.equal(visualVehiclePosition(k),'25%');
  for(const k of ['carro','carros'])assert.equal(visualVehiclePosition(k),'0%');
  assert.equal(visualVehiclePosition('unknown'),null);
