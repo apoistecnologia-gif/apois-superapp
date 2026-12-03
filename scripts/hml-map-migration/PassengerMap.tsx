@@ -8,6 +8,15 @@ import {useDestination} from "@/hooks/use-destination";
 import {PolylineDecoder} from "@/services/routes/polyline-decoder";
 import {RegionalMapSurface,type RegionalPoint,type RegionalMarker} from "@/components/maps/RegionalMapSurface";
 import {isRegionalPoint,lngLat,regionalBounds,boundedPadding} from "@/components/maps/regional-map-model";
+function visibleHomeOffset(height:number,panelTop:number):number{if(!Number.isFinite(height)||height<=0||!Number.isFinite(panelTop)||panelTop<=0||panelTop>=height)return 0;const top=Math.min(100,panelTop*.25);return Math.round((top+panelTop)/2-height/2);}
+function homeRecenter(map:LibreMap,origin:RegionalPoint,zoom:number){
+ const el=map.getContainer(),home=el.closest('[data-apois-reference-home-v2]');
+ const panel=home?.querySelector('.apois-kit-home-panel');
+ const rect=el.getBoundingClientRect(),p=panel?.getBoundingClientRect();
+ if(!p){map.easeTo({center:lngLat(origin),zoom,duration:400});return;}
+ const y=visibleHomeOffset(rect.height,p.top-rect.top);
+ map.easeTo({center:lngLat(origin),zoom,offset:[0,y],padding:{top:0,right:0,bottom:0,left:0},duration:400});
+}
 interface PassengerMapProps{
  origin:RegionalPoint|undefined;destination:RegionalPoint|undefined;encodedPolyline:string|undefined;
  driverLocation:(RegionalPoint&{heading?:number})|undefined;isStatic:boolean|undefined;
@@ -62,7 +71,7 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
   const o=isRegionalPoint(origin),d=isRegionalPoint(destination),driver=isRegionalPoint(driverLocation);
   if(seenRecenter.current!==recenterNonce&&o){
    seenRecenter.current=recenterNonce;manual.current=true;
-   map.easeTo({center:lngLat(origin),zoom:15.5,duration:400});
+   homeRecenter(map,origin,15.5);
    return;
   }
   if(manual.current)return;
@@ -92,7 +101,7 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
     fittedRoute.current=points;
    }
   }else if(o&&!followed.current){
-   map.easeTo({center:lngLat(origin),zoom:15,duration:400});
+   homeRecenter(map,origin,15);
    followed.current={p:origin,at:Date.now()};
   }
  },[map,intent,origin,destination,points,orderedStops,focusPickup,isTrip,isStatic,approachMode,selectionMode,driverLocation,recenterNonce]);
