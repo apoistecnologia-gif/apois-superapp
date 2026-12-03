@@ -178,3 +178,10 @@ import {searchPickupDisplay} from './automatic-places.mjs';
 test('pickup search header reflects GPS state without pretending an address exists',()=>{
  for(const [label,position,loading,error,expected] of [["Rua Exemplo",{"latitude":-7.4,"longitude":-41.4},false,null,"Rua Exemplo"],[null,{"latitude":-7.4,"longitude":-41.4},false,null,"Localização disponível — endereço não identificado"],[null,{"latitude":-7.4,"longitude":-41.4},true,null,"Localização disponível — endereço não identificado"],[null,null,true,null,"Buscando sua localização..."],[null,null,false,null,"Localização indisponível"],[null,null,true,"GPS indisponível","Localização indisponível"],["Endereço antigo",null,false,null,"Localização indisponível"],[null,{"latitude":NaN,"longitude":0},false,null,"Localização indisponível"]])assert.equal(searchPickupDisplay(label,position,loading,error),expected);
 });
+
+test('partial final word prioritizes real local name matches returned by the provider',async()=>{
+ const partial={...osm,placeId:'osm:v2:node:415520884:place',primaryText:'Itainópolis',secondaryText:'Itainópolis · PI',regionalMunicipality:'Itainópolis',regionalUf:'PI',distanceMeters:8300};
+ const arbitrary={...osm,placeId:'osm:v2:node:999:poi',primaryText:'Outro lugar',secondaryText:'PI',distanceMeters:100};
+ const c=make({regional:provider([arbitrary,partial],'osm_regional'),enabled:false});
+ assert.equal((await c.searchPredictions('Itai',bias))[0].placeId,partial.placeId);
+});
