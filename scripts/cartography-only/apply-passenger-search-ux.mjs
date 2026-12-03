@@ -122,6 +122,28 @@ ui=once(ui,selectionPinAnchor,`{isPickingOnMap&&mapSelectionFeedback&&<div role=
 ui=once(ui,'toast.info("Local aproximado. Confira o pin no mapa antes de confirmar.");','toast.info("Ajuste o marcador para o local desejado.");');
 ui=once(ui,selectionPinAnchor,`{isPickingOnMap&&regionalCandidateCenter&&!mapSelectionFeedback&&<div role="status" data-apois-selection-guidance="true" className="pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl bg-white/95 p-3 text-sm text-[#374151] shadow-md"><span className="block font-semibold text-[#111111]">Ajuste o marcador para o local desejado</span><span className="block text-xs">O resultado é uma referência de localização. Confira o ponto exato antes de confirmar.</span></div>}
       `+selectionPinAnchor);
+// HML-PAX-006/016/019: compact close public references without selecting or deleting an ID.
+ui='import {groupRegionalSuggestions} from "@/services/places/regional-places-core.mjs";\n'+ui;
+const rowsStart='{suggestions.map((suggestion) => (';
+const rowEnd=/\s*<\/button>\s*\)\)\}/g;
+assert.equal(ui.split(rowsStart).length,2,'search results group anchor drift');
+const rowsAt=ui.indexOf(rowsStart);
+const afterRows=ui.slice(rowsAt+rowsStart.length);
+const endMatch=[...afterRows.matchAll(rowEnd)][0];
+assert.ok(endMatch&&endMatch.index<5000,'search result end drift');
+const finish=rowsAt+rowsStart.length+endMatch.index+endMatch[0].length;
+const button=afterRows.slice(0,endMatch.index)+endMatch[0].slice(0,endMatch[0].indexOf('</button>')+9);
+assert.ok(button.includes('handleSelectSuggestion(suggestion)')&&button.includes('suggestion.placeId')&&button.includes('suggestion.secondaryText'));
+const grouped=[
+ '{groupRegionalSuggestions(suggestions).map(group=>{',
+ '  const choices=group.items.map((suggestion)=>('+button+'));',
+ '  return group.label?<details key={group.key} data-apois-search-reference-group="true" className="rounded-xl border border-[#E2E4E8] bg-white">',
+ '    <summary className="cursor-pointer px-3 py-3 text-sm font-bold text-[#111111]">{group.label}<span className="block text-xs font-medium text-[#586272]">{group.items.length} referências cadastradas · escolha o ponto no mapa</span></summary>',
+ '    <div className="border-t border-[#ECEEF1]">{choices}</div>',
+ '  </details>:<div key={group.key}>{choices}</div>;',
+ '})}'
+].join('\n');
+ui=ui.slice(0,rowsAt)+grouped+ui.slice(finish);
 // HML-PAX-018: never confuse missing reverse address with a pending GPS fix.
 // Read existing provider state; do not modify location, route, or dispatch.
 ui='import {useLocation as useSearchPickupLocation} from "@/hooks/use-location";\nimport {searchPickupDisplay} from "@/services/places/automatic-places.mjs";\n'+ui;
