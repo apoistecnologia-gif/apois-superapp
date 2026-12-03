@@ -45,7 +45,57 @@ export function patchGpsWatch(s){
  effect=one(effect,'if (watchId) void Geolocation.clearWatch({ id: watchId });','if (watchId) void Geolocation.clearWatch({ id: watchId }).catch(() => {});');
  return s.slice(0,a)+effect+s.slice(b+stop.length);
 }
-export function patchGps(s){return patchPermissionBoundary(patchGpsWatch(s));}
+// GPS remains the automatic default. Resume and online events re-check permission
+// and restart the native watcher without prompting a second time.
+export function patchGpsRecovery(s){
+ s=one(s,'  const mountedRef = useRef(true);',`  const mountedRef = useRef(true);
+  const startupPermissionAskedRef = useRef(false);
+  const [watchEpoch,setWatchEpoch]=useState(0);
+  const lastRecoveryRef=useRef(0);
+  const permissionRef=useRef<LocationPermissionState>("unknown");
+  const latestAcceptedFixRef=useRef(0);
+  const publishPermission=useCallback((value:LocationPermissionState)=>{
+    permissionRef.current=value;
+    setPermissionState(value);
+    if(value!=="granted"){
+      latestAcceptedFixRef.current=0;
+      setLocation(null);
+    }
+  },[]);`);
+ // All actual permission publishers use the same synchronous boundary.
+ const before='setPermissionState(';
+ const count=s.split(before).length-1;
+ assert.ok(count>=6,'GPS permission publisher drift');
+ s=s.replaceAll(before,'publishPermission(');
+ s=one(s,'permissionRef.current=value;\n    publishPermission(value);','permissionRef.current=value;\n    setPermissionState(value);');
+ s=one(s,'    if (!mountedRef.current) return false;','    if (!mountedRef.current || permissionRef.current!=="granted") return false;\n    if (!Number.isFinite(nextLocation.timestamp) || Date.now()-nextLocation.timestamp>30000 || nextLocation.timestamp>Date.now()+5000 || nextLocation.timestamp<latestAcceptedFixRef.current) return false;\n    latestAcceptedFixRef.current=nextLocation.timestamp;');
+ s=one(s,'      if (permission === "prompt" || permission === "unknown") {\n        try {','      if ((permission === "prompt" || permission === "unknown") && !startupPermissionAskedRef.current) {\n        startupPermissionAskedRef.current=true;\n        try {');
+ s=one(s,'      if (normalized === "granted") {\n        await refreshLocation();','      if (normalized === "granted") {\n        setWatchEpoch(n=>n+1);\n        await refreshLocation();');
+ s=one(s,'  }, [checkPermissions, refreshLocation, updateLocationState]);',`  }, [checkPermissions, refreshLocation, updateLocationState, watchEpoch, publishPermission]);
+
+  useEffect(()=>{
+    const recover=()=>{
+      if(document.visibilityState!=="visible")return;
+      const now=Date.now();
+      if(now-lastRecoveryRef.current<1500)return;
+      lastRecoveryRef.current=now;
+      // Do not expose old coordinates until permission is checked again.
+      publishPermission("unknown");
+      setWatchEpoch(n=>n+1);
+    };
+    document.addEventListener("visibilitychange",recover);
+    window.addEventListener("online",recover);
+    return ()=>{
+      document.removeEventListener("visibilitychange",recover);
+      window.removeEventListener("online",recover);
+    };
+  },[publishPermission]);`);
+ // No old persisted coordinates are needed by this provider.
+ s=one(s,'    try {\n      window.localStorage.setItem(LAST_LOCATION_KEY, JSON.stringify(nextLocation));\n    } catch {\n      // Location remains usable even when storage is unavailable.\n    }','    // Never persist a physical GPS fix as a future automatic pickup.');
+ s=one(s,'const LAST_LOCATION_KEY = "apois-last-location";','');
+ return s;
+}
+export function patchGps(s){return patchGpsRecovery(patchPermissionBoundary(patchGpsWatch(s)));}
 export function apply(root){
  root=realpathSync(root);
  assert.ok(root.replaceAll('\\','/').endsWith('/.work/corridas'));
