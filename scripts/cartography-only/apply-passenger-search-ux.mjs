@@ -79,6 +79,23 @@ ui=ui.replace(inputRow,()=>`<details className="mb-1 rounded-lg border border-wh
 <div className="relative flex items-center">`);
 // Android fires onInput and onChange for the same edit. Avoid invalidating
 // the same in-flight local query twice while preserving explicit retry.
+// Brand only the fixed map-selection pin; leave search-result icons and
+// the camera center, gesture handlers, stem and confirmation behavior intact.
+const officialLogoPath='src/assets/apoisOfficialLogoData.ts';
+assert.ok(existsSync(resolve(root,officialLogoPath)),'official passenger logo missing');
+assert.match(read(officialLogoPath),/export default "data:image\/png;base64,/);
+const selectionPinAnchor='{/* PIN central fixo quando escolhendo no mapa */}';
+const selectionPinStart=ui.indexOf(selectionPinAnchor);
+const selectionConfirm=ui.indexOf('onClick={() => void handleConfirmMapSelection()}',selectionPinStart);
+assert.ok(selectionPinStart>=0&&selectionConfirm>selectionPinStart,'selection pin anchor drift');
+const selectionPinMarkup=ui.slice(selectionPinStart,selectionConfirm);
+const selectionIcons=[...selectionPinMarkup.matchAll(/<MapPin\b[^<>]*\/>/g)];
+assert.equal(selectionIcons.length,1,'selection pin icon drift');
+const officialSelectionIcon='<img data-apois-official-selection-pin="true" src={apoisOfficialSelectionLogo} alt="" aria-hidden="true" draggable={false} className="pointer-events-none h-[34px] w-[34px] shrink-0 rounded-full bg-white object-contain" />';
+const brandedSelectionMarkup=once(selectionPinMarkup,selectionIcons[0][0],officialSelectionIcon);
+ui=ui.slice(0,selectionPinStart)+brandedSelectionMarkup+ui.slice(selectionConfirm);
+ui='import apoisOfficialSelectionLogo from "@/assets/apoisOfficialLogoData";\n'+ui;
+assert.equal(ui.split('data-apois-official-selection-pin="true"').length,2);
 const hookPath='src/hooks/use-destination-search.tsx';let hook=read(hookPath);
 hook=once(hook,'  const requestSequence = useRef(0);','  const requestSequence = useRef(0);\n  const latestTypedQuery=useRef("");');
 hook=once(hook,'    setQueryState("");','    latestTypedQuery.current="";\n    setQueryState("");');
