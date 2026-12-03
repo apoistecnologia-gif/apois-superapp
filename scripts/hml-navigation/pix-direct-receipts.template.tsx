@@ -18,14 +18,14 @@ export function PixDirectReceipts({ rideId }: { rideId?: string }) {
   const [loading,setLoading] = useState(true);
   const [armed,setArmed] = useState<string|null>(null);
   const [busy,setBusy] = useState(false);
-  const [done,setDone] = useState(false);
   const generation=useRef(0);
   const scope=useRef("");
+  const observedAuth=useRef<string|null>(null);
   const lock=useRef(false);
   const reload=useCallback(async () => {
     const n=++generation.current;
     scope.current="";
-    setRows([]);setArmed(null);setDone(false);setLoading(true);setError("");
+    setRows([]);setArmed(null);setLoading(true);setError("");
     try {
       const current=await owner();
       let query=supabase.from("rides").select("id,origin_name,destination_name,final_price,estimated_price,payment_status").eq("driver_id",current.driverId).eq("payment_method","pix_direct").eq("status","finalizada");
@@ -33,7 +33,10 @@ export function PixDirectReceipts({ rideId }: { rideId?: string }) {
       else query=query.eq("payment_status","pending");
       const {data,error:qe}=await query.order("completed_at",{ascending:false}).limit(20);
       if(qe)throw qe;
+      const {data:latest,error:sessionError}=await supabase.auth.getSession();
       if(n!==generation.current)return;
+      if(sessionError||latest.session?.user.id!==current.authId)throw new Error("session_changed");
+      observedAuth.current=current.authId;
       scope.current=current.authId;
       setRows((data??[]) as Pending[]);
     } catch { if(n===generation.current)setError("Não foi possível consultar os recebimentos. Tente novamente."); }
@@ -44,8 +47,11 @@ export function PixDirectReceipts({ rideId }: { rideId?: string }) {
     const refresh=()=>{if(!lock.current)void reload();};
     window.addEventListener("online",refresh);
     window.addEventListener("focus",refresh);
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{
-      if(event==="SIGNED_OUT"||event==="SIGNED_IN"){++generation.current;scope.current="";setRows([]);setArmed(null);setDone(false);setLoading(false);}
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+      const next=session?.user.id??null;
+      if(event==="SIGNED_OUT"||(event==="SIGNED_IN"&&observedAuth.current!==null&&next!==observedAuth.current)){
+        ++generation.current;scope.current="";observedAuth.current=next;setRows([]);setArmed(null);setError("");setLoading(false);
+      }
     });
     return()=>{++generation.current;scope.current="";subscription.unsubscribe();window.removeEventListener("online",refresh);window.removeEventListener("focus",refresh);};
   },[reload]);
@@ -62,17 +68,15 @@ export function PixDirectReceipts({ rideId }: { rideId?: string }) {
       if(n!==generation.current)return;
       if(result.payment_status!=="paid")throw new Error("receipt");
       await reload();
-      setDone(true);
     }catch{if(n===generation.current){setError("Recebimento não confirmado. Confira a conexão e tente novamente. Se já confirmou, atualize o registro.");setArmed(null);}}
     finally{lock.current=false;setBusy(false);}
   }
-  if(!rideId&&!loading&&!error&&!rows.length&&!done)return null;
+  if(!rideId&&!loading&&!error&&!rows.length)return null;
   return <section className="my-3 min-w-0 space-y-2 rounded-xl border border-border bg-background p-3 text-sm text-foreground" aria-label="Pix direto ao motorista">
     <strong>Pix direto ao motorista</strong>
     <p className="text-xs">Confira o crédito na sua própria conta bancária antes de declarar o recebimento. A APOIS não processa nem verifica o Pix.</p>
     {loading&&<p role="status">Consultando recebimentos…</p>}
     {error&&<p role="alert">{error} <button type="button" className="underline" disabled={busy} onClick={()=>void reload()}>Atualizar</button></p>}
-    {done&&<p role="status">Registro de recebimento atualizado.</p>}
     {!loading&&rideId&&!rows.length&&!error&&<p>Registro indisponível. Consulte o histórico.</p>}
     {rows.map(row=><div key={row.id} className="space-y-2 border-t border-border pt-2">
       {!rideId&&<p className="break-words">{row.origin_name} → {row.destination_name}</p>}

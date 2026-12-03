@@ -31,7 +31,9 @@ edit("src/routes/motorista.corridas.$id.tsx",s=>{
  const i=s.indexOf(a);assert.ok(i>=0&&s.indexOf(a,i+1)<0);
  const end=s.indexOf("/>",i)+2;assert.ok(end>i);
  s=s.slice(0,end)+'\n              {ride.payment_method === "pix_direct" && ride.status === "finalizada" && <PixDirectReceipts rideId={ride.id} />}'+s.slice(end);
- s=once(s,"paymentStatusLabel(settlement.payment_status)",'ride.payment_method === "pix_direct" ? (settlement.payment_status === "confirmed" && settlement.status === "settled" ? "Recebimento declarado pelo motorista" : "Recebimento não confirmado") : paymentStatusLabel(settlement.payment_status)');
+ const financial=/\{ride\.status === "finalizada" \? \(\s*<div[^>]*>\s*<p[^>]*>Situação financeira<\/p>/;
+ const match=s.match(financial);assert.ok(match,"history finance card");
+ s=once(s,match[0],match[0].replace('ride.status === "finalizada"','ride.status === "finalizada" && ride.payment_method !== "pix_direct"'));
  return s;
 });
 edit("src/routes/motorista.ganhos.tsx",s=>{
