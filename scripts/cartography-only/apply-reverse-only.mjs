@@ -31,6 +31,13 @@ assert.ok(request.includes('"google-maps-address"')&&request.includes('location.
 h=h.slice(0,i)+`      const reverseRequest = geocodingService.resolvePickupAddress({lat:location.latitude,lng:location.longitude})
         .then(resolved=>({data:{results:[{formatted_address:resolved.address||resolved.label,address_components:[]}]},error:null}));
 `+h.slice(j+'      );'.length);
+// Do not mask ambiguous own-map references or authorization errors with OS results.
+h=one(h,'import { geocodingService } from "@/services/geocoding/geocoding-service";','import { geocodingService } from "@/services/geocoding/geocoding-service";\nimport {allowNativeReverseFallback} from "@/lib/hml-regional-reverse-client";');
+h=one(h,'      let nativeRecovered = false;','      if (err instanceof Error && err.message === "geocode_empty_result") { addressKnownRef.current = false; setAddress(null); setPickupLabel(null); setPickupShortLabel(null); }\n      let nativeRecovered = false;');
+h=one(h,'if (Capacitor.isNativePlatform() && location &&','if (allowNativeReverseFallback(import.meta.env["VITE_APOIS_ANDROID_GEOCODER_FALLBACK"],err) && Capacitor.isNativePlatform() && location &&');
+h=one(h,'setAddress(verifiedAddress);','setAddress(verifiedAddress + " (Android · referência externa aproximada)");');
+h=one(h,'setPickupLabel(verifiedAddress);','setPickupLabel(verifiedAddress + " (Android · referência externa aproximada)");');
+h=one(h,'setPickupShortLabel(shortLabel);','setPickupShortLabel(shortLabel + " (Android · aproximado)");');
 for(const mark of ['APOIS_NATIVE_GEOCODER_RECOVERY_V1','APOIS_PASSENGER_QA215_PICKUP_BACKOFF_V1','geocodeBusyRef.current = false;','runningCell.current = false;','apoisNativeGeocoder.reverse('])assert.ok(h.includes(mark),mark);
 // This exact 3057 baseline has the native fallback, not the optional later fast race.
 // Preserve any existing race marker only if it was present, without adding a new lookup.

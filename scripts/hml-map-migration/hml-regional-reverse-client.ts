@@ -37,6 +37,8 @@ export function parseReverseV3(v:unknown,request:Point){
  if(/^(?:rua|estrada|logradouro|via) sem (?:nome|denomina[cç][aã]o)(?:\b|$)|^(?:sem nome|unknown|unnamed)$/i.test(r["label"].trim()))return fail();
  return {nodeId:r["id"],label:r["label"],city:r["city"],neighborhood:null,point:null,distance:r["distance_m"],approximate:true as const,requiresConfirmation:true as const,eligibleForRide:false as const,referenceSource:source,referenceKind:kind,uf:r["uf"]};
 }
+// Android may use external location services: HML requires explicit opt-in and technical failure only.
+export function allowNativeReverseFallback(enabled:unknown,error:unknown){return enabled==="true"&&error instanceof Error&&["geocode_service_unavailable","geocode_timeout","geocode_network_error"].includes(error.message);}
 const valid=(s:Session|null):s is Session=>!!s&&typeof s.user?.id==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(s.user.id)&&typeof s.access_token==="string"&&s.access_token.length<=4096&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(s.access_token);
 export function createReverseClient({origin,session,send=fetch,timeoutMs=6500,version=1}:{origin:string;session:()=>Promise<Session|null>;send?:typeof fetch;timeoutMs?:number;version?:1|3}){
  if(origin!==ORIGIN||![1,3].includes(version)||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>10000)throw Error("geocode_configuration_missing");
