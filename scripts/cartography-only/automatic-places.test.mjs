@@ -185,3 +185,14 @@ test('partial final word prioritizes real local name matches returned by the pro
  const c=make({regional:provider([arbitrary,partial],'osm_regional'),enabled:false});
  assert.equal((await c.searchPredictions('Itai',bias))[0].placeId,partial.placeId);
 });
+
+test('Itaí SP and incomplete Itainópolis PI are disambiguated without fabricating a location',async()=>{
+ const x=resolveMunicipalityQuery('Itai');
+ assert.equal(x.city,null);assert.equal(x.blockLocal,true);
+ assert.equal(resolveMunicipalityQuery('Itaí SP').city?.uf,'SP');
+ assert.equal(resolveMunicipalityQuery('Itainópolis PI').city?.uf,'PI');
+ let osmCalls=0,cnefeCalls=0;
+ const c=make({regional:{...provider([],'osm_regional'),async searchPredictions(){osmCalls++;return []}},cnefe:{...provider([],'ibge_cnefe_street'),async searchPredictions(){cnefeCalls++;return []}}});
+ await c.searchPredictions('Itai',bias);assert.equal(osmCalls,1);assert.equal(cnefeCalls,0);
+ await c.searchPredictions('Itaí SP',bias);assert.equal(osmCalls,1);assert.equal(cnefeCalls,0);
+});
