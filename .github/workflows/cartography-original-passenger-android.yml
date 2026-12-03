@@ -4,7 +4,7 @@ name: APOIS original passenger cartography Android QA — VPS pilot
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['.github/workflows/cartography-original-passenger-android.yml', 'scripts/cartography-only/android-offline-launch-smoke.sh', 'scripts/cartography-only/apply-renderer-only.mjs', 'scripts/hml-map-migration/RegionalMapSurface.tsx', 'scripts/hml-map-migration/PassengerMap.tsx', 'scripts/hml-map-migration/premium-map-source.test.mjs', 'scripts/cartography-only/apply-passenger-search-ux.mjs', 'scripts/cartography-only/apply-passenger-pickup-intent.mjs', 'scripts/cartography-only/pickup-intent*', 'scripts/cartography-only/pix-direct-methods*', 'scripts/cartography-only/apply-pix-direct-passenger.mjs', 'scripts/cartography-only/apply-passenger-native-lifecycle.mjs', 'scripts/cartography-only/passenger-native-lifecycle.test.mjs', 'scripts/cartography-only/automatic-places*.mjs', 'scripts/cartography-only/osm-v2-search-client*', 'scripts/hml-map-migration/regional-places-core*', 'scripts/cartography-only/pilot-ride-client*', 'scripts/cartography-only/apply-signed-pilot-review.mjs', 'scripts/cartography-only/legacy-fare-guard*']
+    paths: ['.github/workflows/cartography-original-passenger-android.yml', 'scripts/cartography-only/android-offline-launch-smoke.sh', 'scripts/cartography-only/apply-renderer-only.mjs', 'scripts/hml-map-migration/RegionalMapSurface.tsx', 'scripts/hml-map-migration/PassengerMap.tsx', 'scripts/hml-map-migration/premium-map-source.test.mjs', 'scripts/cartography-only/apply-passenger-search-ux.mjs', 'scripts/cartography-only/apply-passenger-pickup-intent.mjs', 'scripts/cartography-only/pickup-intent*', 'scripts/cartography-only/pix-direct-methods*', 'scripts/cartography-only/apply-pix-direct-passenger.mjs', 'scripts/cartography-only/apply-passenger-read-model.mjs', 'scripts/cartography-only/passenger-read-model*', 'scripts/cartography-only/apply-passenger-native-lifecycle.mjs', 'scripts/cartography-only/passenger-native-lifecycle.test.mjs', 'scripts/cartography-only/automatic-places*.mjs', 'scripts/cartography-only/osm-v2-search-client*', 'scripts/hml-map-migration/regional-places-core*', 'scripts/cartography-only/pilot-ride-client*', 'scripts/cartography-only/apply-signed-pilot-review.mjs', 'scripts/cartography-only/legacy-fare-guard*']
 permissions:
   contents: read
 jobs:
@@ -351,6 +351,19 @@ jobs:
           assert {k for k in a if a[k]!=b[k]}=={'.work/corridas/src/types/payments.ts','.work/corridas/src/services/payments/payment-config.ts','.work/corridas/src/services/payments/payment-service.ts','.work/corridas/src/hooks/use-payment-methods.tsx','.work/corridas/src/routes/_authenticated.revisar-solicitacao.tsx'}
           assert b.keys()-a.keys()=={'.work/corridas/src/services/payments/pix-direct-methods.mjs','.work/corridas/src/services/payments/pix-direct-methods.d.mts'}
           print('PIX_DIRECT_PASSENGER_ONLY_SOURCE_BOUNDARY_VERIFIED')
+          PY
+          node --experimental-strip-types --test ../migration/scripts/cartography-only/passenger-read-model.test.mjs
+          node ../migration/scripts/cartography-only/apply-passenger-read-model.mjs .work/corridas
+          find '.work/corridas/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/passenger-read-model-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(n):return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
+          a=read('pix-direct-after.sha256');b=read('passenger-read-model-after.sha256')
+          assert not a.keys()-b.keys()
+          assert {k.removeprefix('.work/corridas/') for k in a if a[k]!=b[k]}=={'src/hooks/use-auth.tsx','src/routes/_authenticated.perfil.tsx','src/routes/_authenticated.notificacoes.tsx','src/components/notifications/PushStatusCard.tsx'}
+          assert b.keys()-a.keys()=={'.work/corridas/src/lib/passengerReadModel.ts'}
+          print('PASSENGER_READ_MODEL_ONLY_SOURCE_BOUNDARY_VERIFIED')
           PY
           cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
           cd '.work/corridas'
