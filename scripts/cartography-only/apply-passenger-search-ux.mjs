@@ -138,6 +138,9 @@ const matches=[...cat.matchAll(/const spritePosition\s*=\s*([^;\r\n]+);/g)];
 assert.equal(matches.length,1,'category sprite declaration drift');
 assert.ok(matches[0][1].includes('servicePosition'),'category sprite source drift');
 cat=cat.replace(matches[0][0],()=> 'const spritePosition = visualVehiclePosition(cat.code) ?? visualVehiclePosition(cat.key) ?? ('+matches[0][1]+');');
+// HML-PAX-004/005: explain when pricing needs a route; retain category identity and selection.
+cat=once(cat,'className="truncate text-[13px] font-extrabold text-[#111111]">{label}','className="min-h-[2.2em] whitespace-normal break-words leading-tight text-[13px] font-extrabold text-[#111111]">{label}');
+cat=once(cat,'PRICING_CONFIG.CURRENCY_FORMAT.format(estimate.estimatedPrice) : "..."','PRICING_CONFIG.CURRENCY_FORMAT.format(estimate.estimatedPrice) : pricingStatus === "idle" ? "Defina o trajeto" : pricingStatus === "error" ? "Preço indisponível" : "Sem estimativa"');
 regional=once(regional,"const label=clean(details.label)+' (aproximado)';","const label=clean(details.label)+' (aproximado)';"); // retain confirmation source and tolerance
 assert.ok(home.includes('data-apois-reference-home-v2')&&home.includes('apois-kit-home-panel'));
 home=once(home,'function InicioPage() {','function InicioPage() {\n  const {permissionState:homePickupPermission}=useLocation();\n  const [mapRecenterNonce,setMapRecenterNonce]=useState(0);');
