@@ -174,5 +174,10 @@ history=once(history,"{ride.payment_method||\"Não informado\"}","{historyPaymen
 history=once(history,"{ride.category}</p>","{historyCategoryLabel(ride.category)}</p>");
 history=once(history,"<CalendarDays size={13}/>{dateTime(ride.created_at)}","<CalendarDays size={13}/>Solicitada em {dateTime(ride.created_at)}");
 history=once(history,"ID: {ride.id.slice(0,8)}","Referência da corrida: {ride.id.slice(0,8)}");
+// Distinguish recorded ride estimate from cancellation fee; never imply a charge was collected.
+history=once(history,"const amount=price(ride.final_price??ride.estimated_price);","const amount=price(isCancelled?(ride.estimated_price??ride.final_price):(ride.final_price??ride.estimated_price));\n              const amountLabel=isCancelled?(ride.estimated_price!=null?\"Valor estimado\":\"Valor registrado\"):(ride.final_price!=null?\"Valor final\":\"Valor estimado\");");
+history=once(history,"<p className=\"text-[15px] font-black tabular-nums text-[#111827]\">{amount??\"Valor indisponível\"}</p>","<p className=\"text-[10px] font-semibold text-[#68707C]\">{amountLabel}</p>\n                      <p className=\"text-[15px] font-black tabular-nums text-[#111827]\">{amount??\"Valor indisponível\"}</p>");
+history=once(history,"{isCancelled && typeof ride.cancellation_fee===\"number\" && ride.cancellation_fee>0?\n                        <p className=\"font-semibold text-[#B91C1C]\">Taxa registrada: {price(ride.cancellation_fee)}</p>:null}","{isCancelled?<p><strong>Taxa de cancelamento:</strong> {typeof ride.cancellation_fee===\"number\"&&Number.isFinite(ride.cancellation_fee)&&ride.cancellation_fee>=0?(ride.cancellation_fee===0?\"Nenhuma taxa registrada\":price(ride.cancellation_fee)):\"Não informada\"}</p>:null}");
+history=once(history,"<strong>Pagamento:</strong>","<strong>Forma de pagamento:</strong>");
 writeFileSync(resolve(root,historyPath),history);
 console.log('APOIS_AUTOMATIC_SEARCH_AND_CATEGORY_IMAGE_UX_V1');
