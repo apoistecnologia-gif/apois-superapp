@@ -195,4 +195,13 @@ const rideCaseRoute='src/routes/_authenticated.corrida.$rideId.tsx';
 let rideCase=read(rideCaseRoute);
 rideCase=once(rideCase,'fixed inset-0 z-[999] overflow-y-auto bg-[#090B0E]','fixed inset-0 z-[999] overflow-y-auto bg-[#F7F7F8]');
 writeFileSync(resolve(root,rideCaseRoute),rideCase);
+
+// HML-PAX-030: format complete Brazilian numbers for display only; preserve stored values.
+const profilePhoneFormatter="function formatProfilePhone(value:string|null|undefined):string {\n const raw=(value??\"\").trim();\n const digits=raw.replace(/\\D/g,\"\");\n if(!/^[+\\d().\\s-]+$/.test(raw))return raw;\n const international=digits.length>=12&&digits.length<=13&&digits.startsWith(\"55\");\n if(raw.startsWith(\"+\")&&!international)return raw;\n const local=international?digits.slice(2):digits;\n if(local.length!==10&&local.length!==11)return raw;\n return (international?\"+55 \":\"\")+\"(\"+local.slice(0,2)+\") \"+local.slice(2,-4)+\"-\"+local.slice(-4);\n}\n";
+const profileRoute='src/routes/_authenticated.perfil.tsx';
+const profileEditor='src/components/profile/PassengerProfileEditor.tsx';
+const profileRouteUI=once(read(profileRoute),'value={currentProfile.phone ?? ""}','value={formatProfilePhone(currentProfile.phone)}');
+const profileEditorUI=once(read(profileEditor),'profile?.phone?.trim() || "Não informado"','formatProfilePhone(profile?.phone) || "Não informado"');
+writeFileSync(resolve(root,profileRoute),profilePhoneFormatter+profileRouteUI);
+writeFileSync(resolve(root,profileEditor),profilePhoneFormatter+profileEditorUI);
 console.log('APOIS_AUTOMATIC_SEARCH_AND_CATEGORY_IMAGE_UX_V1');
