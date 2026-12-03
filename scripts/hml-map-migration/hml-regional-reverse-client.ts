@@ -9,6 +9,7 @@ const exact=(v:unknown,k:string[]):v is Record<string,unknown>=>object(v)&&Objec
 const number=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v);
 const text=(v:unknown):v is string=>typeof v==="string"&&v.trim().length>0&&v.length<=300&&!/[\u0000-\u001f\u007f-\u009f]/.test(v);
 const regional=(p:unknown):p is Point=>object(p)&&number(p["lat"])&&number(p["lng"])&&p["lat"]>=-18.6&&p["lat"]<=-1&&p["lng"]>=-46.8&&p["lng"]<=-34.5;
+const regionalV3=(p:unknown):p is Point=>object(p)&&number(p["lat"])&&number(p["lng"])&&p["lat"]>=-18.6&&p["lat"]<=-1&&p["lng"]>=-49&&p["lng"]<=-34.5;
 export function meters(a:Point,b:Point){const r=Math.PI/180,x=Math.sin((a.lat-b.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((a.lng-b.lng)*r/2)**2;return 12742017.6*Math.asin(Math.sqrt(Math.max(0,Math.min(1,x))));}
 const fail=():never=>{throw Error("geocode_invalid_response")};
 export function parseReverse(v:unknown,request:Point):Candidate{
@@ -20,13 +21,29 @@ export function parseReverse(v:unknown,request:Point):Candidate{
  if(!number(lat)||!number(lng)||!regional({lat,lng})||!number(distance)||distance<0||distance>40||meters(request,{lat,lng})>40.2||Math.abs(meters(request,{lat,lng})-distance)>0.25||typeof nodeId!=="string"||!/^[1-9][0-9]{0,23}$/.test(nodeId)||!text(label)||!(city===null||text(city))||!(neighborhood===null||text(neighborhood))||a["approximate"]!==true||a["requires_confirmation"]!==true||a["eligible_for_ride"]!==false)return fail();
  return {nodeId,label,city,neighborhood,point:{lat,lng},distance,approximate:true,requiresConfirmation:true,eligibleForRide:false};
 }
+// V3 returns a nearby reference, not the point or a confirmed street number.
+const northeasternUF=new Set(["AL","BA","CE","MA","PB","PE","PI","RN","SE"]);
+export function parseReverseV3(v:unknown,request:Point){
+ if(!regionalV3(request)||!exact(v,["source","status","reference","approximate","requires_confirmation","eligible_for_ride"])||v.source!=="APOIS_OWN_REVERSE_V3"||v.approximate!==true||v.requires_confirmation!==true||v.eligible_for_ride!==false)return fail();
+ if(v.reference===null){
+  if(v.status==="ambiguous"||v.status==="no_nearby_address")throw Error("geocode_empty_result");
+  if(v.status==="unavailable")throw Error("geocode_service_unavailable");
+  return fail();
+ }
+ const r=v.reference;
+ if(!exact(r,["id","label","city","uf","distance_m","source","kind"])||!text(r.id)||!text(r.label)||!text(r.city)||typeof r.uf!=="string"||!northeasternUF.has(r.uf)||!number(r.distance_m)||r.distance_m<0||r.distance_m>50)return fail();
+ const kind=r.kind,source=r.source;
+ if(!(v.status==="nearby_address"&&kind==="numbered_address"&&source==="OSM_PBF_V2"&&/^node:[1-9][0-9]{0,23}$/.test(r.id)&&r.distance_m<=40||v.status==="nearby_road_reference"&&kind==="road_geometry"&&source==="OSM_VALHALLA"&&/^way:[1-9][0-9]{0,23}$/.test(r.id)||v.status==="nearby_street_cluster"&&kind==="street_cluster"&&source==="IBGE_CNEFE_2022"&&r.distance_m<=40))return fail();
+ if(/^(?:rua|estrada|logradouro|via) sem (?:nome|denomina[cç][aã]o)(?:\b|$)|^(?:sem nome|unknown|unnamed)$/i.test(r.label.trim()))return fail();
+ return {nodeId:r.id,label:r.label,city:r.city,neighborhood:null,point:null,distance:r.distance_m,approximate:true as const,requiresConfirmation:true as const,eligibleForRide:false as const,referenceSource:source,referenceKind:kind,uf:r.uf};
+}
 const valid=(s:Session|null):s is Session=>!!s&&typeof s.user?.id==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(s.user.id)&&typeof s.access_token==="string"&&s.access_token.length<=4096&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(s.access_token);
-export function createReverseClient({origin,session,send=fetch,timeoutMs=6500}:{origin:string;session:()=>Promise<Session|null>;send?:typeof fetch;timeoutMs?:number}){
- if(origin!==ORIGIN||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>10000)throw Error("geocode_configuration_missing");
+export function createReverseClient({origin,session,send=fetch,timeoutMs=6500,version=1}:{origin:string;session:()=>Promise<Session|null>;send?:typeof fetch;timeoutMs?:number;version?:1|3}){
+ if(origin!==ORIGIN||![1,3].includes(version)||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>10000)throw Error("geocode_configuration_missing");
  return async(point:Point,signal?:AbortSignal,owner?:string)=>{
-  if(!regional(point))throw Error("geocode_invalid_coordinates");
+  if(!(version===3?regionalV3(point):regional(point)))throw Error("geocode_invalid_coordinates");
   const request={lat:Number(point.lat.toFixed(8)),lng:Number(point.lng.toFixed(8))};
-  const url=ORIGIN+"/maps/v1/reverse?lat="+request.lat.toFixed(8)+"&lng="+request.lng.toFixed(8);
+  const url=ORIGIN+"/maps/v"+version+"/reverse?lat="+request.lat.toFixed(8)+"&lng="+request.lng.toFixed(8);
   const controller=new AbortController(),cancel=()=>controller.abort();
   signal?.addEventListener("abort",cancel,{once:true});if(signal?.aborted)cancel();
   const timer=setTimeout(cancel,timeoutMs);
@@ -45,7 +62,8 @@ export function createReverseClient({origin,session,send=fetch,timeoutMs=6500}:{
    try{for(;;){ensure();const {value,done}=await reader.read();ensure();if(done)break;size+=value.byteLength;if(size>limit)return fail();chunks.push(value);}}
    finally{void reader.cancel().catch(()=>{});reader.releaseLock();}
    const bytes=new Uint8Array(size);let i=0;for(const c of chunks){bytes.set(c,i);i+=c.byteLength;}
-   const result=parseReverse(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)),request);
+   const raw=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+   const result=version===3?parseReverseV3(raw,request):parseReverse(raw,request);
    const after=await session();ensure();if(!valid(after)||after.user.id!==before.user.id||after.access_token!==before.access_token)throw Error("geocode_cancelled");
    return result;
   }

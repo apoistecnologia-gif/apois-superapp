@@ -18,6 +18,7 @@ c=one(c,'timeoutMs=6500','timeoutMs=8500');
 let g=readFileSync(resolve(old,'regional-geocoding-service.ts'),'utf8');
 g=one(g,'import {createReverseClient} from "@/lib/hml-regional-reverse-client";','import {createReverseClient} from "@/lib/hml-regional-reverse-client";\nimport {MAPS_ORIGIN,isOriginalSession} from "@/lib/cartography-session";');
 g=one(g,'origin:import.meta.env["VITE_SUPABASE_URL"]??"",session:async()=>{const {data,error}=await supabase.auth.getSession();return error?null:data.session;}','origin:MAPS_ORIGIN,session:async()=>{const {data,error}=await supabase.auth.getSession();return error||!isOriginalSession(data.session)?null:data.session;}');
+g=one(g,'origin:MAPS_ORIGIN,session:','origin:MAPS_ORIGIN,version:3,session:');
 let h=read(hook);
 h=one(h,'import { supabase } from "@/integrations/supabase/client";','import { geocodingService } from "@/services/geocoding/geocoding-service";');
 // Retain original GPS jitter, timeout, native geocoder fallback, manual retry and stale label handling.

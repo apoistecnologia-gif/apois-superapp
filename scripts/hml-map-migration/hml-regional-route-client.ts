@@ -8,7 +8,7 @@ export type RegionalRouteResult={distanceMeters:number;durationSeconds:number;en
 type Session={access_token:string;user:{id:string}};
 const object=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const finite=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v);
-const point=(v:unknown):v is Point & Record<string,unknown>=>object(v)&&finite(v['lat'])&&finite(v['lng'])&&v['lat']>=-18.6&&v['lat']<=-1&&v['lng']>=-46.8&&v['lng']<=-34.5;
+const point=(v:unknown):v is Point & Record<string,unknown>=>object(v)&&finite(v['lat'])&&finite(v['lng'])&&v['lat']>=-18.6&&v['lat']<=-1&&v['lng']>=-49.0&&v['lng']<=-34.5;
 const positive=(v:unknown):v is number=>finite(v)&&v>0;
 const fail=():never=>{throw Error("regional_route_invalid");};
 const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v);
