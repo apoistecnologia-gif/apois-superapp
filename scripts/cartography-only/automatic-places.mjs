@@ -1,3 +1,4 @@
+import {resolveMunicipalityQuery,isRegionalCartographyUf} from './national-municipalities.mjs';
 // HML combined search: retain each provider's own selection and session guards.
 const cities=Object.freeze([
  {code:'2611101',uf:'PE',name:'Petrolina',lat:-9.3891,lng:-40.5031},
@@ -5,36 +6,19 @@ const cities=Object.freeze([
  {code:'2208007',uf:'PI',name:'Picos',lat:-7.0769,lng:-41.4667},
  {code:'2205003',uf:'PI',name:'Itainópolis',lat:-7.446,lng:-41.478}
 ]);
-const regionalCities=Object.freeze([...cities,
- ...[['Teresina','PI'],['São Luís','MA'],['Imperatriz','MA'],['Açailândia','MA'],['Natal','RN'],['Mossoró','RN'],['Recife','PE'],['Caruaru','PE'],['Salvador','BA'],['Feira de Santana','BA'],['Fortaleza','CE'],['Juazeiro do Norte','CE'],['João Pessoa','PB'],['Campina Grande','PB'],['Maceió','AL'],['Aracaju','SE']].map(([name,uf])=>({name,uf}))
-].sort((a,b)=>b.name.length-a.name.length));
 const norm=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const dist=(a,b)=>Math.hypot((a.lat-b.lat)*111.32,(a.lng-b.lng)*111.32*Math.cos(b.lat*Math.PI/180));
 // An explicitly named municipality is a scope, not a street-name token.
 // Only consume a trailing municipality; preserve internal names and CEP punctuation.
 function searchContext(query,bias){
- const raw=String(query??'').normalize('NFC').trim(),q=norm(raw);
- // A known remote city is a search scope, not an IBGE-enabled municipality.
- const folded=raw.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
- const matched=regionalCities.filter(c=>(' '+q+' ').includes(' '+norm(c.name)+' '));
- const named=matched.filter(c=>!matched.some(other=>other!==c&&(' '+norm(other.name)+' ').includes(' '+norm(c.name)+' ')));
- for(const c of regionalCities){
-  const match=folded.match(new RegExp('(?:^|[\\s,;–—-])'+norm(c.name)+'(?:\\s*[,;–—-]?\\s*(al|ba|ce|ma|pb|pe|pi|rn|se))?\\s*[,.;]?\\s*$','u'));
-  if(!match)continue;
-  const street=raw.slice(0,match.index).replace(/[\s,;–—-]+$/u,'').trim();
-  if(match[1]&&match[1].toUpperCase()!==c.uf)return {city:null,scope:null,streetQuery:raw};
-  if(/^(?:rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|rod|praca|ladeira)$/u.test(norm(street))&&!/[;,–—-]/u.test(match[0][0]))break;
-  if(named.length>1&&!/[,;–—-]\s*$/u.test(raw.slice(0,match.index+1)))return {city:null,scope:null,streetQuery:raw};
-  return {city:c,scope:c.code??null,streetQuery:street};
+ const context=resolveMunicipalityQuery(query);
+ if(context.city){
+  const covered=cities.find(c=>c.code===context.city.code);
+  return {city:context.city,scope:covered?.code??null,streetQuery:context.streetQuery};
  }
- // Never use the user's local CNEFE index for a known remote municipality,
- // even if its name is not trailing or its explicit state is incompatible.
- if(named.some(c=>!c.code))return {city:null,scope:null,streetQuery:raw};
- // GPS proximity is a heuristic, not proof of municipal boundaries.
- // A close tie (notably Petrolina/Juazeiro) is insufficient to choose a city.
- if(named.length>1||!bias||!Number.isFinite(bias.lat)||!Number.isFinite(bias.lng)||Math.abs(bias.lat)>90||Math.abs(bias.lng)>180)return {city:null,scope:null,streetQuery:raw};
+ if(context.blockLocal||!bias||!Number.isFinite(bias.lat)||!Number.isFinite(bias.lng)||Math.abs(bias.lat)>90||Math.abs(bias.lng)>180)return {city:null,scope:null,streetQuery:context.streetQuery};
  const [best,next]=cities.map(c=>({c,km:dist(c,bias)})).sort((a,b)=>a.km-b.km);
- return {city:null,scope:best&&best.km<=40&&next.km-best.km>=2?best.c.code:null,streetQuery:raw};
+ return {city:null,scope:best&&best.km<=40&&next.km-best.km>=2?best.c.code:null,streetQuery:context.streetQuery};
 }
 export function inferSearchScope(query,bias){return searchContext(query,bias).scope;}
 // Explicit POI terms are not street names. Preserve street-prefixed queries
@@ -74,6 +58,9 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
   if(current!==epoch)throw Error('places_cancelled');
   if(!isIdentity(initial))throw Error('places_configuration_missing');
   const context=searchContext(q,bias),scope=enabled&&cnefe?context.scope:null;
+  // National identities outside the installed cartography are selectable in the
+  // directory, but cannot fabricate regional coordinates or call local CNEFE.
+  if(context.city&&!isRegionalCartographyUf(context.city.uf))return [];
   const jobs=[{provider:'osm',promise:regional.searchPredictions(q,bias)}];
   if(scope&&!isExplicitPoiQuery(q)&&context.streetQuery.trim().length>=3)jobs.push({provider:'ibge',promise:cnefe.searchPredictions(context.streetQuery,scope,bias)});
   const result=await Promise.allSettled(jobs.map(j=>j.promise));
