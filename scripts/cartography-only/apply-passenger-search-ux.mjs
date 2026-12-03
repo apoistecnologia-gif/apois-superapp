@@ -196,12 +196,14 @@ let history=read(historyPath);
 history=`function historyPaymentLabel(value:string|null|undefined):string {
  const code=(value??"").trim().toLowerCase();
  const labels:Record<string,string>={cash:"Dinheiro",dinheiro:"Dinheiro",money:"Dinheiro",pix:"Pix",pix_direct:"Pix direto ao motorista",credit:"Cartão",credit_card:"Cartão",cartao_credito:"Cartão",debit:"Cartão de débito",debit_card:"Cartão de débito",wallet:"Carteira"};
- return Object.prototype.hasOwnProperty.call(labels,code)?labels[code]:code?"Forma de pagamento não identificada":"Não informado";
+ const fallback=code?"Forma de pagamento não identificada":"Não informado";
+ return Object.prototype.hasOwnProperty.call(labels,code)?(labels[code]??fallback):fallback;
 }
 function historyCategoryLabel(value:string|null|undefined):string {
  const code=(value??"").trim().toLowerCase();
  const labels:Record<string,string>={carros:"Carro",carro:"Carro",motos:"Moto",moto:"Moto",frete:"Frete",fretes:"Frete"};
- return Object.prototype.hasOwnProperty.call(labels,code)?labels[code]:value||"Não informado";
+ const fallback=value||"Não informado";
+ return Object.prototype.hasOwnProperty.call(labels,code)?(labels[code]??fallback):fallback;
 }
 `+history;
 history=once(history,"{ride.payment_method||\"Não informado\"}","{historyPaymentLabel(ride.payment_method)}");
