@@ -88,7 +88,7 @@ export function RegionalMapSurface(props:Props){
  const appliedPerspective=useRef<LibreMap|null>(null);
  const [loaded,setLoaded]=useState(false),[state,setState]=useState<"auth"|"loading"|"ready"|"empty"|"error">("auth");
  const [diagnosticCodes,setDiagnosticCodes]=useState<readonly string[]>([]);
- // Passenger opt-in only. Reuse the same authenticated initialization and cleanup as manual retry.
+ // Reuse the same authenticated initialization and cleanup as manual retry.
  const recoveryState=useRef(state);recoveryState.current=state;
  useEffect(()=>{
   if(!props.recoverOnReconnect||!account)return;
@@ -97,7 +97,7 @@ export function RegionalMapSurface(props:Props){
    if(navigator.onLine===false){wasOffline=true;return;}
    if(!wasOffline)return;
    wasOffline=false;
-   if(recoveryState.current==="error"||recoveryState.current==="loading")setAttempt(n=>n+1);
+   if(recoveryState.current==="error"||recoveryState.current==="loading"||recoveryState.current==="empty")setAttempt(n=>n+1);
   };
   window.addEventListener("offline",sync);window.addEventListener("online",sync);
   document.addEventListener("visibilitychange",sync);sync();
@@ -221,8 +221,11 @@ export function RegionalMapSurface(props:Props){
  useEffect(()=>{
   const map=ref.current;if(!map||!loaded)return;
   if(props.isStatic){map.dragPan.disable();map.scrollZoom.disable();map.doubleClickZoom.disable();map.touchZoomRotate.disable();map.boxZoom.disable();map.keyboard.disable();}
-  else{map.dragPan.enable();map.scrollZoom.enable();map.doubleClickZoom.enable();map.touchZoomRotate.enable();map.boxZoom.enable();map.keyboard.enable();map.touchZoomRotate.disableRotation();}
- },[loaded,props.isStatic]);
+  else{map.dragPan.enable();map.scrollZoom.enable();map.doubleClickZoom.enable();map.touchZoomRotate.enable();map.boxZoom.enable();map.keyboard.enable();}
+  const rotate=perspective&&props.allowPerspective&&!props.selectionMode&&!props.isStatic;
+  if(rotate){map.dragRotate.enable();map.touchZoomRotate.enableRotation();}
+  else{map.dragRotate.disable();map.touchZoomRotate.disableRotation();}
+ },[loaded,props.isStatic,perspective,props.allowPerspective,props.selectionMode]);
  // APOIS_MAP_PREMIUM_RELIEF_V1 — no terrain, remote sprites or external tiles.
  useEffect(()=>{
   const map=ref.current;if(!loaded||!map)return;
@@ -233,7 +236,7 @@ export function RegionalMapSurface(props:Props){
    appliedPerspective.current=map;
   }else if(appliedPerspective.current===map){
    map.setLayoutProperty("apois-buildings-relief","visibility","none");
-   map.easeTo({pitch:0,duration:300});
+   map.easeTo({pitch:0,bearing:0,duration:300});
    appliedPerspective.current=null;
   }
   if(!props.allowPerspective&&perspective)setPerspective(false);

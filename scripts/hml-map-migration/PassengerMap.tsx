@@ -53,12 +53,13 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
  const [map,setMap]=useState<LibreMap|null>(null);
  const lastFocus=useRef(""),manual=useRef(false),followed=useRef<{p:RegionalPoint;at:number}|null>(null);
  const fittedRoute=useRef<readonly RegionalPoint[]|null>(null);
+ const fittedEndpoints=useRef(false);
  const seenRecenter=useRef(recenterNonce);
  const intent=JSON.stringify([selectionMode,focusPickup,isTrip,approachMode,
   isRegionalPoint(destination)?lngLat(destination):null,
   orderedStops.map(s=>[s.latitude,s.longitude])]);
  useEffect(()=>{
-  lastFocus.current="";manual.current=false;followed.current=null;fittedRoute.current=null;
+  lastFocus.current="";manual.current=false;followed.current=null;fittedRoute.current=null;fittedEndpoints.current=false;
   if(!map)return;
   const onGesture=(e:{originalEvent?:unknown})=>{if(e.originalEvent){manual.current=true;}};
   map.on("movestart",onGesture);
@@ -67,7 +68,7 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
  useEffect(()=>{
   if(!map||selectionMode)return;
   const changed=lastFocus.current!==intent;
-  if(changed){lastFocus.current=intent;manual.current=false;fittedRoute.current=null;followed.current=null;}
+  if(changed){lastFocus.current=intent;manual.current=false;fittedRoute.current=null;fittedEndpoints.current=false;followed.current=null;}
   const o=isRegionalPoint(origin),d=isRegionalPoint(destination),driver=isRegionalPoint(driverLocation);
   if(seenRecenter.current!==recenterNonce&&o){
    seenRecenter.current=recenterNonce;manual.current=true;
@@ -81,11 +82,10 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
    map.easeTo({center:lngLat(origin),zoom:15.5,offset:[0,-Math.min(160,h*.2)],duration:400});
   }else if(isTrip&&driver){if(changed)map.easeTo({center:lngLat(driverLocation),zoom:16,duration:400});}
   else if(o&&d){
-   // During preview, wait for actual geometry instead of fitting a guessed route.
-   if(points.length<2||fittedRoute.current===points)return;
-   // GPS-only recalculation must not jerk an already fitted viewport.
-   if(fittedRoute.current!==null&&!changed)return;
-   const bounds=regionalBounds([origin,destination,...points,...orderedStops.map(s=>({lat:s.latitude,lng:s.longitude}))]);
+   // Fit actual endpoints immediately, without manufacturing a line. Fit the first valid road geometry once it arrives.
+   const validRoad=points.length>=2&&points.length<=20000&&points.every(isRegionalPoint);
+   if(fittedRoute.current!==null||(!validRoad&&fittedEndpoints.current))return;
+   const bounds=regionalBounds([origin,destination,...(validRoad?points:[]),...orderedStops.map(s=>({lat:s.latitude,lng:s.longitude}))]);
    if(bounds){
     const el=map.getContainer();
     const h=el.clientHeight;
@@ -98,9 +98,10 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
     const bottom=panelRect?Math.max(24,Math.round(rect.bottom-panelRect.top+18)):isStatic?40:Math.round(h*.55);
     const top=badge?Math.max(50,Math.round(badge.bottom-rect.top+18)):Math.min(130,Math.round(h*.19));
     map.fitBounds(bounds,{padding:boundedPadding(el.clientWidth,h,{top,right:32,bottom,left:32}),maxZoom:16,duration:450});
-    fittedRoute.current=points;
+    fittedEndpoints.current=true;
+    if(validRoad)fittedRoute.current=points;
    }
-  }else if(o&&!followed.current){
+  }else if(o&&(!followed.current||(!isStatic&&Date.now()-followed.current.at>=1800&&Math.hypot((origin.lat-followed.current.p.lat)*111320,(origin.lng-followed.current.p.lng)*111320*Math.cos(origin.lat*Math.PI/180))>=85))){
    homeRecenter(map,origin,15);
    followed.current={p:origin,at:Date.now()};
   }
@@ -112,7 +113,7 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
   followed.current={p:driverLocation,at:now};map.easeTo({center:lngLat(driverLocation),duration:600});
  },[map,isTrip,isStatic,selectionMode,driverLocation?.lat,driverLocation?.lng]);
  return <div className="relative h-full min-h-[320px] w-full overflow-hidden bg-transparent">
-  <RegionalMapSurface recoverOnReconnect={!isTrip&&!approachMode&&!isStatic&&!selectionMode} center={origin} zoom={isRegionalPoint(origin)?15:11} markers={markers} route={points}
+  <RegionalMapSurface recoverOnReconnect={!isStatic&&!selectionMode} center={origin} zoom={isRegionalPoint(origin)?15:11} markers={markers} route={points}
    isStatic={isStatic} allowPerspective={!selectionMode&&!isStatic&&!isTrip&&!approachMode} selectionMode={selectionMode} selectionOrigin={origin} onMapChange={setMap}
    {...(onSelectionCenterChange?{onSelectionCenterChange}:{})}/>
  </div>;

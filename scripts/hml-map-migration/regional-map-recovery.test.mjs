@@ -37,3 +37,11 @@ test("map host has explicit geometry independent of utility CSS and captures ges
  assert.match(source,/canvasContainer\.addEventListener\("pointerdown",pointer,\{passive:true,capture:true\}\)/);
  assert.match(source,/map\.once\("load",\(\)=>\{if\(alive&&map\)\{checkLayout\(\)/);
 });
+
+test('reconnect handles failed, loading and empty viewport, including non-static ride screens',()=>{
+ assert.match(source,/recoveryState.current==="error"\|\|recoveryState.current==="loading"\|\|recoveryState.current==="empty"/);
+ const passenger=readFileSync(new URL('./PassengerMap.tsx',import.meta.url),'utf8');
+ const driver=readFileSync(new URL('./apply-driver-regional-renderer.mjs',import.meta.url),'utf8');
+ assert.match(passenger,/recoverOnReconnect=\{!isStatic&&!selectionMode\}/);
+ assert.match(driver,/<RegionalMapSurface recoverOnReconnect/);
+});
