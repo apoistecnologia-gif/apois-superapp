@@ -38,3 +38,24 @@ test("any manual choice invalidates previous route, even less than 85m and even 
  const cleared=resolvePickup(clearPickupChoice(choice),"qa",gps);
  assert.equal(currentPickupRoute(manual.intent,cleared.intent,null,{lat:selected.latitude,lng:selected.longitude}),false);
 });
+
+import {offerUnmappedPoint,acceptsUnmappedPoint,canOfferUnmappedPoint,unmappedReference,UNMAPPED_LABEL} from './pickup-intent.ts';
+test("coordinate-only confirmation requires definitive empty result, never service/auth failures or favorites",()=>{
+ assert.equal(canOfferUnmappedPoint(Error("geocode_empty_result"),false),true);
+ assert.equal(canOfferUnmappedPoint(Error("geocode_empty_result"),true),false);
+ for(const code of ["geocode_timeout","geocode_network_error","geocode_authentication_required","geocode_rate_limited","geocode_service_unavailable","geocode_invalid_response","geocode_cancelled"])assert.equal(canOfferUnmappedPoint(Error(code),false),false);
+ assert.deepEqual(unmappedReference(),{label:UNMAPPED_LABEL,address:UNMAPPED_LABEL,subLabel:"",components:{}});
+});
+test("second confirmation binds exact visible pin, original session, consecutive request and TTL",()=>{
+ const p={lat:-7.4,lng:-41.4},s={user:{id:"qa"},access_token:"synthetic"};
+ const offer=offerUnmappedPoint(p,s,10,1000);
+ assert.equal(acceptsUnmappedPoint(offer,p,s,11,1001),true);
+ assert.equal(acceptsUnmappedPoint(offer,{...p,lat:p.lat+0.000001},s,11,1001),false);
+ assert.equal(acceptsUnmappedPoint(offer,p,{...s,access_token:"changed"},11,1001),false);
+ assert.equal(acceptsUnmappedPoint(offer,p,{...s,user:{id:"other"}},11,1001),false);
+ assert.equal(acceptsUnmappedPoint(offer,p,s,12,1001),false);
+ assert.equal(acceptsUnmappedPoint(offer,p,s,11,121001),false);
+ assert.equal(acceptsUnmappedPoint(offer,p,s,11,999),false);
+ assert.equal(acceptsUnmappedPoint(null,p,s,11,1001),false);
+ assert.throws(()=>offerUnmappedPoint({lat:-7.4,lng:-48},s,10,1000));
+});
