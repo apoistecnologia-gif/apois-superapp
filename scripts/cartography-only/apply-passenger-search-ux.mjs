@@ -201,7 +201,10 @@ const profilePhoneFormatter="function formatProfilePhone(value:string|null|undef
 const profileRoute='src/routes/_authenticated.perfil.tsx';
 const profileEditor='src/components/profile/PassengerProfileEditor.tsx';
 const profileRouteUI=once(read(profileRoute),'value={currentProfile.phone ?? ""}','value={formatProfilePhone(currentProfile.phone)}');
-const profileEditorUI=once(read(profileEditor),'profile?.phone?.trim() || "Não informado"','formatProfilePhone(profile?.phone) || "Não informado"');
+let profileEditorUI=once(read(profileEditor),'profile?.phone?.trim() || "Não informado"','formatProfilePhone(profile?.phone) || "Não informado"');
 writeFileSync(resolve(root,profileRoute),profilePhoneFormatter+profileRouteUI);
+// Format on load and blur, not during typing, to preserve cursor and deletion.
+profileEditorUI=once(profileEditorUI,"setPhone(profile?.phone ?? \"\");","setPhone(formatProfilePhone(profile?.phone));");
+profileEditorUI=once(profileEditorUI,"value={phone} onChange={(event) => setPhone(event.target.value)} disabled={busy || Boolean(success)}","value={phone} onChange={(event) => setPhone(event.target.value)} onBlur={(event) => setPhone(formatProfilePhone(event.currentTarget.value))} disabled={busy || Boolean(success)}");
 writeFileSync(resolve(root,profileEditor),profilePhoneFormatter+profileEditorUI);
 console.log('APOIS_AUTOMATIC_SEARCH_AND_CATEGORY_IMAGE_UX_V1');
