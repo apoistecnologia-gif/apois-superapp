@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";import {confirmDirectPixReceipt} from "./pix-direct-receipt.template.ts";
+const id="12345678-1234-1234-1234-123456789012";
+const valid={ride_id:id,payment_method:"pix_direct",payment_status:"paid",confirmation:"driver_declared",amount:12.34,reused:false};
+test("only the assigned-driver receipt RPC and exact ride id",async()=>{assert.deepEqual(await confirmDirectPixReceipt(id,async(n,a)=>{assert.equal(n,"driver_confirm_pix_direct_payment");assert.deepEqual(a,{_ride_id:id});return {data:valid,error:null}}),valid)});
+test("idempotent replay accepted",async()=>{assert.equal((await confirmDirectPixReceipt(id,async()=>({data:{...valid,reused:true},error:null}))).reused,true)});
+test("reject gateway, pending, wrong id, malformed or missing RPC",async()=>{for(const data of [null,{...valid,payment_method:"pix"},{...valid,payment_status:"pending"},{...valid,ride_id:"other"},{...valid,confirmation:"bank_verified"},{...valid,amount:0}])await assert.rejects(confirmDirectPixReceipt(id,async()=>({data,error:null})));await assert.rejects(confirmDirectPixReceipt(id,async()=>({data:valid,error:{message:"RPC missing"}})));await assert.rejects(confirmDirectPixReceipt("bad",async()=>{throw Error("must not call")}),/invalid_ride_id/)});
