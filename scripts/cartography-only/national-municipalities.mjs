@@ -26,7 +26,7 @@ const empty=Object.freeze([]);
 export function municipalitiesByUf(uf){return byUf.get(uf)??empty;}
 export function municipalityByCode(code){return byId.get(String(code))??null;}
 export function municipalityMatches(name,uf){const matches=byName.get(normalizeMunicipality(name))??empty;return uf?matches.filter(c=>c.uf===uf):[...matches];}
-const streetPrefix=/^(?:rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|rod|praca|ladeira)$/u;
+const streetPrefix=/^(?:rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|rod|praca|ladeira|vila|bairro|povoado|sitio|fazenda|distrito|loteamento|comunidade|conjunto|parque)$/u;
 export function resolveMunicipalityQuery(query){
  const raw=String(query??'').normalize('NFC').trim();
  if(!raw||raw.length>160)return {city:null,streetQuery:raw,blockLocal:false};
