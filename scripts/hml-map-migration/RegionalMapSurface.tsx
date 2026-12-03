@@ -241,7 +241,7 @@ export function RegionalMapSurface(props:Props){
  return <div className="relative h-full min-h-0 w-full overflow-hidden bg-[#F2F4F0]" style={{position:"relative",width:"100%",height:"100%",minHeight:0,overflow:"hidden"}} data-apois-regional-provider="maplibre-pmtiles">
   <div ref={hostRef} className="absolute inset-0" style={{position:"absolute",inset:0,width:"100%",height:"100%"}} aria-label="Mapa APOIS"/>
   {state==="ready"&&props.allowPerspective&&!props.selectionMode&&!props.isStatic&&<button type="button" aria-label={perspective?"Voltar ao mapa 2D":"Ativar perspectiva 3D ilustrativa"} aria-pressed={perspective} onClick={()=>setPerspective(v=>!v)}
-    className="absolute left-3 top-[34%] z-10 rounded-full border border-[#E2E4E8] bg-white px-3 py-2 text-xs font-bold text-[#30343B] shadow-md">{perspective?"2D · 3D ilustrativo":"3D"}</button>}
+    className="absolute left-3 top-[34%] z-10 rounded-full border border-[#E2E4E8] bg-white px-3 py-2 text-xs font-bold text-[#30343B] shadow-md">{perspective?"2D":"3D"}</button>}
   {state!=="ready"&&<div role={state==="error"?"alert":"status"} data-apois-map-state={state}
     style={{position:"absolute",left:12,right:12,top:"40%",transform:"translateY(-50%)",zIndex:20}}
     className="rounded-[20px] border border-[#E2E4E8] bg-white/95 p-3 text-center text-sm font-semibold text-[#111827] shadow-lg">
