@@ -91,7 +91,7 @@ edit("src/hooks/rides/use-active-ride.tsx",s=>{
  s=once(s,"      } finally {\n        pollingPromiseRef.current = null;\n      }","      }");
  s=once(s,"    await polling;","    try { await polling; } finally { if (pollingPromiseRef.current === polling) pollingPromiseRef.current = null; }");
  // Keep Report08 authoritative version/redispatch decision, including microseconds and terminal status.
- s=once(s,'          data.status !== "finalizada" &&\n          !data.status.startsWith("cancelada")','          lastAcceptedRideRef.current?.id === rideId && !isTerminalRideStatus(lastAcceptedRideRef.current.status)');
+ s=once(s,"          activeRideService.subscribeToRide(rideId, handleUpdate, setIsRealtimeConnected);","          if (lastAcceptedRideRef.current?.id === rideId && !isTerminalRideStatus(lastAcceptedRideRef.current.status)) activeRideService.subscribeToRide(rideId, handleUpdate, setIsRealtimeConnected);");
  s=once(s,"    const recovery = (async () => {","    const generation = lifecycleRef.current;\n    const valid = () => isCurrentScope(userId,generation,ownerRef.current,lifecycleRef.current);\n    const recovery = (async () => {");
  s=once(s,"        const activeRide = await activeRideService.getActiveRide(userId);\n        if (!activeRide) {","        const activeRide = await activeRideService.getActiveRide(userId);\n        if (!valid()) return null;\n        if (!activeRide) {");
  s=once(s,"            await loadRide(currentRideId);","            await loadRide(currentRideId);\n            if (!valid()) return null;");
