@@ -1,7 +1,7 @@
 // Adapter for the original PlacesService interface. Does not grant ride eligibility.
 // Injected authenticated transport is the verified /maps/v1/search client.
 const regional = p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) &&
-  p.lat >= -18.6 && p.lat <= -1 && p.lng >= -46.8 && p.lng <= -34.5;
+  p.lat >= -18.6 && p.lat <= -1 && p.lng >= -49.0 && p.lng <= -34.5;
 const clean = s => typeof s === 'string' ? s.trim().replace(/\s+/g, ' ') : '';
 const comparable = s => clean(s).normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
 // Expand only unambiguous leading Brazilian street abbreviations. Preserve
