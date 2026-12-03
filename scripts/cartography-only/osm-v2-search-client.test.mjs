@@ -36,3 +36,19 @@ test('same real object may have address and POI roles without lost rows or impli
  assert.deepEqual(new Set(results.map(r=>r.placeId)),new Set(['osm:v2:node:13450590201:address','osm:v2:node:13450590201:poi']));
  for(const r of results){const d=await combined.selectPrediction(r);assert.equal(d.requiresConfirmation,true);assert.equal(d.eligibleForRide,false);assert.equal(confirmedSearchFallback({...d,requiresConfirmation:false},{lat:d.latitude,lng:d.longitude},Error('geocode_empty_result')),null);}
 });
+
+test('western Maranhão candidate remains selectable only as approximate discovery',async()=>{
+ const west={...row,osm_type:'node',osm_id:'900',kind:'place',label:'Imperatriz',city:'Imperatriz',uf:'MA',category:'',place_type:'city',lat:-5.5255,lng:-47.477};
+ const session=async()=>id;
+ const search=createOsmV2SearchClient({origin,session,send:async(url)=>{
+  const u=new URL(url);assert.equal(u.searchParams.get('lng'),'-47.48');
+  return Response.json({source:'OSM_PBF_V2',candidate:true,rows:[west]});
+ }});
+ const core=createAutomaticPlacesCoordinator({regional:createRegionalPlacesCore({session,search}),session});
+ const rows=await core.searchPredictions('Imperatriz MA',{lat:west.lat,lng:west.lng});
+ assert.equal(rows.length,1);
+ const selected=await core.selectPrediction(rows[0]);
+ assert.equal(selected.longitude,west.lng);
+ assert.equal(selected.eligibleForRide,false);
+ assert.equal(selected.requiresConfirmation,true);
+});
