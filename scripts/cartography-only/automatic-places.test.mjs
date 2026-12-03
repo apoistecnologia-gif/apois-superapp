@@ -128,3 +128,45 @@ test('regional destinations do not call local CNEFE and reject structured wrong-
  const d=make({regional:provider([ba,ce],'osm_regional'),cnefe});
  assert.deepEqual((await d.searchPredictions('Hospital Juazeiro do Norte CE',bias)).map(x=>x.placeId),[ce.placeId]);
 });
+
+import {nationalStates,municipalitiesByUf,municipalityByCode,municipalityMatches,resolveMunicipalityQuery,isRegionalCartographyUf} from './national-municipalities.mjs';
+test('official offline directory covers all 27 UFs, with unique IBGE identities',()=>{
+ assert.equal(nationalStates.length,27);
+ const all=nationalStates.flatMap(s=>municipalitiesByUf(s.uf));
+ assert.ok(all.length>=5500&&all.length<=5700);
+ assert.equal(new Set(all.map(c=>c.code)).size,all.length);
+ for(const [uf,name] of [['SP','São Paulo'],['RJ','Rio de Janeiro'],['AM','Manaus'],['RS','Porto Alegre'],['DF','Brasília'],['RR','Boa Vista'],['PI','Itainópolis'],['MA','Imperatriz'],['BA','Juazeiro']]){
+  const city=municipalityMatches(name,uf)[0];assert.ok(city,name);
+  assert.equal(municipalityByCode(city.code),city);
+  assert.ok(municipalitiesByUf(uf).includes(city));
+ }
+ assert.equal(municipalitiesByUf('XX').length,0);
+ assert.equal(municipalityByCode('0000000'),null);
+ assert.equal(isRegionalCartographyUf('SP'),false);
+ assert.equal(isRegionalCartographyUf('MA'),true);
+});
+test('national resolver accepts previously unlisted municipalities and preserves street and rural names',()=>{
+ for(const [q,city,uf,street] of [['Rua Exemplo, São Paulo - SP','São Paulo','SP','Rua Exemplo'],['Hospital Manaus AM','Manaus','AM','Hospital'],['Hospital Oeiras PI','Oeiras','PI','Hospital'],['Brasília DF','Brasília','DF',''],['Rua Exemplo, Boa Vista RR','Boa Vista','RR','Rua Exemplo']]){
+  const x=resolveMunicipalityQuery(q);assert.equal(x.city?.name,city,q);assert.equal(x.city?.uf,uf,q);assert.equal(x.streetQuery,street,q);
+ }
+ for(const q of ['Vila Barbosa','Rua Picos','Bairro São Paulo'])assert.equal(resolveMunicipalityQuery(q).city,null,q);
+ assert.equal(resolveMunicipalityQuery('Bom Jesus').blockLocal,true);
+ assert.equal(resolveMunicipalityQuery('Bom Jesus PI').city?.uf,'PI');
+ assert.equal(resolveMunicipalityQuery('Petrolina PI').blockLocal,true);
+});
+test('national identities outside installed coverage do not call either local provider or fabricate coordinates',async()=>{
+ let calls=0;
+ const notCalled={...provider([],'osm_regional'),async searchPredictions(){calls++;throw Error('unexpected_provider')}};
+ const c=make({regional:notCalled,cnefe:notCalled});
+ for(const q of ['São Paulo SP','Rua Exemplo, Manaus AM','Hospital Porto Alegre RS','Brasília DF'])assert.deepEqual(await c.searchPredictions(q,bias),[]);
+ assert.equal(calls,0);
+ assert.equal(inferSearchScope('Rua Exemplo Manaus AM',bias),null);
+});
+test('newly recognized northeastern municipalities exclude wrong structured municipalities and never query the local CNEFE index',async()=>{
+ const right={...osm,placeId:'osm:v2:node:900:poi',primaryText:'Hospital Regional',regionalMunicipality:'Oeiras',regionalUf:'PI'};
+ const wrong={...right,placeId:'osm:v2:node:901:poi',regionalMunicipality:'Picos'};
+ let calls=0;
+ const c=make({regional:provider([wrong,right],'osm_regional'),cnefe:{...provider([],'ibge_cnefe_street'),async searchPredictions(){calls++;return []}}});
+ assert.deepEqual((await c.searchPredictions('Hospital Oeiras PI',bias)).map(x=>x.placeId),[right.placeId]);
+ assert.equal(calls,0);
+});
