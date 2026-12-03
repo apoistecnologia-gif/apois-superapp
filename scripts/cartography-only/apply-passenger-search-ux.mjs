@@ -81,9 +81,9 @@ ui=ui.replace(inputRow,()=>`<details className="mb-1 rounded-lg border border-wh
 // the same in-flight local query twice while preserving explicit retry.
 // Brand only the fixed map-selection pin; leave search-result icons and
 // the camera center, gesture handlers, stem and confirmation behavior intact.
-const officialLogoPath='src/assets/apoisOfficialLogoData.ts';
+const officialLogoPath='src/assets/apoisBrandData.ts';
 assert.ok(existsSync(resolve(root,officialLogoPath)),'official passenger logo missing');
-assert.match(read(officialLogoPath),/export default "data:image\/png;base64,/);
+assert.match(read(officialLogoPath),/const apoisBrandData = "data:image\/png;base64,[A-Za-z0-9+/=]+";\s*export default apoisBrandData;/);
 const selectionPinAnchor='{/* PIN central fixo quando escolhendo no mapa */}';
 const selectionPinStart=ui.indexOf(selectionPinAnchor);
 const selectionConfirm=ui.indexOf('onClick={() => void handleConfirmMapSelection()}',selectionPinStart);
@@ -94,7 +94,7 @@ assert.equal(selectionIcons.length,1,'selection pin icon drift');
 const officialSelectionIcon='<img data-apois-official-selection-pin="true" src={apoisOfficialSelectionLogo} alt="" aria-hidden="true" draggable={false} className="pointer-events-none h-[34px] w-[34px] shrink-0 rounded-full bg-white object-contain" />';
 const brandedSelectionMarkup=once(selectionPinMarkup,selectionIcons[0][0],officialSelectionIcon);
 ui=ui.slice(0,selectionPinStart)+brandedSelectionMarkup+ui.slice(selectionConfirm);
-ui='import apoisOfficialSelectionLogo from "@/assets/apoisOfficialLogoData";\n'+ui;
+ui='import apoisOfficialSelectionLogo from "@/assets/apoisBrandData";\n'+ui;
 assert.equal(ui.split('data-apois-official-selection-pin="true"').length,2);
 // Surface map-confirmation errors above the Android navigation bar.
 // Do not relax the existing authenticated candidate, 10 m or expiry guards.
