@@ -43,7 +43,7 @@ export function createReverseClient({origin,session,send=fetch,timeoutMs=6500,ve
  return async(point:Point,signal?:AbortSignal,owner?:string)=>{
   if(!(version===3?regionalV3(point):regional(point)))throw Error("geocode_invalid_coordinates");
   const request={lat:Number(point.lat.toFixed(8)),lng:Number(point.lng.toFixed(8))};
-  const url=ORIGIN+"/maps/v"+version+"/reverse?lat="+request.lat.toFixed(8)+"&lng="+request.lng.toFixed(8);
+  const url=ORIGIN+(version===3?"/maps/v3/reverse":"/maps/v1/reverse")+"?lat="+request.lat.toFixed(8)+"&lng="+request.lng.toFixed(8);
   const controller=new AbortController(),cancel=()=>controller.abort();
   signal?.addEventListener("abort",cancel,{once:true});if(signal?.aborted)cancel();
   const timer=setTimeout(cancel,timeoutMs);
