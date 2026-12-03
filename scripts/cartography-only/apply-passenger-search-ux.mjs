@@ -159,6 +159,57 @@ pickupHook=once(pickupHook,"const lastAttemptRef = useRef<{latitude:number;longi
 pickupHook=once(pickupHook,"    lastAttemptRef.current={latitude:location.latitude,longitude:location.longitude,at:now};","    const unmapped=unmappedAttemptRef.current;\n    if (!force && unmapped && now>=unmapped.at && now-unmapped.at<300000 && distanceMeters(unmapped,location)<25) return;\n    unmappedAttemptRef.current=null;\n    lastAttemptRef.current={latitude:location.latitude,longitude:location.longitude,at:now};");
 pickupHook=once(pickupHook,"if (err instanceof Error && err.message === \"geocode_empty_result\") { addressKnownRef.current = false;","if (err instanceof Error && err.message === \"geocode_empty_result\") { unmappedAttemptRef.current={latitude:location.latitude,longitude:location.longitude,at:Date.now()}; addressKnownRef.current = false;");
 pickupHook=once(pickupHook,"setStatus(addressKnownRef.current ? \"success\" : \"error\");","setStatus(addressKnownRef.current ? \"success\" : \"error\");\n        if (err instanceof Error && err.message === \"geocode_empty_result\") setError(\"Nenhum endereço identificado na base cartográfica neste ponto.\");");
+// GPS and reverse geocoding are separate: never present a stale reference as the current pickup.
+pickupHook='import {useAuth as usePickupAuth} from "@/hooks/use-auth";\n'+pickupHook;
+pickupHook=once(pickupHook,'  const { location } = useLocation();',`  const { location } = useLocation();
+  const {user:pickupUser}=usePickupAuth();
+  const pickupAccount=pickupUser?.id??null;
+  const latestPickupFixRef=useRef(location);
+  const latestPickupAccountRef=useRef(pickupAccount);
+  latestPickupFixRef.current=location;
+  latestPickupAccountRef.current=pickupAccount;`);
+pickupHook=once(pickupHook,'    const now = Date.now();',`    const requestAccount=latestPickupAccountRef.current;
+    const stillCurrent=()=>!!requestAccount&&requestAccount===latestPickupAccountRef.current&&!!latestPickupFixRef.current&&distanceMeters(location,latestPickupFixRef.current)<=25;
+    if(!stillCurrent())return;
+    const now = Date.now();`);
+pickupHook=once(pickupHook,'    if (previous && movedFromSuccess >= 120) {','    if (previous && movedFromSuccess >= 40) {');
+pickupHook=once(pickupHook,'    if (!force && movedFromSuccess < 85) return;','    if (!force && movedFromSuccess < 40) return;');
+pickupHook=once(pickupHook,'      const { data: reverse, error: reverseError } = result;','      if(!stillCurrent())return;\n      const { data: reverse, error: reverseError } = result;');
+pickupHook=once(pickupHook,'    } catch (err: any) {','    } catch (err: any) {\n      if(!stillCurrent())return;');
+pickupHook=once(pickupHook,'          const verifiedAddress = typeof nativeResult?.address === "string"','          if(!stillCurrent())return;\n          const verifiedAddress = typeof nativeResult?.address === "string"');
+pickupHook=once(pickupHook,'      if (!nativeRecovered) {','      if (!nativeRecovered && stillCurrent()) {');
+pickupHook=once(pickupHook,'  return (\n    <PickupAddressContext.Provider',`  // A permission loss or account change invalidates the reference, not the physical GPS.
+  useEffect(()=>{
+    lastGeocodeRef.current=null;lastAttemptRef.current=null;unmappedAttemptRef.current=null;addressKnownRef.current=false;
+    setAddress(null);setPickupLabel(null);setPickupShortLabel(null);setPickupPlaceId(null);
+    setStatus("idle");setError(null);
+  },[pickupAccount]);
+  useEffect(()=>{
+    if(location)return;
+    lastGeocodeRef.current=null;lastAttemptRef.current=null;unmappedAttemptRef.current=null;addressKnownRef.current=false;
+    setAddress(null);setPickupLabel(null);setPickupShortLabel(null);setPickupPlaceId(null);
+    setStatus("idle");setError(null);
+  },[!!location]);
+  const reconnectAddressRef=useRef(refreshAddress);
+  reconnectAddressRef.current=refreshAddress;
+  useEffect(()=>{
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    const recover=()=>{
+      if(document.visibilityState!=="visible"||navigator.onLine===false)return;
+      if(timer)clearTimeout(timer);
+      // Allow the GPS provider to revalidate permission and obtain a fresh fix.
+      timer=setTimeout(()=>{if(latestPickupFixRef.current)void reconnectAddressRef.current(false);},2000);
+    };
+    window.addEventListener("online",recover);
+    document.addEventListener("visibilitychange",recover);
+    return ()=>{if(timer)clearTimeout(timer);window.removeEventListener("online",recover);document.removeEventListener("visibilitychange",recover);};
+  },[]);
+  const referenceCurrent=!!pickupAccount&&!!location&&!!lastGeocodeRef.current&&distanceMeters(lastGeocodeRef.current,location)<40;
+  return (
+    <PickupAddressContext.Provider`);
+for(const field of ['address','pickupLabel','pickupShortLabel','pickupPlaceId']){
+ pickupHook=once(pickupHook,'        '+field+',','        '+field+': referenceCurrent?'+field+':null,');
+}
 writeFileSync(resolve(root,pickupHookPath),pickupHook);
 home=once(home,'{currentAddressText}',"{addressStatus === \"error\" && pickupAddressError === \"Nenhum endereço identificado na base cartográfica neste ponto.\" ? \"Endereço não identificado nesta região\" : currentAddressText}");
 // HML-PAX-048: honest device-offline presentation, keep server checks intact.
