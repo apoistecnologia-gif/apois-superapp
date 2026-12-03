@@ -84,6 +84,7 @@ jobs:
           PY
           node --experimental-strip-types --test "$M/pickup-intent.test.mjs"
           node "$M/apply-passenger-pickup-intent.mjs" "$W"
+          node --test ../migration/scripts/cartography-only/pickup-intent-workspace.test.mjs
           find .work/corridas/src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/pickup-intent-after.sha256"
           python3 - <<'PY'
           import os,pathlib
