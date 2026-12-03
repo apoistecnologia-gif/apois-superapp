@@ -29,6 +29,30 @@ assert.ok(a>=0&&b>a&&ui.indexOf('{cnefeEnabled&&<label',a+1)===-1);
 ui=ui.slice(0,a)+ui.slice(b+'</label>}'.length);
 assert.ok(ui.includes('details.source==="ibge_cnefe_street"')&&ui.includes('setRegionalCandidateCenter')&&ui.includes('confirmedSearchFallback'));
 assert.doesNotMatch(ui,/searchMunicipality|Busca regional \(OSM\)|setSearchMunicipality/);
+// Keep the destination sheet inside the visible Android viewport, with only
+// the results pane scrolling. Scoped to this screen, not the shared sheet.
+const sheetAnchor='data-apois-stable-destination-sheet className="flex h-[78dvh] max-h-[760px] min-h-0 flex-col"';
+ui=once(ui,sheetAnchor,'data-apois-stable-destination-sheet className="flex min-h-0 flex-col" style={{height:searchVisibleHeight?Math.max(120,Math.min(760,searchVisibleHeight-92))+"px":"min(760px,calc(94dvh - 92px))"}}');
+ui=once(ui,'  const inputRef = useRef<HTMLInputElement>(null);',`  const inputRef = useRef<HTMLInputElement>(null);
+  const [searchVisibleHeight,setSearchVisibleHeight]=useState(0);
+  useEffect(()=>{
+    const viewport=window.visualViewport;
+    const update=()=>setSearchVisibleHeight(Math.floor(viewport?.height??window.innerHeight));
+    update();viewport?.addEventListener("resize",update);window.addEventListener("resize",update);
+    return ()=>{viewport?.removeEventListener("resize",update);window.removeEventListener("resize",update);};
+  },[]);`);
+ui=once(ui,'className="apois-kit-search-results min-h-0 flex-1 mt-2 overflow-y-auto overscroll-contain"','className="apois-kit-search-results min-h-0 flex-1 mt-1 overflow-y-auto overscroll-contain"');
+ui=once(ui,'<motion.div key="results" className="space-y-2 pb-6">','<motion.div key="results" className="space-y-1 pb-2">');
+ui=once(ui,'className="sticky top-0 z-30 bg-white/95 pt-2 pb-3 backdrop-blur-xl"','className="sticky top-0 z-30 shrink-0 bg-white/95 pt-1 pb-2 backdrop-blur-xl"');
+ui=once(ui,'Buscando sugestões de endereço...','Buscando ruas e estabelecimentos...');
+ui=once(ui,'className="flex items-center gap-3 mb-6"','className="flex items-center gap-3 mb-2"');
+// Android fires onInput and onChange for the same edit. Avoid invalidating
+// the same in-flight local query twice while preserving explicit retry.
+const hookPath='src/hooks/use-destination-search.tsx';let hook=read(hookPath);
+hook=once(hook,'  const requestSequence = useRef(0);','  const requestSequence = useRef(0);\n  const latestTypedQuery=useRef("");');
+hook=once(hook,'    setQueryState("");','    latestTypedQuery.current="";\n    setQueryState("");');
+hook=once(hook,'    setQueryState(cleanText);','    if(latestTypedQuery.current===cleanText)return;\n    latestTypedQuery.current=cleanText;\n    setQueryState(cleanText);');
+assert.ok(hook.includes('if (requestId !== requestSequence.current) return;')&&hook.includes('void search(query)'));
 // Presentation only: singular and plural category keys represent the same art.
 cat=once(cat,'import { vehicleSprite } from "@/assets/categoryVehicleData";','import { vehicleSprite } from "@/assets/categoryVehicleData";\nimport {visualVehiclePosition} from "@/services/places/automatic-places.mjs";');
 const matches=[...cat.matchAll(/const spritePosition\s*=\s*([^;\r\n]+);/g)];
@@ -49,7 +73,7 @@ const centerMarkup=home.slice(centerStart,centerEnd);
 assert.ok(centerMarkup.includes('refreshLocation()'));
 const updated=once(centerMarkup,'refreshLocation();','setMapRecenterNonce(n=>n+1); refreshLocation();');
 home=home.slice(0,centerStart)+updated+home.slice(centerEnd);
-for(const [p,s] of [[sp,service],[up,ui],[cp,cat],[hp,home],[cnefeClientPath,cnefeClient]])writeFileSync(resolve(root,p),s);
+for(const [p,s] of [[sp,service],[up,ui],[cp,cat],[hp,home],[hookPath,hook],[cnefeClientPath,cnefeClient]])writeFileSync(resolve(root,p),s);
 for(const name of ['automatic-places.mjs','automatic-places.d.mts','osm-v2-search-client.mjs','osm-v2-search-client.d.mts']){
  const out=resolve(root,'src/services/places',name);assert.ok(!existsSync(out));writeFileSync(out,readFileSync(resolve(here,name)));
 }
