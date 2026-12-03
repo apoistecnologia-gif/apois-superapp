@@ -324,6 +324,74 @@ history=once(history,"<strong>Veículo registrado:</strong> {[ride.driver_vehicl
 console.log('PASSENGER_HISTORY_CANONICAL_OWN_RATING_PATCHED');
 console.log('PASSENGER_HISTORY_OWNER_RETRY_SHARE_PATCHED');
 console.log('PASSENGER_HISTORY_ELAPSED_AND_VEHICLE_VERIFIED');
+// HML: Financial read-model, separate from ride completion and user ratings.
+// The canonical tables are owner-readable under official RLS. No writes or provider calls.
+const financialEvidenceSource = `function historyFinancialEvidence(ride, settlements, pix, fees) {
+ const amount=(n)=>typeof n==="number"&&Number.isFinite(n)&&n>0?n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}):null;
+ const date=(v)=>typeof v==="string"&&Number.isFinite(Date.parse(v));
+ const provider=(v)=>typeof v==="string"&&v.trim().length>0;
+ const method=(ride.payment_method??"").trim().toLowerCase();
+ const cancelled=ride.status==="cancelada_passageiro"||ride.status==="cancelada_motorista";
+ if(cancelled){
+  if(fees.length!==1)return fees.length?"Registros de taxa divergentes; consulte o atendimento.":"Sem registro financeiro de taxa disponível.";
+  const f=fees[0], a=amount(f.amount);
+  if(f.status==="paid"&&date(f.paid_at)&&provider(f.provider)&&provider(f.provider_payment_id)&&a)return "Taxa de cancelamento registrada como paga: "+a+".";
+  if(f.status==="paid")return "Registro de taxa incompleto; pagamento não comprovado.";
+  if(f.status==="cancelled")return "Taxa cancelada no registro financeiro.";
+  return "Taxa sem confirmação de pagamento"+(a?": "+a:"")+".";
+ }
+ if(ride.status!=="finalizada")return "Pagamento não comprovado.";
+ if(settlements.length>1)return "Registros financeiros divergentes; consulte o atendimento.";
+ const s=settlements[0];
+ if(s&&(s.payment_status==="refunded"||s.status==="refunded"||Number(s.refunded_amount??0)>0))return "Registro de reembolso; não representa quitação atual.";
+ const settled=s&&s.status==="settled"&&s.currency==="BRL"&&date(s.settled_at)&&amount(s.passenger_charge);
+ if(method==="pix_direct"){
+  if(settled&&s.payment_method==="pix_direct"&&s.payment_status==="confirmed"&&!s.payment_provider&&!s.provider_payment_id&&s.cash_amount===0&&s.wallet_amount===0&&pix.length===0)return "Recebimento declarado pelo motorista: "+amount(s.passenger_charge)+". Sem verificação bancária pela APOIS.";
+  return "Pix direto sem declaração de recebimento comprovada.";
+ }
+ if(method==="cash"||method==="dinheiro"||method==="money"){
+  if(settled&&s.payment_method==="cash"&&s.payment_status==="cash_confirmed"&&pix.length===0)return "Recebimento em dinheiro registrado: "+amount(s.passenger_charge)+".";
+  return "Dinheiro sem confirmação de recebimento no registro consultado.";
+ }
+ if(method==="pix"){
+  const paid=pix.filter(p=>["confirmed","received"].includes(p.status));
+  if(paid.length===1&&pix.every(p=>p.status!=="refunded")){
+   const p=paid[0], a=Number.isSafeInteger(p.amount_cents)?amount(p.amount_cents/100):null;
+   if(a&&date(p.paid_at)&&provider(p.provider)&&provider(p.provider_payment_id)&&(!s||(settled&&s.payment_method==="pix"&&s.payment_status==="confirmed"&&s.payment_provider===p.provider&&s.provider_payment_id===p.provider_payment_id&&Math.round(s.passenger_charge*100)===p.amount_cents)))return "Pix eletrônico registrado como confirmado: "+a+".";
+  }
+  return "Pix eletrônico sem confirmação financeira inequívoca.";
+ }
+ if(["credit","credit_card","cartao_credito","debit","debit_card"].includes(method)&&settled&&s.payment_method===method&&s.payment_status==="confirmed"&&provider(s.payment_provider)&&provider(s.provider_payment_id)&&pix.length===0)return "Pagamento eletrônico registrado como confirmado: "+amount(s.passenger_charge)+".";
+ return "Pagamento sem comprovação financeira disponível.";
+}`;
+const financialEvidenceTest=new Function(financialEvidenceSource+";return historyFinancialEvidence;")();
+const financialFixture={status:"finalizada",payment_method:"pix"};
+const paidFixture={status:"confirmed",amount_cents:3250,paid_at:"2026-12-03T12:00:00Z",provider:"safe2pay",provider_payment_id:"fixture"};
+const directFixture={status:"settled",currency:"BRL",settled_at:"2026-12-03T12:00:00Z",passenger_charge:32.5,payment_method:"pix_direct",payment_status:"confirmed",payment_provider:null,provider_payment_id:null,cash_amount:0,wallet_amount:0,refunded_amount:0};
+for(const [ride,settlements,pix,fees,expected] of [
+ [financialFixture,[],[],[],"sem confirmação"],
+ [financialFixture,[],[paidFixture],[],"registrado como confirmado"],
+ [financialFixture,[],[paidFixture,paidFixture],[],"sem confirmação"],
+ [financialFixture,[],[{...paidFixture,paid_at:null}],[],"sem confirmação"],
+ [financialFixture,[],[paidFixture,{...paidFixture,status:"refunded"}],[],"sem confirmação"],
+ [financialFixture,[{status:"refunded"}],[paidFixture],[],"reembolso"],
+ [{...financialFixture,payment_method:"pix_direct"},[directFixture],[],[],"Sem verificação bancária"],
+ [{...financialFixture,payment_method:"pix_direct"},[directFixture],[paidFixture],[],"sem declaração"],
+ [{...financialFixture,status:"cancelada_passageiro"},[],[paidFixture],[],"Sem registro financeiro"],
+ [{...financialFixture,status:"cancelada_passageiro"},[],[],[{status:"paid",amount:12,paid_at:null}],"incompleto"],
+ [{...financialFixture,status:"cancelada_passageiro"},[],[],[{status:"paid",amount:12,paid_at:paidFixture.paid_at,provider:"safe2pay",provider_payment_id:"fee-fixture"}],"registrada como paga"],
+])assert.ok(financialEvidenceTest(ride,settlements,pix,fees).includes(expected),"financial evidence fixture: "+expected);
+history=financialEvidenceSource
+ .replace("function historyFinancialEvidence(ride, settlements, pix, fees)","function historyFinancialEvidence(ride:RideHistoryRow, settlements:any[], pix:any[], fees:any[]):string")
+ .replace("const amount=(n)=>","const amount=(n:unknown)=>")
+ .replace("const date=(v)=>","const date=(v:unknown)=>")
+ .replace("const provider=(v)=>","const provider=(v:unknown)=>")
+ .replace('typeof v==="string"&&Number.isFinite(Date.parse(v))','typeof v==="string"&&Number.isFinite(Date.parse(v))')+"\n"+history;
+history=once(history,'  const [ratingUnavailable,setRatingUnavailable]=useState<Record<string,boolean>>({});','  const [ratingUnavailable,setRatingUnavailable]=useState<Record<string,boolean>>({});\n  const [financialEvidence,setFinancialEvidence]=useState<Record<string,string>>({});');
+history=once(history,'      setOwnRatings({});setRatingUnavailable({});','      setOwnRatings({});setRatingUnavailable({});setFinancialEvidence({});');
+history=once(history,'      loadedCountRef.current','      const terminal=items.filter(item=>["finalizada","cancelada_passageiro","cancelada_motorista"].includes(item.status));\n      if(terminal.length){\n        const ids=terminal.map(item=>item.id);\n        try{\n          const db=supabase as any;\n          const [settlements,pix,fees]=await Promise.all([\n            db.from("ride_settlements").select("ride_id,currency,passenger_charge,payment_method,payment_status,status,settled_at,payment_provider,provider_payment_id,cash_amount,wallet_amount,refunded_amount").eq("passenger_id",passengerId).in("ride_id",ids),\n            db.from("ride_pix_payments").select("ride_id,status,amount_cents,paid_at,provider,provider_payment_id").eq("passenger_id",passengerId).in("ride_id",ids),\n            db.from("cancellation_fees").select("ride_id,status,amount,paid_at,provider,provider_payment_id").eq("passenger_id",passengerId).in("ride_id",ids),\n          ]);\n          if(seq!==requestRef.current||ownerRef.current!==passengerId)return;\n          if(settlements.error||pix.error||fees.error)throw Error("financial_read_unavailable");\n          const evidence:Record<string,string>={};\n          for(const item of terminal)evidence[item.id]=historyFinancialEvidence(item,(settlements.data??[]).filter((r:any)=>r.ride_id===item.id),(pix.data??[]).filter((r:any)=>r.ride_id===item.id),(fees.data??[]).filter((r:any)=>r.ride_id===item.id));\n          setFinancialEvidence(old=>({...old,...evidence}));\n        }catch{if(seq!==requestRef.current||ownerRef.current!==passengerId)return;setFinancialEvidence(old=>({...old,...Object.fromEntries(ids.map(id=>[id,"Consulta financeira indisponível; pagamento não comprovado."]))}));}\n      }\n      loadedCountRef.current');
+history=once(history,'{(isDone||isCancelled)?<button type="button" onClick={()=>void shareHistory(ride,amount,amountLabel)}','{(isDone||isCancelled)?<p className="break-words rounded-lg bg-[#F7F7F8] p-2"><strong>Registro financeiro:</strong> {financialEvidence[ride.id]??"Consulta financeira indisponível; pagamento não comprovado."}</p>:null}\n                      {(isDone||isCancelled)?<button type="button" onClick={()=>void shareHistory(ride,amount,amountLabel)}');
+console.log('PASSENGER_HISTORY_FINANCIAL_EVIDENCE_FIXTURES_VERIFIED');
 writeFileSync(resolve(root,historyPath),history);
 // HML-PAX-035: case center palette and safe area, preserving support calls.
 const casePath='src/components/ApoisCaseCenter.tsx';
