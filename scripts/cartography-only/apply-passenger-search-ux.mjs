@@ -152,6 +152,15 @@ const centerMarkup=home.slice(centerStart,centerEnd);
 assert.ok(centerMarkup.includes('refreshLocation()'));
 const updated=once(centerMarkup,'refreshLocation();','setMapRecenterNonce(n=>n+1); refreshLocation();');
 home=home.slice(0,centerStart)+updated+home.slice(centerEnd);
+// HML-PAX-047: only definitive empty references get a bounded in-memory cooldown; manual retry unchanged.
+const pickupHookPath='src/hooks/use-pickup-address.tsx';
+let pickupHook=read(pickupHookPath);
+pickupHook=once(pickupHook,"const lastAttemptRef = useRef<{latitude:number;longitude:number;at:number}|null>(null);","const lastAttemptRef = useRef<{latitude:number;longitude:number;at:number}|null>(null);\n  const unmappedAttemptRef = useRef<{latitude:number;longitude:number;at:number}|null>(null);");
+pickupHook=once(pickupHook,"    lastAttemptRef.current={latitude:location.latitude,longitude:location.longitude,at:now};","    const unmapped=unmappedAttemptRef.current;\n    if (!force && unmapped && now>=unmapped.at && now-unmapped.at<300000 && distanceMeters(unmapped,location)<25) return;\n    unmappedAttemptRef.current=null;\n    lastAttemptRef.current={latitude:location.latitude,longitude:location.longitude,at:now};");
+pickupHook=once(pickupHook,"if (err instanceof Error && err.message === \"geocode_empty_result\") { addressKnownRef.current = false;","if (err instanceof Error && err.message === \"geocode_empty_result\") { unmappedAttemptRef.current={latitude:location.latitude,longitude:location.longitude,at:Date.now()}; addressKnownRef.current = false;");
+pickupHook=once(pickupHook,"setStatus(addressKnownRef.current ? \"success\" : \"error\");","setStatus(addressKnownRef.current ? \"success\" : \"error\");\n        if (err instanceof Error && err.message === \"geocode_empty_result\") setError(\"Nenhum endereço identificado na base cartográfica neste ponto.\");");
+writeFileSync(resolve(root,pickupHookPath),pickupHook);
+home=once(home,'{currentAddressText}',"{addressStatus === \"error\" && pickupAddressError === \"Nenhum endereço identificado na base cartográfica neste ponto.\" ? \"Endereço não identificado nesta região\" : currentAddressText}");
 for(const [p,s] of [[sp,service],[up,ui],[cp,cat],[hp,home],[hookPath,hook],[cnefeClientPath,cnefeClient]])writeFileSync(resolve(root,p),s);
 for(const name of ['automatic-places.mjs','automatic-places.d.mts','osm-v2-search-client.mjs','osm-v2-search-client.d.mts','national-municipalities.mjs','national-municipalities.d.mts','national-municipality-data.mjs']){
  const out=resolve(root,'src/services/places',name);assert.ok(!existsSync(out));writeFileSync(out,readFileSync(resolve(here,name)));
