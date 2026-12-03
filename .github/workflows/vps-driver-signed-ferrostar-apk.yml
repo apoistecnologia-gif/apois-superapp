@@ -63,6 +63,17 @@ jobs:
           run-id: 45750844751
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/apois-vale-runtime-assets
+      - name: Require live consolidated gateway before private signed QA build
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://cartografia-hml.apoisbrasil.com.br
+          p="$base/maps/v3/reverse?lat=-9.39&lng=-40.50"
+          probe() { expected="$1"; shift; actual=$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "$@"); test "$actual" = "$expected"; }
+          probe 401 -H 'Origin: https://localhost' "$p"
+          probe 204 -X OPTIONS -H 'Origin: https://localhost' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization' "$p"
+          probe 403 -H 'Origin: https://invalid.example' "$p"
+          echo CONSOLIDATED_V3_EXTERNAL_BOUNDARY_OK_PRIVATE_DEVICE_QA_ONLY
       - name: Recover pinned previously verified private APK without recompiling Entregador
         env:
           APOIS_BASELINE_READ_TOKEN: ${{ secrets.APOIS_HML_BASELINE_READ_TOKEN || secrets.APOIS_REPO_TOKEN }}
@@ -238,7 +249,7 @@ jobs:
           cp "$apk" "$tmp/package/"
           cd "$tmp/package"
           sha256sum 'APOIS-Parceiro-TESTE.apk' > SHA256SUMS
-          printf '%s\n' 'ORIGINAL_BASELINE=328172f7a14101300de6adba8159436899c2ddd9' 'CARTOGRAPHY_ONLY=false' 'FERROSTAR_NAVIGATION_PILOT=true' 'COURIER_WEB_BYTES_IDENTICAL=true' 'OFFICIAL_BACKEND_ACTIVATION_REQUIRED=true' 'DEVICE_TEST_REQUIRED=true' 'VPS_EXTERNAL_PILOT_VERIFIED=true' 'MOBILE_NETWORK_ALLOWLIST_REQUIRED=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
+          printf '%s\n' 'ORIGINAL_BASELINE=328172f7a14101300de6adba8159436899c2ddd9' 'CARTOGRAPHY_ONLY=false' 'FERROSTAR_NAVIGATION_PILOT=true' 'COURIER_WEB_BYTES_IDENTICAL=true' 'OFFICIAL_BACKEND_ACTIVATION_REQUIRED=true' 'DEVICE_TEST_REQUIRED=true' 'ACTIVE_GATEWAY=app-mainland-route-reverse-v3-20261203' 'PRIVATE_LAUNCH_AREA_QA=Petrolina_Juazeiro' 'WESTERN_MARANHAO_VECTOR_COVERAGE_PENDING=true' 'VPS_EXTERNAL_PILOT_VERIFIED=true' 'MOBILE_NETWORK_ALLOWLIST_REQUIRED=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
           tar -cf "$tmp/package.tar" 'APOIS-Parceiro-TESTE.apk' SHA256SUMS TEST-SCOPE.txt
           openssl cms -encrypt -binary -aes-256-gcm -in "$tmp/package.tar" -outform DER -out "$RUNNER_TEMP/cartography-encrypted/driver.cms" "$tmp/recipient.pem"
       - uses: actions/upload-artifact@v4
