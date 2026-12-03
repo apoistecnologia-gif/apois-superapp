@@ -20,13 +20,3 @@ export function pushAvailability(status:string,token:string|null,native:boolean,
 export function isCurrentScope(owner:string|null,generation:number,currentOwner:string|null,currentGeneration:number):boolean{
  return owner!==null&&owner===currentOwner&&generation===currentGeneration;
 }
-export function acceptRideSnapshot(previous:{id:string;updated_at:string;status:string}|null,next:{id:string;updated_at:string;status:string}):boolean{
- const stamp=Date.parse(next.updated_at);
- if(!Number.isFinite(stamp))return false;
- if(!previous||previous.id!==next.id)return true;
- const old=Date.parse(previous.updated_at);
- if(!Number.isFinite(old)||stamp<old)return false;
- const terminal=(s:string)=>s==="finalizada"||s.startsWith("cancelada")||s==="expired";
- if(terminal(previous.status)&&next.status!==previous.status)return false;
- return true; // Redispatch may legitimately move a ride back to searching.
-}
