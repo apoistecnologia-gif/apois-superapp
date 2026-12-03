@@ -156,4 +156,23 @@ for(const [p,s] of [[sp,service],[up,ui],[cp,cat],[hp,home],[hookPath,hook],[cne
 for(const name of ['automatic-places.mjs','automatic-places.d.mts','osm-v2-search-client.mjs','osm-v2-search-client.d.mts','national-municipalities.mjs','national-municipalities.d.mts','national-municipality-data.mjs']){
  const out=resolve(root,'src/services/places',name);assert.ok(!existsSync(out));writeFileSync(out,readFileSync(resolve(here,name)));
 }
+// HML-PAX: history labels are display-only; preserve persisted values and ACL.
+const historyPath='src/routes/_authenticated.corridas.tsx';
+let history=read(historyPath);
+history=`function historyPaymentLabel(value:string|null|undefined):string {
+ const code=(value??"").trim().toLowerCase();
+ const labels:Record<string,string>={cash:"Dinheiro",dinheiro:"Dinheiro",money:"Dinheiro",pix:"Pix",pix_direct:"Pix direto ao motorista",credit:"Cartão",credit_card:"Cartão",cartao_credito:"Cartão",debit:"Cartão de débito",debit_card:"Cartão de débito",wallet:"Carteira"};
+ return Object.prototype.hasOwnProperty.call(labels,code)?labels[code]:code?"Forma de pagamento não identificada":"Não informado";
+}
+function historyCategoryLabel(value:string|null|undefined):string {
+ const code=(value??"").trim().toLowerCase();
+ const labels:Record<string,string>={carros:"Carro",carro:"Carro",motos:"Moto",moto:"Moto",frete:"Frete",fretes:"Frete"};
+ return Object.prototype.hasOwnProperty.call(labels,code)?labels[code]:value||"Não informado";
+}
+`+history;
+history=once(history,"{ride.payment_method||\"Não informado\"}","{historyPaymentLabel(ride.payment_method)}");
+history=once(history,"{ride.category}</p>","{historyCategoryLabel(ride.category)}</p>");
+history=once(history,"<CalendarDays size={13}/>{dateTime(ride.created_at)}","<CalendarDays size={13}/>Solicitada em {dateTime(ride.created_at)}");
+history=once(history,"ID: {ride.id.slice(0,8)}","Referência da corrida: {ride.id.slice(0,8)}");
+writeFileSync(resolve(root,historyPath),history);
 console.log('APOIS_AUTOMATIC_SEARCH_AND_CATEGORY_IMAGE_UX_V1');
