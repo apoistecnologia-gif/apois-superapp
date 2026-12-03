@@ -44,7 +44,7 @@ edit('src/hooks/use-route.tsx',s=>{
  s=s.replaceAll('if (generation !== routeGenerationRef.current) return;','if (generation !== routeGenerationRef.current || livePickupIntent.current!==pickupIntent) return;');
  s=one(s,'      setRoute(newRoute);','      setRoutePickupIntent(pickupIntent);\n      setRoute(newRoute);');
  s=one(s,'  }, [location, destination, orderedStops]);','  }, [location, destination, orderedStops,pickupIntent]);');
- s=one(s,'        route,\n        status,','        route: routePickupIntent===pickupIntent?route:null,\n        status,');
+ s=one(s,'        route,\n        status,','        route: location&&destination&&routePickupIntent===pickupIntent?route:null,\n        status,');
  return s;
 });
 edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
@@ -97,6 +97,7 @@ edit('src/components/map/PassengerMap.tsx',s=>{
  s=one(s,' recenterNonce?:number;',' recenterNonce?:number;\n pickupRevision?:string;');
  s=one(s,'selectionMode=false,recenterNonce=0,onSelectionCenterChange','selectionMode=false,recenterNonce=0,pickupRevision="",onSelectionCenterChange');
  s=one(s,'const intent=JSON.stringify([selectionMode,focusPickup,isTrip,approachMode,','const intent=JSON.stringify([selectionMode,focusPickup,isTrip,approachMode,pickupRevision,');
+ s=one(s,'   if(!changed)return;\n   const h=map.getContainer().clientHeight;\n   map.easeTo({center:lngLat(origin),zoom:15.5,offset:[0,-Math.min(160,h*.2)],duration:400});','   const prior=followed.current;\n   if(!changed&&prior&&Math.hypot((origin.lat-prior.p.lat)*111320,(origin.lng-prior.p.lng)*111320*Math.cos(origin.lat*Math.PI/180))<85)return;\n   homeRecenter(map,origin,15.5);followed.current={p:origin,at:Date.now()};');
  return s;
 });
 edit('src/hooks/rides/use-ride-request.tsx',s=>{
@@ -108,8 +109,18 @@ edit('src/hooks/rides/use-ride-request.tsx',s=>{
  s=one(s,'const matchesReview = latest.checkout.readiness','const matchesReview = pickupReviewIntentRef.current===pickupIntent&&currentPickupIntentRef.current===pickupIntent&&latest.checkout.readiness');
  s=one(s,'return live.checkout.readiness&&live.route===route','return pickupReviewIntentRef.current===pickupIntent&&currentPickupIntentRef.current===pickupIntent&&live.checkout.readiness&&live.route===route');
  s=re(s,/^(\s*origin_name:\s*)([^,\r\n]+),$/gm,m=>m[1]+'manualPickup?.formattedAddress??('+m[2]+'),');
- s=one(s,'}, [selectedCategory, route,','}, [pickupIntent,selectedCategory, route,');
- s=one(s,'}, [user, selectedCategory, route,','}, [pickupIntent,manualPickup,user, selectedCategory, route,');
+ // Locate each callback's outer dependency list, independently of approved earlier ordering.
+ function callbackDeps(source,startAnchor,endAnchor,extras){
+  const start=source.indexOf(startAnchor),end=source.indexOf(endAnchor,start);
+  assert.ok(start>=0&&end>start,'ride callback boundary drift');
+  const block=source.slice(start,end),matches=[...block.matchAll(/\},\s*\[([^\]]*)\]\);/g)];
+  assert.ok(matches.length>=1,'ride callback dependencies missing');
+  const m=matches.at(-1);assert.ok(m[1].includes('route')&&m[1].includes('selectedCategory'),'ride dependency contract drift');
+  const next=block.slice(0,m.index)+m[0].replace('[','['+extras+',')+block.slice(m.index+m[0].length);
+  return source.slice(0,start)+next+source.slice(end);
+ }
+ s=callbackDeps(s,'  const initiateReview = useCallback','  const confirmRide = useCallback','pickupIntent');
+ s=callbackDeps(s,'  const confirmRide = useCallback','  const cancelRide =','pickupIntent,manualPickup');
  return s;
 });
 edit('src/routes/_authenticated.corrida.$rideId.tsx',s=>{
