@@ -43,6 +43,9 @@ const categoryLabels=new Map(Object.entries({
 function categoryLabel(row){
   if(row.kind!=='poi')return '';
   const key=clean(row.category).toLocaleLowerCase('pt-BR').replace(/_/g,' ');
+  // A name explicitly marked UBS conflicts with a generic hospital source tag.
+  // Show that conflict; never assert an officially verified health classification.
+  if(/^(?:ubs\b|unidade\s+b[aá]sica\s+de\s+sa[uú]de\b)/iu.test(clean(row.label))&&key==='hospital')return 'UBS · classificação a verificar';
   return categoryLabels.get(key)||'Estabelecimento';
 }
 function context(row,meters=Infinity) {
@@ -58,8 +61,8 @@ function context(row,meters=Infinity) {
 export function regionalSuggestions(rows,query,bias) {
   if(!Array.isArray(rows)||rows.length>20||!rows.every(valid)) throw Error('places_invalid_response');
   const exact=comparable(normalizeRegionalQuery(query));
-  const seen=new Set(), ids=new Set(), places=[], pois=[];
-  const relevance=row=>{const label=comparable(row.label);return label===exact?0:label.startsWith(exact+' ')?1:2;};
+  const seen=new Set(), ids=new Set(), places=[];
+  const relevance=row=>{const label=comparable(row.label);return label===exact?0:label.startsWith(exact+' ')||(/\p{L}{3,}$/u.test(exact)&&label.startsWith(exact))?1:2;};
   return rows.map((row,index)=>({row,index,distance:distance(row,bias)}))
     .sort((a,b)=> relevance(a.row)-relevance(b.row) ||
       (a.distance===b.distance ? 0 : a.distance<b.distance?-1:1) || a.index-b.index)
@@ -71,17 +74,14 @@ export function regionalSuggestions(rows,query,bias) {
       // merge numbered addresses, or homonyms in different municipalities.
       if(row.kind==='place'&&clean(row.city)&&places.some(p=>comparable(p.label)===comparable(row.label)&&comparable(p.city)===comparable(row.city)&&comparable(p.neighborhood)===comparable(row.neighborhood)&&distance(p,row)<=100))return false;
       if(row.kind==='place')places.push(row);
-      // Node/polygon duplicates: same known city, exact name/category, within 40 m.
-      // Never merge numbered addresses or different business branches far apart.
-      if(row.kind==='poi'&&clean(row.city)&&clean(row.uf)&&clean(row.category)&&pois.some(p=>comparable(p.label)===comparable(row.label)&&comparable(p.city)===comparable(row.city)&&p.uf===row.uf&&comparable(p.category)===comparable(row.category)&&distance(p,row)<=40))return false;
-      if(row.kind==='poi')pois.push(row);
+      // Proximity is not identity: retain distinct POI ids, group in the UI instead.
       ids.add(id);seen.add(key);return true;
     })
     .map(({row,distance})=>({row:{...row},suggestion:{
       placeId:placeId(row),primaryText:clean(row.label),secondaryText:context(row,distance),
       fullText:clean(row.label)+' · '+context(row,distance),
       types:row.kind==='address'?['address']:['geocode'],
-      ...(v2(row)?{regionalMunicipality:clean(row.city),regionalUf:clean(row.uf)}:{}),
+      ...(v2(row)?{regionalMunicipality:clean(row.city),regionalUf:clean(row.uf),regionalReference:{lat:row.lat,lng:row.lng,kind:row.kind,category:clean(row.category),geometry:clean(row.geometry)}}:{}),
       ...(Number.isFinite(distance)?{distanceMeters:distance}:{})
     }}));
 }
@@ -150,4 +150,33 @@ export function confirmedSearchFallback(details,point,error,now=Date.now()) {
  const label=clean(details.label)+' (aproximado)';
  const context=[clean(details.components?.bairro),clean(details.components?.cidade)].filter(Boolean).join(' · ');
  return {label,address:context?label+' · '+context:label,subLabel:context,components:{...(clean(details.components?.cidade)?{cidade:clean(details.components.cidade)}:{}),...(clean(details.components?.bairro)?{bairro:clean(details.components.bairro)}:{})}};
+}
+
+// Presentation grouping only. The original selectable identities and coordinates
+// remain intact; do not imply that close references are the same establishment.
+// Complete-link distance avoids chaining far-apart places into one group.
+export function groupRegionalSuggestions(suggestions){
+ const groups=[];
+ const ref=s=>s.regionalReference;
+ const eligible=s=>{const r=ref(s);return r&&regional(r)&&['poi','place'].includes(r.kind)&&clean(s.regionalMunicipality)&&clean(s.regionalUf);};
+ const together=(a,b)=>{
+  if(!eligible(a)||!eligible(b)||comparable(a.regionalMunicipality)!==comparable(b.regionalMunicipality)||a.regionalUf!==b.regionalUf||distance(ref(a),ref(b))>100)return false;
+  const x=ref(a),y=ref(b),cx=comparable(x.category),cy=comparable(y.category);
+  if(cx==='rodoviaria'&&cy==='rodoviaria'&&x.kind==='poi'&&y.kind==='poi')return true;
+  if(comparable(a.primaryText)!==comparable(b.primaryText))return false;
+  if(x.kind==='poi'&&y.kind==='poi')return !!cx&&cx===cy;
+  // A mapped shopping area and POI can be alternate references; keep both.
+  return ((x.kind==='place'&&cy==='mall')||(y.kind==='place'&&cx==='mall'))&&
+   ['Polygon','MultiPolygon'].includes(x.geometry)&&['Polygon','MultiPolygon'].includes(y.geometry);
+ };
+ for(const suggestion of suggestions){
+  const group=groups.find(g=>g.items.every(item=>together(item,suggestion)));
+  if(group)group.items.push(suggestion);else groups.push({key:suggestion.placeId,label:null,items:[suggestion]});
+ }
+ return groups.map(g=>{
+  if(g.items.length===1)return g;
+  const first=g.items[0],same=g.items.every(x=>comparable(x.primaryText)===comparable(first.primaryText));
+  return {...g,label:same?first.primaryText+' — referências próximas':'Rodoviárias próximas — '+first.regionalMunicipality,
+   items:g.items.map((x,i)=>({...x,secondaryText:[x.secondaryText,'Referência '+(i+1),ref(x).geometry==='Point'?'Ponto cadastrado':['Polygon','MultiPolygon'].includes(ref(x).geometry)?'Área cadastrada':'Geometria cadastrada'].filter(Boolean).join(' · ')}))};
+ });
 }
