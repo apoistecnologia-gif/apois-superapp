@@ -24,18 +24,18 @@ export function parseReverse(v:unknown,request:Point):Candidate{
 // V3 returns a nearby reference, not the point or a confirmed street number.
 const northeasternUF=new Set(["AL","BA","CE","MA","PB","PE","PI","RN","SE"]);
 export function parseReverseV3(v:unknown,request:Point){
- if(!regionalV3(request)||!exact(v,["source","status","reference","approximate","requires_confirmation","eligible_for_ride"])||v.source!=="APOIS_OWN_REVERSE_V3"||v.approximate!==true||v.requires_confirmation!==true||v.eligible_for_ride!==false)return fail();
- if(v.reference===null){
-  if(v.status==="ambiguous"||v.status==="no_nearby_address")throw Error("geocode_empty_result");
-  if(v.status==="unavailable")throw Error("geocode_service_unavailable");
+ if(!regionalV3(request)||!exact(v,["source","status","reference","approximate","requires_confirmation","eligible_for_ride"])||v["source"]!=="APOIS_OWN_REVERSE_V3"||v["approximate"]!==true||v["requires_confirmation"]!==true||v["eligible_for_ride"]!==false)return fail();
+ if(v["reference"]===null){
+  if(v["status"]==="ambiguous"||v["status"]==="no_nearby_address")throw Error("geocode_empty_result");
+  if(v["status"]==="unavailable")throw Error("geocode_service_unavailable");
   return fail();
  }
- const r=v.reference;
- if(!exact(r,["id","label","city","uf","distance_m","source","kind"])||!text(r.id)||!text(r.label)||!text(r.city)||typeof r.uf!=="string"||!northeasternUF.has(r.uf)||!number(r.distance_m)||r.distance_m<0||r.distance_m>50)return fail();
- const kind=r.kind,source=r.source;
- if(!(v.status==="nearby_address"&&kind==="numbered_address"&&source==="OSM_PBF_V2"&&/^node:[1-9][0-9]{0,23}$/.test(r.id)&&r.distance_m<=40||v.status==="nearby_road_reference"&&kind==="road_geometry"&&source==="OSM_VALHALLA"&&/^way:[1-9][0-9]{0,23}$/.test(r.id)||v.status==="nearby_street_cluster"&&kind==="street_cluster"&&source==="IBGE_CNEFE_2022"&&r.distance_m<=40))return fail();
- if(/^(?:rua|estrada|logradouro|via) sem (?:nome|denomina[cç][aã]o)(?:\b|$)|^(?:sem nome|unknown|unnamed)$/i.test(r.label.trim()))return fail();
- return {nodeId:r.id,label:r.label,city:r.city,neighborhood:null,point:null,distance:r.distance_m,approximate:true as const,requiresConfirmation:true as const,eligibleForRide:false as const,referenceSource:source,referenceKind:kind,uf:r.uf};
+ const r=v["reference"];
+ if(!exact(r,["id","label","city","uf","distance_m","source","kind"])||!text(r["id"])||!text(r["label"])||!text(r["city"])||typeof r["uf"]!=="string"||!northeasternUF.has(r["uf"])||!number(r["distance_m"])||r["distance_m"]<0||r["distance_m"]>50)return fail();
+ const kind=r["kind"],source=r["source"];
+ if(!(v["status"]==="nearby_address"&&kind==="numbered_address"&&source==="OSM_PBF_V2"&&/^node:[1-9][0-9]{0,23}$/.test(r["id"])&&r["distance_m"]<=40||v["status"]==="nearby_road_reference"&&kind==="road_geometry"&&source==="OSM_VALHALLA"&&/^way:[1-9][0-9]{0,23}$/.test(r["id"])||v["status"]==="nearby_street_cluster"&&kind==="street_cluster"&&source==="IBGE_CNEFE_2022"&&r["distance_m"]<=40))return fail();
+ if(/^(?:rua|estrada|logradouro|via) sem (?:nome|denomina[cç][aã]o)(?:\b|$)|^(?:sem nome|unknown|unnamed)$/i.test(r["label"].trim()))return fail();
+ return {nodeId:r["id"],label:r["label"],city:r["city"],neighborhood:null,point:null,distance:r["distance_m"],approximate:true as const,requiresConfirmation:true as const,eligibleForRide:false as const,referenceSource:source,referenceKind:kind,uf:r["uf"]};
 }
 const valid=(s:Session|null):s is Session=>!!s&&typeof s.user?.id==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(s.user.id)&&typeof s.access_token==="string"&&s.access_token.length<=4096&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(s.access_token);
 export function createReverseClient({origin,session,send=fetch,timeoutMs=6500,version=1}:{origin:string;session:()=>Promise<Session|null>;send?:typeof fetch;timeoutMs?:number;version?:1|3}){
