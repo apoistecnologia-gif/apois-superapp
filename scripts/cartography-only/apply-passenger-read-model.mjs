@@ -86,12 +86,15 @@ edit("src/hooks/rides/use-active-ride.tsx",s=>{
  s=once(s,"    const rideId = currentRideIdRef.current;\n    const polling =","    const rideId = currentRideIdRef.current;\n    const generation = lifecycleRef.current;\n    const valid = () => currentRideIdRef.current === rideId && isCurrentScope(userId,generation,ownerRef.current,lifecycleRef.current);\n    const polling =");
  s=once(s,"        if (currentRideIdRef.current !== rideId) return;","        if (!valid()) return;");
  s=once(s,'      } catch (caughtError: unknown) {\n        const message = readErrorMessage(caughtError);','      } catch (caughtError: unknown) {\n        if (!valid()) return;\n        const message = readErrorMessage(caughtError);');
- s=once(s,"        pollingPromiseRef.current = null;","        if (valid()) pollingPromiseRef.current = null;");
+ s=once(s,"        pollingPromiseRef.current = null;","        // Released by the owner of this polling promise below.");
+ s=once(s,"    await polling;","    try { await polling; } finally { if (pollingPromiseRef.current === polling) pollingPromiseRef.current = null; }");
+ s=once(s,'          data.status !== "finalizada" &&\n          !data.status.startsWith("cancelada")','          latestRideRef.current?.id === rideId && latestRideRef.current.status !== "finalizada" &&\n          !latestRideRef.current.status.startsWith("cancelada")');
  // Protect same-ride snapshots across account changes and recover terminal rides missed while offline.
  s=once(s,"    const recovery = (async () => {","    const generation = lifecycleRef.current;\n    const valid = () => isCurrentScope(userId,generation,ownerRef.current,lifecycleRef.current);\n    const recovery = (async () => {");
  s=once(s,"        const activeRide = await activeRideService.getActiveRide(userId);\n        if (!activeRide) {","        const activeRide = await activeRideService.getActiveRide(userId);\n        if (!valid()) return null;\n        if (!activeRide) {\n          const previous = latestRideRef.current;\n          if (previous && currentRideIdRef.current === previous.id && ![\"finalizada\"].includes(previous.status) && !previous.status.startsWith(\"cancelada\")) await loadRide(previous.id);\n          if (!valid()) return null;");
  s=once(s,"        return activeRide.id;","        return valid() ? activeRide.id : null;");
- s=once(s,"        setIsRecovering(false);\n        recoveryPromiseRef.current = null;","        if (valid()) { setIsRecovering(false); recoveryPromiseRef.current = null; }");
+ s=once(s,"        setIsRecovering(false);\n        recoveryPromiseRef.current = null;","        if (valid()) setIsRecovering(false);");
+ s=once(s,"    return recovery;","    try { return await recovery; } finally { if (recoveryPromiseRef.current === recovery) recoveryPromiseRef.current = null; }");
  s=once(s,"  useEffect(() => {\n    if (!userId) {\n      clearRide();","  useEffect(() => {\n    clearRide();\n  }, [clearRide,userId]);\n\n  useEffect(() => {\n    if (!userId) {\n      clearRide();");
  s=once(s,"      requestSequenceRef.current += 1;\n      void activeRideService.unsubscribe();","      lifecycleRef.current += 1;\n      requestSequenceRef.current += 1;\n      recoveryPromiseRef.current = null;\n      pollingPromiseRef.current = null;\n      void activeRideService.unsubscribe();");
  return s;
