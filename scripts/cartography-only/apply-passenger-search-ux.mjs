@@ -169,6 +169,23 @@ home=once(home,"<CategorySelector />","{deviceOffline ? <p className=\"rounded-x
 home=once(home,"disabled={!checkout.readiness || !!routeError}","disabled={deviceOffline || !checkout.readiness || !!routeError}");
 home=once(home,"checkout.readiness && !routeError ? \"bg-[#E51B23] text-white\"","!deviceOffline && checkout.readiness && !routeError ? \"bg-[#E51B23] text-white\"");
 home=once(home,"{addressStatus === \"error\" && pickupAddressError === \"Nenhum endereço identificado na base cartográfica neste ponto.\" ? \"Endereço não identificado nesta região\" : currentAddressText}","{deviceOffline ? \"Sem conexão para consultar endereço\" : addressStatus === \"error\" && pickupAddressError === \"Nenhum endereço identificado na base cartográfica neste ponto.\" ? \"Endereço não identificado nesta região\" : currentAddressText}");
+// HML-PAX-049: re-fetch existing category catalog on offline-to-online, without remounting the authenticated app.
+home='import { useRef as useReconnectRef } from "react";\nimport { useRideCategories as useReconnectCategories } from "@/hooks/use-ride-categories";\n'+home;
+home=once(home,'function InicioPage() {',`function InicioPage() {
+  const {refreshCategories:refreshReconnectCategories}=useReconnectCategories();
+  const reconnectCategoryRef=useReconnectRef(refreshReconnectCategories);
+  reconnectCategoryRef.current=refreshReconnectCategories;
+  useOfflineHomeEffect(()=>{
+    let wasOffline=navigator.onLine===false;
+    const sync=()=>{
+      if(navigator.onLine===false){wasOffline=true;return;}
+      if(!wasOffline)return;
+      wasOffline=false;
+      void reconnectCategoryRef.current();
+    };
+    window.addEventListener("online",sync);window.addEventListener("offline",sync);document.addEventListener("visibilitychange",sync);
+    return ()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);document.removeEventListener("visibilitychange",sync);};
+  },[]);`);
 for(const [p,s] of [[sp,service],[up,ui],[cp,cat],[hp,home],[hookPath,hook],[cnefeClientPath,cnefeClient]])writeFileSync(resolve(root,p),s);
 for(const name of ['automatic-places.mjs','automatic-places.d.mts','osm-v2-search-client.mjs','osm-v2-search-client.d.mts','national-municipalities.mjs','national-municipalities.d.mts','national-municipality-data.mjs']){
  const out=resolve(root,'src/services/places',name);assert.ok(!existsSync(out));writeFileSync(out,readFileSync(resolve(here,name)));

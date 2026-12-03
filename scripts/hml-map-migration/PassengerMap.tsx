@@ -112,7 +112,7 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
   followed.current={p:driverLocation,at:now};map.easeTo({center:lngLat(driverLocation),duration:600});
  },[map,isTrip,isStatic,selectionMode,driverLocation?.lat,driverLocation?.lng]);
  return <div className="relative h-full min-h-[320px] w-full overflow-hidden bg-transparent">
-  <RegionalMapSurface center={origin} zoom={isRegionalPoint(origin)?15:11} markers={markers} route={points}
+  <RegionalMapSurface recoverOnReconnect={!isTrip&&!approachMode&&!isStatic&&!selectionMode} center={origin} zoom={isRegionalPoint(origin)?15:11} markers={markers} route={points}
    isStatic={isStatic} allowPerspective={!selectionMode&&!isStatic&&!isTrip&&!approachMode} selectionMode={selectionMode} selectionOrigin={origin} onMapChange={setMap}
    {...(onSelectionCenterChange?{onSelectionCenterChange}:{})}/>
  </div>;

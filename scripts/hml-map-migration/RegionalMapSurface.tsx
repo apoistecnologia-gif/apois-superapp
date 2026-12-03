@@ -70,7 +70,7 @@ function makeStyle(id:string):StyleSpecification{
 }
 type Props={
  center?:RegionalPoint|null;zoom?:number;markers?:readonly RegionalMarker[];route?:readonly RegionalPoint[];
- isStatic?:boolean;selectionMode?:boolean;selectionOrigin?:RegionalPoint|null;allowPerspective?:boolean;
+ isStatic?:boolean;selectionMode?:boolean;selectionOrigin?:RegionalPoint|null;allowPerspective?:boolean;recoverOnReconnect?:boolean;
  onSelectionCenterChange?:(p:RegionalPoint|null)=>void;onMapChange?:(m:LibreMap|null)=>void;
 };
 async function currentSession(){
@@ -88,6 +88,21 @@ export function RegionalMapSurface(props:Props){
  const appliedPerspective=useRef<LibreMap|null>(null);
  const [loaded,setLoaded]=useState(false),[state,setState]=useState<"auth"|"loading"|"ready"|"empty"|"error">("auth");
  const [diagnosticCodes,setDiagnosticCodes]=useState<readonly string[]>([]);
+ // Passenger opt-in only. Reuse the same authenticated initialization and cleanup as manual retry.
+ const recoveryState=useRef(state);recoveryState.current=state;
+ useEffect(()=>{
+  if(!props.recoverOnReconnect||!account)return;
+  let wasOffline=navigator.onLine===false;
+  const sync=()=>{
+   if(navigator.onLine===false){wasOffline=true;return;}
+   if(!wasOffline)return;
+   wasOffline=false;
+   if(recoveryState.current==="error"||recoveryState.current==="loading")setAttempt(n=>n+1);
+  };
+  window.addEventListener("offline",sync);window.addEventListener("online",sync);
+  document.addEventListener("visibilitychange",sync);sync();
+  return()=>{window.removeEventListener("offline",sync);window.removeEventListener("online",sync);document.removeEventListener("visibilitychange",sync);};
+ },[account,props.recoverOnReconnect]);
  useEffect(()=>{
   if(import.meta.env["VITE_SUPABASE_URL"]!==HML_ORIGIN){setAccount(null);return;}
   let live=true,epoch=0;
