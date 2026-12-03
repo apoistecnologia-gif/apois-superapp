@@ -1,0 +1,55 @@
+// National identities are not evidence of map coverage or commercial eligibility.
+import {NATIONAL_REGISTRY} from './national-municipality-data.mjs';
+const names={AC:'Acre',AL:'Alagoas',AP:'Amapá',AM:'Amazonas',BA:'Bahia',CE:'Ceará',DF:'Distrito Federal',ES:'Espírito Santo',GO:'Goiás',MA:'Maranhão',MT:'Mato Grosso',MS:'Mato Grosso do Sul',MG:'Minas Gerais',PA:'Pará',PB:'Paraíba',PR:'Paraná',PE:'Pernambuco',PI:'Piauí',RJ:'Rio de Janeiro',RN:'Rio Grande do Norte',RS:'Rio Grande do Sul',RO:'Rondônia',RR:'Roraima',SC:'Santa Catarina',SP:'São Paulo',SE:'Sergipe',TO:'Tocantins'};
+const northeast=new Set(['AL','BA','CE','MA','PB','PE','PI','RN','SE']);
+const compare=(a,b)=>a.localeCompare(b,'pt-BR',{sensitivity:'base'});
+export const normalizeMunicipality=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+export const nationalStates=Object.freeze(Object.entries(names).map(([uf,name])=>Object.freeze({uf,name})).sort((a,b)=>compare(a.name,b.name)));
+export const isRegionalCartographyUf=uf=>northeast.has(uf);
+const byUf=new Map(),byName=new Map(),byId=new Map();
+let maxWords=0;
+for(const part of NATIONAL_REGISTRY){
+ if(!Object.hasOwn(names,part.uf)||byUf.has(part.uf))throw Error('municipality_registry_uf');
+ const rows=part.rows.map(([code,name])=>{
+  if(byId.has(code))throw Error('municipality_registry_duplicate');
+  const row=Object.freeze({code,name,uf:part.uf});
+  byId.set(code,row);
+  const key=normalizeMunicipality(name);
+  maxWords=Math.max(maxWords,key.split(' ').length);
+  const matches=byName.get(key)??[];matches.push(row);byName.set(key,matches);
+  return row;
+ }).sort((a,b)=>compare(a.name,b.name));
+ byUf.set(part.uf,Object.freeze(rows));
+}
+if(byUf.size!==27||byId.size<5500)throw Error('municipality_registry_incomplete');
+const empty=Object.freeze([]);
+export function municipalitiesByUf(uf){return byUf.get(uf)??empty;}
+export function municipalityByCode(code){return byId.get(String(code))??null;}
+export function municipalityMatches(name,uf){const matches=byName.get(normalizeMunicipality(name))??empty;return uf?matches.filter(c=>c.uf===uf):[...matches];}
+const streetPrefix=/^(?:rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|rod|praca|ladeira)$/u;
+export function resolveMunicipalityQuery(query){
+ const raw=String(query??'').normalize('NFC').trim();
+ if(!raw||raw.length>160)return {city:null,streetQuery:raw,blockLocal:false};
+ const tokens=[...raw.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map(m=>({v:normalizeMunicipality(m[0]),start:m.index}));
+ const last=tokens.at(-1)?.v?.toUpperCase();
+ const uf=tokens.length>1&&Object.hasOwn(names,last)?last:null;
+ const end=tokens.length-(uf?1:0);
+ for(let n=Math.min(maxWords,end);n>0;n--){
+  const start=end-n;
+  const key=tokens.slice(start,end).map(t=>t.v).join(' ');
+  const matches=byName.get(key);
+  if(!matches)continue;
+  const prefix=raw.slice(0,tokens[start].start);
+  const street=prefix.replace(/[\s,;–—-]+$/u,'').trim();
+  const separated=/[,;–—-]\s*$/u.test(prefix);
+  // "Rua Picos" is a street name, not an explicit destination city.
+  if(streetPrefix.test(normalizeMunicipality(street))&&!separated&&!uf)return {city:null,streetQuery:raw,blockLocal:false};
+  const scoped=uf?matches.filter(c=>c.uf===uf):matches;
+  if(scoped.length!==1)return {city:null,streetQuery:raw,blockLocal:true};
+  // Do not choose a city from two unqualified bare municipality names.
+  if(street&&!separated&&!uf&&byName.has(normalizeMunicipality(street)))return {city:null,streetQuery:raw,blockLocal:true};
+  return {city:scoped[0],streetQuery:street,blockLocal:true};
+ }
+ // An explicit but unresolved UF is not permission to search the user's local CNEFE index.
+ return {city:null,streetQuery:raw,blockLocal:Boolean(uf)};
+}
