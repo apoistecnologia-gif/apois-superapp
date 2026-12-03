@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {patchPush,patchGps} from './apply-passenger-native-lifecycle.mjs';
+import {patchPush,patchGps,patchGpsWatch} from './apply-passenger-native-lifecycle.mjs';
 test('proxy is never returned from async loader; all three callers unwrap only the plain wrapper',async()=>{
  const src='const loadPlugin = async () => { const mod = await import("x"); return mod.PushNotifications; };\n'+Array(3).fill('const PushNotifications = await loadPlugin();').join('\n')+'\nexport const initializePush = async (): Promise<PushState> => { return state; };';
  const out=patchPush(src);
@@ -16,7 +16,8 @@ test('proxy is never returned from async loader; all three callers unwrap only t
 });
 test('late GPS registration is cleared rather than replacing the new generation',async()=>{
  const src='  useEffect(() => {\n    mountedRef.current = true;\n    const start = async () => {\n      if (!mountedRef.current) return;\n      try {\n        watchIdRef.current = await Geolocation.watchPosition({},()=>{if (!mountedRef.current) return;updates++;});\n      } catch (watchError) {\n      }\n    };\n    void start();\n    return () => {\n      mountedRef.current = false;\n      const watchId = watchIdRef.current;\n      watchIdRef.current = null;\n      if (watchId) void Geolocation.clearWatch({ id: watchId });\n    };\n  }, [checkPermissions, refreshLocation, updateLocationState]);';
- const out=patchGps(src);
+ const out=patchGpsWatch(src);
+ assert.throws(()=>patchGps(src),/GPS cache anchor drift/); // Full transform must still reject incomplete input.
  const run=new Function('Geolocation','useEffect','mountedRef','watchIdRef','checkPermissions','refreshLocation','updateLocationState','updates',out+'return ()=>updates;');
  const registrations=[],cleared=[],cleanups=[];
  const geo={watchPosition(_opts,callback){return new Promise(resolve=>registrations.push({resolve,callback}));},async clearWatch({id}){cleared.push(id);}};
