@@ -1,0 +1,129 @@
+// HML-PAX-013: run after signed-review overlay, only in disposable Passenger workspace.
+// Preserve GPS, auth, dispatch eligibility and pricing services. Explicit manual choice is not GPS.
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,realpathSync,existsSync} from 'node:fs';
+import {resolve,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=realpathSync(process.argv[2]),here=dirname(fileURLToPath(import.meta.url));
+assert.ok(root.replaceAll('\\','/').endsWith('/.work/corridas'));
+const read=p=>readFileSync(resolve(root,p),'utf8');
+const one=(s,a,b)=>{assert.equal(s.split(a).length,2,'pickup intent anchor drift: '+a.slice(0,120));return s.replace(a,()=>b)};
+const re=(s,a,b)=>{const m=[...s.matchAll(a)];assert.equal(m.length,1,'pickup intent regex drift: '+a);return s.replace(m[0][0],()=>b(m[0]))};
+const changes=new Map();
+function edit(p,fn){const s=read(p),t=fn(s);assert.notEqual(t,s,p);changes.set(p,t);}
+edit('src/hooks/use-pickup-address.tsx',s=>{
+ assert.ok(s.includes('referenceAccountRef')&&s.includes('APOIS_NATIVE_GEOCODER_RECOVERY_V1'));
+ s='import {chooseManualPickup,clearPickupChoice,resolvePickup,emptyPickupChoice,type PickupPoint,type ManualPickupPoint} from "@/lib/pickup-intent";\n'+s;
+ s=one(s,'interface PickupAddressContextType {','interface PickupAddressContextType {\n  effectivePickup: PickupPoint|null;\n  manualPickup: ManualPickupPoint|null;\n  pickupIntent: string;\n  selectManualPickup: (point:ManualPickupPoint&{source:string})=>void;\n  clearManualPickup: ()=>void;');
+ s=one(s,'  const pickupAccount=pickupUser?.id??null;',[
+ '  const pickupAccount=pickupUser?.id??null;',
+ '  const [pickupChoice,setPickupChoice]=useState(emptyPickupChoice);',
+ '  const {manual:manualPickup,point:effectivePickup,intent:pickupIntent}=resolvePickup(pickupChoice,pickupAccount,location);',
+ '  const clearManualPickup=useCallback(()=>setPickupChoice(clearPickupChoice),[]);',
+ '  const selectManualPickup=useCallback((point:ManualPickupPoint&{source:string})=>{',
+ '    const validated=chooseManualPickup(emptyPickupChoice,pickupAccount,point);',
+ '    setPickupChoice(previous=>({account:validated.account,revision:previous.revision+1,point:validated.point}));',
+ '  },[pickupAccount]);',
+ '  useEffect(()=>{setPickupChoice(previous=>previous.account&&previous.account!==pickupAccount?clearPickupChoice(previous):previous);},[pickupAccount]);'
+ ].join('\n'));
+ for(const [field,value] of Object.entries({address:'formattedAddress',pickupLabel:'label',pickupShortLabel:'label',pickupPlaceId:'placeId'})){
+  s=one(s,'        '+field+': referenceCurrent?'+field+':null,','        '+field+': manualPickup?.'+value+'??(referenceCurrent?'+field+':null),');
+ }
+ s=one(s,'        isLoading,\n        status,\n        error,\n        refreshAddress,','        effectivePickup,manualPickup,pickupIntent,selectManualPickup,clearManualPickup,\n        isLoading:manualPickup?false:isLoading,\n        status:manualPickup?"success":status,\n        error:manualPickup?null:error,\n        refreshAddress,');
+ return s;
+});
+edit('src/hooks/use-route.tsx',s=>{
+ assert.ok(s.includes('APOIS_REPORT09_ROUTE_CURRENT_V1')&&s.includes('APOIS_RIDE_GPS_STABILITY_V1'));
+ s=one(s,'import { useLocation } from "@/hooks/use-location";','import { usePickupAddress } from "@/hooks/use-pickup-address";\nimport {currentPickupRoute} from "@/lib/pickup-intent";');
+ s=one(s,'  const { location } = useLocation();','  const {effectivePickup:location,manualPickup,pickupIntent}=usePickupAddress();\n  const livePickupIntent=useRef(pickupIntent);\n  livePickupIntent.current=pickupIntent;\n  const [routePickupIntent,setRoutePickupIntent]=useState("");');
+ s=one(s,'const routeIsCurrent = Boolean(!hasUnrecoveredRouteError && route && location && destination','const routeIsCurrent = Boolean(currentPickupRoute(routePickupIntent,pickupIntent,manualPickup,route?.origin??null) && !hasUnrecoveredRouteError && route && location && destination');
+ s=one(s,'    const generation=++routeGenerationRef.current;','    if(livePickupIntent.current!==pickupIntent)return;\n    const generation=++routeGenerationRef.current;');
+ s=one(s,'intent: JSON.stringify([destination.latitude, destination.longitude,','intent: JSON.stringify([pickupIntent,destination.latitude, destination.longitude,');
+ s=one(s,'const intent = destination ? JSON.stringify([destination.latitude, destination.longitude,','const intent = destination ? JSON.stringify([pickupIntent,destination.latitude, destination.longitude,');
+ assert.equal(s.split('if (generation !== routeGenerationRef.current) return;').length,3);
+ s=s.replaceAll('if (generation !== routeGenerationRef.current) return;','if (generation !== routeGenerationRef.current || livePickupIntent.current!==pickupIntent) return;');
+ s=one(s,'      setRoute(newRoute);','      setRoutePickupIntent(pickupIntent);\n      setRoute(newRoute);');
+ s=one(s,'  }, [location, destination, orderedStops]);','  }, [location, destination, orderedStops,pickupIntent]);');
+ s=one(s,'        route,\n        status,','        route: routePickupIntent===pickupIntent?route:null,\n        status,');
+ return s;
+});
+edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
+ assert.ok(s.includes('APOIS_REPORT13_HISTORY_SELECTION_V1')&&s.includes('regionalCandidateRef')&&s.includes('isCartographySession'));
+ s=one(s,'    stop: search["stop"] === true || search["stop"] === "true",','    stop: search["stop"] === true || search["stop"] === "true",\n    ...(search["pickup"]===true||search["pickup"]==="true"?{pickup:true as const}:{}),');
+ s=one(s,'  const { stop: isStopSelection } = Route.useSearch();','  const {stop,pickup}=Route.useSearch();\n  const isPickupSelection=pickup===true;\n  const isStopSelection=stop&&!isPickupSelection;');
+ s=one(s,'  const { pickupLabel } = usePickupAddress();','  const {pickupLabel,effectivePickup,selectManualPickup,clearManualPickup}=usePickupAddress();');
+ s=one(s,'const completeAddressSelection=(details: DestinationAddress): boolean => {','const completeAddressSelection=(details: DestinationAddress,confirmedOnMap=false): boolean => {');
+ s=one(s,'    let historySaved=false;',[ 
+ '    if(isPickupSelection){',
+ '      if(!confirmedOnMap){',
+ '        regionalCandidateRef.current=null;mapRequestSequenceRef.current++;',
+ '        selectionCenterRef.current=null;setMapSelectionCenter(null);',
+ '        setRegionalCandidateCenter({lat:details.latitude,lng:details.longitude});',
+ '        setIsBottomSheetOpen(false);setIsPickingOnMap(true);return false;',
+ '      }',
+ '      selectManualPickup(details);handleClose();return true;',
+ '    }',
+ '    let historySaved=false;'
+ ].join('\n'));
+ s=one(s,'const beginSaving=(target:"home"|"briefcase"|"heart")=>{','const beginSaving=(target:"home"|"briefcase"|"heart")=>{\n    if(isPickupSelection){inputRef.current?.focus();return;}');
+ s=one(s,'      // Reuse the existing authenticated reverse-geocoding service; no new provider.','      const pickupBefore=isPickupSelection?(await cartographySupabase.auth.getSession()).data.session:null;\n      if(isPickupSelection&&(!pickupBefore||!isCartographySession(pickupBefore)))throw Error("geocode_authentication_required");\n      // Reuse the existing authenticated reverse-geocoding service; no new provider.');
+ s=one(s,'      const stillCurrent = selectionCenterRef.current;','      if(isPickupSelection){const after=(await cartographySupabase.auth.getSession()).data.session;if(!pickupBefore||!after||!isCartographySession(after)||after.user.id!==pickupBefore.user.id||after.access_token!==pickupBefore.access_token)throw Error("geocode_authentication_required");}\n      const stillCurrent = selectionCenterRef.current;');
+ s=one(s,'if (completeAddressSelection(details)) {','if (completeAddressSelection(details,true)) {');
+ s=one(s,'toast.success(isStopSelection ? "Parada selecionada no mapa." : "Destino selecionado no mapa.");','toast.success(isPickupSelection?"Embarque selecionado no mapa.":isStopSelection ? "Parada selecionada no mapa." : "Destino selecionado no mapa.");');
+ s=one(s,'isStopSelection ? "Confirmar parada" : "Confirmar destino"','isPickupSelection?"Confirmar embarque":isStopSelection ? "Confirmar parada" : "Confirmar destino"');
+ s=one(s,'{isStopSelection ? "Adicionar Parada" : "Para onde vamos?"}','{isPickupSelection?"Alterar embarque":isStopSelection ? "Adicionar Parada" : "Para onde vamos?"}');
+ s=one(s,'placeholder={isStopSelection ? "Onde parar?" : "Para onde vamos?"}','placeholder={isPickupSelection?"Onde deseja embarcar?":isStopSelection ? "Onde parar?" : "Para onde vamos?"}');
+ s=one(s,'origin={regionalCandidateCenter??undefined}','origin={regionalCandidateCenter??(isPickupSelection&&effectivePickup?{lat:effectivePickup.latitude,lng:effectivePickup.longitude}:undefined)}');
+ s=one(s,'{searchPickupDisplay(pickupLabel,searchPickupLocation.location,searchPickupLocation.isLoading,searchPickupLocation.error)}','{searchPickupDisplay(pickupLabel,effectivePickup,searchPickupLocation.isLoading,searchPickupLocation.error)}');
+ s=one(s,'<details className="mb-1 rounded-lg border border-white/15 px-3 py-2 text-sm text-white">','{isPickupSelection&&<button type="button" data-apois-use-automatic-pickup="true" onClick={()=>{clearManualPickup();void searchPickupLocation.refreshLocation();handleClose();}} className="mb-2 min-h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm font-bold text-[#111827]">Usar minha localização automática</button>}\n<details className="mb-1 rounded-lg border border-white/15 px-3 py-2 text-sm text-white">');
+ return s;
+});
+edit('src/routes/_authenticated.inicio.tsx',s=>{
+ s=one(s,'  const {permissionState:homePickupPermission}=useLocation();','  const {permissionState:homePickupPermission}=useLocation();\n  const {effectivePickup,manualPickup,pickupIntent,clearManualPickup}=usePickupAddress();');
+ s=one(s,'<PassengerMap recenterNonce={mapRecenterNonce}','<PassengerMap recenterNonce={mapRecenterNonce} pickupRevision={pickupIntent}');
+ s=one(s,'origin={location ? { lat: location.latitude, lng: location.longitude } : undefined}','origin={effectivePickup ? { lat: effectivePickup.latitude, lng: effectivePickup.longitude } : undefined}');
+ s=one(s,'aria-label="Centralizar minha localização"','aria-label={manualPickup?"Centralizar embarque escolhido":"Centralizar minha localização"}');
+ const at=s.indexOf('>Local de partida</span>'),start=s.lastIndexOf('<button',at),end=s.indexOf('</button>',at)+9;
+ assert.ok(at>start&&end>at);
+ let row=s.slice(start,end);
+ row=one(row,'onClick={() => { refreshLocation(); void refreshAddress(); }}','onClick={()=>navigate({to:"/buscar-destino",search:{stop:false,pickup:true}})}');
+ row=one(row,'>Local de partida</span>','>{manualPickup?"Embarque escolhido":"Local de partida · automático"}</span>');
+ row=one(row,'{deviceOffline ? "Sem conexão para consultar endereço"','{manualPickup ? manualPickup.formattedAddress : deviceOffline ? "Sem conexão para consultar endereço"');
+ row=one(row,'Toque para tentar novamente','Toque para alterar o embarque');
+ s=s.slice(0,start)+row+'\n          <div className="flex flex-wrap items-center gap-2 border-b border-[#ECEEF1] py-1.5"><button type="button" onClick={()=>navigate({to:"/buscar-destino",search:{stop:false,pickup:true}})} className="min-h-10 px-2 text-xs font-bold text-[#B91C1C]">Alterar embarque</button>{manualPickup?<button type="button" onClick={()=>{clearManualPickup();void refreshLocation();}} className="min-h-10 px-2 text-xs font-bold text-[#374151]">Usar minha localização</button>:<button type="button" onClick={()=>{void refreshLocation();void refreshAddress();}} className="min-h-10 px-2 text-xs font-bold text-[#374151]">Atualizar endereço</button>}</div>'+s.slice(end);
+ return s;
+});
+edit('src/components/map/PassengerMap.tsx',s=>{
+ s=one(s,' recenterNonce?:number;',' recenterNonce?:number;\n pickupRevision?:string;');
+ s=one(s,'selectionMode=false,recenterNonce=0,onSelectionCenterChange','selectionMode=false,recenterNonce=0,pickupRevision="",onSelectionCenterChange');
+ s=one(s,'const intent=JSON.stringify([selectionMode,focusPickup,isTrip,approachMode,','const intent=JSON.stringify([selectionMode,focusPickup,isTrip,approachMode,pickupRevision,');
+ return s;
+});
+edit('src/hooks/rides/use-ride-request.tsx',s=>{
+ assert.ok(s.includes('APOIS_REPORT09_SUBMIT_GUARD_V1')&&s.includes('APOIS_PILOT_SIGNED_RECEIPT'));
+ s='import {usePickupAddress} from "@/hooks/use-pickup-address";\n'+s;
+ s=one(s,'  const { route } = useRoute();','  const { route } = useRoute();\n  const {manualPickup,pickupIntent}=usePickupAddress();\n  const pickupReviewIntentRef=useRef("");\n  const currentPickupIntentRef=useRef(pickupIntent);currentPickupIntentRef.current=pickupIntent;');
+ s=one(s,'    const hasChanged =','    const hasChanged =\n      pickupReviewIntentRef.current!==pickupIntent ||');
+ s=one(s,'      pilotRef.current=null;\n      legacyQuoteRef.current=null;','      pickupReviewIntentRef.current=pickupIntent;\n      pilotRef.current=null;\n      legacyQuoteRef.current=null;');
+ s=one(s,'const matchesReview = latest.checkout.readiness','const matchesReview = pickupReviewIntentRef.current===pickupIntent&&currentPickupIntentRef.current===pickupIntent&&latest.checkout.readiness');
+ s=one(s,'return live.checkout.readiness&&live.route===route','return pickupReviewIntentRef.current===pickupIntent&&currentPickupIntentRef.current===pickupIntent&&live.checkout.readiness&&live.route===route');
+ s=re(s,/^(\s*origin_name:\s*)([^,\r\n]+),$/gm,m=>m[1]+'manualPickup?.formattedAddress??('+m[2]+'),');
+ s=one(s,'}, [selectedCategory, route,','}, [pickupIntent,selectedCategory, route,');
+ s=one(s,'}, [user, selectedCategory, route,','}, [pickupIntent,manualPickup,user, selectedCategory, route,');
+ return s;
+});
+edit('src/routes/_authenticated.corrida.$rideId.tsx',s=>{
+ s='import {usePickupAddress as useTripPickupAddress} from "@/hooks/use-pickup-address";\n'+s;
+ s=one(s,'  const { clearRoute } = useRoute();','  const { clearRoute } = useRoute();\n  const {clearManualPickup}=useTripPickupAddress();');
+ s=one(s,'    clearDestination();\n    clearStops();\n    clearRoute();','    clearManualPickup();\n    clearDestination();\n    clearStops();\n    clearRoute();');
+ return s;
+});
+edit('src/components/rides/RideStopsInput.tsx',s=>{
+ assert.ok(s.includes('APOIS_STOPS_CONFIRM_V1'));
+ s=one(s,'            Concluído','            Salvar trajeto');
+ return s;
+});
+const helper='src/lib/pickup-intent.ts';assert.ok(!existsSync(resolve(root,helper)));
+changes.set(helper,readFileSync(resolve(here,'pickup-intent.ts'),'utf8'));
+for(const [p,s] of changes)writeFileSync(resolve(root,p),s,'utf8');
+console.log('APOIS_GPS_FIRST_MANUAL_PICKUP_INTENT_APPLIED');
