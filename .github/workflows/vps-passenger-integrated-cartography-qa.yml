@@ -110,6 +110,8 @@ jobs:
           assert b.keys()-a.keys()=={'.work/corridas/src/services/payments/pix-direct-methods.mjs','.work/corridas/src/services/payments/pix-direct-methods.d.mts'}
           print('PIX_DIRECT_PASSENGER_ONLY_SOURCE_BOUNDARY_VERIFIED')
           PY
+          node --experimental-strip-types --test ../migration/scripts/cartography-only/passenger-recovery-proof.test.mjs
+          node ../migration/scripts/cartography-only/apply-passenger-recovery-proof.mjs .work/corridas
           cp "$W/dist/index.html" "$RUNNER_TEMP/official-client-entry.html"
           cd "$W"
           bun install --lockfile-only --ignore-scripts
