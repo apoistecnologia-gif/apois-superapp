@@ -27,6 +27,7 @@ ui=once(ui,'  const [searchMunicipality,setSearchMunicipality]=useState("");\n  
 const a=ui.indexOf('{cnefeEnabled&&<label'),b=ui.indexOf('</label>}',a);
 assert.ok(a>=0&&b>a&&ui.indexOf('{cnefeEnabled&&<label',a+1)===-1);
 ui=ui.slice(0,a)+ui.slice(b+'</label>}'.length);
+ui='import {nationalStates,municipalitiesByUf,municipalityByCode,isRegionalCartographyUf} from "@/services/places/national-municipalities.mjs";\n'+ui;
 assert.ok(ui.includes('details.source==="ibge_cnefe_street"')&&ui.includes('setRegionalCandidateCenter')&&ui.includes('confirmedSearchFallback'));
 assert.doesNotMatch(ui,/searchMunicipality|Busca regional \(OSM\)|setSearchMunicipality/);
 // Keep the destination sheet inside the visible Android viewport, with only
@@ -35,6 +36,8 @@ const sheetAnchor='data-apois-stable-destination-sheet className="flex h-[78dvh]
 ui=once(ui,sheetAnchor,'data-apois-stable-destination-sheet className="flex min-h-0 flex-col" style={{height:searchVisibleHeight?Math.max(120,Math.min(760,searchVisibleHeight-92))+"px":"min(760px,calc(94dvh - 92px))"}}');
 ui=once(ui,'  const inputRef = useRef<HTMLInputElement>(null);',`  const inputRef = useRef<HTMLInputElement>(null);
   const [searchVisibleHeight,setSearchVisibleHeight]=useState(0);
+  const [directoryUf,setDirectoryUf]=useState("");
+  const [directoryCode,setDirectoryCode]=useState("");
   useEffect(()=>{
     const viewport=window.visualViewport;
     const update=()=>setSearchVisibleHeight(Math.floor(viewport?.height??window.innerHeight));
@@ -46,6 +49,34 @@ ui=once(ui,'<motion.div key="results" className="space-y-2 pb-6">','<motion.div 
 ui=once(ui,'className="sticky top-0 z-30 bg-white/95 pt-2 pb-3 backdrop-blur-xl"','className="sticky top-0 z-30 shrink-0 bg-white/95 pt-1 pb-2 backdrop-blur-xl"');
 ui=once(ui,'Buscando sugestões de endereço...','Buscando ruas e estabelecimentos...');
 ui=once(ui,'className="flex items-center gap-3 mb-6"','className="flex items-center gap-3 mb-2"');
+// Optional nationwide lookup. It is not a provider selector, and never
+// creates a ride or turns a municipality identity into coordinates.
+const inputRow=/<div className="relative flex items-center">(?=\s*<div className="absolute left-4 z-10">)/g;
+assert.equal([...ui.matchAll(inputRow)].length,1,'national directory input anchor drift');
+assert.ok(ui.includes('setQuery')&&ui.includes('isSelecting'),'national directory search callback drift');
+ui=ui.replace(inputRow,()=>`<details className="mb-1 rounded-lg border border-white/15 px-3 py-2 text-sm text-white">
+  <summary className="cursor-pointer font-medium">Pesquisar por estado e cidade</summary>
+  <div className="mt-2 grid grid-cols-2 gap-2">
+    <label className="min-w-0 text-xs">Estado
+      <select aria-label="Estado" className="mt-1 w-full rounded-md bg-[#2a2a2a] p-2 text-white" value={directoryUf} disabled={isSelecting} onChange={e=>{setDirectoryUf(e.target.value);setDirectoryCode("");}}>
+        <option value="">Selecione</option>
+        {nationalStates.map(s=><option key={s.uf} value={s.uf}>{s.name} ({s.uf})</option>)}
+      </select>
+    </label>
+    <label className="min-w-0 text-xs">Município
+      <select aria-label="Município" className="mt-1 w-full rounded-md bg-[#2a2a2a] p-2 text-white" value={directoryCode} disabled={!directoryUf||isSelecting} onChange={e=>{
+        const code=e.target.value;setDirectoryCode(code);
+        const city=municipalityByCode(code);
+        if(city&&city.uf===directoryUf){setQuery(city.name+" "+city.uf);}
+      }}>
+        <option value="">Selecione</option>
+        {municipalitiesByUf(directoryUf).map(c=><option key={c.code} value={c.code}>{c.name}</option>)}
+      </select>
+    </label>
+  </div>
+  {directoryCode&&!isRegionalCartographyUf(directoryUf)?<p role="status" className="mt-2 text-xs text-amber-200">Município disponível no cadastro nacional. A cartografia detalhada desta região ainda não está disponível.</p>:<p className="mt-2 text-xs text-white/70">Seleção opcional. Você também pode digitar uma rua, local ou cidade diretamente.</p>}
+</details>
+<div className="relative flex items-center">`);
 // Android fires onInput and onChange for the same edit. Avoid invalidating
 // the same in-flight local query twice while preserving explicit retry.
 const hookPath='src/hooks/use-destination-search.tsx';let hook=read(hookPath);
@@ -74,7 +105,7 @@ assert.ok(centerMarkup.includes('refreshLocation()'));
 const updated=once(centerMarkup,'refreshLocation();','setMapRecenterNonce(n=>n+1); refreshLocation();');
 home=home.slice(0,centerStart)+updated+home.slice(centerEnd);
 for(const [p,s] of [[sp,service],[up,ui],[cp,cat],[hp,home],[hookPath,hook],[cnefeClientPath,cnefeClient]])writeFileSync(resolve(root,p),s);
-for(const name of ['automatic-places.mjs','automatic-places.d.mts','osm-v2-search-client.mjs','osm-v2-search-client.d.mts']){
+for(const name of ['automatic-places.mjs','automatic-places.d.mts','osm-v2-search-client.mjs','osm-v2-search-client.d.mts','national-municipalities.mjs','national-municipalities.d.mts','national-municipality-data.mjs']){
  const out=resolve(root,'src/services/places',name);assert.ok(!existsSync(out));writeFileSync(out,readFileSync(resolve(here,name)));
 }
 console.log('APOIS_AUTOMATIC_SEARCH_AND_CATEGORY_IMAGE_UX_V1');
