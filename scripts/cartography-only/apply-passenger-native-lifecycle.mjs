@@ -30,7 +30,7 @@ function patchPermissionBoundary(s){
  s=one(s,"        location,\n        currentPosition: location,",'        location: permissionState === "granted" ? location : null,\n        currentPosition: permissionState === "granted" ? location : null,');
  return s;
 }
-export function patchGps(s){
+export function patchGpsWatch(s){
  const start='  useEffect(() => {\n    mountedRef.current = true;';
  const stop='  }, [checkPermissions, refreshLocation, updateLocationState]);';
  const a=s.indexOf(start),b=s.indexOf(stop,a);
@@ -43,8 +43,9 @@ export function patchGps(s){
  effect=one(effect,'      } catch (watchError) {','        // A registration may finish after cleanup. Release that exact native watch.\n        if (!active || !mountedRef.current) {\n          await Geolocation.clearWatch({ id: watchId }).catch(() => {});\n          return;\n        }\n        watchIdRef.current = watchId;\n      } catch (watchError) {');
  effect=one(effect,'      mountedRef.current = false;','      active = false;\n      mountedRef.current = false;');
  effect=one(effect,'if (watchId) void Geolocation.clearWatch({ id: watchId });','if (watchId) void Geolocation.clearWatch({ id: watchId }).catch(() => {});');
- return patchPermissionBoundary(s.slice(0,a)+effect+s.slice(b+stop.length));
+ return s.slice(0,a)+effect+s.slice(b+stop.length);
 }
+export function patchGps(s){return patchPermissionBoundary(patchGpsWatch(s));}
 export function apply(root){
  root=realpathSync(root);
  assert.ok(root.replaceAll('\\','/').endsWith('/.work/corridas'));
