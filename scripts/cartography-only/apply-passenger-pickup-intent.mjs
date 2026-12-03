@@ -102,7 +102,7 @@ edit('src/components/map/PassengerMap.tsx',s=>{
 });
 edit('src/hooks/rides/use-ride-request.tsx',s=>{
  assert.ok(s.includes('APOIS_REPORT09_SUBMIT_GUARD_V1')&&s.includes('APOIS_PILOT_SIGNED_RECEIPT'));
- s='import {usePickupAddress} from "@/hooks/use-pickup-address";\n'+s;
+ assert.match(s,/import\s*\{\s*usePickupAddress\s*\}\s*from\s*"@\/hooks\/use-pickup-address";/);
  s=one(s,'  const { route } = useRoute();','  const { route } = useRoute();\n  const {manualPickup,pickupIntent}=usePickupAddress();\n  const pickupReviewIntentRef=useRef("");\n  const currentPickupIntentRef=useRef(pickupIntent);currentPickupIntentRef.current=pickupIntent;');
  s=one(s,'    const hasChanged =','    const hasChanged =\n      pickupReviewIntentRef.current!==pickupIntent ||');
  s=one(s,'      pilotRef.current=null;\n      legacyQuoteRef.current=null;','      pickupReviewIntentRef.current=pickupIntent;\n      pilotRef.current=null;\n      legacyQuoteRef.current=null;');
