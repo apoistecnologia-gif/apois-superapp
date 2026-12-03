@@ -16,6 +16,20 @@ export function patchPush(s){
   'export const initializePush = async (): Promise<PushState> => {\n  if (import.meta.env["VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED"] === "0") {\n    setState({ status: "unsupported", token: null, lastError: null });\n    return state;\n  }');
  return s;
 }
+function patchPermissionBoundary(s){
+ const one=(v,a,b)=>{if(v.split(a).length!==2)throw Error("GPS permission anchor drift: "+a);return v.replace(a,()=>b)};
+ // No cached fix on startup; never expose cached coordinates while permission is unconfirmed.
+ const cacheStart=s.indexOf("const readCachedLocation = (): LocationData | null => {");
+ const cacheEnd=s.indexOf("const classifyLocationError =",cacheStart);
+ if(cacheStart<0||cacheEnd<0)throw Error("GPS cache anchor drift");
+ s=s.slice(0,cacheStart)+s.slice(cacheEnd);
+ s=one(s,"useState<LocationData | null>(() => readCachedLocation())","useState<LocationData | null>(null)");
+ // On startup denial the original native hardener explicitly suppressed the error.
+ s=one(s,'if (active && mountedRef.current && permission !== "denied") {\n          setError("Permita a localização precisa para mostrarmos seu ponto exato no mapa.");','if (active && mountedRef.current) {\n          setLocation(null);\n          setError(permission === "denied" ? "Localização não autorizada. Permita o acesso nas configurações do aparelho." : "Permita a localização precisa para mostrarmos seu ponto exato no mapa.");');
+ // Block the provider's two public aliases while permission is not granted.
+ s=one(s,"        location,\n        currentPosition: location,",'        location: permissionState === "granted" ? location : null,\n        currentPosition: permissionState === "granted" ? location : null,');
+ return s;
+}
 export function patchGps(s){
  const start='  useEffect(() => {\n    mountedRef.current = true;';
  const stop='  }, [checkPermissions, refreshLocation, updateLocationState]);';
@@ -29,7 +43,7 @@ export function patchGps(s){
  effect=one(effect,'      } catch (watchError) {','        // A registration may finish after cleanup. Release that exact native watch.\n        if (!active || !mountedRef.current) {\n          await Geolocation.clearWatch({ id: watchId }).catch(() => {});\n          return;\n        }\n        watchIdRef.current = watchId;\n      } catch (watchError) {');
  effect=one(effect,'      mountedRef.current = false;','      active = false;\n      mountedRef.current = false;');
  effect=one(effect,'if (watchId) void Geolocation.clearWatch({ id: watchId });','if (watchId) void Geolocation.clearWatch({ id: watchId }).catch(() => {});');
- return s.slice(0,a)+effect+s.slice(b+stop.length);
+ return patchPermissionBoundary(s.slice(0,a)+effect+s.slice(b+stop.length));
 }
 export function apply(root){
  root=realpathSync(root);
