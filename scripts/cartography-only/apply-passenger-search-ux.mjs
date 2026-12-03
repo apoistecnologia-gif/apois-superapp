@@ -249,4 +249,7 @@ writeFileSync(resolve(root,profileRoute),profilePhoneFormatter+profileRouteUI);
 profileEditorUI=once(profileEditorUI,"setPhone(profile?.phone ?? \"\");","setPhone(formatProfilePhone(profile?.phone));");
 profileEditorUI=once(profileEditorUI,"value={phone} onChange={(event) => setPhone(event.target.value)} disabled={busy || Boolean(success)}","value={phone} onChange={(event) => setPhone(event.target.value)} onBlur={(event) => setPhone(formatProfilePhone(event.currentTarget.value))} disabled={busy || Boolean(success)}");
 writeFileSync(resolve(root,profileEditor),profilePhoneFormatter+profileEditorUI);
+// HML-PAX-050: additional breathing room below the existing top safe area.
+const photoPath='src/components/profile/PassengerProfilePhoto.tsx';
+writeFileSync(resolve(root,photoPath),once(read(photoPath),"data-apois-passenger-profile-photo-qa216=\"true\" className=\"mb-4 flex flex-col items-center gap-2\"","data-apois-passenger-profile-photo-qa216=\"true\" className=\"mb-4 mt-3 flex flex-col items-center gap-2\""));
 console.log('APOIS_AUTOMATIC_SEARCH_AND_CATEGORY_IMAGE_UX_V1');
