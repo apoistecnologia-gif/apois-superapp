@@ -74,9 +74,10 @@ export function patchGpsRecovery(s){
  s=one(s,'  }, [checkPermissions, refreshLocation, updateLocationState]);',`  }, [checkPermissions, refreshLocation, updateLocationState, watchEpoch, publishPermission]);
 
   useEffect(()=>{
-    const recover=()=>{
+    const recover=(event:Event)=>{
       if(document.visibilityState!=="visible")return;
       const now=Date.now();
+      if(event.type==="online"&&permissionRef.current==="granted"&&watchIdRef.current&&now-latestAcceptedFixRef.current<=30000)return;
       if(now-lastRecoveryRef.current<1500)return;
       lastRecoveryRef.current=now;
       // Do not expose old coordinates until permission is checked again.
@@ -89,7 +90,17 @@ export function patchGpsRecovery(s){
       document.removeEventListener("visibilitychange",recover);
       window.removeEventListener("online",recover);
     };
-  },[publishPermission]);`);
+  },[publishPermission]);
+  useEffect(()=>{
+    if(!location||permissionState!=="granted")return;
+    const timestamp=location.timestamp;
+    const timer=setTimeout(()=>{
+      if(latestAcceptedFixRef.current!==timestamp)return;
+      setLocation(null);
+      if(document.visibilityState==="visible"&&permissionRef.current==="granted")void refreshLocation();
+    },Math.max(0,60000-(Date.now()-timestamp)));
+    return ()=>clearTimeout(timer);
+  },[location,permissionState,refreshLocation]);`);
  // No old persisted coordinates are needed by this provider.
  s=one(s,'    try {\n      window.localStorage.setItem(LAST_LOCATION_KEY, JSON.stringify(nextLocation));\n    } catch {\n      // Location remains usable even when storage is unavailable.\n    }','    // Never persist a physical GPS fix as a future automatic pickup.');
  const cacheKeyLines=[...s.matchAll(/^const LAST_LOCATION_KEY\s*=\s*[^\r\n]+;\s*$/gm)];
