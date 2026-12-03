@@ -180,4 +180,19 @@ history=once(history,"<p className=\"text-[15px] font-black tabular-nums text-[#
 history=once(history,"{isCancelled && typeof ride.cancellation_fee===\"number\" && ride.cancellation_fee>0?\n                        <p className=\"font-semibold text-[#B91C1C]\">Taxa registrada: {price(ride.cancellation_fee)}</p>:null}","{isCancelled?<p><strong>Taxa de cancelamento:</strong> {typeof ride.cancellation_fee===\"number\"&&Number.isFinite(ride.cancellation_fee)&&ride.cancellation_fee>=0?(ride.cancellation_fee===0?\"Nenhuma taxa registrada\":price(ride.cancellation_fee)):\"Não informada\"}</p>:null}");
 history=once(history,"<strong>Pagamento:</strong>","<strong>Forma de pagamento:</strong>");
 writeFileSync(resolve(root,historyPath),history);
+// HML-PAX-035: case center palette and safe area, preserving support calls.
+const casePath='src/components/ApoisCaseCenter.tsx';
+let caseUI=read(casePath);
+for(const [from,to] of [["min-h-full bg-[#090B0E] px-4 pb-24 pt-5 text-white","min-h-full bg-[#F7F7F8] px-4 pb-24 pt-[max(20px,calc(env(safe-area-inset-top)+16px))] text-[#111827]"],["border-white/20","border-[#E2E4E8]"],["border-white/10","border-[#E2E4E8]"],["bg-zinc-900","bg-white"],["border-zinc-600","border-[#D7DBE0]"],["border-zinc-700","border-[#E2E4E8]"],["bg-zinc-800","bg-[#F7F7F8]"],["text-zinc-400","text-[#626B78]"],["text-red-300","text-[#B91C1C]"],["bg-red-950/40","bg-[#FFF1F2]"],["bg-red-950/50","bg-[#FFF1F2] text-[#B91C1C]"],["bg-[#E00029] font-bold","bg-[#E51B23] text-white font-bold"],["bg-[#E00029] text-sm font-bold","bg-[#E51B23] text-white text-sm font-bold"],["border-[#E00029]/30","border-[#E51B23]/30"]]){
+ assert.ok(caseUI.includes(from),'case center palette drift '+from);
+ caseUI=caseUI.replaceAll(from,to);
+}
+assert.ok(caseUI.includes('apois_open_ride_case')&&caseUI.includes('apois_case_reply')&&caseUI.includes('apois_case_register_evidence'));
+writeFileSync(resolve(root,casePath),caseUI);
+const caseRoute='src/routes/_authenticated.ocorrencias.tsx';
+writeFileSync(resolve(root,caseRoute),once(read(caseRoute),'bg-[#090B0E]','bg-[#F7F7F8]'));
+const rideCaseRoute='src/routes/_authenticated.corrida.$rideId.tsx';
+let rideCase=read(rideCaseRoute);
+rideCase=once(rideCase,'fixed inset-0 z-[999] overflow-y-auto bg-[#090B0E]','fixed inset-0 z-[999] overflow-y-auto bg-[#F7F7F8]');
+writeFileSync(resolve(root,rideCaseRoute),rideCase);
 console.log('APOIS_AUTOMATIC_SEARCH_AND_CATEGORY_IMAGE_UX_V1');
