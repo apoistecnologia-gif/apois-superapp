@@ -173,3 +173,8 @@ test('newly recognized northeastern municipalities exclude wrong structured muni
  assert.deepEqual((await c.searchPredictions('Hospital Oeiras PI',bias)).map(x=>x.placeId),[right.placeId]);
  assert.equal(calls,0);
 });
+
+import {searchPickupDisplay} from './automatic-places.mjs';
+test('pickup search header reflects GPS state without pretending an address exists',()=>{
+ for(const [label,position,loading,error,expected] of [["Rua Exemplo",{"latitude":-7.4,"longitude":-41.4},false,null,"Rua Exemplo"],[null,{"latitude":-7.4,"longitude":-41.4},false,null,"Localização disponível — endereço não identificado"],[null,{"latitude":-7.4,"longitude":-41.4},true,null,"Localização disponível — endereço não identificado"],[null,null,true,null,"Buscando sua localização..."],[null,null,false,null,"Localização indisponível"],[null,null,true,"GPS indisponível","Localização indisponível"],["Endereço antigo",null,false,null,"Localização indisponível"],[null,{"latitude":NaN,"longitude":0},false,null,"Localização indisponível"]])assert.equal(searchPickupDisplay(label,position,loading,error),expected);
+});
