@@ -140,7 +140,7 @@ assert.ok(matches[0][1].includes('servicePosition'),'category sprite source drif
 cat=cat.replace(matches[0][0],()=> 'const spritePosition = visualVehiclePosition(cat.code) ?? visualVehiclePosition(cat.key) ?? ('+matches[0][1]+');');
 regional=once(regional,"const label=clean(details.label)+' (aproximado)';","const label=clean(details.label)+' (aproximado)';"); // retain confirmation source and tolerance
 assert.ok(home.includes('data-apois-reference-home-v2')&&home.includes('apois-kit-home-panel'));
-home=once(home,'function InicioPage() {','function InicioPage() {\n  const [mapRecenterNonce,setMapRecenterNonce]=useState(0);');
+home=once(home,'function InicioPage() {','function InicioPage() {\n  const {permissionState:homePickupPermission}=useLocation();\n  const [mapRecenterNonce,setMapRecenterNonce]=useState(0);');
 home=once(home,'<PassengerMap','<PassengerMap recenterNonce={mapRecenterNonce}');
 const centerButton=[...home.matchAll(/<button\b[^>]*aria-label="Centralizar minha localização"[^>]*>/g)];
 // Arrow function syntax contains '>'; anchor the label and inspect the immediate preceding handler instead.
@@ -222,7 +222,7 @@ home=once(home,"<div className=\"mx-auto mb-2 h-1 w-10 rounded-full bg-[#C9CDD3]
 home=once(home,"<CategorySelector />","{deviceOffline ? <p className=\"rounded-xl bg-[#F3F4F6] p-3 text-xs text-[#586272]\">Categorias disponíveis quando a conexão retornar.</p> : <CategorySelector />}");
 home=once(home,"disabled={!checkout.readiness || !!routeError}","disabled={deviceOffline || !checkout.readiness || !!routeError}");
 home=once(home,"checkout.readiness && !routeError ? \"bg-[#E51B23] text-white\"","!deviceOffline && checkout.readiness && !routeError ? \"bg-[#E51B23] text-white\"");
-home=once(home,"{addressStatus === \"error\" && pickupAddressError === \"Nenhum endereço identificado na base cartográfica neste ponto.\" ? \"Endereço não identificado nesta região\" : currentAddressText}","{deviceOffline ? \"Sem conexão para consultar endereço\" : !location ? (isLocating || permissionState === \"unknown\" ? \"Obtendo sua localização...\" : \"Localização indisponível\") : addressStatus === \"error\" && pickupAddressError === \"Nenhum endereço identificado na base cartográfica neste ponto.\" ? \"Endereço não identificado nesta região\" : currentAddressText}");
+home=once(home,"{addressStatus === \"error\" && pickupAddressError === \"Nenhum endereço identificado na base cartográfica neste ponto.\" ? \"Endereço não identificado nesta região\" : currentAddressText}","{deviceOffline ? \"Sem conexão para consultar endereço\" : !location ? (isLocating || homePickupPermission === \"unknown\" ? \"Obtendo sua localização...\" : \"Localização indisponível\") : addressStatus === \"error\" && pickupAddressError === \"Nenhum endereço identificado na base cartográfica neste ponto.\" ? \"Endereço não identificado nesta região\" : currentAddressText}");
 // HML-PAX-049: re-fetch existing category catalog on offline-to-online, without remounting the authenticated app.
 home='import { useRef as useReconnectRef } from "react";\nimport { useRideCategories as useReconnectCategories } from "@/hooks/use-ride-categories";\n'+home;
 home=once(home,'function InicioPage() {',`function InicioPage() {
