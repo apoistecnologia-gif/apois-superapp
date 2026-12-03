@@ -38,7 +38,12 @@ export function friendlyPlaceLabel(label){
  return s;
 }
 export function friendlyContext(value){
- return String(value??'').replace(/Localidade OSM|Endereço OSM/g,m=>m.replace(' OSM','')).replace(/município não identificado/gi,'Confira no mapa').replace(/Rua aproximada · IBGE 2022/g,'Localização aproximada — confirme no mapa').replace(/Localidade: ([^·]+)/g,(_,x)=>friendlyPlaceLabel(x.trim())+' ');
+ return String(value??'').split('·').map(s=>s.trim()).filter(Boolean).map(s=>{
+  if(s==='IBGE 2022')return '';
+  if(/^Rua aproximada$/i.test(s)||/^Localização aproximada\s*[—–-]\s*confirme no mapa$/i.test(s))return 'Trecho da via';
+  if(/^município não identificado$/i.test(s))return 'Município não identificado';
+  return s.replace(/Localidade OSM|Endereço OSM/g,m=>m.replace(' OSM','')).replace(/^Localidade:\s*(.+)$/u,(_,x)=>friendlyPlaceLabel(x.trim()));
+ }).filter(Boolean).join(' · ');
 }
 export function visualVehiclePosition(key){
  return ({carro:'0%',carros:'0%',moto:'25%',motos:'25%',fretes:'50%',guincho:'75%',envios:'100%'})[String(key).toLowerCase()]??null;
