@@ -92,7 +92,10 @@ export function patchGpsRecovery(s){
   },[publishPermission]);`);
  // No old persisted coordinates are needed by this provider.
  s=one(s,'    try {\n      window.localStorage.setItem(LAST_LOCATION_KEY, JSON.stringify(nextLocation));\n    } catch {\n      // Location remains usable even when storage is unavailable.\n    }','    // Never persist a physical GPS fix as a future automatic pickup.');
- s=one(s,'const LAST_LOCATION_KEY = "apois-last-location";','');
+ const cacheKeyLines=[...s.matchAll(/^const LAST_LOCATION_KEY\s*=\s*[^\r\n]+;\s*$/gm)];
+ assert.equal(cacheKeyLines.length,1,'GPS storage key declaration drift');
+ assert.equal(s.split('LAST_LOCATION_KEY').length,2,'unexpected physical GPS storage key consumer');
+ s=s.replace(cacheKeyLines[0][0],'');
  return s;
 }
 export function patchGps(s){return patchGpsRecovery(patchPermissionBoundary(patchGpsWatch(s)));}
