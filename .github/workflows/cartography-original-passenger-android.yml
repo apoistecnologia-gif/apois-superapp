@@ -10,7 +10,7 @@ permissions:
 jobs:
   build:
     # Signed APK generation is an explicit release gate, not a side effect of a QA patch.
-    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && contains(github.event.head_commit.message, '[apois-build-apk]')
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && (contains(github.event.head_commit.message, '[apois-build-apk]') || contains(github.event.head_commit.message, '[apois-integrated-qa]'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -107,6 +107,7 @@ jobs:
       # Chave QA criptografada antes de entrar no cache do Actions.
       # O token privado existente protege a chave, sem conceder novas permissões.
       - name: Restore encrypted QA signing from Actions cache
+        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         id: qa_signing_restore
         uses: actions/cache/restore@v4
         with:
@@ -114,6 +115,7 @@ jobs:
           key: apois-client-qa-encrypted-signing-v1
 
       - name: Require original Cliente QA signing BEFORE module compilation
+        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         run: |
           set -euo pipefail
@@ -344,7 +346,11 @@ jobs:
           node scripts/qa/verify-client-corridas-loading-v1.mjs superapp/shell/dist/modules/corridas/index.html
           grep -R -Fq 'data-apois-regional-provider' 'superapp/shell/dist/modules/corridas'
           echo OFFICIAL_ORIGINAL_SHELL_CARTOGRAPHY_VERIFIED
+      - name: Record integrated web QA only (no APK or distribution)
+        if: contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        run: echo INTEGRATED_OVERLAYS_TYPECHECK_WEB_SHELL_PASSED_NO_ANDROID_BUILD
       - name: Create Android project
+        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         env:
           CORRIDAS_ANDROID_MAPS_API_KEY: ""
@@ -371,6 +377,7 @@ jobs:
           echo "[OK] Android Cliente de teste criado; mapa Corridas usa fallback web por causa da assinatura debug"
 
       - name: Restore persistent QA Android debug signing
+        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.APOIS_REPO_TOKEN }}
@@ -400,6 +407,7 @@ jobs:
           echo "[OK] Reusable QA signing identity verified"
 
       - name: Stamp monotonic QA Android version
+        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         run: |
           set -euo pipefail
@@ -414,12 +422,14 @@ jobs:
           echo "[OK] Android QA versionCode=${QA_VERSION_CODE} stamped"
 
       - name: Force persisted QA debug signing in generated Gradle
+        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         run: |
           set -euo pipefail
           node scripts/configure-apois-client-qa-debug-signing.mjs
 
       - name: Build installable debug APK
+        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         run: |
           set -euo pipefail
@@ -493,6 +503,7 @@ jobs:
           echo "[OK] APK Cliente de teste gerado"
 
       - name: Verify native Android startup on isolated offline emulator
+        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         timeout-minutes: 22
         run: |
@@ -500,6 +511,7 @@ jobs:
           bash -n ../migration/scripts/cartography-only/android-offline-launch-smoke.sh
           bash ../migration/scripts/cartography-only/android-offline-launch-smoke.sh 'build/APOIS-Cliente-Corridas-TESTE.apk' 'br.com.apois.app'
       - name: Inspect final package and encrypt for private delivery
+        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         run: |
           set -euo pipefail
           apk='build/APOIS-Cliente-Corridas-TESTE.apk'
@@ -562,6 +574,7 @@ jobs:
           tar -cf "$tmp/package.tar" 'APOIS-Cliente-Corridas-TESTE.apk' SHA256SUMS TEST-SCOPE.txt
           openssl cms -encrypt -binary -aes-256-gcm -in "$tmp/package.tar" -outform DER -out "$RUNNER_TEMP/cartography-encrypted/passenger.cms" "$tmp/recipient.pem"
       - uses: actions/upload-artifact@v4
+        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         with:
           name: apois-passenger-signed-receipt-encrypted-vps-pilot
           path: ${{ runner.temp }}/cartography-encrypted/passenger.cms
