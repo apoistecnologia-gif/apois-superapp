@@ -18,3 +18,5 @@ export function createRegionalPlacesCore(options:{
 };
 
 export function confirmedSearchFallback(details:DestinationAddress,point:Point,error:unknown,now?:number):{label:string;address:string;subLabel:string;components:{cidade?:string;bairro?:string}}|null;
+
+export function groupRegionalSuggestions(suggestions:PlaceSuggestion[]):Array<{key:string;label:string|null;items:PlaceSuggestion[]}>;
