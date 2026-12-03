@@ -43,5 +43,58 @@ edit("src/components/notifications/PushStatusCard.tsx",s=>{
  s=once(s,'      : status === "denied"','      : availability === "denied"');
  return once(s,'text: "Avisos em tempo real ficam disponíveis no aplicativo instalado no celular.",','text: availability === "disabled" ? "Push de corridas ainda não está habilitado nesta versão de homologação. Consulte os avisos nesta central." : availability === "permission_only" ? "Permissão concedida, mas o registro do dispositivo ainda não foi confirmado." : availability === "error" ? "Não foi possível registrar o dispositivo para notificações." : availability === "pending" ? "Registro de notificações ainda não confirmado." : "Push indisponível neste ambiente.",');
 });
+edit("src/components/auth/AuthGuard.tsx",s=>{
+ const a="  // Public routes always render immediately";
+ assert.ok(s.includes(a),"auth guard comment changed");
+ return once(s,a,`  // Reconnect only for recoverable errors; do not trigger new login or bypass guard.
+  useEffect(() => {
+    if (isPublicPath || (authState !== "connection_error" && authState !== "profile_missing")) return;
+    let pending = false;
+    const retry = () => {
+      if (pending || navigator.onLine === false || document.visibilityState !== "visible") return;
+      pending = true;
+      void refreshSession().finally(() => { pending = false; });
+    };
+    window.addEventListener("online", retry);
+    document.addEventListener("visibilitychange", retry);
+    return () => {
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", retry);
+    };
+  }, [authState, isPublicPath, refreshSession]);
+
+`+a);
+});
+edit("src/services/rides/active-ride-service.ts",s=>{
+ s=once(s,"  private channel: RealtimeChannel | null = null;","  private channel: RealtimeChannel | null = null;\n  private channelGeneration = 0;");
+ s=once(s,"    void this.unsubscribe();\n    this.lastUpdateTimestamp = 0;","    void this.unsubscribe();\n    const generation = ++this.channelGeneration;\n    this.lastUpdateTimestamp = 0;");
+ s=once(s,"        (payload) => {\n          try {","        (payload) => {\n          if (generation !== this.channelGeneration) return;\n          try {");
+ s=once(s,"      .subscribe((status) => {\n        const connected","      .subscribe((status) => {\n        if (generation !== this.channelGeneration) return;\n        const connected");
+ s=once(s,"    if (!this.channel) return;\n\n    const channel = this.channel;","    ++this.channelGeneration;\n    if (!this.channel) return;\n\n    const channel = this.channel;");
+ return s;
+});
+edit("src/hooks/rides/use-active-ride.tsx",s=>{
+ s='import { acceptRideSnapshot, isCurrentScope } from "@/lib/passengerReadModel";\n'+s;
+ s=once(s,"  const currentRideIdRef = useRef<string | null>(null);","  const currentRideIdRef = useRef<string | null>(null);\n  const ownerRef = useRef(userId);\n  ownerRef.current = userId;\n  const lifecycleRef = useRef(0);\n  const latestRideRef = useRef<ActiveRide | null>(null);");
+ s=once(s,"  const clearRide = useCallback(() => {\n    requestSequenceRef.current += 1;","  const clearRide = useCallback(() => {\n    lifecycleRef.current += 1;\n    latestRideRef.current = null;\n    requestSequenceRef.current += 1;");
+ s=once(s,"    if (currentRideIdRef.current && updatedRide.id !== currentRideIdRef.current) return;","    if (updatedRide.id !== currentRideIdRef.current || updatedRide.passenger_id !== ownerRef.current) return;\n    if (!acceptRideSnapshot(latestRideRef.current,updatedRide)) return;\n    latestRideRef.current = updatedRide;");
+ s=once(s,"      const requestId = ++requestSequenceRef.current;","      const requestId = ++requestSequenceRef.current;\n      const generation = lifecycleRef.current;\n      const valid = () => requestId === requestSequenceRef.current && isCurrentScope(userId,generation,ownerRef.current,lifecycleRef.current);");
+ assert.equal(s.split("if (requestId !== requestSequenceRef.current) return;").length,3);
+ s=s.replaceAll("if (requestId !== requestSequenceRef.current) return;","if (!valid()) return;");
+ s=once(s,"        currentRideIdRef.current = rideId;\n        handleUpdate(data);","        if (currentRideIdRef.current !== rideId) latestRideRef.current = null;\n        currentRideIdRef.current = rideId;\n        handleUpdate(data);");
+ s=once(s,"if (requestId === requestSequenceRef.current) setIsRefreshing(false);","if (valid()) setIsRefreshing(false);");
+ s=once(s,"    const rideId = currentRideIdRef.current;\n    const polling =","    const rideId = currentRideIdRef.current;\n    const generation = lifecycleRef.current;\n    const valid = () => currentRideIdRef.current === rideId && isCurrentScope(userId,generation,ownerRef.current,lifecycleRef.current);\n    const polling =");
+ s=once(s,"        if (currentRideIdRef.current !== rideId) return;","        if (!valid()) return;");
+ s=once(s,'      } catch (caughtError: unknown) {\n        const message = readErrorMessage(caughtError);','      } catch (caughtError: unknown) {\n        if (!valid()) return;\n        const message = readErrorMessage(caughtError);');
+ s=once(s,"        pollingPromiseRef.current = null;","        if (valid()) pollingPromiseRef.current = null;");
+ // Protect same-ride snapshots across account changes and recover terminal rides missed while offline.
+ s=once(s,"    const recovery = (async () => {","    const generation = lifecycleRef.current;\n    const valid = () => isCurrentScope(userId,generation,ownerRef.current,lifecycleRef.current);\n    const recovery = (async () => {");
+ s=once(s,"        const activeRide = await activeRideService.getActiveRide(userId);\n        if (!activeRide) {","        const activeRide = await activeRideService.getActiveRide(userId);\n        if (!valid()) return null;\n        if (!activeRide) {\n          const previous = latestRideRef.current;\n          if (previous && currentRideIdRef.current === previous.id && ![\"finalizada\"].includes(previous.status) && !previous.status.startsWith(\"cancelada\")) await loadRide(previous.id);\n          if (!valid()) return null;");
+ s=once(s,"        return activeRide.id;","        return valid() ? activeRide.id : null;");
+ s=once(s,"        setIsRecovering(false);\n        recoveryPromiseRef.current = null;","        if (valid()) { setIsRecovering(false); recoveryPromiseRef.current = null; }");
+ s=once(s,"  useEffect(() => {\n    if (!userId) {\n      clearRide();","  useEffect(() => {\n    clearRide();\n  }, [clearRide,userId]);\n\n  useEffect(() => {\n    if (!userId) {\n      clearRide();");
+ s=once(s,"      requestSequenceRef.current += 1;\n      void activeRideService.unsubscribe();","      lifecycleRef.current += 1;\n      requestSequenceRef.current += 1;\n      recoveryPromiseRef.current = null;\n      pollingPromiseRef.current = null;\n      void activeRideService.unsubscribe();");
+ return s;
+});
 writeFileSync(join(root,"src/lib/passengerReadModel.ts"),readFileSync(join(here,"passenger-read-model.template.ts")));
 console.log("PASSENGER_READ_MODEL_RECOVERY_PATCHED");
