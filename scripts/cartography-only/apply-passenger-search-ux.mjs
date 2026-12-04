@@ -434,6 +434,24 @@ console.log('PASSENGER_HISTORY_FINANCIAL_EVIDENCE_FIXTURES_VERIFIED');
  history=once(history,'className="mt-3 space-y-2 rounded-xl bg-[#F7F7F8] p-4 text-sm text-[#4B5563]"','className="mt-3 space-y-2 rounded-xl border border-[#E2E4E8] bg-white p-3 text-sm leading-relaxed text-[#374151]"');
  history=once(history,'className="overflow-hidden rounded-[23px] border border-[#E2E4E8] bg-white p-4 shadow-[0_4px_14px_rgba(0,0,0,.035)]"','className="overflow-hidden rounded-[16px] border border-[#E2E4E8] bg-white p-4"');
  history=once(history,'<p className="text-[10px] font-semibold text-[#68707C]">{amountLabel}</p>','<p className="text-[10px] font-medium text-[#68707C]">{amountLabel}</p>');
+// Reject incomplete, duplicated or malformed rating responses, and clear a previous error on successful retry.
+const ownRatingSource=`function historyOwnRatingRows(ids,rows,count){
+ if(!Array.isArray(rows)||typeof count!=="number"||count!==rows.length)throw Error("ratings_incomplete");
+ const next=Object.fromEntries(ids.map(id=>[id,null])),seen=new Set();
+ for(const row of rows){
+  if(!row||!Object.prototype.hasOwnProperty.call(next,row.ride_id)||seen.has(row.ride_id)||!Number.isInteger(row.rating)||row.rating<1||row.rating>5)throw Error("ratings_invalid");
+  seen.add(row.ride_id);next[row.ride_id]=row.rating;
+ }
+ return next;
+}`;
+const ownRatingTest=new Function(ownRatingSource+";return historyOwnRatingRows;")();
+assert.deepEqual(ownRatingTest(["a","b"],[{ride_id:"a",rating:4}],1),{a:4,b:null});
+for(const [rows,count] of [[[],1],[[{ride_id:"c",rating:5}],1],[[{ride_id:"a",rating:5},{ride_id:"a",rating:4}],2],[[{ride_id:"a",rating:6}],1]])assert.throws(()=>ownRatingTest(["a"],rows,count));
+history=ownRatingSource.replace("ids,rows,count){","ids:string[],rows:any[],count:unknown):Record<string,number|null>{").replace("const next=Object.fromEntries","const next:Record<string,number|null>=Object.fromEntries")+"\n"+history;
+history=once(history,'.select("ride_id,rating").eq("rater_user_id",passengerId)','.select("ride_id,rating",{count:"exact"}).eq("rater_user_id",passengerId)');
+history=once(history,'const next:Record<string,number|null>={};for(const id of completed)next[id]=null;\n          for(const row of ratings.data??[]){if(Object.prototype.hasOwnProperty.call(next,row.ride_id)&&typeof row.rating==="number"&&Number.isInteger(row.rating)&&row.rating>=1&&row.rating<=5)next[row.ride_id]=row.rating;}','const next=historyOwnRatingRows(completed,ratings.data??[],ratings.count);');
+history=once(history,'setOwnRatings(old=>({...old,...next}));','setOwnRatings(old=>({...old,...next}));\n          setRatingUnavailable(old=>({...old,...Object.fromEntries(completed.map(id=>[id,false]))}));');
+history=once(history,'ownRatings[ride.id]!=null?ownRatings[ride.id]+" de 5":"Sem avaliação registrada"','ownRatings[ride.id]!=null?ownRatings[ride.id]+" de 5":Object.prototype.hasOwnProperty.call(ownRatings,ride.id)?"Sem avaliação registrada":"Consulta indisponível"');
 writeFileSync(resolve(root,historyPath),history);
 // HML-PAX-035: case center palette and safe area, preserving support calls.
 const casePath='src/components/ApoisCaseCenter.tsx';
