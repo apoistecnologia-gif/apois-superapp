@@ -265,6 +265,25 @@ home=once(home,'function InicioPage() {',`function InicioPage() {
     window.addEventListener("online",sync);window.addEventListener("offline",sync);document.addEventListener("visibilitychange",sync);
     return ()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);document.removeEventListener("visibilitychange",sync);};
   },[]);`);
+
+ // Physical home: compact category rail, meaningful shared route hint, visible OSM credit outside obscured map control.
+ cat=once(cat,'"w-[124px] shrink-0 overflow-hidden rounded-[18px] border bg-white p-2 text-left shadow-[0_8px_24px_rgba(17,17,17,.06)] transition active:scale-[.98]"','"w-[124px] shrink-0 overflow-hidden rounded-[14px] border bg-white p-2 text-left transition enabled:active:scale-[.98]"');
+ cat=once(cat,'className="h-[84px] w-full rounded-[16px] bg-white bg-no-repeat drop-shadow-[0_7px_8px_rgba(17,17,17,.12)]"','className="h-[72px] w-full rounded-[12px] bg-white bg-no-repeat"');
+ cat=once(cat,'min-h-[2.2em] whitespace-normal break-words leading-tight text-[13px] font-extrabold','min-h-[2.2em] whitespace-normal break-words leading-tight text-[13px] font-semibold');
+ cat=once(cat,'onClick={() => isAvailable && selectCategory(cat)}','onClick={() => isAvailable && selectCategory(cat)} aria-pressed={isSelected}');
+ cat=once(cat,'  return (\n    <div className="flex gap-2.5 overflow-x-auto pb-1.5 scrollbar-hide scroll-smooth">','  const needsRoute = pricingStatus === "idle" && estimates.length === 0;\n  return (\n    <div>\n    {needsRoute && <p className="mb-1 px-1 text-xs text-[#4B5563]">Defina o trajeto para consultar os preços.</p>}\n    <div className="flex gap-2 overflow-x-auto pb-1.5 scrollbar-hide scroll-smooth">');
+ cat=once(cat,'<div className={cn("mt-0.5 text-[12px] font-black", isSelected ? "text-[#E51B23]" : "text-[#242424]")}>','<div className={cn("mt-0.5 text-[12px] font-semibold", isSelected ? "text-[#E51B23]" : "text-[#242424]", needsRoute && isAvailable && "hidden")}>');
+ cat=once(cat,'    </div>\n  );\n};','    </div>\n    </div>\n  );\n};');
+ assert.ok(cat.includes('!isAvailable ? "Indisponível"')&&cat.includes('estimatedPickupMinutes')&&cat.includes('PRICING_CONFIG.CURRENCY_FORMAT.format(estimate.estimatedPrice)'));
+ home=once(home,'<div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[#C9CDD3]" />','<div className="flex items-center justify-between gap-2 pb-1"><span aria-hidden="true" className="h-1 w-10 rounded-full bg-[#C9CDD3]" /><a data-apois-home-map-credit="true" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="text-[10px] text-[#4B5563] underline">© OpenStreetMap contributors</a></div>');
+ // Preserve provider state and count, reduce visual weight only.
+ if(home.includes('data-apois-qa217-nearby-label="true"')){
+  const idx=home.indexOf('data-apois-qa217-nearby-label="true"'),end=home.indexOf('</div>',idx);
+  assert.ok(end>idx);
+  const part=home.slice(idx,end);
+  assert.ok(part.includes('shadow-md'));
+  home=home.slice(0,idx)+part.replace('font-bold text-[#4B5563]','font-medium text-[#374151]').replace('rounded-full bg-white/95 px-3 py-2 shadow-md','rounded-lg bg-white/95 px-2.5 py-1.5 border border-[#E2E4E8]')+home.slice(end);
+ }
 for(const [p,s] of [[sp,service],[up,ui],[cp,cat],[hp,home],[hookPath,hook],[cnefeClientPath,cnefeClient]])writeFileSync(resolve(root,p),s);
 for(const name of ['automatic-places.mjs','automatic-places.d.mts','osm-v2-search-client.mjs','osm-v2-search-client.d.mts','national-municipalities.mjs','national-municipalities.d.mts','national-municipality-data.mjs']){
  const out=resolve(root,'src/services/places',name);assert.ok(!existsSync(out));writeFileSync(out,readFileSync(resolve(here,name)));
@@ -392,6 +411,26 @@ history=once(history,'      setOwnRatings({});setRatingUnavailable({});','      
 history=once(history,'setRatingUnavailable(old=>({...old,...Object.fromEntries(completed.map(id=>[id,true]))}));}\n      }\n      loadedCountRef.current','setRatingUnavailable(old=>({...old,...Object.fromEntries(completed.map(id=>[id,true]))}));}\n      }\n      const terminal=items.filter(item=>["finalizada","cancelada_passageiro","cancelada_motorista"].includes(item.status));\n      if(terminal.length){\n        const ids=terminal.map(item=>item.id);\n        try{\n          const db=supabase as any;\n          const [settlements,pix,fees]=await Promise.all([\n            db.from("ride_settlements").select("ride_id,currency,passenger_charge,payment_method,payment_status,status,settled_at,payment_provider,provider_payment_id,cash_amount,wallet_amount,refunded_amount",{count:"exact"}).eq("passenger_id",passengerId).in("ride_id",ids),\n            db.from("ride_pix_payments").select("ride_id,status,amount_cents,paid_at,provider,provider_payment_id",{count:"exact"}).eq("passenger_id",passengerId).in("ride_id",ids),\n            db.from("cancellation_fees").select("ride_id,status,amount,paid_at,provider,provider_payment_id",{count:"exact"}).eq("passenger_id",passengerId).in("ride_id",ids),\n          ]);\n          if(seq!==requestRef.current||ownerRef.current!==passengerId)return;\n          if([settlements,pix,fees].some(r=>r.error||typeof r.count!=="number"||r.count!==(r.data??[]).length))throw Error("financial_read_unavailable");\n          const evidence:Record<string,string>={};\n          for(const item of terminal)evidence[item.id]=historyFinancialEvidence(item,(settlements.data??[]).filter((r:any)=>r.ride_id===item.id),(pix.data??[]).filter((r:any)=>r.ride_id===item.id),(fees.data??[]).filter((r:any)=>r.ride_id===item.id));\n          setFinancialEvidence(old=>({...old,...evidence}));\n        }catch{if(seq!==requestRef.current||ownerRef.current!==passengerId)return;setFinancialEvidence(old=>({...old,...Object.fromEntries(ids.map(id=>[id,"Consulta financeira indisponível; pagamento não comprovado."]))}));}\n      }\n      loadedCountRef.current');
 history=once(history,'{(isDone||isCancelled)?<button type="button" onClick={()=>void shareHistory(ride,amount,amountLabel)}','{(isDone||isCancelled)?<p className="break-words rounded-lg bg-[#F7F7F8] p-2"><strong>Registro financeiro:</strong> {financialEvidence[ride.id]??"Consulta financeira indisponível; pagamento não comprovado."}</p>:null}\n                      {(isDone||isCancelled)?<button type="button" onClick={()=>void shareHistory(ride,amount,amountLabel)}');
 console.log('PASSENGER_HISTORY_FINANCIAL_EVIDENCE_FIXTURES_VERIFIED');
+
+ // Physical history: remove only adjacent identical middle-dot segments in display; raw record stays unchanged.
+ const addressDisplaySource='function historyDisplayAddress(value){if(typeof value!=="string")return "Local não informado";const parts=value.split(" · ");const key=p=>p.trim().toLocaleLowerCase("pt-BR");return parts.filter((p,i)=>i===0||key(p)!==key(parts[i-1])).join(" · ")||"Local não informado";}';
+ const addressDisplay=new Function(addressDisplaySource+';return historyDisplayAddress;')();
+ assert.equal(addressDisplay("Povoado Boa Vista (aproximado) · PICOS · Picos"),"Povoado Boa Vista (aproximado) · PICOS");
+ assert.equal(addressDisplay("Rua A · Centro · Picos"),"Rua A · Centro · Picos");
+ assert.equal(addressDisplay(null),"Local não informado");
+ history=addressDisplaySource.replace('value){','value:unknown):string{').replace('const key=p=>','const key=(p:string)=>')+"\n"+history;
+ history=once(history,'{ride.destination_name||"Local não informado"}','{historyDisplayAddress(ride.destination_name)}');
+ history=once(history,'{ride.origin_name||"Local não informado"}','{historyDisplayAddress(ride.origin_name)}');
+ // A conspicuous divergence notice is not a reconstruction of the actual trip.
+ const divergenceSource='function historyDurationDiverges(elapsed,stored){return typeof elapsed==="number"&&Number.isFinite(elapsed)&&elapsed>=0&&typeof stored==="number"&&Number.isFinite(stored)&&stored>=0&&Math.abs(stored-elapsed)>=10&&Math.max(stored,elapsed)>=2*Math.min(stored,elapsed);}';
+ const divergence=new Function(divergenceSource+';return historyDurationDiverges;')();
+ assert.equal(divergence(0.5,64),true);assert.equal(divergence(60,64),false);assert.equal(divergence(null,64),false);
+ history=divergenceSource.replace('elapsed,stored){','elapsed:unknown,stored:unknown):boolean{')+"\n"+history;
+ history=once(history,'{elapsed!==null?<p className="flex items-start gap-2">','{historyDurationDiverges(elapsed,ride.duration_min)?<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">Os registros de duração divergem. O tempo efetivo da viagem não está validado.</p>:null}\n                      {elapsed!==null?<p className="flex items-start gap-2">');
+ history=once(history,'<strong>Duração armazenada (pode ser estimativa):</strong>','<strong>Duração registrada no sistema (pode ser estimativa):</strong>');
+ history=once(history,'className="mt-3 space-y-2 rounded-xl bg-[#F7F7F8] p-4 text-sm text-[#4B5563]"','className="mt-3 space-y-2 rounded-xl border border-[#E2E4E8] bg-white p-3 text-sm leading-relaxed text-[#374151]"');
+ history=once(history,'className="overflow-hidden rounded-[23px] border border-[#E2E4E8] bg-white p-4 shadow-[0_4px_14px_rgba(0,0,0,.035)]"','className="overflow-hidden rounded-[16px] border border-[#E2E4E8] bg-white p-4"');
+ history=once(history,'<p className="text-[10px] font-semibold text-[#68707C]">{amountLabel}</p>','<p className="text-[10px] font-medium text-[#68707C]">{amountLabel}</p>');
 writeFileSync(resolve(root,historyPath),history);
 // HML-PAX-035: case center palette and safe area, preserving support calls.
 const casePath='src/components/ApoisCaseCenter.tsx';
@@ -511,5 +550,16 @@ assert.ok(profileEditorUI.includes('cleanEmail === currentEmail.trim().toLowerCa
 writeFileSync(resolve(root,profileEditor),profilePhoneFormatter+profileContactHelpers+profileEditorUI);
 // HML-PAX-050: additional breathing room below the existing top safe area.
 const photoPath='src/components/profile/PassengerProfilePhoto.tsx';
-writeFileSync(resolve(root,photoPath),once(read(photoPath),"data-apois-passenger-profile-photo-qa216=\"true\" className=\"mb-4 flex flex-col items-center gap-2\"","data-apois-passenger-profile-photo-qa216=\"true\" className=\"mb-4 mt-3 flex flex-col items-center gap-2\""));
+let compactPhoto=once(read(photoPath),'data-apois-passenger-profile-photo-qa216="true" className="mb-4 flex flex-col items-center gap-2"','data-apois-passenger-profile-photo-qa216="true" className="mb-2 mt-3 flex flex-col items-center gap-1"');
+compactPhoto=once(compactPhoto,'className="relative h-24 w-24"','className="relative h-20 w-20"');
+compactPhoto=once(compactPhoto,'className="flex h-24 w-24 items-center justify-center','className="flex h-20 w-20 items-center justify-center');
+writeFileSync(resolve(root,photoPath),compactPhoto);
+const walletPath='src/routes/_authenticated.carteira.tsx';
+let walletUI=read(walletPath);
+walletUI=once(walletUI,'Atualizado em {latestUpdate}','Última atualização do registro: {latestUpdate}');
+walletUI=once(walletUI,'className="rounded-[26px] bg-[#E51B23] px-5 py-6 text-white shadow-[0_12px_28px_rgba(229,27,35,0.17)]"','className="rounded-[18px] bg-[#E51B23] px-4 py-4 text-white"');
+walletUI=once(walletUI,'mt-4 break-words text-[34px] font-black tabular-nums tracking-tight','mt-2 break-words text-[30px] font-bold tabular-nums tracking-tight');
+walletUI=once(walletUI,'>Forma de pagamento</h2>','>Forma de pagamento selecionada</h2>');
+assert.ok(walletUI.includes('formatMoney(wallet.balance)')&&walletUI.includes('wallet.updatedAt')&&walletUI.includes('paymentService.getCancellationFees(domainUserId)'));
+writeFileSync(resolve(root,walletPath),walletUI);
 console.log('APOIS_AUTOMATIC_SEARCH_AND_CATEGORY_IMAGE_UX_V1');
