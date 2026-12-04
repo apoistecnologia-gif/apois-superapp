@@ -413,7 +413,7 @@ history=once(history,'{(isDone||isCancelled)?<button type="button" onClick={()=>
 console.log('PASSENGER_HISTORY_FINANCIAL_EVIDENCE_FIXTURES_VERIFIED');
 
  // Physical history: remove only adjacent identical middle-dot segments in display; raw record stays unchanged.
- const addressDisplaySource='function historyDisplayAddress(value){if(typeof value!=="string")return "Local não informado";const parts=value.split(" · ");const key=p=>p.trim().toLocaleLowerCase("pt-BR");return parts.filter((p,i)=>i===0||key(p)!==key(parts[i-1])).join(" · ")||"Local não informado";}';
+ const addressDisplaySource='function historyDisplayAddress(value){if(typeof value!=="string")return "Local não informado";const parts=value.split(" · ");const key=p=>p.trim().toLocaleLowerCase("pt-BR");return parts.filter((p,i)=>i===0||key(p)!==key(parts[i-1]??"")).join(" · ")||"Local não informado";}';
  const addressDisplay=new Function(addressDisplaySource+';return historyDisplayAddress;')();
  assert.equal(addressDisplay("Povoado Boa Vista (aproximado) · PICOS · Picos"),"Povoado Boa Vista (aproximado) · PICOS");
  assert.equal(addressDisplay("Rua A · Centro · Picos"),"Rua A · Centro · Picos");
