@@ -6,17 +6,46 @@ import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const here=dirname(fileURLToPath(import.meta.url));
 const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'driver road preview anchor '+a);return s.replace(a,()=>b);};
+// Web preview only; same age/accuracy budget as native GPS gate. Never renew age on render.
+export const roadFixIsCurrent=(position,fix,now)=>!!position&&!!fix&&Number.isFinite(now)&&Number.isFinite(fix.at)&&fix.at>0&&now>=fix.at&&now-fix.at<15000&&Number.isFinite(fix.accuracy)&&fix.accuracy>=0&&fix.accuracy<=35&&Number.isFinite(position.lat)&&Number.isFinite(position.lng)&&position.lat===fix.lat&&position.lng===fix.lng;
 export function patchDriverRoadPreview(s){
  assert.ok(s.includes('APOIS_QA239_EXTERNAL_ROUTES_ONLY_V1')&&s.includes('APOIS_PARTNER_QA242_GPS_DISTANCE_HUD_V1'));
  assert.ok(!s.includes('APOIS_DRIVER_REGIONAL_ROAD_PREVIEW_V1'));
  s=once(s,'import { computeDriverRoute } from "@/lib/driverRoutes.mobile";','import {computeRegionalDriverPreview as computeDriverRoute,roadDeviation,type RoadDeviation} from "@/lib/driver-road-preview";');
+
+ // Navigation preview uses actual browser GPS acquisition metadata, not the presence state.
+ const positionAnchor="  const [position, setPosition] = useState<(LatLng & { heading?: number | null; speed?: number | null }) | null>(null);";
+ s=once(s,positionAnchor,positionAnchor+'\n'+[
+ '  type RoadFix={lat:number;lng:number;at:number;accuracy:number};',
+ '  const roadFixIsCurrent:(position:{lat:number;lng:number}|null,fix:RoadFix|null,now:number)=>boolean='+roadFixIsCurrent.toString()+';',
+ '  const [roadFix,setRoadFix]=useState<RoadFix|null>(null);',
+ '  const roadFixRef=useRef<RoadFix|null>(null);',
+ '  const recordRoadFix=useCallback((p:GeolocationPosition|null)=>{',
+ '    const next=p?{lat:p.coords.latitude,lng:p.coords.longitude,at:p.timestamp,accuracy:p.coords.accuracy}:null;',
+ '    if(next&&roadFixRef.current&&next.at<roadFixRef.current.at)return;',
+ '    roadFixRef.current=next;setRoadFix(next);',
+ '  },[]);'
+ ].join('\n'));
+ const gpsStart=s.indexOf('  // ===== GPS ====='),gpsEnd=s.indexOf('  // realtime: ofertas',gpsStart);
+ assert.ok(gpsStart>=0&&gpsEnd>gpsStart,'GPS scope anchors');
+ let gps=s.slice(gpsStart,gpsEnd);
+ const gpsCallback='        const lat = pos.coords.latitude, lng = pos.coords.longitude;';
+ assert.equal(gps.split(gpsCallback).length,3,'GPS watch/manual callbacks');
+ gps=gps.replaceAll(gpsCallback,()=> '        recordRoadFix(pos);\n'+gpsCallback);
+ gps=once(gps,'      const rawLat = pos.coords.latitude, rawLng = pos.coords.longitude;','      recordRoadFix(pos);\n      const rawLat = pos.coords.latitude, rawLng = pos.coords.longitude;');
+ gps=once(gps,'(err) => { if (import.meta.env.DEV) console.warn("[APOIS MOTORISTA] watch GPS:", err.message); }','(err) => { recordRoadFix(null); if (import.meta.env.DEV) console.warn("[APOIS MOTORISTA] watch GPS:", err.message); }');
+ gps=once(gps,'        if (import.meta.env.DEV) console.warn("[APOIS MOTORISTA] GPS erro:", err.code, err.message);','        recordRoadFix(null);\n        if (import.meta.env.DEV) console.warn("[APOIS MOTORISTA] GPS erro:", err.code, err.message);');
+ gps=once(gps,'    const finalFail = (err: GeolocationPositionError) => {','    const finalFail = (err: GeolocationPositionError) => {\n      recordRoadFix(null);');
+ gps=once(gps,'      setPosition({ lat, lng, heading, speed });','      if(isTest)recordRoadFix(null);\n      setPosition({ lat, lng, heading, speed });');
+ gps=once(gps,'    const lng = TEST_DRIVER_LOCATION.lng;','    const lng = TEST_DRIVER_LOCATION.lng;\n    recordRoadFix(null);');
+ s=s.slice(0,gpsStart)+gps+s.slice(gpsEnd);
  // Bind preview display and camera to the exact target, not merely ride/status.
  s=once(s,"  const activeRouteKey = active ? `${active.id}-${active.status}` : null;","  const roadPreviewKey=useRef<string|null>(null);\n  const activeRouteKey = active ? `${active.id}-${active.status}` : null;");
- s=once(s,"  const cameraPolyline = activeRouteKey && lastFitKeyRef.current === activeRouteKey ? polyline : EMPTY_ROUTE;","  const previewTargetKey=activeRouteKey&&active&&active.category===\"carros\"&&\n    (active.intermediates===null||Array.isArray(active.intermediates)&&active.intermediates.length===0)&&\n    [\"motorista_a_caminho\",\"motorista_chegou\",\"em_viagem\"].includes(active.status)&&\n    import.meta.env[\"VITE_APOIS_DRIVER_NAVIGATION_PILOT\"]===\"1\"&&isRegionalPoint(activeNavigationDestination)\n    ?activeRouteKey+\":\"+activeNavigationDestination.lat+\":\"+activeNavigationDestination.lng:null;\n  const cameraPolyline = previewTargetKey && roadPreviewKey.current===previewTargetKey && lastFitKeyRef.current===activeRouteKey ? polyline : EMPTY_ROUTE;");
+ s=once(s,"  const cameraPolyline = activeRouteKey && lastFitKeyRef.current === activeRouteKey ? polyline : EMPTY_ROUTE;","  const previewTargetKey=activeRouteKey&&active&&active.category===\"carros\"&&\n    (active.intermediates===null||Array.isArray(active.intermediates)&&active.intermediates.length===0)&&\n    [\"motorista_a_caminho\",\"motorista_chegou\",\"em_viagem\"].includes(active.status)&&\n    import.meta.env[\"VITE_APOIS_DRIVER_NAVIGATION_PILOT\"]===\"1\"&&isRegionalPoint(activeNavigationDestination)&&roadFixIsCurrent(position,roadFix,Date.now())&&typeof navigator!==\"undefined\"&&navigator.onLine\n    ?activeRouteKey+\":\"+activeNavigationDestination.lat+\":\"+activeNavigationDestination.lng:null;\n  const cameraPolyline = previewTargetKey && roadPreviewKey.current===previewTargetKey && lastFitKeyRef.current===activeRouteKey ? polyline : EMPTY_ROUTE;");
  const start=s.indexOf('  // Rota da corrida ativa.'),end=s.indexOf('  // Voz de navegação',start);
  assert.ok(start>=0&&end>start);
  let effect=s.slice(start,end);
- effect=once(effect,'  useEffect(() => {','  const roadDeviationRef=useRef<RoadDeviation|null>(null);\n  const [roadPreviewTick,setRoadPreviewTick]=useState(0);\n  useEffect(()=>{\n    if(!active?.id)return;\n    const tick=()=>{if(document.visibilityState==="visible")setRoadPreviewTick(n=>n+1);};\n    const timer=window.setInterval(tick,10000);\n    window.addEventListener("online",tick);window.addEventListener("offline",tick);document.addEventListener("visibilitychange",tick);\n    return()=>{window.clearInterval(timer);window.removeEventListener("online",tick);window.removeEventListener("offline",tick);document.removeEventListener("visibilitychange",tick);};\n  },[active?.id]);\n  useEffect(() => {');
+ effect=once(effect,'  useEffect(() => {','  const roadDeviationRef=useRef<RoadDeviation|null>(null);\n  const [roadPreviewTick,setRoadPreviewTick]=useState(0);\n  useEffect(()=>{\n    if(!active?.id)return;\n    const tick=()=>{if(document.visibilityState==="visible")setRoadPreviewTick(n=>n+1);};\n    const timer=window.setInterval(tick,10000);\n    window.addEventListener("online",tick);window.addEventListener("offline",tick);document.addEventListener("visibilitychange",tick);\n    return()=>{window.clearInterval(timer);window.removeEventListener("online",tick);window.removeEventListener("offline",tick);document.removeEventListener("visibilitychange",tick);};\n  },[active?.id]);\n  useEffect(()=>{\n    if(!roadFix)return;\n    const age=Date.now()-roadFix.at;\n    if(!Number.isFinite(age)||age<0||age>=15000)return;\n    const timer=window.setTimeout(()=>setRoadPreviewTick(n=>n+1),15000-age+1);\n    return()=>window.clearTimeout(timer);\n  },[roadFix]);\n  useEffect(() => {');
  effect=once(effect,'const qa239ExternalOnly=():boolean=>true;',[
   '// APOIS_DRIVER_REGIONAL_ROAD_PREVIEW_V1: only the authenticated HML car/no-stops pilot.',
   '    const qa239ExternalOnly=():boolean=>!active||active.category!=="carros"||',
@@ -36,7 +65,7 @@ export function patchDriverRoadPreview(s){
   '    }',
   '    const pos = position;'
  ].join('\n'));
- effect=once(effect,'    if (!pos) return;','    if(!isRegionalPoint(pos)){routeRequestEpochRef.current+=1;routeRefreshRef.current=null;lastRouteRequestKeyRef.current=null;roadPreviewKey.current=null;roadDeviationRef.current=null;setPolyline(previous=>previous.length?[]:previous);setLegKm(null);setEtaSeconds(null);return;}');
+ effect=once(effect,'    if (!pos) return;','    if(!isRegionalPoint(pos)||!roadFixIsCurrent(pos,roadFixRef.current,Date.now())){routeRequestEpochRef.current+=1;routeRefreshRef.current=null;lastRouteRequestKeyRef.current=null;roadPreviewKey.current=null;roadDeviationRef.current=null;setPolyline(previous=>previous.length?[]:previous);setLegKm(null);setEtaSeconds(null);return;}');
  // A server-updated pickup/destination within the same phase requires a new
  // road preview. Keep the original visual phase key, but scope requests by target.
  effect=once(effect,'    const routeRequestKey = fitKey;', '    const routeRequestKey = fitKey+":"+dest.lat+":"+dest.lng;');
@@ -47,7 +76,7 @@ export function patchDriverRoadPreview(s){
   'const latest=activeRef.current;',
   '        if(!latest||routeRequestEpochRef.current !== requestEpoch ||latest.id!==active.id||latest.status!==active.status||',
   '          (toPickup?latest.origin_lat:latest.destination_lat)!==dest.lat||',
-  '          (toPickup?latest.origin_lng:latest.destination_lng)!==dest.lng||!navigator.onLine)return;'
+  '          (toPickup?latest.origin_lng:latest.destination_lng)!==dest.lng||!navigator.onLine||!roadFixIsCurrent(positionRef.current,roadFixRef.current,Date.now()))return;'
  ].join('\n'));
  effect=once(effect,'    const refreshDue = !samePhase\n      || (elapsedMs >= 900000 && movedKm >= 1.5)\n      || (elapsedMs >= 180000 && prior?.failed === true && prior.failures < 2);',[
  '    roadDeviationRef.current=roadDeviation(roadDeviationRef.current,routeRequestKey,pos,roadPreviewKey.current===routeRequestKey?polyline:[],now);',
@@ -60,7 +89,7 @@ export function patchDriverRoadPreview(s){
  // Preserve original epoch/phase checks, deviation confirmation, and user-owned camera after first fit.
  effect=once(effect,'        setPolyline(points);','        roadPreviewKey.current=routeRequestKey;roadDeviationRef.current=null;\n        setPolyline(points);');
  effect=once(effect,'        focusRoute(points);','        if(lastFitKeyRef.current!==fitKey)focusRoute(points);');
- effect=once(effect,'mapReadyNonce]); // eslint-disable-line react-hooks/exhaustive-deps','mapReadyNonce,roadPreviewTick,active?.category,active?.intermediates,active?.origin_lat,active?.origin_lng,active?.destination_lat,active?.destination_lng]); // eslint-disable-line react-hooks/exhaustive-deps');
+ effect=once(effect,'mapReadyNonce]); // eslint-disable-line react-hooks/exhaustive-deps','mapReadyNonce,roadPreviewTick,roadFix,active?.category,active?.intermediates,active?.origin_lat,active?.origin_lng,active?.destination_lat,active?.destination_lng]); // eslint-disable-line react-hooks/exhaustive-deps');
  effect=once(effect,'Rota indisponível. Use a navegação externa.','Rota rodoviária indisponível. Confira a conexão.');
  effect=effect.replaceAll('Não foi possível traçar a rota agora. Use navegação externa.','Não foi possível atualizar a rota rodoviária. Confira a conexão.');
  for(const marker of ['routeRequestEpochRef.current !== requestEpoch','roadDeviation(roadDeviationRef.current','setLegKm(res.distanceMeters / 1000)','setEtaSeconds(res.durationSeconds)'])assert.ok(effect.includes(marker),marker);

@@ -1,4 +1,20 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('./apply-driver-road-preview.mjs',import.meta.url),'utf8');
 test('preview keys include exact target and gate geometry, distance and ETA',()=>{assert.match(source,/roadPreviewKey.current=routeRequestKey/);assert.match(source,/previewTargetKey&&previewTargetKey===roadPreviewKey.current\?polyline/);assert.ok(source.includes(JSON.stringify('activeNavigationDestination.lat+":"+activeNavigationDestination.lng').slice(1,-1)));assert.ok(source.includes('roadPreviewKey.current===previewTargetKey?legKm:null'));assert.ok(source.includes('roadPreviewKey.current===previewTargetKey?etaSeconds:null'));assert.ok(source.includes('roadPreviewKey.current===previewTargetKey && lastFitKeyRef.current===activeRouteKey'));});
-test('invalid position invalidates pending route and display',()=>{assert.ok(source.includes('if(!isRegionalPoint(pos)){routeRequestEpochRef.current+=1'));assert.ok(source.includes('roadPreviewKey.current=null;roadDeviationRef.current=null;setPolyline'));});
+test('invalid position invalidates pending route and display',()=>{assert.ok(source.includes('if(!isRegionalPoint(pos)||!roadFixIsCurrent(pos,roadFixRef.current,Date.now())){routeRequestEpochRef.current+=1'));assert.ok(source.includes('roadPreviewKey.current=null;roadDeviationRef.current=null;setPolyline'));});
+
+import {roadFixIsCurrent} from './apply-driver-road-preview.mjs';
+test('actual GPS acquisition age, accuracy and coordinates gate the web preview',()=>{
+ const p={lat:-9.4,lng:-40.5},now=1700000000000,fix={...p,at:now-1000,accuracy:12};
+ assert.equal(roadFixIsCurrent(p,fix,now),true);
+ for(const bad of [null,{...fix,at:now-15000},{...fix,at:now-300000},{...fix,at:now+1},{...fix,at:NaN},{...fix,accuracy:36},{...fix,accuracy:NaN},{...fix,accuracy:-1},{...fix,lat:0}])assert.equal(roadFixIsCurrent(p,bad,now),false);
+ assert.equal(roadFixIsCurrent(null,fix,now),false);
+ assert.equal(roadFixIsCurrent(p,fix,now+14000),false);
+ assert.equal(roadFixIsCurrent(p,{...fix,at:now+14000},now+14000),true);
+});
+test('late response rechecks live fix and the timer expires retained preview',()=>{
+ assert.ok(source.includes('!roadFixIsCurrent(positionRef.current,roadFixRef.current,Date.now())'));
+ assert.ok(source.includes('15000-age+1'));
+ assert.ok(source.includes('at:p.timestamp,accuracy:p.coords.accuracy'));
+ assert.ok(source.includes('recordRoadFix(null)'));
+});
