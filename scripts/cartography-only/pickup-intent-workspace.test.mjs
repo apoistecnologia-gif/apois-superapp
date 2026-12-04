@@ -94,6 +94,13 @@ test('generated PricingProvider: no price from old origin after manual change; n
 test('actual generated request and screen wiring preserves route-origin payload and review guards',()=>{
  const h=src('hooks/rides/use-ride-request.tsx'),home=src('routes/_authenticated.inicio.tsx'),search=src('routes/_authenticated.buscar-destino.tsx');
  for(const token of ['origin: route.origin','manualPickup?.formattedAddress','pickupReviewIntentRef.current===pickupIntent','currentPickupIntentRef.current===pickupIntent','latest.checkout.readiness','APOIS_PILOT_SIGNED_RECEIPT'])assert.ok(h.includes(token),token);
- for(const token of ['origin={effectivePickup ?','pickupRevision={pickupIntent}','Usar minha localização','Alterar embarque'])assert.ok(home.includes(token),token);
+ for(const token of ['origin={effectivePickup ?','pickupRevision={pickupIntent}','Usar minha localização','Atualizar endereço','Toque para alterar o embarque','data-apois-pickup-secondary-action'])assert.ok(home.includes(token),token);
+ assert.equal(home.split('navigate({to:"/buscar-destino",search:{stop:false,pickup:true}})').length,2,'exactly one pickup navigation control');
+ const rowStart=home.indexOf('navigate({to:"/buscar-destino",search:{stop:false,pickup:true}})'),rowEnd=home.indexOf('</button>',rowStart);
+ assert.ok(rowStart>=0&&rowEnd>rowStart);
+ const pickupRow=home.slice(rowStart,rowEnd);
+ assert.ok(pickupRow.includes('whitespace-normal break-words')&&!pickupRow.includes('block truncate text-[15px]'),'pickup address must wrap');
+ assert.ok(home.includes('disabled={deviceOffline || !checkout.readiness || !!routeError}'),'checkout gate preserved');
+ assert.ok(home.includes('!deviceOffline && checkout.readiness && !routeError ? "bg-[#E51B23] text-white shadow-'),'shadow only on enabled checkout');
  for(const token of ['selectManualPickup(details);handleClose();return true','completeAddressSelection(details,true)','Confirmar embarque','isCartographySession(after)'])assert.ok(search.includes(token),token);
 });
