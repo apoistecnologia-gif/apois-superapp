@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { importPKCS8, SignJWT } from "npm:jose@5.9.6";
 import { getCorsHeaders } from "./cors.ts";
+import { scopePushRecipients, canonicalPushData } from "./scope-policy.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -255,6 +256,19 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Preserve the official HML pilot/commercial partition. Fail closed before
+    // reading preferences, looking up tokens or requesting Firebase credentials.
+    const scoped = await scopePushRecipients(
+      input.event, input.ride_id, finalUserIds,
+      async (ride, event, users) => await admin.rpc("apois_hml_push_recipients", {
+        _ride: ride, _event: event, _users: users,
+      }),
+    );
+    if (scoped.kind === "missing_ride") return json(req, { error: "ride_id_required" }, 422);
+    if (scoped.kind === "unavailable") return json(req, { error: "push_scope_unavailable" }, 503);
+    finalUserIds = scoped.users;
+    if (!finalUserIds.length) return json(req, { ok: true, sent: 0, reason: "scope_suppressed" }, 200);
+
     const { data: preferences, error: preferencesError } = await admin
       .from("user_notification_preferences")
       .select("user_id,ride_updates,ride_requests")
@@ -269,13 +283,17 @@ Deno.serve(async (req) => {
     });
     // FKs de preferências, tokens e logs referenciam public.users(id).
     // O AUTH ID autenticado e o ID do motorista não substituem DOMAIN USER ID.
-    const { data: tokenRows, error: tokenError } = await admin
-      .from("user_notification_tokens")
-      .select("user_id,token")
-      .in("user_id", allowedUsers)
-      .eq("is_active", true)
-      .eq("permission_status", "granted");
-    if (tokenError) throw new Error(`notification_token_lookup_failed:${tokenError.message}`);
+    let tokenRows: { id: string; user_id: string; token: string; updated_at: string }[] = [];
+    if (allowedUsers.length) {
+      const { data, error: tokenError } = await admin
+        .from("user_notification_tokens")
+        .select("id,user_id,token,updated_at")
+        .in("user_id", allowedUsers)
+        .eq("is_active", true)
+        .eq("permission_status", "granted");
+      if (tokenError) throw new Error(`notification_token_lookup_failed:${tokenError.message}`);
+      tokenRows = data ?? [];
+    }
     // Sem dispositivos não há motivo para consultar Firebase.
     const account = tokenRows?.length ? readServiceAccount() : null;
     const bearer = account ? await accessToken(account) : null;
@@ -299,12 +317,7 @@ Deno.serve(async (req) => {
             message: {
               token: row.token,
               notification: { title: finalTitle, body: finalBody },
-              data: {
-                event: input.event,
-                url: finalUrl,
-                ride_id: input.ride_id ?? "",
-                ...finalData,
-              },
+              data: canonicalPushData(finalData, input.event, finalUrl, input.ride_id),
               android: {
                 priority: "high",
                 notification: { channel_id: "apois_rides", sound: "default" },
@@ -329,7 +342,11 @@ Deno.serve(async (req) => {
             detail.errorCode === "UNREGISTERED");
         if (unregistered) {
           const { error: deactivateError } = await admin.from("user_notification_tokens")
-            .update({ is_active: false }).eq("token", row.token);
+            // A delayed FCM response must not deactivate a newer registration.
+            .update({ is_active: false })
+            .eq("id", row.id).eq("user_id", row.user_id)
+            .eq("token", row.token).eq("updated_at", row.updated_at)
+            .eq("is_active", true);
           if (deactivateError) console.error("[APOIS FCM] token_deactivation_failed");
         }
       }

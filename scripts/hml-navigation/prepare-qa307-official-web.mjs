@@ -43,6 +43,9 @@ assert.ok(!/npm run build:entregador|assembleDebug|assembleRelease|supabase (db 
 const a='(cd "$ROOT" && node "$ROOT/scripts/verify-report05-motorista-security-v1.mjs")';
 const overlay='node '+JSON.stringify(join(pinned,'prepare-qa290-web-voice.mjs'))+' "$MOTORISTA" '+JSON.stringify(join(temp,'qa307-web-tools'))+'\nnode '+JSON.stringify(join(pinned,'prepare-qa290-web-host.mjs'))+' "$MOTORISTA" '+JSON.stringify(join(temp,'qa307-web-tools'));
 if(transport){
+ // Pure backend-policy regression tests against the current HML source; no Supabase/Firebase calls.
+ execFileSync(process.execPath,['--experimental-strip-types','--test',join(current,'scripts/hml-navigation/ride-push-policy.test.mjs')],{cwd:current,stdio:'inherit'});
+ execFileSync(process.execPath,[join(current,'scripts/test-report03-push-contract-v1.mjs')],{cwd:current,stdio:'inherit'});
  assert.equal(head(transport),'064419827a87c19991dab47d424b02a6c24a577d');
  // Apply renderer against the exact original source AFTER its historical
  // release gates. The voice and host patch is deliberately later so the
