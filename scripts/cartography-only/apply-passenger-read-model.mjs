@@ -19,7 +19,9 @@ edit("src/routes/_authenticated.perfil.tsx",s=>{
  return once(s,"{currentProfile.averageRating}",'{currentProfile.averageRating === null ? "Sem avaliação" : currentProfile.averageRating.toLocaleString("pt-BR",{maximumFractionDigits:2})}');
 });
 edit("src/routes/_authenticated.notificacoes.tsx",s=>{
- s='import { uniqueOwnedNotifications } from "@/lib/passengerReadModel";\n'+s;
+ s='import { uniqueOwnedNotifications, historicalFeeNoticeReference } from "@/lib/passengerReadModel";\n'+s;
+ s=once(s,"{notification.title}",'{historicalFeeNoticeReference(notification.data) ? "Aviso de pagamento de taxa" : notification.title}');
+ s=once(s,"{notification.body}",'{notification.body}{historicalFeeNoticeReference(notification.data) ? <span className="mt-1 block text-xs font-medium">Ref. {historicalFeeNoticeReference(notification.data)} · Aviso histórico, não é comprovante. Consulte sua carteira.</span> : null}');
  s=once(s,"  const requestSequence = useRef(0);","  const requestSequence = useRef(0);\n  const ownerRef = useRef(userId);\n  ownerRef.current = userId;");
  s=once(s,"    if (requestId !== requestSequence.current) return;","    if (requestId !== requestSequence.current || ownerRef.current !== userId) return;");
  s=once(s,"    setNotifications(data ?? []);","    setNotifications(uniqueOwnedNotifications(data ?? [],userId));");

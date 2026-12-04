@@ -20,3 +20,10 @@ export function pushAvailability(status:string,token:string|null,native:boolean,
 export function isCurrentScope(owner:string|null,generation:number,currentOwner:string|null,currentGeneration:number):boolean{
  return owner!==null&&owner===currentOwner&&generation===currentGeneration;
 }
+
+/** A reference distinguishes historic cancellation-fee notices. It never asserts payment. */
+export function historicalFeeNoticeReference(data:unknown):string|null{
+ if(!data||typeof data!=="object"||Array.isArray(data))return null;
+ const row=data as Record<string,unknown>,id=row["fee_id"];
+ return row["category"]==="payment"&&typeof id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)?id.slice(0,8).toUpperCase():null;
+}

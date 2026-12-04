@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {uniqueOwnedNotifications,passengerRating,pushAvailability,isCurrentScope} from "./passenger-read-model.template.ts";
+import {uniqueOwnedNotifications,passengerRating,pushAvailability,isCurrentScope,historicalFeeNoticeReference} from "./passenger-read-model.template.ts";
 test("same row once, distinct fees and accounts not conflated",()=>{
  const a={id:"a",user_id:"u",title:"Taxa",data:{fee_id:"1"}},b={...a,id:"b",data:{fee_id:"2"}};
  assert.deepEqual(uniqueOwnedNotifications([a,a,b,{...a,id:"c",user_id:"other"}],"u"),[a,b]);
@@ -22,4 +22,11 @@ test("account and request generation must both match",()=>{
  assert.equal(isCurrentScope("u",2,"v",2),false);
  assert.equal(isCurrentScope("u",2,"u",3),false);
  assert.equal(isCurrentScope(null,2,null,2),false);
+});
+
+test("historical fee notices preserve distinct references and never infer payment",()=>{
+ const a={category:"payment",fee_id:"12345678-aaaa-4aaa-aaaa-aaaaaaaaaaaa"},b={...a,fee_id:"87654321-aaaa-4aaa-aaaa-aaaaaaaaaaaa"};
+ assert.equal(historicalFeeNoticeReference(a),"12345678");
+ assert.equal(historicalFeeNoticeReference(b),"87654321");
+ for(const bad of [null,[],{}, {...a,category:"ride_update"},{...a,fee_id:"malformed"}])assert.equal(historicalFeeNoticeReference(bad),null);
 });
