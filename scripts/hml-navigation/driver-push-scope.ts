@@ -18,3 +18,13 @@ export function deniedOwnedToken(cached:RememberedPushToken|null,scope:PushSessi
  if(!cached||!mayTouchToken(cached.owner,scope)||cached.platform!==platform)return "";
  return !explicitToken||explicitToken===cached.token?cached.token:"";
 }
+
+export type NativePushIntent={scope:PushSessionScope;epoch:number};
+export function createNativePushEpoch(){
+ let epoch=0;
+ return {capture:()=>epoch,isCurrent:(value:number)=>value===epoch,invalidate:()=>{epoch+=1;}};
+}
+export const nativePushEpoch=createNativePushEpoch();
+export function nativePushIntentMatches(intent:NativePushIntent|null,current:PushSessionScope|null,epoch:number):boolean{
+ return Boolean(intent&&intent.epoch===epoch&&samePushScope(intent.scope,current));
+}
