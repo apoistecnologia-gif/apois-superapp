@@ -27,3 +27,8 @@ export function historicalFeeNoticeReference(data:unknown):string|null{
  const row=data as Record<string,unknown>,id=row["fee_id"];
  return row["category"]==="payment"&&typeof id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)?id.slice(0,8).toUpperCase():null;
 }
+
+/** Only the known legacy cancellation-fee confirmation receives the cautious readout. Other payment notices remain intact. */
+export function legacyFeePaymentNotice(row:{title:unknown;body:unknown;data:unknown}):string|null{
+ return row.title==="Pagamento confirmado"&&row.body==="A multa foi paga e sua carteira foi atualizada."?historicalFeeNoticeReference(row.data):null;
+}

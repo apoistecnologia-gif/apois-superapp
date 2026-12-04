@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {uniqueOwnedNotifications,passengerRating,pushAvailability,isCurrentScope,historicalFeeNoticeReference} from "./passenger-read-model.template.ts";
+import {uniqueOwnedNotifications,passengerRating,pushAvailability,isCurrentScope,historicalFeeNoticeReference,legacyFeePaymentNotice} from "./passenger-read-model.template.ts";
 test("same row once, distinct fees and accounts not conflated",()=>{
  const a={id:"a",user_id:"u",title:"Taxa",data:{fee_id:"1"}},b={...a,id:"b",data:{fee_id:"2"}};
  assert.deepEqual(uniqueOwnedNotifications([a,a,b,{...a,id:"c",user_id:"other"}],"u"),[a,b]);
@@ -29,4 +29,11 @@ test("historical fee notices preserve distinct references and never infer paymen
  assert.equal(historicalFeeNoticeReference(a),"12345678");
  assert.equal(historicalFeeNoticeReference(b),"87654321");
  for(const bad of [null,[],{}, {...a,category:"ride_update"},{...a,fee_id:"malformed"}])assert.equal(historicalFeeNoticeReference(bad),null);
+});
+
+test("legacy warning never replaces unrelated payment or reversal notices",()=>{
+ const data={category:"payment",fee_id:"12345678-aaaa-4aaa-aaaa-aaaaaaaaaaaa"};
+ const row={title:"Pagamento confirmado",body:"A multa foi paga e sua carteira foi atualizada.",data};
+ assert.equal(legacyFeePaymentNotice(row),"12345678");
+ for(const change of [{title:"Estorno confirmado"},{body:"Pagamento Pix recebido"},{data:null}])assert.equal(legacyFeePaymentNotice({...row,...change}),null);
 });
