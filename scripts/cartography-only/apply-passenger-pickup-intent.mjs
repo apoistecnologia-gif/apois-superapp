@@ -111,7 +111,18 @@ edit('src/routes/_authenticated.inicio.tsx',s=>{
  row=one(row,'>Local de partida</span>','>{manualPickup?"Embarque escolhido":"Local de partida · automático"}</span>');
  row=one(row,'{deviceOffline ? "Sem conexão para consultar endereço"','{manualPickup ? manualPickup.formattedAddress : deviceOffline ? "Sem conexão para consultar endereço"');
  row=one(row,'Toque para tentar novamente','Toque para alterar o embarque');
- s=s.slice(0,start)+row+'\n          <div className="flex flex-wrap items-center gap-2 border-b border-[#ECEEF1] py-1.5"><button type="button" onClick={()=>navigate({to:"/buscar-destino",search:{stop:false,pickup:true}})} className="min-h-10 px-2 text-xs font-bold text-[#B91C1C]">Alterar embarque</button>{manualPickup?<button type="button" onClick={()=>{clearManualPickup();void refreshLocation();}} className="min-h-10 px-2 text-xs font-bold text-[#374151]">Usar minha localização</button>:<button type="button" onClick={()=>{void refreshLocation();void refreshAddress();}} className="min-h-10 px-2 text-xs font-bold text-[#374151]">Atualizar endereço</button>}</div>'+s.slice(end);
+ // Physical retest 04/12: full pickup reference and one navigation action, keeping refresh/reset separate.
+ row=one(row,'className="block truncate text-[15px] font-extrabold text-[#111111]"','className="block whitespace-normal break-words py-0.5 text-[15px] font-extrabold leading-tight text-[#111111]"');
+ row=one(row,'className="flex min-h-[54px] w-full items-center gap-3 border-b border-[#ECEEF1] text-left"','className="flex min-h-[54px] w-full items-center gap-3 border-b border-[#ECEEF1] py-2 text-left"');
+ row=one(row,'<ChevronRight size={20} className="text-[#777D85]" />','<ChevronRight size={20} className="shrink-0 text-[#777D85]" />');
+ s=s.slice(0,start)+row+'\n          <div data-apois-pickup-secondary-action="true" className="flex flex-wrap items-center justify-end border-b border-[#ECEEF1]">{manualPickup?<button type="button" onClick={()=>{clearManualPickup();void refreshLocation();}} className="min-h-10 px-2 text-xs font-bold text-[#374151]">Usar minha localização</button>:<button type="button" onClick={()=>{void refreshLocation();void refreshAddress();}} className="min-h-10 px-2 text-xs font-bold text-[#374151]">Atualizar endereço</button>}</div>'+s.slice(end);
+ // Shadow belongs to an actionable CTA only; the checkout gate and handler remain unchanged.
+ s=one(s,'font-black shadow-[0_12px_30px_rgba(229,27,35,.24)] transition active:scale-[.99]','font-black transition enabled:active:scale-[.99]');
+ s=one(s,'!deviceOffline && checkout.readiness && !routeError ? "bg-[#E51B23] text-white"','!deviceOffline && checkout.readiness && !routeError ? "bg-[#E51B23] text-white shadow-[0_6px_16px_rgba(229,27,35,.18)]"');
+ assert.ok(row.includes('whitespace-normal break-words')&&!row.includes('block truncate text-[15px]'));
+ assert.equal(s.split('navigate({to:"/buscar-destino",search:{stop:false,pickup:true}})').length,2,'pickup navigation duplicated');
+ assert.ok(s.includes('clearManualPickup();void refreshLocation();')&&s.includes('void refreshLocation();void refreshAddress();'));
+ assert.ok(s.includes('disabled={deviceOffline || !checkout.readiness || !!routeError}'),'checkout gate drift');
  return s;
 });
 edit('src/components/map/PassengerMap.tsx',s=>{
