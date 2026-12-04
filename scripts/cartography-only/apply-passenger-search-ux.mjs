@@ -429,8 +429,8 @@ console.log('PASSENGER_HISTORY_FINANCIAL_EVIDENCE_FIXTURES_VERIFIED');
  const divergence=new Function(divergenceSource+';return historyDurationDiverges;')();
  assert.equal(divergence(0.5,64),true);assert.equal(divergence(60,64),false);assert.equal(divergence(null,64),false);
  history=divergenceSource.replace('elapsed,stored){','elapsed:unknown,stored:unknown):boolean{')+"\n"+history;
- history=once(history,'{elapsed!==null?<p className="flex items-start gap-2">','{historyDurationDiverges(elapsed,ride.duration_min)?<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">Os registros de duração divergem. O tempo efetivo da viagem não está validado.</p>:null}\n                      {elapsed!==null?<p className="flex items-start gap-2">');
- history=once(history,'<strong>Duração armazenada (pode ser estimativa):</strong>','<strong>Duração registrada no sistema (pode ser estimativa):</strong>');
+ history=once(history,'{elapsed!==null?<p className="flex items-start gap-2">','{historyDurationDiverges(elapsed,ride.duration_min)?<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">A previsão do trajeto difere muito do intervalo registrado. A duração efetiva da viagem não está confirmada.</p>:null}\n                      {elapsed!==null?<p className="flex items-start gap-2">');
+ history=once(history,'<strong>Duração armazenada (pode ser estimativa):</strong>','<strong>Duração de referência do trajeto (não é tempo medido):</strong>');
  history=once(history,'className="mt-3 space-y-2 rounded-xl bg-[#F7F7F8] p-4 text-sm text-[#4B5563]"','className="mt-3 space-y-2 rounded-xl border border-[#E2E4E8] bg-white p-3 text-sm leading-relaxed text-[#374151]"');
  history=once(history,'className="overflow-hidden rounded-[23px] border border-[#E2E4E8] bg-white p-4 shadow-[0_4px_14px_rgba(0,0,0,.035)]"','className="overflow-hidden rounded-[16px] border border-[#E2E4E8] bg-white p-4"');
  history=once(history,'<p className="text-[10px] font-semibold text-[#68707C]">{amountLabel}</p>','<p className="text-[10px] font-medium text-[#68707C]">{amountLabel}</p>');
@@ -452,6 +452,9 @@ history=once(history,'.select("ride_id,rating").eq("rater_user_id",passengerId)'
 history=once(history,'const next:Record<string,number|null>={};for(const id of completed)next[id]=null;\n          for(const row of ratings.data??[]){if(Object.prototype.hasOwnProperty.call(next,row.ride_id)&&typeof row.rating==="number"&&Number.isInteger(row.rating)&&row.rating>=1&&row.rating<=5)next[row.ride_id]=row.rating;}','const next=historyOwnRatingRows(completed,ratings.data??[],ratings.count);');
 history=once(history,'setOwnRatings(old=>({...old,...next}));','setOwnRatings(old=>({...old,...next}));\n          setRatingUnavailable(old=>({...old,...Object.fromEntries(completed.map(id=>[id,false]))}));');
 history=once(history,'ownRatings[ride.id]!=null?ownRatings[ride.id]+" de 5":"Sem avaliação registrada"','ownRatings[ride.id]!=null?ownRatings[ride.id]+" de 5":Object.prototype.hasOwnProperty.call(ownRatings,ride.id)?"Sem avaliação registrada":"Consulta indisponível"');
+history=once(history,'<strong>Distância registrada:</strong>','<strong>Distância de referência do trajeto:</strong>');
+history=once(history,'<strong>Tempo entre início e conclusão:</strong>','<strong>Intervalo entre início e conclusão registrados:</strong>');
+assert.ok(history.includes('Duração de referência do trajeto (não é tempo medido)')&&history.includes('historyElapsedMinutes(ride.started_at,ride.completed_at)'));
 writeFileSync(resolve(root,historyPath),history);
 // HML-PAX-035: case center palette and safe area, preserving support calls.
 const casePath='src/components/ApoisCaseCenter.tsx';
