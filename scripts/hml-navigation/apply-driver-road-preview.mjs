@@ -20,7 +20,7 @@ export function patchDriverRoadPreview(s){
  '  const roadFixIsCurrent:(position:{lat:number;lng:number}|null,fix:RoadFix|null,now:number)=>boolean='+roadFixIsCurrent.toString()+';',
  '  const [roadFix,setRoadFix]=useState<RoadFix|null>(null);',
  '  const roadFixRef=useRef<RoadFix|null>(null);',
- '  const recordRoadFix=useCallback((p:GeolocationPosition|null)=>{',
+ '  const recordRoadFix=useCallback((p:{coords:{latitude:number;longitude:number;accuracy:number};timestamp:number}|null)=>{',
  '    const next=p?{lat:p.coords.latitude,lng:p.coords.longitude,at:p.timestamp,accuracy:p.coords.accuracy}:null;',
  '    if(next&&roadFixRef.current&&next.at<roadFixRef.current.at)return;',
  '    roadFixRef.current=next;setRoadFix(next);',
@@ -29,15 +29,32 @@ export function patchDriverRoadPreview(s){
  const gpsStart=s.indexOf('  // ===== GPS ====='),gpsEnd=s.indexOf('  // realtime: ofertas',gpsStart);
  assert.ok(gpsStart>=0&&gpsEnd>gpsStart,'GPS scope anchors');
  let gps=s.slice(gpsStart,gpsEnd);
- const gpsCallback='        const lat = pos.coords.latitude, lng = pos.coords.longitude;';
- assert.equal(gps.split(gpsCallback).length,3,'GPS watch/manual callbacks');
- gps=gps.replaceAll(gpsCallback,()=> '        recordRoadFix(pos);\n'+gpsCallback);
- gps=once(gps,'      const rawLat = pos.coords.latitude, rawLng = pos.coords.longitude;','      recordRoadFix(pos);\n      const rawLat = pos.coords.latitude, rawLng = pos.coords.longitude;');
- gps=once(gps,'(err) => { if (import.meta.env.DEV) console.warn("[APOIS MOTORISTA] watch GPS:", err.message); }','(err) => { recordRoadFix(null); if (import.meta.env.DEV) console.warn("[APOIS MOTORISTA] watch GPS:", err.message); }');
+ // QA219 has already replaced the original browser watcher with native and web
+ // callbacks feeding applyCoords. Preserve its lifecycle checks and actual timestamps.
+ const record=(p)=>'recordRoadFix('+p+');';
+ const nativeWatch=/if\s*\(nativePosition\?\.coords\)\s*applyCoords\(nativePosition\.coords\);/g;
+ assert.equal([...gps.matchAll(nativeWatch)].length,1,'native GPS watch callback');
+ gps=gps.replace(nativeWatch,'if (nativePosition?.coords&&!watchStopRequestedRef.current) { '+record('nativePosition')+' applyCoords(nativePosition.coords); }');
+ const webWatch=/\(webPosition\)\s*=>\s*applyCoords\(webPosition\.coords\)/g;
+ assert.equal([...gps.matchAll(webWatch)].length,1,'browser GPS watch callback');
+ gps=gps.replace(webWatch,'(webPosition) => { if (!watchStopRequestedRef.current) { '+record('webPosition')+' applyCoords(webPosition.coords); } }');
+ const browserManual=/(\s+)(const lat = pos\.coords\.latitude, lng = pos\.coords\.longitude;)/g;
+ assert.equal([...gps.matchAll(browserManual)].length,1,'manual GPS callback');
+ gps=gps.replace(browserManual,(_,space,line)=>space+record('pos')+space+line);
+ gps=once(gps,'      const rawLat = pos.coords.latitude, rawLng = pos.coords.longitude;','      '+record('pos')+'\n      const rawLat = pos.coords.latitude, rawLng = pos.coords.longitude;');
+ const nativeOneShot=/(\s+)(const coords = nativePosition\.coords;)/g;
+ assert.equal([...gps.matchAll(nativeOneShot)].length,2,'native start/resume acquisitions');
+ gps=gps.replace(nativeOneShot,(_,space,line)=>space+record('nativePosition')+space+line);
+ gps=once(gps,'    watchStopRequestedRef.current = true;','    watchStopRequestedRef.current = true;\n    '+record('null'));
+ gps=once(gps,'          if (error) {\n            if (import.meta.env.DEV) console.warn("[APOIS MOTORISTA] watch GPS nativo:", error);','          if (error) {\n            if(!watchStopRequestedRef.current)recordRoadFix(null);\n            if (import.meta.env.DEV) console.warn("[APOIS MOTORISTA] watch GPS nativo:", error);');
+ gps=once(gps,'(error) => { if (import.meta.env.DEV) console.warn("[APOIS MOTORISTA] watch GPS web:", error.message); }','(error) => { if(!watchStopRequestedRef.current)recordRoadFix(null); if (import.meta.env.DEV) console.warn("[APOIS MOTORISTA] watch GPS web:", error.message); }');
  gps=once(gps,'        if (import.meta.env.DEV) console.warn("[APOIS MOTORISTA] GPS erro:", err.code, err.message);','        recordRoadFix(null);\n        if (import.meta.env.DEV) console.warn("[APOIS MOTORISTA] GPS erro:", err.code, err.message);');
  gps=once(gps,'    const finalFail = (err: GeolocationPositionError) => {','    const finalFail = (err: GeolocationPositionError) => {\n      recordRoadFix(null);');
  gps=once(gps,'      setPosition({ lat, lng, heading, speed });','      if(isTest)recordRoadFix(null);\n      setPosition({ lat, lng, heading, speed });');
  gps=once(gps,'    const lng = TEST_DRIVER_LOCATION.lng;','    const lng = TEST_DRIVER_LOCATION.lng;\n    recordRoadFix(null);');
+ // Explicit QA280 recovery can supply a valid fix after server ACK; the original
+ // acquisition timestamp is retained, even if the ACK takes longer than the budget.
+ gps=once(gps,'      setPosition({lat:coords.latitude,lng:coords.longitude,','      recordRoadFix(fix);\n      setPosition({lat:coords.latitude,lng:coords.longitude,');
  s=s.slice(0,gpsStart)+gps+s.slice(gpsEnd);
  // Bind preview display and camera to the exact target, not merely ride/status.
  s=once(s,"  const activeRouteKey = active ? `${active.id}-${active.status}` : null;","  const roadPreviewKey=useRef<string|null>(null);\n  const activeRouteKey = active ? `${active.id}-${active.status}` : null;");
@@ -122,6 +139,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{changed=patchDriverRoadPreview(raw);}catch(error){
   const start=raw.indexOf('  // Rota da corrida ativa.'),end=raw.indexOf('  // Voz de navegação',start);
   if(start>=0&&end>start)console.error('GENERATED_ROUTE_EFFECT_ANCHORS\n'+raw.slice(start,end));
+  const g=raw.indexOf('  // ===== GPS ====='),h=raw.indexOf('  // realtime: ofertas',g);
+  if(g>=0&&h>g)console.error('GENERATED_GPS_SOURCE_ANCHORS\n'+raw.slice(g,h).split('\n').filter(l=>/applyCoords|watch GPS|nativePosition|pos.coords|setPosition|watchStopRequested|finalFail|TEST_DRIVER_LOCATION/.test(l)).join('\n'));
   console.error(raw.split('\n').filter(l=>/driverRoutes\.mobile|callRoute|qa242StraightKm|qa242-direct-distance|route=\{active|etaSeconds=\{etaSeconds\}/.test(l)).join('\n'));
   throw error;
  }
