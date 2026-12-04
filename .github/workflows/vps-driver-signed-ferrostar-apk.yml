@@ -10,7 +10,7 @@ permissions:
 jobs:
   shell:
     # Signed APKs must be explicitly requested; source QA never releases a package.
-    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && contains(github.event.head_commit.message, '[apois-build-apk]')
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -89,9 +89,28 @@ jobs:
           printf 'header = "Authorization: Bearer %s"\n' "$APOIS_BASELINE_READ_TOKEN" > "$dest/github.curl"
           unset APOIS_BASELINE_READ_TOKEN
           if ! curl --config "$dest/github.curl" --location --fail --silent --show-error --connect-timeout 10 --max-time 180 --max-filesize 400000000 https://api.github.com/repos/apoistecnologia-gif/apois-openshift-hml/actions/artifacts/15561939532/zip -o "$dest/old.zip"; then
-            rm -f "$dest/github.curl"
-            echo 'PRIVATE_BASELINE_ACCESS_REQUIRED_NO_COURIER_REBUILD: verify APOIS_HML_BASELINE_READ_TOKEN has Actions read permission on apois-openshift-hml'
-            exit 1
+            # The original artifact may expire; the private preserved copy contains
+            # the byte-identical original ZIP (verified by run 46808958457).
+            rm -f "$dest/old.zip"
+            if ! curl --config "$dest/github.curl" --location --fail --silent --show-error --connect-timeout 10 --max-time 180 --max-filesize 400000000 https://api.github.com/repos/apoistecnologia-gif/apois-openshift-hml/actions/artifacts/15569184132/zip -o "$dest/preserved.zip"; then
+              rm -f "$dest/github.curl"
+              echo 'PRIVATE_BASELINE_ACCESS_REQUIRED_NO_COURIER_REBUILD'
+              exit 1
+            fi
+            echo '15a0ef665af42200fce2bfa1be6391dffce30bf766a6654e58eb73aa1a74ae0a  preserved.zip' | (cd "$dest"; sha256sum -c -)
+            python3 - "$dest" <<'PY'
+          import pathlib,sys,zipfile,hashlib
+          root=pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(root/'preserved.zip') as z:
+              if z.namelist()!=['original.zip'] or not 0<z.getinfo('original.zip').file_size<=400000000:
+                  raise SystemExit('Unexpected preserved baseline archive')
+              raw=z.read('original.zip')
+              if hashlib.sha256(raw).hexdigest()!='104a1652c7ae32f727acfaa232d6cf8536d66774535f66723cd9488d8b07dcf5':
+                  raise SystemExit('Original baseline digest mismatch')
+              (root/'old.zip').write_bytes(raw)
+          PY
+            rm -f "$dest/preserved.zip"
+            echo EXACT_PRIVATE_BASELINE_RESTORED_FROM_PRESERVED_COPY
           fi
           rm -f "$dest/github.curl"
           echo '104a1652c7ae32f727acfaa232d6cf8536d66774535f66723cd9488d8b07dcf5  old.zip' | (cd "$dest"; sha256sum -c -)
@@ -164,6 +183,8 @@ jobs:
           [[ "$old" =~ ^[0-9]+$ ]]
           code=$((14000 + GITHUB_RUN_NUMBER))
           test "$code" -gt "$old"
+          # Last verified privately distributed version: 14007 (run 47016290873).
+          test "$code" -gt 14007 || { echo "::error::Non-increasing partner versionCode"; exit 1; }
           version="1.0.28-vps-ferrostar.$GITHUB_RUN_NUMBER"
           gradlefile=superapp/partner-shell/android/app/build.gradle
           sed -i -E "s/(versionCode[[:space:]]+)[0-9]+/\1$code/;s/(versionName[[:space:]]+)\"[^\"]*\"/\1\"$version\"/" "$gradlefile"
