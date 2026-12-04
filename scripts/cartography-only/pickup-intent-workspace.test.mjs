@@ -104,3 +104,46 @@ test('actual generated request and screen wiring preserves route-origin payload 
  assert.ok(home.includes('!deviceOffline && checkout.readiness && !routeError ? "bg-[#E51B23] text-white shadow-'),'shadow only on enabled checkout');
  for(const token of ['selectManualPickup(details);handleClose();return true','completeAddressSelection(details,true)','Confirmar embarque','isCartographySession(after)'])assert.ok(search.includes(token),token);
 });
+
+function elements(node,out=[]){
+ if(Array.isArray(node)){for(const child of node)elements(child,out);return out;}
+ if(node&&typeof node==="object"&&node.props){out.push(node);elements(node.props.children,out);}
+ return out;
+}
+function renderedText(node){
+ if(Array.isArray(node))return node.map(renderedText).join(" ");
+ if(node===null||node===undefined||typeof node==="boolean")return "";
+ if(typeof node==="object")return renderedText(node.props?.children);
+ return String(node);
+}
+test("generated CategorySelector: route hint, prices, availability, retry and actual click wiring",()=>{
+ const categories=[{id:"car",key:"carros",code:"carros",isActive:true,name:"Carro"},{id:"bike",key:"motos",code:"motos",isActive:true,name:"Moto"},{id:"truck",key:"fretes",code:"fretes",isActive:false,name:"Fretes e Mudanças"}];
+ let catalog=categories,estimates=[],status="idle",error=null,loading=false,chosen=[],retries=0;
+ const jsx=(type,props)=>({type,props});
+ const {CategorySelector}=load("components/pricing/CategorySelector.tsx",{
+  react:{}, "react/jsx-runtime":{jsx,jsxs:jsx,Fragment:Symbol("Fragment")},
+  "@/hooks/use-ride-categories":{useRideCategories:()=>({categories:catalog,selectedCategory:categories[0],selectCategory:c=>chosen.push(c.id),isLoading:loading,error,refreshCategories:()=>{retries++;}})},
+  "@/hooks/use-pricing":{usePricing:()=>({estimates,status})},
+  "@/services/pricing/pricing-config":{PRICING_CONFIG:{LABELS:{carros:"Carro",motos:"Moto",fretes:"Fretes e Mudanças"},CURRENCY_FORMAT:{format:n=>"R$ "+n}}},
+  "@/lib/utils":{cn:(...args)=>args.filter(Boolean).join(" ")},
+  "@/assets/categoryVehicleData":{vehicleSprite:"mock-sprite"},
+  "@/services/places/automatic-places.mjs":{visualVehiclePosition:()=>null}
+ });
+ const render=()=>CategorySelector({});
+ const buttons=tree=>elements(tree).filter(x=>x.type==="button");
+ let tree=render();assert.match(renderedText(tree),/Defina o trajeto para consultar os preços/);
+ assert.equal(buttons(tree).length,3);assert.equal(buttons(tree)[0].props["aria-pressed"],true);
+ assert.equal(buttons(tree)[2].props.disabled,true);
+ buttons(tree)[1].props.onClick();buttons(tree)[2].props.onClick();assert.deepEqual(chosen,["bike"]);
+ status="ready";estimates=[{categoryId:"car",estimatedPrice:25,available:true},{categoryId:"bike",estimatedPrice:18,available:false}];tree=render();
+ assert.match(renderedText(tree),/R\$ 25/);assert.doesNotMatch(renderedText(tree),/Defina o trajeto para consultar/);
+ assert.equal(buttons(tree)[1].props.disabled,true);
+ status="error";estimates=[];assert.match(renderedText(render()),/Preço indisponível/);
+ catalog=[];error="Falha QA";tree=render();assert.match(renderedText(tree),/Falha QA/);buttons(tree)[0].props.onClick();assert.equal(retries,1);
+ loading=true;assert.equal(buttons(render()).length,0);
+});
+test("generated pickup reverse rejects stale account and permission epochs; legend and credit stay visible",()=>{
+ const hook=src("hooks/use-pickup-address.tsx"),home=src("routes/_authenticated.inicio.tsx");
+ for(const token of ['requestGeneration===pickupScopeRef.current.generation','pickupScopeRef.current.permission','const referenceCurrent=["granted","unknown","prompt"].includes(pickupPermission)','if(!stillCurrent())return;'])assert.ok(hook.includes(token),token);
+ assert.ok(home.includes("data-apois-home-map-credit")&&home.includes("· Embarque"));
+});

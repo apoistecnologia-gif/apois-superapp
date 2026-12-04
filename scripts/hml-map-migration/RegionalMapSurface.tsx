@@ -42,7 +42,7 @@ function register(lib:Pick<typeof import("maplibre-gl"),"addProtocol"|"removePro
   if(owners.size===0&&registered){lib.removeProtocol(protocol);registered=false;}
  }};
 }
-function makeStyle(id:string):StyleSpecification{
+function makeStyle(id:string,emphasizeEndpoints=false):StyleSpecification{
  return {version:8,name:"APOIS — cartografia premium HML",light:{anchor:"viewport",color:"#FFF9EF",intensity:0.42,position:[1.15,210,35]},sources:{
   regional:{type:"vector",tiles:[protocol+"://"+id+"/{z}/{x}/{y}"],bounds:[REGION.west,REGION.south,REGION.east,REGION.north],minzoom:6,maxzoom:15,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'},
   [routeSource]:{type:"geojson",data:routeGeometry([])},[markerSource]:{type:"geojson",data:markerGeometry([])}
@@ -62,15 +62,15 @@ function makeStyle(id:string):StyleSpecification{
   {id:"road-label",type:"symbol",source:"regional","source-layer":"roads",minzoom:14,filter:["has","name"],layout:{"symbol-placement":"line","text-field":["get","name"],"text-font":["sans-serif"],"text-size":["interpolate",["linear"],["zoom"],13,10,17,13],"text-keep-upright":true,"symbol-spacing":420},paint:{"text-color":"#53575A","text-halo-color":"#FFFFFF","text-halo-width":1.3}},
   {id:"apois-route-halo",type:"line",source:routeSource,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#FFFFFF","line-width":["interpolate",["linear"],["zoom"],7,6,12,9,17,12]}},
   {id:"apois-route-line",type:"line",source:routeSource,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#D91C28","line-width":["interpolate",["linear"],["zoom"],7,3.5,12,5.5,17,8]}},
-  {id:"apois-map-points",type:"circle",source:markerSource,paint:{"circle-radius":["match",["get","kind"],"driver",10,"nearby",5,"demand",9,8],"circle-color":["match",["get","kind"],"pickup","#2563EB","destination","#E51B23","driver",["case",["boolean",["get","online"],false],"#E51B23","#94A3B8"],"nearby","#64748B","demand","#F87171","#E51B23"],"circle-stroke-width":2,"circle-stroke-color":"#FFFFFF"}},
-  {id:"apois-endpoint-labels",type:"symbol",source:markerSource,filter:["in",["get","kind"],["literal",["pickup","destination"]]],layout:{"text-field":["match",["get","kind"],"pickup","A","B"],"text-font":["sans-serif"],"text-size":10,"text-allow-overlap":true},paint:{"text-color":"#FFFFFF"}},
+  {id:"apois-map-points",type:"circle",source:markerSource,paint:{"circle-radius":["match",["get","kind"],"pickup",emphasizeEndpoints?12:8,"destination",emphasizeEndpoints?12:8,"driver",10,"nearby",5,"demand",9,8],"circle-color":["match",["get","kind"],"pickup","#2563EB","destination","#E51B23","driver",["case",["boolean",["get","online"],false],"#E51B23","#94A3B8"],"nearby","#64748B","demand","#F87171","#E51B23"],"circle-stroke-width":2,"circle-stroke-color":"#FFFFFF"}},
+  {id:"apois-endpoint-labels",type:"symbol",source:markerSource,filter:["in",["get","kind"],["literal",["pickup","destination"]]],layout:{"text-field":["match",["get","kind"],"pickup","A","B"],"text-font":["sans-serif"],"text-size":emphasizeEndpoints?13:10,"text-allow-overlap":true},paint:{"text-color":"#FFFFFF"}},
   {id:"apois-stop-labels",type:"symbol",source:markerSource,filter:["==",["get","kind"],"stop"],layout:{"text-field":["get","order"],"text-font":["sans-serif"],"text-size":10,"text-allow-overlap":true},paint:{"text-color":"#FFFFFF"}},
   {id:"apois-driver-heading",type:"symbol",source:markerSource,filter:["==",["get","kind"],"driver"],layout:{"text-field":"▲","text-font":["sans-serif"],"text-size":12,"text-rotate":["get","heading"],"text-rotation-alignment":"map","text-allow-overlap":true},paint:{"text-color":"#FFFFFF"}}
  ]};
 }
 type Props={
  center?:RegionalPoint|null;zoom?:number;markers?:readonly RegionalMarker[];route?:readonly RegionalPoint[];
- isStatic?:boolean;selectionMode?:boolean;selectionOrigin?:RegionalPoint|null;allowPerspective?:boolean;recoverOnReconnect?:boolean;
+ isStatic?:boolean;selectionMode?:boolean;selectionOrigin?:RegionalPoint|null;allowPerspective?:boolean;recoverOnReconnect?:boolean;emphasizeEndpoints?:boolean;
  onSelectionCenterChange?:(p:RegionalPoint|null)=>void;onMapChange?:(m:LibreMap|null)=>void;
 };
 async function currentSession(){
@@ -146,7 +146,7 @@ export function RegionalMapSurface(props:Props){
    const owner=register(lib,{archive,alive:()=>alive,markTile:()=>{nonempty=true;report("vector_tile_received");}});
    unregister=owner.dispose;
    const p=latest.current,initial=isRegionalPoint(p.center)?p.center:REGIONAL_DEFAULT_CENTER;
-   map=new lib.Map({container:host,style:makeStyle(owner.id),center:lngLat(initial),
+   map=new lib.Map({container:host,style:makeStyle(owner.id,p.emphasizeEndpoints===true),center:lngLat(initial),
     zoom:Math.max(6,Math.min(17,p.zoom??(isRegionalPoint(p.center)?15:11))),minZoom:6,maxZoom:17,
     maxBounds:[[REGION.west,REGION.south],[REGION.east,REGION.north]],attributionControl:{compact:true},
     renderWorldCopies:false,dragRotate:false,pitchWithRotate:false,maxTileCacheSize:48,

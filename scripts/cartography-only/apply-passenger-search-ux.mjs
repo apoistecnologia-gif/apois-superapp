@@ -192,10 +192,13 @@ pickupHook=once(pickupHook,'  const { location } = useLocation();',`  const { lo
   const latestPickupFixRef=useRef(location);
   const latestPickupAccountRef=useRef(pickupAccount);
   const referenceAccountRef=useRef<string|null>(null);
+  const pickupScopeRef=useRef({account:pickupAccount,permission:pickupPermission,generation:0});
+  if(pickupScopeRef.current.account!==pickupAccount||pickupScopeRef.current.permission!==pickupPermission)pickupScopeRef.current={account:pickupAccount,permission:pickupPermission,generation:pickupScopeRef.current.generation+1};
   latestPickupFixRef.current=location;
   latestPickupAccountRef.current=pickupAccount;`);
 pickupHook=once(pickupHook,'    const now = Date.now();',`    const requestAccount=latestPickupAccountRef.current;
-    const stillCurrent=()=>!!requestAccount&&requestAccount===latestPickupAccountRef.current&&!!latestPickupFixRef.current&&distanceMeters(location,latestPickupFixRef.current)<=25;
+    const requestGeneration=pickupScopeRef.current.generation;
+    const stillCurrent=()=>!!requestAccount&&requestAccount===latestPickupAccountRef.current&&requestGeneration===pickupScopeRef.current.generation&&["granted","unknown","prompt"].includes(pickupScopeRef.current.permission)&&!!latestPickupFixRef.current&&distanceMeters(location,latestPickupFixRef.current)<=25;
     if(!stillCurrent())return;
     const now = Date.now();`);
 pickupHook=once(pickupHook,'    if (previous && movedFromSuccess >= 120) {','    if (previous && movedFromSuccess >= 40) {');
@@ -232,7 +235,7 @@ pickupHook=once(pickupHook,'  return (\n    <PickupAddressContext.Provider',`  /
     document.addEventListener("visibilitychange",recover);
     return ()=>{if(timer)clearTimeout(timer);window.removeEventListener("online",recover);document.removeEventListener("visibilitychange",recover);};
   },[]);
-  const referenceCurrent=!!pickupAccount&&pickupAccount===referenceAccountRef.current&&!!location&&!!lastGeocodeRef.current&&distanceMeters(lastGeocodeRef.current,location)<40;
+  const referenceCurrent=["granted","unknown","prompt"].includes(pickupPermission)&&!!pickupAccount&&pickupAccount===referenceAccountRef.current&&!!location&&!!lastGeocodeRef.current&&distanceMeters(lastGeocodeRef.current,location)<40;
   return (
     <PickupAddressContext.Provider`);
 for(const field of ['address','pickupLabel','pickupShortLabel','pickupPlaceId']){
@@ -275,7 +278,7 @@ home=once(home,'function InicioPage() {',`function InicioPage() {
  cat=once(cat,'<div className="flex gap-2.5 overflow-x-auto pb-1.5 scrollbar-hide scroll-smooth">','{needsRoute && <p className="mb-1 px-1 text-xs text-[#4B5563]">Defina o trajeto para consultar os preços.</p>}\n      <div className="flex gap-2 overflow-x-auto pb-1.5 scrollbar-hide scroll-smooth">');
  cat=once(cat,'<div className={cn("mt-0.5 text-[12px] font-black", isSelected ? "text-[#E51B23]" : "text-[#242424]")}>','<div className={cn("mt-0.5 text-[12px] font-semibold", isSelected ? "text-[#E51B23]" : "text-[#242424]", needsRoute && isAvailable && "hidden")}>');
  assert.ok(cat.includes('!isAvailable ? "Indisponível"')&&cat.includes('estimatedPickupMinutes')&&cat.includes('PRICING_CONFIG.CURRENCY_FORMAT.format(estimate.estimatedPrice)'));
- home=once(home,'<div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[#C9CDD3]" />','<div className="flex items-center justify-between gap-2 pb-1"><span aria-hidden="true" className="h-1 w-10 rounded-full bg-[#C9CDD3]" /><a data-apois-home-map-credit="true" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="text-[10px] text-[#4B5563] underline">© OpenStreetMap contributors</a></div>');
+ home=once(home,'<div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[#C9CDD3]" />','<div className="flex items-center justify-between gap-2 pb-1"><span className="text-[11px] font-medium text-[#374151]"><span className="text-[#2563EB] font-bold">A</span> · Embarque</span><a data-apois-home-map-credit="true" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="text-[10px] text-[#4B5563] underline">© OpenStreetMap contributors</a></div>');
  // Preserve provider state and count, reduce visual weight only.
  if(home.includes('data-apois-qa217-nearby-label="true"')){
   const idx=home.indexOf('data-apois-qa217-nearby-label="true"'),end=home.indexOf('</div>',idx);

@@ -37,3 +37,11 @@ test('perspective enables rotation only on interactive non-selection maps, and r
  assert.match(map,/if\(rotate\)\{map.dragRotate.enable\(\);map.touchZoomRotate.enableRotation\(\);\}/);
  assert.match(map,/pitch:0,bearing:0/);
 });
+
+test('passenger endpoint emphasis does not change driver/default styling or coordinates',()=>{
+ assert.ok(map.includes('"pickup",emphasizeEndpoints?12:8,"destination",emphasizeEndpoints?12:8'));
+ assert.ok(map.includes('style:makeStyle(owner.id,p.emphasizeEndpoints===true)'));
+ assert.ok(pass.includes('<RegionalMapSurface emphasizeEndpoints={true}'));
+ assert.ok(!driver.includes('emphasizeEndpoints'));
+ assert.match(pass,/result\.push\(\{\.\.\.origin,kind:"pickup"\}\)/);
+});
