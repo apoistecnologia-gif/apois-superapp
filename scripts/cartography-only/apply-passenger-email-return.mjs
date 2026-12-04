@@ -27,3 +27,13 @@ const helper="src/lib/passenger-email-return.ts",component="src/components/auth/
 for(const p of [helper,component])assert.ok(!existsSync(join(root,p)),p);
 for(const [p,s] of [[gpath,g],[epath,e],[helper,readFileSync(join(here,"passenger-email-return.ts"),"utf8")],[component,readFileSync(join(here,"PassengerEmailReturnNotice.tsx"),"utf8")]])writeFileSync(join(root,p),s);
 console.log("PASSENGER_EMAIL_RETURN_NOTICE_NO_AUTOMATIC_SESSION_CHANGE_PATCHED");
+
+ // HML-PAX-040: explicit in-profile recovery request; password change remains on the separately verified PKCE screen.
+const profileRoute="src/routes/_authenticated.perfil.tsx";
+let profile=readFileSync(join(root,profileRoute),"utf8");
+profile='import { PassengerProfileRecovery } from "@/components/profile/PassengerProfileRecovery";\n'+profile;
+profile=once(profile,'Se precisar redefinir sua senha, utilize a recuperação de senha na tela de login. Se você entra pelo Google, gerencie a senha na sua conta Google.</p>','Se você entra pelo Google, gerencie a senha na sua conta Google.</p>\n                {user?.id && <PassengerProfileRecovery key={user.id} userId={user.id} />}');
+const recoveryHelper="src/lib/passenger-profile-recovery.ts",recoveryComponent="src/components/profile/PassengerProfileRecovery.tsx";
+for(const p of [recoveryHelper,recoveryComponent])assert.ok(!existsSync(join(root,p)),p);
+for(const [p,s] of [[profileRoute,profile],[recoveryHelper,readFileSync(join(here,"passenger-profile-recovery.ts"),"utf8")],[recoveryComponent,readFileSync(join(here,"PassengerProfileRecovery.tsx"),"utf8")]])writeFileSync(join(root,p),s);
+console.log("PASSENGER_PROFILE_RECOVERY_EXPLICIT_REQUEST_PATCHED");
