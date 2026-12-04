@@ -9,3 +9,12 @@ export function samePushScope(a:PushSessionScope|null,b:PushSessionScope|null):b
 export function mayTouchToken(owner:unknown,scope:PushSessionScope|null):boolean{
  return typeof owner==="string"&&owner.length>0&&owner===scope?.userId;
 }
+
+export type RememberedPushToken={token:string;owner:string|null;platform:string};
+export function sameRememberedToken(a:RememberedPushToken|null,b:RememberedPushToken|null):boolean{
+ return Boolean(a&&b&&a.token===b.token&&a.owner===b.owner&&a.platform===b.platform);
+}
+export function deniedOwnedToken(cached:RememberedPushToken|null,scope:PushSessionScope|null,platform:string,explicitToken:string):string{
+ if(!cached||!mayTouchToken(cached.owner,scope)||cached.platform!==platform)return "";
+ return !explicitToken||explicitToken===cached.token?cached.token:"";
+}
