@@ -39,6 +39,7 @@ s=s.slice(0,j)+'  if(!samePushScope(owner,await readScope()))return;\n'+s.slice(
     const remembered=readRememberedToken();
     const denied=deniedOwnedToken(remembered,owner,platform,token);
     if(!denied||!samePushScope(owner,await readScope()))return;
+    if(!sameRememberedToken(remembered,readRememberedToken()))return;
     await deactivateToken(denied);
     if(!samePushScope(owner,await readScope()))return;
     if(sameRememberedToken(remembered,readRememberedToken()))forgetRememberedToken();
@@ -72,9 +73,9 @@ s=s.slice(0,j)+'  if(!samePushScope(owner,await readScope()))return;\n'+s.slice(
   if(sameRememberedToken(remembered,readRememberedToken()))forgetRememberedToken();
 }
 `+s.slice(logoutEnd);
- s=one(s,'export async function unregisterAllDevices(): Promise<void> {\\n  if (!(await hasSession())) {\\n    forgetRememberedToken();\\n    return;\\n  }','export async function unregisterAllDevices(): Promise<void> {\\n  const remembered=readRememberedToken();\\n  const owner=await readScope();\\n  if(!owner){\\n    if(sameRememberedToken(remembered,readRememberedToken()))forgetRememberedToken();\\n    return;\\n  }');
- s=one(s,'  for (const token of tokens) {\\n    await deactivateToken(token);\\n  }\\n  forgetRememberedToken();','  for (const token of tokens) {\\n    if(!samePushScope(owner,await readScope()))throw new Error("notification_session_changed");\\n    await deactivateToken(token);\\n  }\\n  if(!samePushScope(owner,await readScope()))throw new Error("notification_session_changed");\\n  if(sameRememberedToken(remembered,readRememberedToken()))forgetRememberedToken();');
- s=one(s,'async function hasSession(): Promise<boolean> {\\n  const { data, error } = await supabase.auth.getSession();\\n  if (error) throw new Error("notification_session_unavailable");\\n  return Boolean(data.session);\\n}\\n\\n','');
+ s=one(s,'export async function unregisterAllDevices(): Promise<void> {\n  if (!(await hasSession())) {\n    forgetRememberedToken();\n    return;\n  }','export async function unregisterAllDevices(): Promise<void> {\n  const remembered=readRememberedToken();\n  const owner=await readScope();\n  if(!owner){\n    if(sameRememberedToken(remembered,readRememberedToken()))forgetRememberedToken();\n    return;\n  }');
+ s=one(s,'  for (const token of tokens) {\n    await deactivateToken(token);\n  }\n  forgetRememberedToken();','  for (const token of tokens) {\n    if(!samePushScope(owner,await readScope()))throw new Error("notification_session_changed");\n    await deactivateToken(token);\n  }\n  if(!samePushScope(owner,await readScope()))throw new Error("notification_session_changed");\n  if(sameRememberedToken(remembered,readRememberedToken()))forgetRememberedToken();');
+ s=one(s,'async function hasSession(): Promise<boolean> {\n  const { data, error } = await supabase.auth.getSession();\n  if (error) throw new Error("notification_session_unavailable");\n  return Boolean(data.session);\n}\n\n','');
 const target=resolve(root,"src/lib/notifications/driver-push-scope.ts");
 assert.ok(!existsSync(target));
 writeFileSync(path,s);writeFileSync(target,readFileSync(resolve(here,"driver-push-scope.ts"),"utf8"));
