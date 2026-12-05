@@ -370,8 +370,10 @@ jobs:
           node --experimental-strip-types --test ../migration/scripts/cartography-only/passenger-email-return.test.mjs
           node ../migration/scripts/cartography-only/apply-passenger-email-return.mjs .work/corridas
           node --test ../migration/scripts/cartography-only/profile-municipality.test.mjs
-          node ../migration/scripts/cartography-only/apply-passenger-profile-municipality.mjs .work/corridas
-          grep -Fq 'VITE_APOIS_PROFILE_MUNICIPALITY_HML' .work/corridas/src/components/profile/PassengerProfileEditor.tsx
+          signup_hash=$(sha256sum .work/corridas/src/routes/_public.cadastro.tsx)
+          node ../migration/scripts/cartography-only/apply-passenger-profile-municipality.mjs .work/corridas --legacy-only
+          printf "%s\n" "$signup_hash" | sha256sum -c -
+          grep -Fq 'STRUCTURED_PROFILE_MUNICIPALITY:boolean=false;' .work/corridas/src/components/profile/PassengerProfileEditor.tsx
           cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
           cd '.work/corridas'
           bun install --lockfile-only --ignore-scripts

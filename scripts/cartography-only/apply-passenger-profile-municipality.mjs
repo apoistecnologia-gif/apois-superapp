@@ -5,6 +5,8 @@ import {join,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 const root=realpathSync(process.argv[2]),here=dirname(fileURLToPath(import.meta.url));
 assert.ok(root.endsWith("/.work/corridas"));
+const legacyOnly=process.argv[3]==="--legacy-only";
+assert.ok(process.argv[3]===undefined||legacyOnly,"unknown profile overlay mode");
 const once=(s,a,b)=>{assert.equal(s.split(a).length,2,"municipality profile anchor "+a);return s.replace(a,()=>b)};
 const authPath=join(root,"src/hooks/use-auth.tsx");
 let auth=readFileSync(authPath,"utf8");
@@ -13,7 +15,7 @@ auth=once(auth,'    city: readNullableString("city"),','    city: readNullableSt
 const editorPath=join(root,"src/components/profile/PassengerProfileEditor.tsx");
 let editor=readFileSync(editorPath,"utf8");
 editor='import {profileMunicipality,municipalityWrite,municipalityConfirmed} from "@/services/places/profile-municipality.mjs";\n'+editor;
-editor=once(editor,'export type PassengerProfileField =','// Disabled by default until the exact schema candidate is authorized and confirmed.\nconst STRUCTURED_PROFILE_MUNICIPALITY=import.meta.env["VITE_APOIS_PROFILE_MUNICIPALITY_HML"]==="true";\nexport type PassengerProfileField =');
+editor=once(editor,'export type PassengerProfileField =','// Disabled by default until the exact schema candidate is authorized and confirmed.\nconst STRUCTURED_PROFILE_MUNICIPALITY:boolean='+(legacyOnly?'false':'import.meta.env["VITE_APOIS_PROFILE_MUNICIPALITY_HML"]==="true"')+';\nexport type PassengerProfileField =');
 editor=once(editor,'  const isEmail = field === "email";','  const currentMunicipality=profileMunicipality(profile);\n  const isEmail = field === "email";');
 editor=once(editor,'? { name: cleanName, ...(selectedCity ? { city: selectedCity.name } : {}) }','? { name: cleanName, ...municipalityWrite(cityUf,cityCode,STRUCTURED_PROFILE_MUNICIPALITY) }');
 editor=once(editor,'.select("id")\n          .maybeSingle();','.select(STRUCTURED_PROFILE_MUNICIPALITY&&field==="name"&&selectedCity?"id,city,state,city_ibge_code":"id")\n          .maybeSingle();');
@@ -25,6 +27,9 @@ writeFileSync(authPath,auth);writeFileSync(editorPath,editor);
 console.log("APOIS_PASSENGER_PROFILE_IBGE_STRUCTURED_HML_FLAG_PATCHED");
 
  // Initial signup is optional and separately gated. It does not modify Google, PKCE or legal acceptance.
+ if(legacyOnly){
+  console.log("APOIS_PASSENGER_LEGACY_ONLY_SIGNUP_UNCHANGED_STRUCTURED_SCHEMA_DISABLED");
+ }else{
  const signupPath=join(root,"src/routes/_public.cadastro.tsx");
  let signup=readFileSync(signupPath,"utf8");
  const legalFields=["terms_accepted","privacy_accepted","terms_version","privacy_version","legal_acceptance_source"];
@@ -43,3 +48,5 @@ console.log("APOIS_PASSENGER_PROFILE_IBGE_STRUCTURED_HML_FLAG_PATCHED");
  if(!originalLegalPresence.every(Boolean))console.log("APOIS_PASSENGER_SIGNUP_LEGAL_METADATA_ABSENT_RELEASE_BLOCKER");
  writeFileSync(signupPath,signup);
  console.log("APOIS_PASSENGER_SIGNUP_IBGE_OPTIONAL_HML_FLAG_PATCHED");
+
+ }
