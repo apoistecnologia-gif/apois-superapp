@@ -42,7 +42,9 @@ const fixtureDate='2026-12-01T12:00:00Z';
 const fixtureUser={id:fixtureId,aud:'authenticated',role:'authenticated',email:'qa@example.invalid',app_metadata:{provider:'email',providers:['email']},user_metadata:{name:fixtureName,full_name:fixtureName},created_at:fixtureDate,updated_at:fixtureDate};
 const fixtureProfile={id:fixtureDomainId,auth_user_id:fixtureId,name:fixtureName,full_name:fixtureName,email:fixtureUser.email,phone:null,avatar_url:null,city:'Petrolina',average_rating:null,completed_rides:0,is_blocked:false,created_at:fixtureDate,updated_at:fixtureDate};
 const fixtureDriver={id:fixtureDriverId,user_id:fixtureDomainId,name:fixtureName,email:fixtureUser.email,photo_url:null,category:'carros',vehicle_model:'Veículo de teste',vehicle_color:'Branco',vehicle_plate:null,vehicle_year:2025,rating:null,average_rating:null,total_ratings:0,completed_rides:0,approval_status:'approved',documents_status:'approved',subscription_status:'teste',city:'Petrolina',is_online:false,created_at:fixtureDate};
-const fixtureCounts=new Map();
+const fixtureCounts=new Map(),blockedDriverReads=new Map();
+let driverPublicCountAvailable=true;
+const fixtureCompletedRides=7; // deliberate nonzero synthetic count, never operational data
 const countFixture=(key)=>fixtureCounts.set(key,(fixtureCounts.get(key)??0)+1);
 function fixtureResponse(request){
  const u=new URL(request.url);
@@ -55,6 +57,13 @@ function fixtureResponse(request){
  // Only explicit read methods and the known read-only profile RPC are mocked.
  // No POST/PATCH/DELETE for rides, presence, payments, uploads, messages or users.
  if(method==='POST'&&path==='/rest/v1/rpc/driver_get_profile'&&kind==='driver')return {status:200,body:fixtureDriver};
+ // QA283 pinned consumer sends the current AUTH UUID, and the scoped RPC
+ // returns an array of public fields. Never mock another identity or mutation.
+ if(method==='POST'&&path==='/rest/v1/rpc/get_driver_public_profile'&&kind==='driver'&&driverPublicCountAvailable){
+  let args;try{args=JSON.parse(request.postData??'{}')}catch{return null}
+  if(!args||Object.keys(args).length!==1||args.target_user_id!==fixtureId)return null;
+  return {status:200,body:[{user_id:fixtureDomainId,name:fixtureName,photo_url:null,city:'Petrolina',state:'PE',category:fixtureDriver.category,vehicle_model:fixtureDriver.vehicle_model,vehicle_color:fixtureDriver.vehicle_color,vehicle_plate:null,vehicle_year:fixtureDriver.vehicle_year,average_rating:null,total_ratings:0,completed_rides:fixtureCompletedRides,approval_status:'aprovado',is_online:false,member_since:fixtureDate}]};
+ }
  if(method==='POST'&&path==='/rest/v1/rpc/get_passenger_payment_methods'&&kind==='passenger')return {status:200,body:[{id:fixtureDriverId,code:'cash',is_active:true,enabled:true,requires_balance:false}]};
  if(method==='POST'&&path==='/rest/v1/rpc/get_driver_financial_dashboard'&&kind==='driver'){
   let args;try{args=JSON.parse(request.postData??'{}')}catch{return null}
@@ -73,6 +82,14 @@ function fixtureResponse(request){
   return String(accept).includes('vnd.pgrst.object')?{status:406,body:{code:'PGRST116',message:'No fixture rows',details:'The result contains 0 rows'}}:{status:200,body:[]};
  }
  return null;
+}
+if(kind==='driver'){
+ const rpc=fixtureHost+'/rest/v1/rpc/get_driver_public_profile';
+ const request=id=>({url:rpc,method:'POST',postData:JSON.stringify({target_user_id:id})});
+ assert.equal(fixtureResponse(request(fixtureId)).body[0].completed_rides,fixtureCompletedRides);
+ assert.equal(fixtureResponse(request(fixtureDriverId)),null,'Foreign fixture driver ID must not be accepted');
+ assert.equal(fixtureResponse({url:rpc,method:'POST',postData:JSON.stringify({target_user_id:fixtureId,unexpected:true})}),null);
+ assert.equal(fixtureResponse({url:rpc,method:'PATCH',postData:'{}'}),null);
 }
 try{
  const browser=execFileSync('sh',['-c','command -v google-chrome || command -v chromium || command -v chromium-browser'],{encoding:'utf8'}).trim();
@@ -104,7 +121,7 @@ try{
      void call('Fetch.fulfillRequest',{requestId,responseCode:fixture.status,responseHeaders,body:fixture.body===null||request.method==='HEAD'?'':Buffer.from(JSON.stringify(fixture.body)).toString('base64')}).catch(()=>{});
     }else{
      blocked++;
-     if(fixtureMode){try{const u=new URL(request.url);if(u.origin===fixtureHost)countFixture('BLOCKED '+request.method+' '+u.pathname)}catch{}}
+     if(fixtureMode){try{const u=new URL(request.url);if(u.origin===fixtureHost){countFixture('BLOCKED '+request.method+' '+u.pathname);if(kind==='driver'&&request.method==='GET'&&u.pathname==='/rest/v1/drivers'){const signature=JSON.stringify({select:u.searchParams.get('select'),filters:[...u.searchParams].filter(([key])=>key!=='select')});blockedDriverReads.set(signature,(blockedDriverReads.get(signature)??0)+1);}}}catch{}}
      void call('Fetch.failRequest',{requestId,errorReason:'BlockedByClient'}).catch(()=>{});
     }
    }
@@ -222,7 +239,7 @@ try{
     const profileValues=[...document.querySelectorAll('[data-apois-profile-value-v1]')].map(e=>({text:e.innerText.trim(),w:e.clientWidth,h:e.clientHeight,fits:e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1}));
     return {controls:out,photoInputs,bottomNav,profileValues};
    })+')()');
-   const result={...v,privateTouch,requested:route,widthRequested:width,expectedMarker:marker,markerPresent:details.body.includes(marker),exceptions:exceptions-before,contrastCandidates:details.contrast,versionContrast:details.versionContrast,screenshotSha256:createHash('sha256').update(bytes).digest('hex')};
+   const result={...v,privateTouch,requested:route,widthRequested:width,expectedMarker:marker,markerPresent:details.body.includes(marker),driverCountVisible:kind==='driver'&&route==='/motorista/perfil'?details.body.includes(fixtureCompletedRides+' corridas'):null,exceptions:exceptions-before,contrastCandidates:details.contrast,versionContrast:details.versionContrast,screenshotSha256:createHash('sha256').update(bytes).digest('hex')};
    privateReports.push(result);console.log('HML_VISUAL_AUTH_ROUTE '+JSON.stringify(result));
   }
  }
@@ -310,6 +327,27 @@ try{
   }
   assert.equal(touched.length,45,'45 real synthetic browser touch cases required');
   console.log('HML_VISUAL_BOTTOM_NAV_TOUCH_SUMMARY '+JSON.stringify({checked:touched.length,failed:0,mode:'ISOLATED_CDP_TOUCH',device:'NOT_TESTED'}));
+ }
+ if(kind==='driver'){
+  const profiles=privateReports.filter(v=>v.requested==='/motorista/perfil');
+  assert.equal(profiles.length,3);
+  assert.ok(profiles.every(v=>v.driverCountVisible),'Owner-authorized synthetic nonzero completed ride count must appear at all widths');
+  assert.ok((fixtureCounts.get('POST /rest/v1/rpc/get_driver_public_profile')??0)>=3,'Expected scoped read-only RPC requests');
+  driverPublicCountAvailable=false;
+  const blockedBefore=fixtureCounts.get('BLOCKED POST /rest/v1/rpc/get_driver_public_profile')??0;
+  await call('Emulation.setDeviceMetricsOverride',{width:320,height:640,deviceScaleFactor:1,mobile:true,screenWidth:320,screenHeight:640});
+  await call('Page.navigate',{url:origin+'/__apois_visual_health'});
+  await call('Page.navigate',{url:origin+'/'+entry+'#/motorista/perfil'});
+  let unavailable=false;
+  for(let i=0;i<60;i++){
+   await sleep(200);
+   try{
+    const detail=await evaluate('('+privateProbe+')()');
+    if((fixtureCounts.get('BLOCKED POST /rest/v1/rpc/get_driver_public_profile')??0)>blockedBefore&&detail.body.includes(fixtureName)&&detail.body.includes('— corridas')&&!detail.body.includes('0 corridas')&&!detail.body.includes(fixtureCompletedRides+' corridas')){unavailable=true;break;}
+   }catch{}
+  }
+  assert.ok(unavailable,'Unavailable completed rides RPC must show unknown, not fake zero or stale count');
+  console.log('HML_VISUAL_DRIVER_COUNT_CONTRACT '+JSON.stringify({verifiedWidths:profiles.map(v=>v.width),syntheticCount:fixtureCompletedRides,unavailableShowsUnknown:unavailable,foreignIdentityMocked:false,blockedDriverReads:[...blockedDriverReads].map(([query,count])=>({query:JSON.parse(query),count}))}));
  }
  const fixtureTraffic=Object.fromEntries(fixtureCounts);
  console.log('HML_VISUAL_AUTHENTICATED_SUMMARY '+JSON.stringify({kind,scenarios:privateReports.length,failed:privateFailed.length,smallTargets:privateReports.reduce((n,v)=>n+v.small.length,0),unnamedControls:privateReports.reduce((n,v)=>n+v.unnamed.length,0),clippedText:privateReports.reduce((n,v)=>n+v.clipped.length,0),contrastCandidates:privateReports.reduce((n,v)=>n+v.contrastCandidates.length,0),fixtureTraffic,mode:'SYNTHETIC_SESSION_READ_ONLY_MOCK',device:'NOT_TESTED'}));
