@@ -1,11 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { importPKCS8, SignJWT } from "npm:jose@5.9.6";
 import { getCorsHeaders } from "./cors.ts";
-import { scopePushRecipients, canonicalPushData } from "./scope-policy.ts";
+import { scopePushRecipients, canonicalPushData, firebaseConfigurationStatus, requireFirebaseConfiguration, GOOGLE_FCM_TOKEN_URI, type FirebaseAccount as ServiceAccount } from "./scope-policy.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const FIREBASE_B64 = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_B64") ?? "";
+// REVIEW/HML: require separately verified client/server project match before any dispatch.
+const EXPECTED_FIREBASE_PROJECT = (Deno.env.get("APOIS_CORRIDAS_FIREBASE_PROJECT_ID") ?? "").trim();
 
 function json(req: Request, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -14,12 +16,7 @@ function json(req: Request, body: unknown, status = 200) {
   });
 }
 
-type ServiceAccount = {
-  project_id: string;
-  client_email: string;
-  private_key: string;
-  token_uri?: string;
-};
+
 
 type PushBody = {
   user_ids?: string[];
@@ -73,11 +70,13 @@ const CLIENT_EVENT_RULES: Record<
   },
 };
 
+function parseServiceAccount(): unknown {
+  if (!FIREBASE_B64) return null;
+  try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(FIREBASE_B64), (c) => c.charCodeAt(0)))); }
+  catch { return null; }
+}
 function readServiceAccount(): ServiceAccount {
-  if (!FIREBASE_B64) throw new Error("firebase_secret_missing");
-  return JSON.parse(
-    new TextDecoder().decode(Uint8Array.from(atob(FIREBASE_B64), (c) => c.charCodeAt(0))),
-  );
+  return requireFirebaseConfiguration(parseServiceAccount(), EXPECTED_FIREBASE_PROJECT);
 }
 
 async function accessToken(account: ServiceAccount): Promise<string> {
@@ -89,12 +88,12 @@ async function accessToken(account: ServiceAccount): Promise<string> {
     .setProtectedHeader({ alg: "RS256", typ: "JWT" })
     .setIssuer(account.client_email)
     .setSubject(account.client_email)
-    .setAudience(account.token_uri ?? "https://oauth2.googleapis.com/token")
+    .setAudience(GOOGLE_FCM_TOKEN_URI)
     .setIssuedAt(now)
     .setExpirationTime(now + 3600)
     .sign(key);
 
-  const response = await fetch(account.token_uri ?? "https://oauth2.googleapis.com/token", {
+  const response = await fetch(GOOGLE_FCM_TOKEN_URI, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -161,45 +160,32 @@ Deno.serve(async (req) => {
     if (input.event === "diagnostics.readiness") {
       if (!isServiceRequest && !isAdmin) return json(req, { error: "forbidden" }, 403);
 
-      let serviceAccountShapeOk = false;
-      let hasProjectId = false;
-      let hasClientEmail = false;
-      let privateKeyLooksPkcs8 = false;
+      const config = firebaseConfigurationStatus(parseServiceAccount(), EXPECTED_FIREBASE_PROJECT);
 
-      if (FIREBASE_B64) {
-        try {
-          const account = readServiceAccount();
-          hasProjectId = typeof account.project_id === "string" && account.project_id.length > 0;
-          hasClientEmail = typeof account.client_email === "string" && account.client_email.includes("@");
-          privateKeyLooksPkcs8 =
-            typeof account.private_key === "string" &&
-            account.private_key.includes("BEGIN PRIVATE KEY");
-          serviceAccountShapeOk = hasProjectId && hasClientEmail && privateKeyLooksPkcs8;
-        } catch {
-          serviceAccountShapeOk = false;
-        }
-      }
-
-      const { count: activeTokens } = await admin
+      const { count: activeTokens, error: readinessTokenError } = await admin
         .from("user_notification_tokens")
         .select("id", { count: "exact", head: true })
         .eq("is_active", true)
         .eq("permission_status", "granted");
 
       return json(req, {
-        ok: true,
+        ok: !readinessTokenError && config.ready,
         mode: "readiness",
         sent: 0,
         firebase_secret_present: FIREBASE_B64.length > 0,
-        service_account_parsable: serviceAccountShapeOk,
+        service_account_parsable: config.project && config.email && config.privateKey,
+        expected_project_configured: config.expected,
+        project_match_confirmed: config.projectMatches,
+        oauth_endpoint_verified: config.tokenUri,
+        delivery_verified: false,
         service_account_fields: {
-          project_id: hasProjectId,
-          client_email: hasClientEmail,
-          private_key_pkcs8: privateKeyLooksPkcs8,
+          project_id: config.project,
+          client_email: config.email,
+          private_key_pkcs8: config.privateKey,
         },
         fcm_api: "https://fcm.googleapis.com/v1/projects/{project_id}/messages:send",
         android_channel_id: "apois_rides",
-        active_device_tokens: activeTokens ?? 0,
+        active_device_tokens: readinessTokenError ? null : activeTokens ?? 0,
       }, 200);
     }
 
@@ -384,7 +370,8 @@ Deno.serve(async (req) => {
       no_tokens: noTokenIds.length, suppressed: suppressedIds.length,
     }, 200);
   } catch (error) {
-    console.error("[APOIS FCM]", error);
+    // Never log credential parsing errors, request contents or raw provider tokens.
+    console.error("[APOIS FCM] push_failed", error instanceof Error && error.message === "firebase_configuration_unconfirmed" ? "firebase_configuration_unconfirmed" : "request_failed");
     return json(req, { error: "push_failed" }, 500);
   }
 });
