@@ -39,14 +39,18 @@ function privateEdit(file,changes){
  console.log('APOIS_PRIVATE_VISUAL_V1 '+file);
 }
 if(kind==='passenger'){
- // The official profile overlay uses #8A9098 for the version footer.
- // Restrict the edit to this exact paragraph; preserve the version expression.
+ // Find the actual version paragraph, including a JSX version expression.
+ // Scope the change to the profile footer; never depend on historical color tokens.
  const profile=join(root,'src/routes/_authenticated.perfil.tsx');
  const profileSource=readFileSync(profile,'utf8');
- const versionAnchor=/<p className="([^"]*text-\[#8A9098\][^"]*)">(\s*Versão\b)/g;
- assert.equal([...profileSource.matchAll(versionAnchor)].length,1,'Passenger version footer visual anchor');
- const profileNext=profileSource.replace(versionAnchor,(_all,classes,label)=>'<p className="'+classes.replace('text-[#8A9098]','text-[#4B5563]')+'" data-apois-version-contrast-v1="true">'+label);
- writeFileSync(profile,profileNext);
+ const paragraphs=[...profileSource.matchAll(/<p\b([^>]*)>((?:(?!<\/p>).)*)<\/p>/gs)];
+ const versions=paragraphs.filter(m=>/\bVersão\b|\b(?:appVersionLabel|versionLabel|appVersion|versionText)\b/i.test(m[2]));
+ assert.equal(versions.length,1,'Passenger version footer visual anchor (paragraphs: '+paragraphs.map(m=>m[2].trim().slice(0,160)).join(' | ')+')');
+ const [whole,attrs,body]=versions[0];
+ assert.ok(!/\bstyle\s*=|\bdata-apois-version-contrast-v1\b/.test(attrs),'Unexpected version footer inline style or duplicate marker');
+ const versionNext='<p'+attrs+' data-apois-version-contrast-v1="true" style={{color:"#4B5563"}}>'+body+'</p>';
+ assert.equal(profileSource.split(whole).length,2,'Unique version footer');
+ writeFileSync(profile,profileSource.replace(whole,()=>versionNext));
  console.log('APOIS_PASSENGER_VERSION_CONTRAST_V1');
  privateEdit('_authenticated.corridas.tsx',[
   ['aria-pressed={filter===option.id}','aria-pressed={filter===option.id} data-apois-private-touch-v1="history-filter" style={{minHeight:44,minWidth:44}}']
