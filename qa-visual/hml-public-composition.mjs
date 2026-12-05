@@ -54,6 +54,11 @@ function fixtureResponse(request){
  // Only explicit read methods and the known read-only profile RPC are mocked.
  // No POST/PATCH/DELETE for rides, presence, payments, uploads, messages or users.
  if(method==='POST'&&path==='/rest/v1/rpc/driver_get_profile'&&kind==='driver')return {status:200,body:fixtureDriver};
+ if(method==='POST'&&path==='/rest/v1/rpc/get_driver_financial_dashboard'&&kind==='driver'){
+  let args;try{args=JSON.parse(request.postData??'{}')}catch{return null}
+  if(typeof args._from!=='string'||typeof args._to!=='string'||!Number.isFinite(Date.parse(args._from))||!Number.isFinite(Date.parse(args._to))||Date.parse(args._from)>Date.parse(args._to))return null;
+  return {status:200,body:{ok:true,driver_id:fixtureDriverId,period:{from:args._from,to:args._to,settled_earnings_cents:0,settled_rides:0},kpis:{today_cents:0,last_7_days_cents:0,month_cents:0},wallet:{balance_cents:0,available_balance_cents:0,pending_balance_cents:0,debt_balance_cents:0,updated_at:fixtureDate},payout:{enabled:false,provider:null,reason:'not_homologated',min_withdrawal_cents:1,destination_confirmed:false,payout_available_at:null},settlements:[],withdrawals:[]}};
+ }
  if(method!=='GET'&&method!=='HEAD')return null;
  const idEq=(field,value)=>u.searchParams.get(field)==='eq.'+value;
  if(path==='/rest/v1/users'&&idEq('id',fixtureId))return {status:200,body:row(fixtureProfile)};
@@ -161,10 +166,11 @@ try{
  const now=Math.floor(Date.now()/1000),encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
  const token=encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:fixtureId,aud:'authenticated',role:'authenticated',iat:now,exp:now+3600,session_id:fixtureDriverId})+'.synthetic-signature-not-valid';
  const session={access_token:token,refresh_token:'synthetic-refresh-not-valid',token_type:'bearer',expires_in:3600,expires_at:now+3600,user:fixtureUser};
- const storageKey='sb-'+new URL(fixtureHost).hostname.split('.')[0]+'-auth-token';
+ const storageKey=kind==='passenger'?'apois-superapp-corridas-auth-v1':'sb-'+new URL(fixtureHost).hostname.split('.')[0]+'-auth-token';
  await call('Page.addScriptToEvaluateOnNewDocument',{source:'if(location.origin==='+JSON.stringify(origin)+'){localStorage.setItem('+JSON.stringify(storageKey)+','+JSON.stringify(JSON.stringify(session))+');localStorage.setItem("apois:driver:online","0");}'});
  await call('Page.navigate',{url:origin+'/__apois_visual_health'});await sleep(250);
- const privateRoutes=kind==='passenger'?[['/perfil',fixtureName],['/corridas','Nenhuma corrida encontrada'],['/carteira','Minha Carteira']]:[['/motorista/perfil',fixtureName],['/motorista/corridas','Nenhuma corrida encontrada'],['/motorista/carteira','Minha carteira']];
+ assert.equal(await evaluate('Boolean(localStorage.getItem('+JSON.stringify(storageKey)+'))'),true,'Synthetic storage seed absent');
+ const privateRoutes=kind==='passenger'?[['/perfil',fixtureName],['/corridas','Nenhuma corrida encontrada'],['/carteira','Minha Carteira']]:[['/motorista/perfil',fixtureName],['/motorista/corridas','Nenhuma corrida encontrada'],['/motorista/ganhos','Saques indisponíveis']];
  const privateProbe=String(function(){
   const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&s.opacity!=='0';};
   const rgb=s=>{const m=s.match(/^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*(\d+(?:\.\d+)?))?\s*\)$/);return m?[+m[1],+m[2],+m[3],m[4]===undefined?1:+m[4]]:null};
