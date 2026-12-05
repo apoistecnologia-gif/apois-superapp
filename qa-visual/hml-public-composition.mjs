@@ -80,6 +80,7 @@ const paxTime=new Date().toISOString(),paxTimeNew=new Date(Date.now()+1000).toIS
 const paxBase={passenger_id:fixtureDomainId,driver_id:fixtureDriverId,status:'motorista_a_caminho',category:'carros',origin:{lat:-9.4,lng:-40.5},destination:{lat:-9.42,lng:-40.51},origin_lat:-9.4,origin_lng:-40.5,destination_lat:-9.42,destination_lng:-40.51,origin_name:'EMBARQUE PAX QA',destination_name:'DESTINO PAX QA',intermediates:[],estimated_price:15,payment_method:'cash',created_at:paxTime,updated_at:paxTime,accepted_at:paxTime,driver_vehicle_model:'Veículo QA',driver_vehicle_color:'Branco',driver_vehicle_plate:'QAA1B23',driver_rating:4.8,security_code:null};
 const paxA={...paxBase,id:paxRideA,driver_name:'CONDUTOR A SINTETICO'},paxB={...paxBase,id:paxRideB,driver_name:'CONDUTOR B SINTETICO'},paxOther={...paxBase,id:paxForeign,passenger_id:secondDomain,driver_name:'CONDUTOR ESTRANHO SINTETICO'};
 let paxCurrent=paxA,paxAFinal=null;
+let paxRatingMode='fail',paxRatingAttempts=0,paxRatingCommitted=0;
 const fixtureCompletedRides=7; // deliberate nonzero synthetic count, never operational data
 const countFixture=(key)=>fixtureCounts.set(key,(fixtureCounts.get(key)??0)+1);
 function fixtureResponse(request){
@@ -162,6 +163,17 @@ function fixtureResponse(request){
    return {status:204,body:null};
   }
   return null;
+ }
+ if(passengerActiveMode&&kind==='passenger'&&method==='POST'&&path==='/rest/v1/rpc/rate_passenger_ride'){
+  let args;try{args=JSON.parse(request.postData??'{}')}catch{return null}
+  if(!paxAFinal||Object.keys(args).sort().join(',')!=='_comment,_rating,_ride_id'||args._ride_id!==paxRideA||args._rating!==5||args._comment!==null)return null;
+  paxRatingAttempts++;
+  if(paxRatingMode==='fail')return {status:503,body:{message:'Falha sintética de avaliação'},delayMs:300};
+  if(paxRatingCommitted)return {status:200,body:{ok:true,ride_id:paxRideA,rating:5,idempotent:true}};
+  paxRatingCommitted++;
+  paxAFinal={...paxAFinal,passenger_rating:5,updated_at:new Date(Date.now()+5000).toISOString()};
+  if(paxCurrent.id===paxRideA)paxCurrent=paxAFinal;
+  return {status:200,body:{ok:true,ride_id:paxRideA,rating:5,idempotent:false},delayMs:300};
  }
  if(passengerActiveMode&&kind==='passenger'&&method==='POST'&&path==='/rest/v1/rpc/get_passenger_ride_security_code'){
   let args;try{args=JSON.parse(request.postData??'{}')}catch{return null}
@@ -574,10 +586,25 @@ try{
   await paxWait(paxRideA,t=>t.includes('A caminho do destino'),'older server snapshot cannot regress trip');
   // The existing ActiveRideRecovery intentionally redirects to the active trip.
   // Complete A before opening B; never simulate two simultaneous active rides.
-  paxAFinal={...paxA,status:'finalizada',started_at:paxTimeNew,completed_at:new Date(Date.now()+2000).toISOString(),updated_at:new Date(Date.now()+2000).toISOString(),final_price:15,passenger_rating:4};
+  paxAFinal={...paxA,status:'finalizada',started_at:paxTimeNew,completed_at:new Date(Date.now()+2000).toISOString(),updated_at:new Date(Date.now()+2000).toISOString(),final_price:15,passenger_rating:null};
   paxCurrent=paxAFinal;
   await evaluate('window.dispatchEvent(new Event("online"))');
   await paxWait(paxRideA,t=>/Viagem concluída|Corrida concluída|Valor Total|Voltar ao Início|Avalie sua corrida/i.test(t),'terminal first trip');
+  await paxWait(paxRideA,t=>t.includes('Como foi sua viagem?')&&t.includes('Enviar avaliação'),'rating widget shown');
+  const chooseRating=()=>evaluate('(()=>{const e=document.querySelector(\'[aria-label="5 estrelas"]\');if(!e)return false;e.click();return true;})()');
+  assert.ok(await chooseRating(),'five-star control');
+  const sendRating=()=>evaluate('(()=>{const e=[...document.querySelectorAll("button")].find(e=>e.innerText==="Enviar avaliação");if(!e)return false;e.click();e.click();return true;})()');
+  assert.ok(await sendRating(),'synthetic rating submit');
+  await paxWait(paxRideA,t=>t.includes('Falha sintética de avaliação'),'rating failure feedback');
+  assert.equal(paxRatingAttempts,1,'double click must not send twice');
+  assert.equal(paxRatingCommitted,0);
+  assert.equal(await evaluate('document.querySelector(\'[aria-label="5 estrelas"]\')?.getAttribute("aria-pressed")'),'true','rating selection retained on error');
+  paxRatingMode='success';
+  assert.ok(await sendRating(),'explicit rating retry');
+  await paxWait(paxRideA,t=>t.includes('Avaliação registrada. Obrigado!'),'rating server confirmation');
+  assert.equal(paxRatingAttempts,2);
+  assert.equal(paxRatingCommitted,1);
+  console.log('HML_PASSENGER_RATING_UI_CONTRACT '+JSON.stringify({failureRetainedSelection:true,duplicateClickSingleFlight:true,explicitRetryConfirmed:true,syntheticAttempts:paxRatingAttempts,syntheticCommitted:paxRatingCommitted,realWrites:0}));
   paxCurrent=paxB;passengerDelayB=true;
   await paxNav(paxRideB);
   for(let i=0;i<120&&!passengerBReads;i++)await sleep(30);
@@ -588,9 +615,11 @@ try{
   await paxWait(paxRideB,t=>t.includes(paxB.driver_name)&&!t.includes(paxA.driver_name),'next owned ride');
   passengerDelayB=false;
   // Likewise, complete B before asking for an inaccessible route.
-  paxCurrent={...paxB,status:'finalizada',started_at:paxTimeNew,completed_at:new Date(Date.now()+3000).toISOString(),updated_at:new Date(Date.now()+3000).toISOString(),final_price:15,passenger_rating:4};
+  paxCurrent={...paxB,status:'finalizada',started_at:paxTimeNew,completed_at:new Date(Date.now()+3000).toISOString(),updated_at:new Date(Date.now()+3000).toISOString(),final_price:15,passenger_rating:null};
   await evaluate('window.dispatchEvent(new Event("online"))');
   await paxWait(paxRideB,t=>/Viagem concluída|Corrida concluída|Valor Total|Voltar ao Início|Avalie sua corrida/i.test(t),'terminal second trip');
+  await paxWait(paxRideB,t=>t.includes('Como foi sua viagem?')&&!t.includes('Avaliação registrada. Obrigado!'),'next ride has fresh rating state');
+  assert.equal(await evaluate('document.querySelector(\'[aria-label="5 estrelas"]\')?.getAttribute("aria-pressed")'),'false','rating state not carried to next ride');
   await paxNav(paxForeign);
   await paxWait(paxForeign,t=>(t.includes('permissão')||t.includes('não foi encontrada')||t.includes('Ops! Algo deu errado'))&&!t.includes(paxB.driver_name)&&!t.includes(paxOther.driver_name),'foreign ride denied');
   assert.equal(exceptions-beforeActive,0,'Uncaught JS error in passenger ride journey');
