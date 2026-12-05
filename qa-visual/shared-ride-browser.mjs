@@ -29,11 +29,13 @@ const readRide=a=>actor(a,"(SELECT row_to_json(r) FROM public.rides r WHERE id="
 const writes=[],attempts=[],reads={passenger:0,driver:0},blocked=new Map();
 let cancelCalls=0,lostCancelReply=false;const offline=new Set();
 const driverActions=[];
-const creation=process.argv[4]==='creation';
+const searchOnly=process.argv[4]==='search';
+const creation=process.argv[4]==='creation'||searchOnly;
 const maps='https://cartografia-hml.apoisbrasil.com.br';
 const pickup={lat:-9.4,lng:-40.5},destination={lat:-9.42,lng:-40.51};
 const picked={id:fid(88),placeId:'qa-destination-88',label:'DESTINO SALVO QA',formattedAddress:'DESTINO SALVO QA, Petrolina - PE',latitude:destination.lat,longitude:destination.lng,source:'map_selection',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),favorite:false};
 const protocol=[];let created=0,receiptKey=null;
+const stopPoint={lat:-9.41,lng:-40.505},searchCalls=[],routeRequests=[],reversePoints=[];
 function encodeLine(points){
  let lat=0,lng=0,out='';
  const put=n=>{let x=n<0?~(n<<1):n<<1;while(x>=32){out+=String.fromCharCode((32|(x&31))+63);x>>=5;}out+=String.fromCharCode(x+63);};
@@ -55,11 +57,29 @@ async function fixture(kind,req){
   if(req.method==='OPTIONS')return {status:204,body:null};
   const auth=Object.entries(req.headers??{}).find(([k])=>k.toLowerCase()==='authorization')?.[1];
   if(auth!=='Bearer '+pax.token)return {status:401,body:{message:'synthetic auth mismatch'}};
+  if(searchOnly&&req.method==='GET'&&u.pathname==='/maps/v2/search'){
+   const q=u.searchParams.get('q')??'';
+   searchCalls.push(q);
+   const stop=/parada/i.test(q);
+   const label=stop?'Hospital Parada QA':'Hospital Destino QA';
+   if(!/hospital/i.test(q))return {status:200,body:{source:'OSM_PBF_V2',candidate:true,rows:[]}};
+   const point=stop?stopPoint:destination;
+   return {status:200,body:{source:'OSM_PBF_V2',candidate:true,rows:[{osm_type:'node',osm_id:stop?'90002':'90001',kind:'poi',label,street:'',house_number:'',city:'Petrolina',uf:'PE',neighborhood:'',postcode:'',category:'hospital',geometry:'Point',place_type:'',...point,candidate:true,eligible_for_ride:false,requires_confirmation:true}]}};
+  }
+  if(searchOnly&&req.method==='GET'&&u.pathname==='/maps/v3/reverse'){
+   const lat=Number(u.searchParams.get('lat')),lng=Number(u.searchParams.get('lng'));
+   reversePoints.push({lat,lng});
+   const close=p=>Math.hypot(lat-p.lat,lng-p.lng)<0.00009;
+   const label=close(destination)?'Hospital Destino QA':close(stopPoint)?'Hospital Parada QA':close(pickup)?'EMBARQUE GPS QA':null;
+   if(!label)return {status:200,body:{source:'APOIS_OWN_REVERSE_V3',status:'no_reference',reference:null,approximate:true,requires_confirmation:true,eligible_for_ride:false}};
+   return {status:200,body:{source:'APOIS_OWN_REVERSE_V3',status:'nearby_address',reference:{id:'node:'+ (close(destination)?'90001':close(stopPoint)?'90002':'10001'),label:label+', Petrolina - PE',city:'Petrolina',uf:'PE',distance_m:0,source:'OSM_PBF_V2',kind:'numbered_address'},approximate:true,requires_confirmation:true,eligible_for_ride:false}};
+  }
   if(req.method==='GET'&&u.pathname==='/maps/v3/reverse')return {status:200,body:{source:'APOIS_OWN_REVERSE_V3',status:'nearby_address',reference:{id:'node:10001',label:'EMBARQUE GPS QA, Petrolina - PE',city:'Petrolina',uf:'PE',distance_m:0,source:'OSM_PBF_V2',kind:'numbered_address'},approximate:true,requires_confirmation:true,eligible_for_ride:false}};
   if(req.method==='POST'&&u.pathname==='/maps/v1/route'){
-   const b=bodyOf(req);assert.deepEqual(b.origin,pickup);assert.deepEqual(b.destination,destination);assert.deepEqual(b.stops,[]);
+   const b=bodyOf(req);assert.deepEqual(b.origin,pickup);
+   if(searchOnly){routeRequests.push(structuredClone(b));assert.ok(Array.isArray(b.stops));}else{assert.deepEqual(b.destination,destination);assert.deepEqual(b.stops,[]);}
    protocol.push('route');
-   return {status:200,body:{ok:true,provider:'valhalla',distanceMeters:3000,distanceKm:3,durationSeconds:360,durationMinutes:6,encodedPolyline:routeLine,steps:[]}};
+   return {status:200,body:{ok:true,provider:'valhalla',distanceMeters:3000,distanceKm:3,durationSeconds:360,durationMinutes:6,encodedPolyline:searchOnly?encodeLine([b.origin,...b.stops,b.destination]):routeLine,steps:[]}};
   }
   if(req.method==='POST'&&u.pathname==='/navigation/v1/receipt'){
    const b=bodyOf(req);assert.equal(b.action,'confirm_manual_pins');assert.deepEqual(b.origin,pickup);assert.deepEqual(b.destination,destination);assert.equal(b.category,'carros');assert.equal(b.paymentMethod,'cash');assert.deepEqual(b.intermediates,[]);assert.match(b.requestKey,/^[a-f0-9-]{36}$/);
@@ -115,6 +135,7 @@ async function fixture(kind,req){
  if(creation&&kind==='passenger'&&method==='POST'&&path==='/functions/v1/passenger-pricing-estimate'){
   protocol.push('estimate');return ok({ok:true,currency:'BRL',estimates:[{categoryId:fid(81),category_id:fid(81),category_key:'carros',available:true,estimatedPrice:10,total:10,originalPrice:10,pricingVersion:'fixture-v1',estimatedPickupMinutes:3}]});
  }
+ if(searchOnly&&kind==='passenger'&&method==='POST'&&['/functions/v1/request-ride-navigation-hml','/functions/v1/request-ride'].includes(path)){throw Error('Search-only scenario must never request a ride');}
  if(creation&&kind==='passenger'&&method==='POST'&&path==='/functions/v1/request-ride-navigation-hml'){
   const b=bodyOf(req);assert.equal(b.request_key,receiptKey);assert.equal(b.category,'carros');assert.equal(b.payment_method,'cash');assert.deepEqual(b.origin,pickup);assert.deepEqual(b.destination,destination);assert.deepEqual(b.intermediates,[]);assert.equal(b.navigation_receipt,'synthetic.fixture');assert.equal(b.navigation_polyline,routeLine);
   if(b.action==='navigation_quote'){assert.equal(b.expected_price_cents,0);protocol.push('quote');assert.equal(await sql('SELECT count(*) FROM public.rides'),'0');return ok({ok:true,quote:true,request_key:receiptKey,estimated_price:quoteCents/100,fare_amount_cents:quoteCents,distance_km:3,duration_min:6});}
@@ -263,7 +284,39 @@ async function open(kind,path,entry,route,a){
  return {view,wait,act,evalJS,call,exceptions,setGps,fillPin,go};
 }
 try{
- if(creation){
+ if(searchOnly){
+  const p=await open('passenger',process.argv[2],'modules/corridas/index.html','/inicio',pax);
+  await p.wait(v=>v.body.includes('EMBARQUE GPS QA')&&v.buttons.some(t=>/digite seu destino/i.test(t)),'search scenario home');
+  await p.act('digite seu destino');
+  const typeQuery=async query=>{
+   await p.wait(v=>v.route.includes('/buscar-destino'),'search screen');
+   const t=await p.evalJS('(()=>{const e=[...document.querySelectorAll("input")].find(e=>/para onde vamos|onde parar/i.test(e.placeholder)&&e.getClientRects().length);if(!e)return null;e.scrollIntoView({block:"center",behavior:"instant"});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');
+   assert.ok(t,'search input available');await p.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...t,id:1}]});await sleep(80);await p.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await sleep(500);
+   await p.call('Input.insertText',{text:query});
+  };
+  const choose=async(label,confirm)=>{
+   await typeQuery(label);
+   await p.wait(v=>v.buttons.some(t=>t.includes(label)),'typed search result '+label);
+   await p.act(label);
+   await p.wait(v=>v.route.includes('/buscar-destino')&&v.buttons.some(t=>t.includes(confirm))&&v.body.includes('Ajuste o marcador'),'explicit map confirmation '+label);
+   assert.equal(await sql('SELECT count(*) FROM public.rides'),'0');assert.equal(created,0);
+   assert.ok(!protocol.includes('receipt')&&!protocol.includes('create'));
+   await p.act(confirm);
+   await p.wait(v=>v.route.includes('/inicio')&&v.body.includes(label),'confirmed map selection '+label);
+  };
+  await choose('Hospital Destino QA','Confirmar destino');
+  await p.wait(v=>v.body.includes('Hospital Destino QA')&&v.buttons.some(t=>/adicionar parada/i.test(t)),'confirmed destination and stop action');
+  await p.act('adicionar parada');
+  const v=await p.view();if(!v.route.includes('/buscar-destino')){await p.wait(v=>v.buttons.some(t=>/nova parada/i.test(t)),'stop editor');await p.act('nova parada');}
+  await choose('Hospital Parada QA','Confirmar parada');
+  await p.wait(v=>v.body.includes('Hospital Destino QA')&&v.body.includes('Hospital Parada QA'),'destination and stop visible together');
+  const near=(a,b)=>a&&Math.hypot(a.lat-b.lat,a.lng-b.lng)<0.00009;
+  for(let i=0;i<80&&!routeRequests.some(b=>near(b.destination,destination)&&b.stops.length===1&&near(b.stops[0],stopPoint));i++)await sleep(150);
+  assert.ok(routeRequests.some(b=>near(b.destination,destination)&&b.stops.length===1&&near(b.stops[0],stopPoint)),'confirmed ordered stop included in routing request '+JSON.stringify(routeRequests));
+  assert.ok(searchCalls.some(q=>q.includes('Hospital Destino QA'))&&searchCalls.some(q=>q.includes('Hospital Parada QA')));
+  assert.equal(await sql('SELECT count(*) FROM public.rides'),'0');assert.equal(created,0);
+  console.log('SHARED_UI_TYPED_SEARCH_STOP_CONFIRMATION_QA_OK '+JSON.stringify({searchCalls,reversePoints,routeRequests,created,syntheticCartography:true,physicalMap:false}));
+ }else if(creation){
   await sql("UPDATE public.drivers SET name='CONDUTOR',vehicle_model='Veículo QA',vehicle_color='Branco',vehicle_plate='QAA1B23',last_location_at=clock_timestamp() WHERE id=fid(32)");
   const p=await open('passenger',process.argv[2],'modules/corridas/index.html','/inicio',pax);
   await p.wait(v=>v.buttons.some(t=>/digite seu destino/i.test(t))&&v.body.includes('EMBARQUE GPS QA'),'home destination selector');
