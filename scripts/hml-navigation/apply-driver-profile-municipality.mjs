@@ -72,3 +72,5 @@ console.log("APOIS_DRIVER_REGISTRATION_PRESERVE_DOCUMENTS_SESSION_GUARD_PATCHED"
  assert.ok(!registration.includes("unresolvedRegistration")&&registration.includes("journal.begin(attempt)")&&registration.includes("journal.finish(attempt)"));
  writeFileSync(registrationPath,registration);
  console.log("APOIS_DRIVER_REGISTRATION_DURABLE_JOURNAL_PATCHED");
+ execFileSync(process.execPath,["--test",join(here,"registration-generated-flow.test.mjs")],{stdio:"inherit",env:{...process.env,APOIS_QA_REGISTRATION_WORKSPACE:root}});
+ console.log("APOIS_DRIVER_REGISTRATION_GENERATED_FLOW_QA_OK");
