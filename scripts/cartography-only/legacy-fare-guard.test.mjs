@@ -14,3 +14,15 @@ test('Supabase HTTP 409 counterquote is decoded',async()=>assert.equal(await rea
 test('other response statuses and network failure are not quotes',async()=>{assert.equal(await readLegacyCounterquote(null,{context:{status:500,clone:()=>({json:async()=>response})}}),null);assert.equal(await readLegacyCounterquote(null,new Error('offline')),null)});
 test('inconsistent server price is rejected',async()=>assert.equal(await readLegacyCounterquote({...response,estimated_price:196.33},null),null));
 test('malformed response fails closed',async()=>assert.equal(await readLegacyCounterquote(null,{context:{status:409,clone:()=>({json:async()=>{throw Error('invalid JSON')}})}}),null));
+
+test('04 Dec physical counterquote requires fresh consent for exact observed values',async()=>{
+ const preview={confirmedCents:12362,previewTotal:123.62,requestKey:'fixture-04dec',signature:'unchanged-fixture',quote:null};
+ assert.deepEqual(decideLegacyFare(preview),{ok:true,cents:12362});
+ const counter=await readLegacyCounterquote(null,{context:{status:409,clone:()=>({json:async()=>({ok:false,error_code:'price_changed',fare_amount_cents:12563,estimated_price:125.63})})}});
+ assert.equal(counter,12563);
+ const updated={...preview,quote:{requestKey:preview.requestKey,signature:preview.signature,cents:counter}};
+ assert.equal(decideLegacyFare(updated).ok,false);
+ assert.deepEqual(decideLegacyFare({...updated,confirmedCents:12563}),{ok:true,cents:12563});
+ assert.equal(decideLegacyFare({...updated,confirmedCents:12563,signature:'changed-route-or-payment'}).ok,false);
+ assert.equal(decideLegacyFare({...updated,confirmedCents:12563,requestKey:'new-intent'}).ok,false);
+});
