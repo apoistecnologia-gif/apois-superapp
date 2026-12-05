@@ -79,9 +79,11 @@ test("delivery candidate preflights all token snapshots and checks again before 
  const first=s.indexOf("const state=await checkPushDeliveryEligibility(row,deliveryLookup)");
  const oauth=s.indexOf("const bearer = account ? await accessToken");
  const second=s.indexOf("const current=await checkPushDeliveryEligibility(row,deliveryLookup)");
- const send=s.indexOf("https://fcm.googleapis.com/v1/projects/");
+ const send=s.indexOf("`https://fcm.googleapis.com/v1/projects/");
  assert.ok(first>0&&first<oauth&&oauth<second&&second<send);
  assert.ok(s.includes('if(state==="unavailable")return json(req,{error:"push_delivery_authority_unavailable",sent:0},503)'));
- assert.ok(s.includes('if(current==="unavailable"){deliveryAuthorityUnavailable=true;break;}'));
+ assert.ok(s.includes('if(current==="unavailable"){deliveryAuthorityUnavailable=true;unavailableOwners.add(row.user_id);unattemptedDueToAuthority++;continue;}'));
+ assert.ok(s.includes("if(deliveryAuthorityUnavailable){unavailableOwners.add(row.user_id);unattemptedDueToAuthority++;continue;}"));
+ assert.ok(s.includes("!outcomes.has(id) && !unavailableOwners.has(id)"));
  assert.ok(s.includes("attempted: sent + failedDevices"));
 });
