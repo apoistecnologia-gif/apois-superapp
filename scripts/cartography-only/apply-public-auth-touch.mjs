@@ -50,7 +50,16 @@ if(kind==='passenger'){
  assert.ok(!/\bstyle\s*=|\bdata-apois-version-contrast-v1\b/.test(attrs),'Unexpected version footer inline style or duplicate marker');
  const versionNext='<p'+attrs+' data-apois-version-contrast-v1="true" style={{color:"#4B5563"}}>'+body+'</p>';
  assert.equal(profileSource.split(whole).length,2,'Unique version footer');
- writeFileSync(profile,profileSource.replace(whole,()=>versionNext));
+ let refinedProfile=profileSource.replace(whole,()=>versionNext);
+ // MenuLink's value is visible identity data, not an intentional hidden label.
+ // Preserve the full name and any other long value by wrapping inside its existing column.
+ const valueParagraphs=[...refinedProfile.matchAll(/<p className="([^"]*\btruncate\b[^"]*)">\{value\}<\/p>/g)];
+ assert.equal(valueParagraphs.length,1,'Passenger profile menu value visual anchor');
+ const [valueParagraph,valueClasses]=valueParagraphs[0];
+ const wrappedValue='<p data-apois-profile-value-v1="true" className="'+valueClasses.replace(/\btruncate\b/,'whitespace-normal [overflow-wrap:anywhere]')+'">{value}</p>';
+ refinedProfile=refinedProfile.replace(valueParagraph,()=>wrappedValue);
+ writeFileSync(profile,refinedProfile);
+ console.log('APOIS_PASSENGER_PROFILE_VALUE_WRAP_V1');
  console.log('APOIS_PASSENGER_VERSION_CONTRAST_V1');
  // Keep all five destinations and the existing safe area. Remove horizontal
  // padding from each link so the full notification label fits at 320px.

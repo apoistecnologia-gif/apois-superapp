@@ -219,7 +219,8 @@ try{
      const r=e.getBoundingClientRect(),p=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2),label=e.querySelector('span');
      return {name:e.innerText.trim(),href:e.getAttribute('href'),w:Math.round(r.width),h:Math.round(r.height),reachable:!!p&&(p===e||e.contains(p)),labelFits:!!label&&label.scrollWidth<=label.clientWidth+1&&e.scrollWidth<=e.clientWidth+1};
     });
-    return {controls:out,photoInputs,bottomNav};
+    const profileValues=[...document.querySelectorAll('[data-apois-profile-value-v1]')].map(e=>({text:e.innerText.trim(),w:e.clientWidth,h:e.clientHeight,fits:e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1}));
+    return {controls:out,photoInputs,bottomNav,profileValues};
    })+')()');
    const result={...v,privateTouch,requested:route,widthRequested:width,expectedMarker:marker,markerPresent:details.body.includes(marker),exceptions:exceptions-before,contrastCandidates:details.contrast,versionContrast:details.versionContrast,screenshotSha256:createHash('sha256').update(bytes).digest('hex')};
    privateReports.push(result);console.log('HML_VISUAL_AUTH_ROUTE '+JSON.stringify(result));
@@ -240,9 +241,13 @@ try{
   const names=['Início','Corridas','Carteira','Notificações','Perfil'];
   const navResults=privateReports.map(v=>({route:v.requested,width:v.width,items:v.privateTouch.bottomNav}));
   console.log('HML_VISUAL_BOTTOM_NAV '+JSON.stringify(navResults));
+  assert.equal(navResults.length,9,'Three authenticated routes at three widths');
+  assert.equal(navResults.reduce((n,v)=>n+v.items.length,0),45,'Exactly 45 bottom navigation targets');
+  const expectedPaths=['/inicio','/corridas','/carteira','/notificacoes','/perfil'];
   for(const v of navResults){
    assert.deepEqual(v.items.map(x=>x.name),names,'All five bottom navigation labels must remain');
    assert.equal(new Set(v.items.map(x=>x.href)).size,5,'All five bottom navigation destinations must remain distinct');
+   assert.deepEqual(v.items.map(x=>x.href?.split('#')[1]),expectedPaths,'Exact five official destination paths must remain');
    for(const item of v.items)assert.ok(item.w>=44&&item.h>=44&&item.reachable&&item.labelFits,'Bottom navigation fit/hit failed: '+JSON.stringify({route:v.route,width:v.width,item}));
   }
   const versions=privateReports.filter(v=>v.requested==='/perfil');
@@ -250,6 +255,10 @@ try{
   const measurements=versions.map(v=>({width:v.width,labels:v.versionContrast}));
   console.log('HML_VISUAL_VERSION_CONTRAST '+JSON.stringify(measurements));
   for(const v of versions){
+   const fullName=v.privateTouch.profileValues.filter(x=>x.text===fixtureName);
+   console.log('HML_VISUAL_PROFILE_NAME_FIT '+JSON.stringify({width:v.width,values:fullName}));
+   assert.equal(fullName.length,1,'Full synthetic name must remain in personal data row');
+   assert.ok(fullName[0].w>0&&fullName[0].h>0&&fullName[0].fits,'Full profile name must fit without clipping');
    assert.equal(v.versionContrast.length,1,'Version footer must be visible and measurable');
    assert.equal(v.versionContrast[0].text,'Versão web','Expected web version label');
    assert.ok(v.versionContrast[0].passes,'Version footer must meet 4.5:1');
