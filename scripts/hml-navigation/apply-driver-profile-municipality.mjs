@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync,writeFileSync,realpathSync,existsSync,mkdirSync} from "node:fs";
 import {join,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
+import {execFileSync} from "node:child_process";
 const root=realpathSync(process.argv[2]),here=dirname(fileURLToPath(import.meta.url));
 assert.ok(root.endsWith("/.work/partner-motorista"));
 const one=(s,a,b)=>{assert.equal(s.split(a).length,2,"driver municipality anchor "+a);return s.replace(a,()=>b)};
@@ -56,3 +57,18 @@ console.log("APOIS_DRIVER_REGISTRATION_PRESERVE_DOCUMENTS_SESSION_GUARD_PATCHED"
  replaceInput("city",'<><select name="city_ibge_code" aria-label="Município residencial" required value={signupCode} disabled={!signupUf} onChange={e=>setSignupCode(e.target.value)} className="h-12 min-w-0 w-full rounded-xl border border-input bg-background px-2 text-sm text-foreground"><option value="">Selecione</option>{municipalitiesByUf(signupUf).map(row=><option key={row.code} value={row.code}>{row.name}</option>)}</select><input type="hidden" name="city" value={signupMunicipality?.uf===signupUf?signupMunicipality.name:""} /><p className="text-xs text-muted-foreground">Município do endereço residencial cadastrado; não define a área de atendimento.</p></>');
  writeFileSync(signupPath,signup);
  console.log("APOIS_DRIVER_REGISTRATION_STRUCTURED_MUNICIPALITY_HML_FLAG_PATCHED");
+
+ // Journal is scoped to the verified account and survives app restarts. It stores only an opaque attempt ID.
+ execFileSync(process.execPath,["--test",join(here,"registration-journal.test.mjs")],{stdio:"inherit"});
+ for(const f of ["registration-journal.mjs","registration-journal.d.mts"])writeFileSync(join(dir,f),readFileSync(join(here,f)));
+ registration='import {registrationJournal,storageMessage} from "@/lib/profile-municipality/registration-journal.mjs";\n'+registration;
+ registration=one(registration,'const unresolvedRegistration = new Set<string>();','');
+ registration=one(registration,'  if (unresolvedRegistration.has(authUser.id)) throw new Error("O envio anterior ainda não foi confirmado. Confira o cadastro antes de tentar novamente.");','');
+ registration=one(registration,'  const attempt = crypto.randomUUID().replace(/-/g,"");','  const attempt = crypto.randomUUID().replace(/-/g,"");\n  let journal:ReturnType<typeof registrationJournal>;\n  try{journal=registrationJournal(window.localStorage,authUser.id);}catch{throw Error(storageMessage);}\n  journal.assertClear();');
+ registration=one(registration,'    registrationAttempted=true;','    journal.begin(attempt);\n    registrationAttempted=true;');
+ registration=one(registration,'&& error.message) registrationAttempted=false;','&& error.message) { if(journal.finish(attempt)) registrationAttempted=false; }');
+ registration=one(registration,'      unresolvedRegistration.add(authUser.id);','      // The persisted pending marker is deliberately retained until authoritative reconciliation.');
+ registration=one(registration,'    return {\n      ok: true as const,','    try{if(!journal.finish(attempt))throw Error("journal_not_cleared");}catch{throw Error("Cadastro recebido, mas a confirmação local não foi concluída. Confira o status no Perfil antes de reenviar.");}\n    return {\n      ok: true as const,');
+ assert.ok(!registration.includes("unresolvedRegistration")&&registration.includes("journal.begin(attempt)")&&registration.includes("journal.finish(attempt)"));
+ writeFileSync(registrationPath,registration);
+ console.log("APOIS_DRIVER_REGISTRATION_DURABLE_JOURNAL_PATCHED");
