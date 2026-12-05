@@ -5,6 +5,7 @@ import { scopePushRecipients, canonicalPushData, firebaseConfigurationStatus, re
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const CALLER_API_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const FIREBASE_B64 = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_B64") ?? "";
 // REVIEW/HML: require separately verified client/server project match before any dispatch.
 const EXPECTED_FIREBASE_PROJECT = (Deno.env.get("APOIS_CORRIDAS_FIREBASE_PROJECT_ID") ?? "").trim();
@@ -132,28 +133,37 @@ Deno.serve(async (req) => {
       callerId = userData.user.id;
       // user_roles.user_id referencia public.users.id (UUID interno),
       // enquanto callerId é o UUID de auth.users -> resolver via users.auth_user_id.
-      const { data: profileRow } = await admin
+      const { data: profileRow, error: profileError } = await admin
         .from("users")
         .select("id")
         .eq("auth_user_id", callerId)
+        .is("deleted_at", null)
         .maybeSingle();
+      if(profileError)return json(req,{error:"push_identity_lookup_unavailable"},503);
       if (profileRow?.id) {
         callerDomainId = String(profileRow.id);
-        const { data: driverRow } = await admin.from("drivers").select("id").eq("user_id", callerDomainId).maybeSingle();
+        const { data: driverRow, error: driverError } = await admin.from("drivers").select("id").eq("user_id", callerDomainId).maybeSingle();
+        if(driverError)return json(req,{error:"push_identity_lookup_unavailable"},503);
         callerDriverId = driverRow?.id ? String(driverRow.id) : null;
-        const { data: roleData } = await admin
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", profileRow.id)
-          .eq("role", "admin")
-          .maybeSingle();
-        isAdmin = Boolean(roleData);
       }
 
     }
 
     const input = (await req.json()) as PushBody;
-    if (!input.event) return json(req, { error: "invalid_payload" }, 422);
+    if (!input || typeof input.event!=="string" || !input.event.trim()) return json(req, { error: "invalid_payload" }, 422);
+    // No administrative authority from legacy domain roles or caller-supplied claims.
+    // The caller JWT, not the service-role token, must reach the dedicated SQL gate.
+    const privilegedPayload=input.event==="diagnostics.readiness" || Array.isArray(input.user_ids);
+    if(!isServiceRequest && privilegedPayload && CALLER_API_KEY){
+      const caller=createClient(SUPABASE_URL,CALLER_API_KEY,{
+        auth:{persistSession:false,autoRefreshToken:false},
+        global:{headers:{Authorization:"Bearer "+token}},
+      });
+      try{
+        const {data,error}=await caller.rpc("apois_push_staff_authorized_v1");
+        isAdmin=!error&&data===true;
+      }catch{isAdmin=false;}
+    }
 
     // Diagnóstico de prontidão: NÃO envia notificação e NÃO revela segredos.
     // Retorna apenas presença/ausência e formato da configuração.
@@ -212,7 +222,7 @@ Deno.serve(async (req) => {
       finalBody = (input.body ?? "").slice(0, 500);
     } else {
       if (!input.ride_id || !callerId) return json(req, { error: "invalid_payload" }, 422);
-      const rule = CLIENT_EVENT_RULES[input.event];
+      const rule = Object.hasOwn(CLIENT_EVENT_RULES,input.event) ? CLIENT_EVENT_RULES[input.event] : undefined;
       if (!rule) return json(req, { error: "event_not_allowed" }, 403);
 
       const { data, error: rideError } = await admin
@@ -234,7 +244,8 @@ Deno.serve(async (req) => {
       if (isDriver) {
         finalUserIds = [ride.passenger_id];
       } else if (ride.driver_id) {
-        const { data: assignedDriver } = await admin.from("drivers").select("user_id").eq("id", ride.driver_id).maybeSingle();
+        const { data: assignedDriver, error: assignedDriverError } = await admin.from("drivers").select("user_id").eq("id", ride.driver_id).maybeSingle();
+        if(assignedDriverError)return json(req,{error:"push_identity_lookup_unavailable"},503);
         finalUserIds = assignedDriver?.user_id ? [String(assignedDriver.user_id)] : [];
       } else {
         finalUserIds = [];
