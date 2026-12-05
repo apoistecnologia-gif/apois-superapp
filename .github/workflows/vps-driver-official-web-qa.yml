@@ -66,5 +66,28 @@ jobs:
           grep -R -Fq 'ApoisConfirmedNavigation' .work/partner-motorista/dist/client
           echo QA307_OFFICIAL_DRIVER_WEB_BRIDGE_COMPILED_NO_APK_NO_DEPLOY
 
+      - name: Identify exact owner-scoped drivers id consumers in generated source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import pathlib,re,os,json
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'apois-qa307-official/.work/partner-motorista/src'
+          assert root.is_dir()
+          found=[]
+          for file in sorted(root.rglob('*')):
+              if file.suffix not in ('.ts','.tsx','.js','.jsx') or not file.is_file():continue
+              text=file.read_text()
+              pattern=r'\.from\(\s*["\x27]drivers["\x27]\s*\)\s*\.select\(\s*["\x27]id["\x27]\s*\)\s*\.eq\(\s*["\x27]user_id["\x27]\s*,'
+              for hit in re.finditer(pattern,text):
+                  lines=text.splitlines()
+                  line=text.count('\n',0,hit.start())+1
+                  item={'path':str(file.relative_to(root)),'line':line,'context':lines[max(0,line-8):min(len(lines),line+12)]}
+                  found.append(item)
+                  print('HML_DRIVER_OWNER_LOOKUP_CONSUMER '+json.dumps(item,ensure_ascii=False))
+          assert found,'Observed GET drivers lookup not traced to generated source'
+          print('HML_DRIVER_OWNER_LOOKUP_CONSUMER_COUNT '+str(len(found)))
+          PY
+
       - name: Render actual assembled Motorista public routes in isolated Chromium
         run: node --unhandled-rejections=strict qa-visual/hml-public-composition.mjs driver "$RUNNER_TEMP/apois-qa307-official/.work/partner-motorista/dist/client"
