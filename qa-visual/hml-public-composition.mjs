@@ -66,6 +66,13 @@ const fixtureHistoryRows=[rideA,rideB].map((id,i)=>{
 });
 const detailSelect='id,status,category,origin_name,destination_name,pickup_label,pickup_short_label,distance_km,duration_min,estimated_price,final_price,payment_method,created_at,accepted_at,started_at,completed_at,cancelled_at,cancellation_reason,passenger_id,driver_to_passenger_rating,driver_to_passenger_comment,driver_rated_at,driver_name,driver_vehicle_model,driver_vehicle_color,driver_vehicle_plate';
 const historySelect='id,status,category,payment_method,passenger_id,origin_name,destination_name,final_price,estimated_price,distance_km,duration_min,completed_at,created_at,accepted_at,passenger_rating,passenger_rating_comment,passenger_rated_at';
+// Extra session and support journeys, all handled by local CDP fixtures only.
+let supportMode=false,supportFail=false,supportWrites=0,secondSession=null;
+const secondAuth='40000000-0000-4000-8000-000000000401',secondDomain='40000000-0000-4000-8000-000000000402',secondDriver='40000000-0000-4000-8000-000000000403',secondRide='40000000-0000-4000-8000-000000000404';
+const secondUser={...fixtureUser,id:secondAuth,email:'qa2@example.invalid',user_metadata:{name:'Segunda pessoa sintética',full_name:'Segunda pessoa sintética'}};
+const secondProfile={...fixtureProfile,id:secondDomain,auth_user_id:secondAuth,name:'Segunda pessoa sintética',full_name:'Segunda pessoa sintética',email:secondUser.email};
+const secondDriverRow={...fixtureDriver,id:secondDriver,user_id:secondDomain,name:secondProfile.name,email:secondUser.email};
+const secondRideRow={...fixtureHistoryRows[0],id:secondRide,origin_name:'EMBARQUE CONTA B SINTETICO',destination_name:'DESTINO CONTA B SINTETICO',driver_to_passenger_comment:null,driver_to_passenger_rating:null,driver_name:secondProfile.name};
 const fixtureCompletedRides=7; // deliberate nonzero synthetic count, never operational data
 const countFixture=(key)=>fixtureCounts.set(key,(fixtureCounts.get(key)??0)+1);
 function fixtureResponse(request){
@@ -75,7 +82,38 @@ function fixtureResponse(request){
  if(method==='OPTIONS')return {status:204,body:null};
  const accept=Object.entries(request.headers??{}).find(([k])=>k.toLowerCase()==='accept')?.[1]??'';
  const row=x=>String(accept).includes('vnd.pgrst.object')?x:[x];
+ if(secondSession){
+  // During the cross-tab switch, do not allow old-token reads to receive the
+  // second account's data, and never fall through to first-account fixtures.
+  const auth=Object.entries(request.headers??{}).find(([k])=>k.toLowerCase()==='authorization')?.[1];
+  if(auth!=='Bearer '+secondSession.access_token)return {status:401,body:{message:'synthetic identity mismatch'}};
+  const q=u.searchParams,eq=(k,id)=>q.get(k)==='eq.'+id;
+  if(method==='GET'&&path==='/auth/v1/user')return {status:200,body:secondUser};
+  if(method==='GET'&&path==='/rest/v1/users'&&(eq('auth_user_id',secondAuth)||eq('id',secondDomain)))return {status:200,body:row(secondProfile)};
+  if(method==='GET'&&path==='/rest/v1/drivers'&&q.get('select')==='id'&&eq('user_id',secondDomain)&&[...q.keys()].length===2)return {status:200,body:row({id:secondDriver})};
+  if(method==='POST'&&path==='/rest/v1/rpc/driver_get_profile')return {status:200,body:secondDriverRow};
+  if(method==='POST'&&path==='/rest/v1/rpc/get_driver_ride_settlement'){
+   let args;try{args=JSON.parse(request.postData??'{}')}catch{return null}
+   return Object.keys(args).length===1&&args._ride_id===secondRide?{status:200,body:{ok:false}}:null;
+  }
+  if(method==='GET'&&path==='/rest/v1/rides'&&eq('driver_id',secondDriver)){
+   if(q.get('select')===detailSelect&&q.has('id')&&[...q.keys()].length===3){
+    if(eq('id',secondRide))return {status:200,body:row(secondRideRow)};
+    return String(accept).includes('vnd.pgrst.object')?{status:406,body:{code:'PGRST116',message:'No fixture rows',details:'The result contains 0 rows'}}:{status:200,body:[]};
+   }
+   if(q.get('select')==='id,origin_name,destination_name,final_price,estimated_price,payment_status'&&eq('payment_method','pix_direct')&&eq('status','finalizada')&&eq('payment_status','pending')&&q.get('order')==='completed_at.desc'&&q.get('limit')==='20'&&[...q.keys()].length===7)return {status:200,body:[]};
+  }
+  return null;
+ }
  if(method==='GET'&&path==='/auth/v1/user')return {status:200,body:fixtureUser};
+ if(supportMode&&kind==='driver'&&method==='POST'&&path==='/rest/v1/form_submissions'){
+  let payload;try{payload=JSON.parse(request.postData??'{}')}catch{return null}
+  if(!payload||Object.keys(payload).sort().join(',')!=='consent,kind,payload,source,status'||payload.kind!=='contact'||payload.source!=='apois-driver-app'||payload.consent!==true||payload.status!=='new')return null;
+  const d=payload.payload;
+  if(!d||Object.keys(d).sort().join(',')!=='auth_user_id,category,channel,domain_user_id,driver_id,message,ride_id,subject'||d.channel!=='driver_support'||d.auth_user_id!==fixtureId||d.domain_user_id!==fixtureDomainId||d.driver_id!==fixtureDriverId||d.ride_id!==rideA||d.subject!=='Assunto QA sintetico'||d.message!=='Mensagem QA sintetica de suporte')return null;
+  supportWrites++;
+  return supportFail?{status:503,body:{message:'synthetic support outage'}}:{status:201,body:null};
+ }
  // Only explicit read methods and the known read-only profile RPC are mocked.
  // No POST/PATCH/DELETE for rides, presence, payments, uploads, messages or users.
  if(method==='POST'&&path==='/rest/v1/rpc/driver_get_profile'&&kind==='driver')return {status:200,body:fixtureDriver};
@@ -140,6 +178,7 @@ function fixtureResponse(request){
    const delayMs=delayRideId===result.id?900:0;if(delayMs)delayedDetailReads++;
    return {status:200,body:row(result),delayMs};
   }
+  if(supportMode&&select==='id,created_at,origin_name,destination_name'&&q.get('order')==='created_at.desc'&&q.get('limit')==='10'&&[...q.keys()].length===4)return {status:200,body:fixtureHistoryRows};
   if(![historySelect,'id,status,final_price,estimated_price'].includes(select)||q.get('order')!=='created_at.desc,id.desc'||!q.has('or')||[...q.keys()].some(k=>!['select','driver_id','or','order','limit','offset'].includes(k)))return null;
   const period=q.get('or');
   const from=period.match(/(?:completed_at|created_at)\.gte\.([^,)]+)/)?.[1];
@@ -573,6 +612,50 @@ try{
   await waitDriver(detailRoute(rideB),t=>t.includes('EMBARQUE B SINTETICO')&&!t.includes('EMBARQUE A SINTETICO'),'late response ignored');
   assert.equal(exceptions-detailBefore,0,'Uncaught exception in detail journeys');
   console.log('HML_DRIVER_HISTORY_DETAILS_CONTRACT '+JSON.stringify({populatedHistory:true,todayAndSevenDayFilters:true,textSearch:true,widths:[320,390,430],receiptClosedOnRideChange:true,missingOrForeignDenied:true,outageRecovery:true,lateResponseIgnored:true,accountSwitch:'UNIT_ONLY',realWrites:0,device:'NOT_TESTED'}));
+  // Support route: fixture writes are permitted only for this exact synthetic
+  // owner and selected ride, never forwarded to any external service.
+  supportMode=true;
+  await navigateDriver('/motorista/suporte');
+  for(const [width,height] of [[320,640],[390,844],[430,932]]){
+   await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true,screenWidth:width,screenHeight:height});
+   await waitDriver('/motorista/suporte',t=>t.includes('Falar com o suporte')&&t.includes('Corrida relacionada'),'support '+width);
+  }
+  const fillField=async(id,value,type)=>assert.equal(await evaluate('(()=>{const e=document.getElementById('+JSON.stringify(id)+');if(!e)return false;const proto='+type+'.prototype;Object.getOwnPropertyDescriptor(proto,"value").set.call(e,'+JSON.stringify(value)+');e.dispatchEvent(new Event("input",{bubbles:true}));return true;})()'),true,id);
+  await fillField('subj','Assunto QA sintetico','HTMLInputElement');
+  await fillField('msg','Mensagem QA sintetica de suporte','HTMLTextAreaElement');
+  assert.equal(await evaluate('(()=>{const e=document.getElementById("ride");if(!e||e.disabled)return false;e.click();return true;})()'),true,'support ride selector');
+  let selected=false;
+  for(let i=0;i<40&&!selected;i++){
+   selected=await evaluate('(()=>{const e=[...document.querySelectorAll("[role=option]")].find(e=>e.textContent.includes("EMBARQUE A SINTETICO"));if(!e)return false;e.click();return true;})()');if(!selected)await sleep(100);
+  }
+  assert.ok(selected,'owner ride missing from support selector');
+  supportFail=true;
+  await clickText('Enviar solicitação');
+  await waitDriver('/motorista/suporte',t=>t.includes('Não foi possível confirmar o envio'),'support failure feedback');
+  assert.equal(supportWrites,1,'one synthetic failed submit');
+  assert.equal(await evaluate('document.getElementById("subj").value'),'Assunto QA sintetico','failed draft must remain');
+  supportFail=false;
+  await clickText('Enviar solicitação');
+  await waitDriver('/motorista/suporte',t=>t.includes('Solicitação enviada ao suporte APOIS.'),'support success feedback');
+  assert.equal(supportWrites,2,'one deliberate retry; no automatic replay');
+  assert.equal(await evaluate('document.getElementById("subj").value'),'','confirmed support draft cleared');
+  console.log('HML_DRIVER_SUPPORT_CONTRACT '+JSON.stringify({widths:[320,390,430],ownerRideSelector:true,failedDraftPreserved:true,confirmedCleared:true,syntheticWrites:supportWrites,realWrites:0}));
+  supportMode=false;
+  // Exercise the real SDK's cross-tab auth event in the running composed app.
+  // Only its storage namespace and synthetic session are used, not a real login.
+  await navigateDriver(detailRoute(rideA));
+  await waitDriver(detailRoute(rideA),t=>t.includes('EMBARQUE A SINTETICO'),'before account switch');
+  const token2=encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:secondAuth,aud:'authenticated',role:'authenticated',iat:now,exp:now+3600,session_id:secondDriver})+'.synthetic-signature-not-valid';
+  secondSession={...session,access_token:token2,refresh_token:'synthetic-refresh-two-not-valid',user:secondUser};
+  await evaluate('(()=>{const key='+JSON.stringify(storageKey)+',s='+JSON.stringify(secondSession)+';localStorage.setItem(key,JSON.stringify(s));const b=new BroadcastChannel(key);b.postMessage({event:"SIGNED_IN",session:s});b.close();})()');
+  await waitDriver(detailRoute(rideA),t=>t.includes('não foi encontrada')&&!t.includes('EMBARQUE A SINTETICO')&&!t.includes('AVALIACAO SINTETICA A'),'second account cannot see first ride');
+  await navigateDriver(detailRoute(secondRide));
+  await waitDriver(detailRoute(secondRide),t=>t.includes('EMBARQUE CONTA B SINTETICO')&&!t.includes('EMBARQUE A SINTETICO'),'second account owned ride');
+  await evaluate('(()=>{const key='+JSON.stringify(storageKey)+';localStorage.removeItem(key);const b=new BroadcastChannel(key);b.postMessage({event:"SIGNED_OUT",session:null});b.close();})()');
+  let signedOut=false;
+  for(let i=0;i<60&&!signedOut;i++){const body=await evaluate('document.body.innerText');signedOut=!body.includes('EMBARQUE CONTA B SINTETICO')&&(body.includes('Entre na sua conta')||body.includes('Entrar na sua conta'));if(!signedOut)await sleep(100);}
+  assert.ok(signedOut,'logout must hide private detail');
+  console.log('HML_DRIVER_CROSS_TAB_SESSION_CONTRACT '+JSON.stringify({firstRideDeniedAfterSwitch:true,secondOwnedRideVisible:true,logoutHidesPrivateDetail:true,synthetic:true,device:'NOT_TESTED'}));
   const receiptMutationAttempts=[...fixtureCounts.keys()].filter(k=>/POST .*confirm.*pix|PATCH .*rides|DELETE .*rides/i.test(k));
   assert.equal(receiptMutationAttempts.length,0,'No financial mutation must be attempted');
   console.log('HML_VISUAL_DRIVER_OWNER_CONTRACT '+JSON.stringify({verifiedWidths:history.map(v=>v.width),ownerScoped:true,foreignDenied:true,lookupOutageShowsError:true,recoveredOnOnline:true,financialMutationAttempts:receiptMutationAttempts.length,device:'NOT_TESTED'}));
