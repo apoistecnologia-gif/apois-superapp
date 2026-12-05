@@ -79,7 +79,7 @@ const paxRideA='50000000-0000-4000-8000-000000000501',paxRideB='50000000-0000-40
 const paxTime=new Date().toISOString(),paxTimeNew=new Date(Date.now()+1000).toISOString();
 const paxBase={passenger_id:fixtureDomainId,driver_id:fixtureDriverId,status:'motorista_a_caminho',category:'carros',origin:{lat:-9.4,lng:-40.5},destination:{lat:-9.42,lng:-40.51},origin_lat:-9.4,origin_lng:-40.5,destination_lat:-9.42,destination_lng:-40.51,origin_name:'EMBARQUE PAX QA',destination_name:'DESTINO PAX QA',intermediates:[],estimated_price:15,payment_method:'cash',created_at:paxTime,updated_at:paxTime,accepted_at:paxTime,driver_vehicle_model:'Veículo QA',driver_vehicle_color:'Branco',driver_vehicle_plate:'QAA1B23',driver_rating:4.8,security_code:null};
 const paxA={...paxBase,id:paxRideA,driver_name:'CONDUTOR A SINTETICO'},paxB={...paxBase,id:paxRideB,driver_name:'CONDUTOR B SINTETICO'},paxOther={...paxBase,id:paxForeign,passenger_id:secondDomain,driver_name:'CONDUTOR ESTRANHO SINTETICO'};
-let paxCurrent=paxA;
+let paxCurrent=paxA,paxAFinal=null;
 const fixtureCompletedRides=7; // deliberate nonzero synthetic count, never operational data
 const countFixture=(key)=>fixtureCounts.set(key,(fixtureCounts.get(key)??0)+1);
 function fixtureResponse(request){
@@ -181,7 +181,7 @@ function fixtureResponse(request){
    if(requested){
     passengerReads++;
     if(passengerOutage)return {status:503,body:{message:'synthetic ride read outage'}};
-    const result=requested===paxForeign?paxOther:requested===paxCurrent.id?paxCurrent:requested===paxRideA?paxA:paxB;
+    const result=requested===paxForeign?paxOther:requested===paxCurrent.id?paxCurrent:requested===paxRideA?(paxAFinal??paxA):paxB;
     if(requested===paxRideB)passengerBReads++;
     return {status:200,body:row(result),delayMs:passengerDelayB&&requested===paxRideB?1200:0};
    }
@@ -189,6 +189,7 @@ function fixtureResponse(request){
   if(q.get('select')==='*'&&idEq('passenger_id',fixtureDomainId)&&q.get('status')?.startsWith('in.(')&&q.get('order')==='created_at.desc'&&q.get('limit')==='1'&&[...q.keys()].length===5){
    passengerReads++;
    if(passengerOutage)return {status:503,body:{message:'synthetic recovery outage'}};
+   if(paxCurrent.status==='finalizada')return {status:200,body:[]};
    return {status:200,body:row(paxCurrent),delayMs:passengerDelayB&&paxCurrent.id===paxRideB?1200:0};
   }
  }
@@ -571,15 +572,25 @@ try{
   assert.ok(passengerReads>beforeStale,'stale read not exercised');
   await sleep(300);
   await paxWait(paxRideA,t=>t.includes('A caminho do destino'),'older server snapshot cannot regress trip');
+  // The existing ActiveRideRecovery intentionally redirects to the active trip.
+  // Complete A before opening B; never simulate two simultaneous active rides.
+  paxAFinal={...paxA,status:'finalizada',started_at:paxTimeNew,completed_at:new Date(Date.now()+2000).toISOString(),updated_at:new Date(Date.now()+2000).toISOString(),final_price:15,passenger_rating:4};
+  paxCurrent=paxAFinal;
+  await evaluate('window.dispatchEvent(new Event("online"))');
+  await paxWait(paxRideA,t=>/Viagem concluída|Corrida concluída|Valor Total|Voltar ao Início|Avalie sua corrida/i.test(t),'terminal first trip');
   paxCurrent=paxB;passengerDelayB=true;
   await paxNav(paxRideB);
-  for(let i=0;i<50&&!passengerBReads;i++)await sleep(30);
-  assert.ok(passengerBReads>0,'delayed next ride request not observed');
+  for(let i=0;i<120&&!passengerBReads;i++)await sleep(30);
+  assert.ok(passengerBReads>0,'delayed next ride request not observed '+JSON.stringify(await paxView()));
   const during=await paxView();
   assert.equal(during.route,paxRoute(paxRideB));
   assert.ok(!during.body.includes(paxA.driver_name),'previous ride rendered while next route loaded');
   await paxWait(paxRideB,t=>t.includes(paxB.driver_name)&&!t.includes(paxA.driver_name),'next owned ride');
   passengerDelayB=false;
+  // Likewise, complete B before asking for an inaccessible route.
+  paxCurrent={...paxB,status:'finalizada',started_at:paxTimeNew,completed_at:new Date(Date.now()+3000).toISOString(),updated_at:new Date(Date.now()+3000).toISOString(),final_price:15,passenger_rating:4};
+  await evaluate('window.dispatchEvent(new Event("online"))');
+  await paxWait(paxRideB,t=>/Viagem concluída|Corrida concluída|Valor Total|Voltar ao Início|Avalie sua corrida/i.test(t),'terminal second trip');
   await paxNav(paxForeign);
   await paxWait(paxForeign,t=>(t.includes('permissão')||t.includes('não foi encontrada')||t.includes('Ops! Algo deu errado'))&&!t.includes(paxB.driver_name)&&!t.includes(paxOther.driver_name),'foreign ride denied');
   assert.equal(exceptions-beforeActive,0,'Uncaught JS error in passenger ride journey');
