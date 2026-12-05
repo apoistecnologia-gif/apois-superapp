@@ -185,7 +185,7 @@ jobs:
           code=$((14000 + GITHUB_RUN_NUMBER))
           test "$code" -gt "$old"
           # Last verified privately distributed version: 14008 (run 47427010904).
-          test "$code" -gt 14008 || { echo "::error::Non-increasing partner versionCode"; exit 1; }
+          test "$code" -gt 14011 || { echo "::error::Non-increasing partner versionCode"; exit 1; }
           version="1.0.28-vps-ferrostar.$GITHUB_RUN_NUMBER"
           gradlefile=superapp/partner-shell/android/app/build.gradle
           sed -i -E "s/(versionCode[[:space:]]+)[0-9]+/\1$code/;s/(versionName[[:space:]]+)\"[^\"]*\"/\1\"$version\"/" "$gradlefile"
@@ -227,7 +227,7 @@ jobs:
               module='assets/public/modules/motorista/'
               assert module+'index.html' in names
               files=[z.read(n) for n in names if n.startswith(module) and n.endswith('.js')]
-              for marker in (b'data-apois-regional-provider',b'cartografia-hml.apoisbrasil.com.br',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google',b'ApoisConfirmedNavigation','Navegação APOIS'.encode()):
+              for marker in (b'data-apois-regional-provider',b'cartografia-hml.apoisbrasil.com.br',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google',b'ApoisConfirmedNavigation','Navegação APOIS'.encode(), 'Tempo previsto'.encode(), 'Intervalo registrado'.encode()):
                   assert any(marker in f for f in files),marker
               assert not any(b'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com' in f for f in files), 'legacy cartography endpoint in final module'
               assert not any(b'sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE' in f for f in files)
