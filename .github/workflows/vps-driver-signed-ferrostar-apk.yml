@@ -10,7 +10,7 @@ permissions:
 jobs:
   shell:
     # Signed APKs must be explicitly requested; source QA never releases a package.
-    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]') && !contains(github.event.head_commit.message, '[apois-passenger-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
