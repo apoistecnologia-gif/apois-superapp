@@ -6,8 +6,12 @@ import {fileURLToPath} from "node:url";
 export function patchDriverHistory(source){
  const once=(s,a,b)=>{assert.equal(s.split(a).length,2,"history anchor: "+a);return s.replace(a,()=>b);};
  const anchor="function DriverRidesPage() {";
- let s='import {useLayoutEffect,useRef as useHistoryRef} from "react";\nimport {DriverRideReadBoundary} from "@/lib/DriverRideReadBoundary";\nimport {createHistoryPageGate} from "@/lib/driver-ride-read-scope";\n'+source;
+ let s='import {Outlet,useRouterState} from "@tanstack/react-router";\nimport {useLayoutEffect,useRef as useHistoryRef} from "react";\nimport {DriverRideReadBoundary} from "@/lib/DriverRideReadBoundary";\nimport {createHistoryPageGate} from "@/lib/driver-ride-read-scope";\n'+source;
  s=once(s,anchor,`function DriverRidesPage() {
+  // TanStack generated route tree nests $id under this route.
+  // Render only the child when matched; the list must not cover the details.
+  const viewingDetails=useRouterState({select:state=>state.matches.some(match=>match.routeId==="/motorista/corridas/$id")});
+  if(viewingDetails)return <Outlet/>;
   return <DriverRideReadBoundary>{(owner,key)=><DriverRidesContent key={key} owner={owner}/>}</DriverRideReadBoundary>;
 }
 function DriverRidesContent({owner}:{owner:string}) {`);
