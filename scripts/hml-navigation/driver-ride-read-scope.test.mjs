@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {initialReadScope,observeReadOwner,retryReadScope,rideReadKey} from "./driver-ride-read-scope.ts";
+import {initialReadScope,observeReadOwner,retryReadScope,rideReadKey,createHistoryPageGate} from "./driver-ride-read-scope.ts";
 test("no scope before authentication; same owner refresh does not reset",()=>{
  assert.equal(initialReadScope.owner,null);
  const a=observeReadOwner(initialReadScope,"synthetic-a");
@@ -28,4 +28,22 @@ test("late asynchronous response cannot match a new owner or ride key",async()=>
  const work=pending.then(value=>{if(old===current)displayed=value;});
  release("old-private-record");await work;
  assert.equal(displayed,null);
+});
+
+test("filter switch abandons older page and double tap is single-flight",async()=>{
+ const gate=createHistoryPageGate(),first=gate.start();
+ assert.notEqual(first,null);
+ assert.equal(gate.start(),null);
+ let resolveOld;
+ const old=new Promise(r=>{resolveOld=r});
+ let accepted=[];
+ const response=old.then(row=>{if(gate.current(first))accepted.push(row);gate.finish(first);});
+ gate.invalidate();
+ const second=gate.start();
+ assert.notEqual(second,first);
+ resolveOld("old-filter");await response;
+ assert.deepEqual(accepted,[]);
+ assert.equal(gate.current(second),true);
+ assert.equal(gate.finish(second),true);
+ assert.notEqual(gate.start(),second);
 });

@@ -4,14 +4,44 @@ import {readFileSync,writeFileSync,realpathSync,existsSync} from "node:fs";
 import {join,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 export function patchDriverHistory(source){
+ const once=(s,a,b)=>{assert.equal(s.split(a).length,2,"history anchor: "+a);return s.replace(a,()=>b);};
  const anchor="function DriverRidesPage() {";
- assert.equal(source.split(anchor).length,2,"history component anchor");
- assert.ok(source.includes("const profile = await loadDriverProfile();"),"history owner anchor");
- return 'import {DriverRideReadBoundary} from "@/lib/DriverRideReadBoundary";\n'+source.replace(anchor,()=>`function DriverRidesPage() {
+ let s='import {useLayoutEffect,useRef as useHistoryRef} from "react";\nimport {DriverRideReadBoundary} from "@/lib/DriverRideReadBoundary";\nimport {createHistoryPageGate} from "@/lib/driver-ride-read-scope";\n'+source;
+ s=once(s,anchor,`function DriverRidesPage() {
   return <DriverRideReadBoundary>{(owner,key)=><DriverRidesContent key={key} owner={owner}/>}</DriverRideReadBoundary>;
 }
-function DriverRidesContent({owner}:{owner:string}) {
-`).replace("const profile = await loadDriverProfile();","const {data:initialAuth,error:initialAuthError}=await supabase.auth.getUser();\n      if(initialAuthError||initialAuth.user?.id!==owner)throw new Error(\"Sessão do motorista alterada\");\n      const profile = await loadDriverProfile();");
+function DriverRidesContent({owner}:{owner:string}) {`);
+ const query='  const [query, setQuery] = useState("");';
+ s=once(s,query,query+'\n  const historyGate=useHistoryRef(createHistoryPageGate()).current;\n  const verifyHistoryOwner=async()=>{const {data,error}=await supabase.auth.getUser();if(error||data.user?.id!==owner)throw new Error("Sessão do motorista alterada");};');
+ const loadAnchor='  const loadMoreRides = async () => {';
+ s=once(s,loadAnchor,`  useLayoutEffect(()=>{
+    historyGate.invalidate();
+    setLoadingMore(false);
+    return ()=>historyGate.invalidate();
+  },[historyGate,filter,customFrom,customTo,retryNonce]);
+
+`+loadAnchor);
+ const a=s.indexOf(loadAnchor),b=s.indexOf("  const filtered = useMemo",a);
+ assert.ok(a>=0&&b>a,"pagination block");
+ let page=s.slice(a,b);
+ page=once(page,'    setLoadingMore(true);','    const ticket=historyGate.start();\n    if(ticket===null)return;\n    setLoadingMore(true);');
+ page=once(page,'      const profile = await loadDriverProfile();','      await verifyHistoryOwner();\n      if(!historyGate.current(ticket))return;\n      const profile = await loadDriverProfile();\n      if(!historyGate.current(ticket))return;');
+ page=once(page,'      if (pageError) throw pageError;','      if(!historyGate.current(ticket))return;\n      if (pageError) throw pageError;');
+ page=once(page,'      const currentProfile = await loadDriverProfile();','      const currentProfile = await loadDriverProfile();\n      if(!historyGate.current(ticket))return;');
+ page=once(page,'      const enriched = page.map(r => {','      await verifyHistoryOwner();\n      if(!historyGate.current(ticket))return;\n      const enriched = page.map(r => {');
+ page=once(page,'    } catch (cause) {','    } catch (cause) {\n      if(!historyGate.current(ticket))return;');
+ page=once(page,'      setLoadingMore(false);','      if(historyGate.finish(ticket))setLoadingMore(false);');
+ s=s.slice(0,a)+page+s.slice(b);
+ // Both initial list and period summary must be bound to the authenticated owner.
+ const profileAnchor='      const profile = await loadDriverProfile();';
+ const occurrences=s.split(profileAnchor).length-1;
+ assert.equal(occurrences,3,"expected list, pagination, and aggregate owner reads");
+ let seen=0;
+ s=s.replaceAll(profileAnchor,()=>{seen++;return seen===2?profileAnchor:'      await verifyHistoryOwner();\n      if(!active)return;\n'+profileAnchor;});
+ s=once(s,'      if (!active) return;\n      setError(null);\n      setRides(','      await verifyHistoryOwner();\n      if (!active) return;\n      setError(null);\n      setRides(');
+ const verified='      const verified = await loadDriverProfile();';
+ s=once(s,verified,'      await verifyHistoryOwner();\n      if(!active)return;\n'+verified);
+ return s;
 }
 export function patchDriverDetails(source){
  const once=(s,a,b)=>{assert.equal(s.split(a).length,2,"details anchor: "+a);return s.replace(a,()=>b);};
