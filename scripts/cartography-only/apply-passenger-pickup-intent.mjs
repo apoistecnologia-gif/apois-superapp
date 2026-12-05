@@ -84,7 +84,7 @@ edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
  s=one(s,'      const formattedAddress = String(address.address || address.label || "").trim();',`      if(!address){
         unmappedOfferRef.current=offerUnmappedPoint(point,after,requestId);
         setUnmappedOffered(true);
-        setMapSelectionFeedback("Não há endereço identificado neste ponto. Confira o marcador. Se estiver correto, confirme o ponto sem endereço. A disponibilidade de corrida será verificada separadamente.");
+        setMapSelectionFeedback("Endereço não identificado. Confira o marcador e confirme o ponto. A disponibilidade de corrida será verificada separadamente.");
         return;
       }
       const formattedAddress = String(address.address || address.label || "").trim();`);
@@ -97,6 +97,40 @@ edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
  s=one(s,'origin={regionalCandidateCenter??undefined}','origin={regionalCandidateCenter??(isPickupSelection&&effectivePickup?{lat:effectivePickup.latitude,lng:effectivePickup.longitude}:undefined)}');
  s=one(s,'{searchPickupDisplay(pickupLabel,searchPickupLocation.location,searchPickupLocation.isLoading,searchPickupLocation.error)}','{searchPickupDisplay(pickupLabel,effectivePickup,searchPickupLocation.isLoading,searchPickupLocation.error)}');
  s=one(s,'<details className="mb-1 rounded-lg border border-white/15 px-3 py-2 text-sm text-white">','{isPickupSelection&&<button type="button" data-apois-use-automatic-pickup="true" onClick={()=>{clearManualPickup();void searchPickupLocation.refreshLocation();handleClose();}} className="mb-2 min-h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm font-bold text-[#111827]">Usar minha localização automática</button>}\n<details className="mb-1 rounded-lg border border-white/15 px-3 py-2 text-sm text-white">');
+ // Physical QA 04/12: the original shortcut is white-on-white / undiscoverable.
+ // Preserve the exact event handler (including the camera-reset sequence).
+ const mapEntry='                      setMapSelectionCenter(null);\n                      setIsBottomSheetOpen(false);\n                      setIsPickingOnMap(true);';
+ assert.equal(s.split(mapEntry).length,2,'manual map entry drift');
+ const entryAt=s.indexOf(mapEntry),buttonAt=s.lastIndexOf('<button',entryAt),buttonEnd=s.indexOf('</button>',entryAt);
+ assert.ok(buttonAt>=0&&buttonEnd>entryAt,'manual map button boundaries');
+ const oldButton=s.slice(buttonAt,buttonEnd+9);
+ const handlerEnd=oldButton.indexOf('}}',oldButton.indexOf(mapEntry));
+ assert.ok(handlerEnd>0,'manual map handler close');
+ const openEnd=oldButton.indexOf('>',handlerEnd+2);
+ assert.ok(openEnd>handlerEnd,'manual map opening tag');
+ let opening=oldButton.slice(0,openEnd+1);
+ opening=re(opening,/className="[^"]*"/g,()=> 'className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-[#D7DBE0] bg-white px-3 py-2 text-left text-[#171B23]"');
+ opening=opening.replace('<button','<button data-apois-map-picker-visible="true"');
+ const newButton=opening+'<MapPin aria-hidden="true" className="h-6 w-6 shrink-0 text-[#E51B23]" /><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-[#171B23]">Selecionar no mapa</span><span className="block text-xs text-[#586272]">Arraste o mapa para marcar o local desejado.</span></span></button>';
+ s=s.slice(0,buttonAt)+newButton+s.slice(buttonEnd+9);
+ const label='{searchPickupDisplay(pickupLabel,effectivePickup,searchPickupLocation.isLoading,searchPickupLocation.error)}';
+ const labelAt=s.indexOf(label),tagAt=s.lastIndexOf('<',labelAt),tagEnd=s.indexOf('>',tagAt);
+ assert.ok(tagAt>=0&&tagEnd<labelAt,'pickup label boundaries');
+ const tag=s.slice(tagAt,tagEnd+1);
+ const wrapped=tag.replace(/\btruncate\b/g,'whitespace-normal break-words leading-snug');
+ s=s.slice(0,tagAt)+wrapped+s.slice(tagEnd+1);
+ // Directory was inserted using dark-theme classes on the official light sheet.
+ s=one(s,'<details className="mb-1 rounded-lg border border-white/15 px-3 py-2 text-sm text-white">','<details className="mb-2 rounded-xl border border-[#D7DBE0] bg-white px-3 py-2 text-sm text-[#171B23]">');
+ s=one(s,'className="cursor-pointer font-medium">Pesquisar por estado e cidade','className="cursor-pointer font-bold text-[#171B23]">Pesquisar por estado e cidade');
+ assert.equal(s.split('bg-[#2a2a2a] p-2 text-white').length,3,'directory select style drift');
+ s=s.replaceAll('bg-[#2a2a2a] p-2 text-white','border border-[#D7DBE0] bg-white p-2 text-[#171B23]');
+ s=one(s,'text-xs text-amber-200','text-xs text-[#92400E]');
+ s=one(s,'text-xs text-white/70">Seleção opcional. Você também pode digitar uma rua, local ou cidade diretamente.','text-xs text-[#586272]">Para buscar em outra cidade, digite o endereço ou estabelecimento seguido da cidade e da UF.');
+ // Normal informational state, not a failure; keep explicit confirmation.
+ s=one(s,'role="alert" data-apois-map-selection-feedback="true"','role={unmappedOffered?"status":"alert"} data-apois-map-selection-feedback="true"');
+ s=one(s,'className="pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-red-200 bg-white p-3 text-sm font-medium text-[#8B1C1C] shadow-lg"','className={unmappedOffered?"pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-[#D7DBE0] bg-white p-3 text-sm font-medium text-[#171B23] shadow-lg":"pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-red-200 bg-white p-3 text-sm font-medium text-[#8B1C1C] shadow-lg"}');
+ assert.ok(s.includes('data-apois-map-picker-visible="true"')&&s.includes('Confirmar ponto sem endereço')&&s.includes('setMapSelectionCenter(null)'));
+
  return s;
 });
 edit('src/routes/_authenticated.inicio.tsx',s=>{
