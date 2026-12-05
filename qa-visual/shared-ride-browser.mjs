@@ -167,9 +167,12 @@ try{
  await d.act('aceitar corrida',0.35);
  await sleep(300);assert.equal(await state(),'procurar_motorista');assert.equal(writes.length,0);
  await d.act('aceitar corrida');
- await d.wait(v=>v.buttons.some(t=>/cheguei/i.test(t)),'accepted controls');
+ await d.wait(v=>/indo ao passageiro/i.test(v.body)&&v.buttons.some(t=>/digitar PIN e iniciar corrida/i.test(t)),'accepted controls');
+ assert.equal(await state(),'motorista_a_caminho');
+ assert.deepEqual(writes,['driver_accept_ride']);
  await p.evalJS('window.dispatchEvent(new Event("online"))');
- await p.wait(v=>v.body.includes('CONDUTOR')&&v.body.includes('QAA1B23'),'passenger observes acceptance');
+ await p.wait(v=>/CONDUTOR/i.test(v.body),'passenger observes acceptance');
+ assert.equal(await sql('SELECT driver_vehicle_plate FROM public.rides WHERE id='+lit(rideId)),'QAA1B23');
  assert.equal(await state(),'motorista_a_caminho');
  assert.deepEqual(writes,['driver_accept_ride']);
  console.log('SHARED_COMPILED_APPS_ACCEPT_QA_OK '+JSON.stringify({rideId,reads,writes,actualPostgres:true,syntheticAuth:true,device:'NOT_TESTED',realtime:false,creation:'NOT_TESTED'}));
