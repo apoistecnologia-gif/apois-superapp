@@ -2,7 +2,7 @@ name: Official passenger complete cartography and signed review QA
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['.github/workflows/vps-passenger-integrated-cartography-qa.yml','scripts/cartography-only/**','scripts/hml-map-migration/**','qa-visual/hml-public-composition.mjs']
+    paths: ['.github/workflows/vps-passenger-integrated-cartography-qa.yml','scripts/cartography-only/**','scripts/hml-map-migration/**','qa-visual/hml-public-composition.mjs','scripts/signup-hml/**']
 permissions:
   contents: read
 jobs:
@@ -154,3 +154,27 @@ jobs:
 
       - name: Render actual assembled Passenger public routes in isolated Chromium
         run: node --unhandled-rejections=strict migration/qa-visual/hml-public-composition.mjs passenger baseline/superapp/shell/dist modules/corridas/index.html
+
+      - name: Verify separate synthetic legal signup form after official composition tests
+        working-directory: baseline
+        env:
+          VITE_APOIS_PROFILE_MUNICIPALITY_HML: 'true'
+          VITE_APOIS_CNEFE_HML: 'true'
+          VITE_APOIS_OSM_SEARCH_V2: 'true'
+          VITE_APOIS_NAVIGATION_PILOT: '1'
+          VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+          VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+          VITE_GOOGLE_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
+          VITE_GOOGLE_MAPS_NATIVE_API_KEY: ''
+          VITE_ENABLE_NATIVE_PUSH: 'false'
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types --test ../migration/scripts/signup-hml/signup-legal-metadata.test.mjs
+          node ../migration/scripts/signup-hml/prepare-signup-fixture.mjs .work/corridas
+          cd .work/corridas
+          bun run typecheck
+          bun run build:capacitor
+          grep -R -Fq 'SIMULAÇÃO HML' dist/assets
+          node --unhandled-rejections=strict ../../../migration/scripts/signup-hml/signup-browser.mjs dist
+          echo SIGNUP_FIXTURE_ONLY_NO_APK_NO_DEPLOY

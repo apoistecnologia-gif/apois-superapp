@@ -1,0 +1,28 @@
+// NEVER call from an APK/release installer. This is a disposable UI fixture.
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,realpathSync,existsSync} from 'node:fs';
+import {join,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+const root=realpathSync(process.argv[2]),here=dirname(fileURLToPath(import.meta.url));
+assert.equal(process.env.GITHUB_ACTIONS,'true');
+assert.equal(process.env.GITHUB_REF,'refs/heads/hml/vps-cartography-apps-20261201');
+assert.equal(process.env.GITHUB_WORKFLOW,'Official passenger complete cartography and signed review QA');
+assert.equal(root,join(realpathSync(process.env.GITHUB_WORKSPACE),'baseline/.work/corridas'));
+assert.equal(process.env.VITE_SUPABASE_PUBLISHABLE_KEY,'sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE');
+assert.equal(execFileSync('git',['-C',join(root,'../..'),'rev-parse','HEAD'],{encoding:'utf8'}).trim(),'c96395de164e78109c0153d33b1276560a506771');
+const p=join(root,'src/routes/_public.cadastro.tsx'),lib=join(root,'src/lib/signupLegalMetadata.ts');
+assert.ok(!existsSync(lib));
+let s=readFileSync(p,'utf8');
+const once=(a,b)=>{assert.equal(s.split(a).length,2,'signup fixture anchor '+a);s=s.replace(a,()=>b);};
+assert.ok(s.includes('if (!acceptTerms)')&&s.includes('...municipalityFields,'));
+for(const k of ['terms_accepted','privacy_accepted','terms_version','privacy_version','legal_acceptance_source'])assert.ok(!s.includes(k));
+s='import {signupLegalMetadata} from "@/lib/signupLegalMetadata";\n'+s;
+once('    setLoading(true);\n    try {\n      const { data, error } = await supabase.auth.signUp({','    // HML UI FIXTURE ONLY: never submit outside the local QA browser.\n    if(location.hostname!=="127.0.0.1"||import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY!=="sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE"){toast.error("Simulação indisponível.");return;}\n    const legalFields=signupLegalMetadata(acceptTerms,{terms:"synthetic-terms-hml",privacy:"synthetic-privacy-hml"});\n    setLoading(true);\n    try {\n      const { data, error } = await supabase.auth.signUp({');
+once('            ...municipalityFields,','            ...municipalityFields,\n            ...legalFields,');
+const forms=[...s.matchAll(/<form\b[^>]*\bonSubmit=\{handleRegister\}[^>]*>/g)];
+assert.equal(forms.length,1);
+once(forms[0][0],forms[0][0]+'<p data-apois-signup-fixture="true" role="status">SIMULAÇÃO HML — documentos fictícios, sem validade jurídica e sem cadastro real.</p>');
+writeFileSync(lib,readFileSync(join(here,'signup-legal-metadata.ts')));
+writeFileSync(p,s);
+console.log('SIGNUP_LEGAL_UI_FIXTURE_ONLY_NO_RELEASE');
