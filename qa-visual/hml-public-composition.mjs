@@ -68,6 +68,7 @@ const detailSelect='id,status,category,origin_name,destination_name,pickup_label
 const historySelect='id,status,category,payment_method,passenger_id,origin_name,destination_name,final_price,estimated_price,distance_km,duration_min,completed_at,created_at,accepted_at,passenger_rating,passenger_rating_comment,passenger_rated_at';
 // Extra session and support journeys, all handled by local CDP fixtures only.
 let supportMode=false,supportFail=false,supportWrites=0,secondSession=null;
+let authCase=null;
 const secondAuth='40000000-0000-4000-8000-000000000401',secondDomain='40000000-0000-4000-8000-000000000402',secondDriver='40000000-0000-4000-8000-000000000403',secondRide='40000000-0000-4000-8000-000000000404';
 const secondUser={...fixtureUser,id:secondAuth,email:'qa2@example.invalid',user_metadata:{name:'Segunda pessoa sintética',full_name:'Segunda pessoa sintética'}};
 const secondProfile={...fixtureProfile,id:secondDomain,auth_user_id:secondAuth,name:'Segunda pessoa sintética',full_name:'Segunda pessoa sintética',email:secondUser.email};
@@ -88,6 +89,21 @@ function fixtureResponse(request){
  if(u.origin!==fixtureHost)return null;
  const method=request.method,path=u.pathname;
  if(method==='OPTIONS')return {status:204,body:null};
+ if(authCase){
+  const auth=Object.entries(request.headers??{}).find(([k])=>k.toLowerCase()==='authorization')?.[1];
+  if(method==='POST'&&path==='/auth/v1/token'&&u.searchParams.get('grant_type')==='refresh_token'){
+   let payload;try{payload=JSON.parse(request.postData??'{}')}catch{return null;}
+   if(payload.refresh_token!==authCase.refreshToken)return {status:400,body:{code:'refresh_token_not_found',msg:'Invalid Refresh Token: Not Found'}};
+   authCase.refreshCalls++;
+   if(authCase.fresh)return {status:200,body:authCase.fresh};
+   return {status:400,body:{code:'refresh_token_not_found',msg:'Invalid Refresh Token: Not Found'}};
+  }
+  // This is an emulated auth response, never a live credential or JWT signature.
+  if(!authCase.fresh||auth!=='Bearer '+authCase.fresh.access_token){
+   authCase.deniedCalls++;
+   return {status:401,body:{code:'bad_jwt',message:'Synthetic expired or revoked credential'}};
+  }
+ }
  const accept=Object.entries(request.headers??{}).find(([k])=>k.toLowerCase()==='accept')?.[1]??'';
  const row=x=>String(accept).includes('vnd.pgrst.object')?x:[x];
  if(secondSession){
@@ -356,7 +372,7 @@ try{
  const token=encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:fixtureId,aud:'authenticated',role:'authenticated',iat:now,exp:now+3600,session_id:fixtureDriverId})+'.synthetic-signature-not-valid';
  const session={access_token:token,refresh_token:'synthetic-refresh-not-valid',token_type:'bearer',expires_in:3600,expires_at:now+3600,user:fixtureUser};
  const storageKey=kind==='passenger'?'apois-superapp-corridas-auth-v1':'sb-'+new URL(fixtureHost).hostname.split('.')[0]+'-auth-token';
- await call('Page.addScriptToEvaluateOnNewDocument',{source:'if(location.origin==='+JSON.stringify(origin)+'){localStorage.setItem('+JSON.stringify(storageKey)+','+JSON.stringify(JSON.stringify(session))+');localStorage.setItem("apois:driver:online","0");}'});
+ const seedScript=await call('Page.addScriptToEvaluateOnNewDocument',{source:'if(location.origin==='+JSON.stringify(origin)+'){localStorage.setItem('+JSON.stringify(storageKey)+','+JSON.stringify(JSON.stringify(session))+');localStorage.setItem("apois:driver:online","0");}'});
  await call('Page.navigate',{url:origin+'/__apois_visual_health'});await sleep(250);
  assert.equal(await evaluate('Boolean(localStorage.getItem('+JSON.stringify(storageKey)+'))'),true,'Synthetic storage seed absent');
  const privateRoutes=kind==='passenger'?[['/perfil',fixtureName],['/corridas','Nenhuma corrida encontrada'],['/carteira','Minha Carteira']]:[['/motorista/perfil',fixtureName],['/motorista/corridas','Nenhuma corrida encontrada'],['/motorista/ganhos','Saques indisponíveis']];
@@ -780,6 +796,48 @@ try{
   assert.equal(receiptMutationAttempts.length,0,'No financial mutation must be attempted');
   console.log('HML_VISUAL_DRIVER_OWNER_CONTRACT '+JSON.stringify({verifiedWidths:history.map(v=>v.width),ownerScoped:true,foreignDenied:true,lookupOutageShowsError:true,recoveredOnOnline:true,financialMutationAttempts:receiptMutationAttempts.length,device:'NOT_TESTED'}));
  }
+ // Exercise the SDK's own expired-session bootstrap, not a fabricated SIGNED_OUT event.
+ // Stop auto-seeding so navigation and reload cannot silently restore a revoked session.
+ await call('Page.removeScriptToEvaluateOnNewDocument',{identifier:seedScript.identifier});
+ const goHealth=async()=>{
+  await call('Page.navigate',{url:origin+'/__apois_visual_health'});
+  for(let i=0;i<80;i++){await sleep(100);try{if(await evaluate('document.body.innerText')==='APOIS_LOCAL_VISUAL_HEALTH')return;}catch{}}
+  throw Error('auth scenario could not leave private route');
+ };
+ const profileRoute=kind==='passenger'?'/perfil':'/motorista/perfil';
+ const loginRoute=kind==='passenger'?'/login':'/motorista/login';
+ const makeToken=(iat,exp)=>encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:fixtureId,aud:'authenticated',role:'authenticated',iat,exp,session_id:fixtureDriverId})+'.synthetic-signature-not-valid';
+ const seedExpired=async(refreshToken,fresh)=>{
+  await goHealth();
+  secondSession=null;
+  authCase={refreshToken,fresh,refreshCalls:0,deniedCalls:0};
+  const t=Math.floor(Date.now()/1000);
+  const expired={...session,access_token:makeToken(t-7200,t-3600),refresh_token:refreshToken,expires_at:t-3600,expires_in:3600};
+  await evaluate('localStorage.setItem('+JSON.stringify(storageKey)+','+JSON.stringify(JSON.stringify(expired))+')');
+  await call('Page.navigate',{url:origin+'/'+entry+'#'+profileRoute});
+ };
+ const probeAuth=async()=>evaluate('({route:location.hash.split("?")[0],body:document.body.innerText,hasPassword:!!document.querySelector("input[type=password]"),stored:localStorage.getItem('+JSON.stringify(storageKey)+')})');
+ const waitAuth=async(check,label)=>{
+  let v;
+  for(let i=0;i<200;i++){await sleep(100);try{v=await probeAuth();if(check(v))return v;}catch{}}
+  // Never dump storage or credentials, even though this case uses synthetic values.
+  throw Error(kind+' '+label+' '+JSON.stringify({route:v?.route,hasPassword:v?.hasPassword,privateNameVisible:v?.body?.includes(fixtureName),refreshCalls:authCase.refreshCalls,deniedCalls:authCase.deniedCalls}));
+ };
+ const t=Math.floor(Date.now()/1000);
+ const refreshed={...session,access_token:makeToken(t,t+3600),refresh_token:'synthetic-rotated-refresh-not-valid',expires_at:t+3600};
+ await seedExpired('synthetic-valid-refresh-not-valid',refreshed);
+ await waitAuth(v=>{
+  let stored;try{stored=JSON.parse(v.stored??'null')}catch{return false;}
+  return v.route==='#'+profileRoute&&v.body.includes(fixtureName)&&stored?.access_token===refreshed.access_token&&stored?.refresh_token===refreshed.refresh_token&&authCase.refreshCalls>0;
+ },'expired access with valid refresh');
+ const acceptedRefreshCalls=authCase.refreshCalls;
+ await seedExpired('synthetic-revoked-refresh-not-valid',null);
+ await waitAuth(v=>v.route==='#'+loginRoute&&v.hasPassword&&!v.body.includes(fixtureName)&&v.stored===null&&authCase.refreshCalls>0,'revoked refresh must clear session and return to login');
+ const rejectedRefreshCalls=authCase.refreshCalls;
+ // Attempt the private route again without a session. No test seed may restore it.
+ await call('Page.navigate',{url:origin+'/'+entry+'#'+profileRoute});
+ await waitAuth(v=>v.route==='#'+loginRoute&&v.hasPassword&&!v.body.includes(fixtureName)&&v.stored===null,'private route remains guarded after revocation');
+ console.log('HML_EXPIRED_SESSION_REFRESH_CONTRACT '+JSON.stringify({kind,acceptedRefreshCalls,rejectedRefreshCalls,rotatedTokenPersisted:true,revokedSessionCleared:true,privateRouteBlockedAfterRevocation:true,syntheticAuth:true,realJwt:false,device:'NOT_TESTED'}));
  const fixtureTraffic=Object.fromEntries(fixtureCounts);
  console.log('HML_VISUAL_AUTHENTICATED_SUMMARY '+JSON.stringify({kind,scenarios:privateReports.length,failed:privateFailed.length,smallTargets:privateReports.reduce((n,v)=>n+v.small.length,0),unnamedControls:privateReports.reduce((n,v)=>n+v.unnamed.length,0),clippedText:privateReports.reduce((n,v)=>n+v.clipped.length,0),contrastCandidates:privateReports.reduce((n,v)=>n+v.contrastCandidates.length,0),fixtureTraffic,mode:'SYNTHETIC_SESSION_READ_ONLY_MOCK',device:'NOT_TESTED'}));
  writeFileSync(join(out,'private-report.json'),JSON.stringify(privateReports,null,2));
