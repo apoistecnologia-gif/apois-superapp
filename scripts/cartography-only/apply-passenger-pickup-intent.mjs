@@ -129,6 +129,12 @@ edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
  // Normal informational state, not a failure; keep explicit confirmation.
  s=one(s,'role="alert" data-apois-map-selection-feedback="true"','role={unmappedOffered?"status":"alert"} data-apois-map-selection-feedback="true"');
  s=one(s,'className="pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-red-200 bg-white p-3 text-sm font-medium text-[#8B1C1C] shadow-lg"','className={unmappedOffered?"pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-[#D7DBE0] bg-white p-3 text-sm font-medium text-[#171B23] shadow-lg":"pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-red-200 bg-white p-3 text-sm font-medium text-[#8B1C1C] shadow-lg"}');
+
+ // Keep OSM attribution above the selection CTA and Android navigation bar.
+ // Scope exclusively to the existing full-screen selection map.
+ const selectionWrapper='<div data-apois-report12-selection-map="true" className="absolute inset-0 z-[1] min-h-0">';
+ s=one(s,selectionWrapper,selectionWrapper+'<style>{`[data-apois-report12-selection-map="true"] .maplibregl-ctrl-bottom-right { bottom: max(88px, calc(env(safe-area-inset-bottom) + 88px)); } [data-apois-report12-selection-map="true"] .maplibregl-ctrl-attrib { color: #374151; background: rgba(255,255,255,.95); }`}</style>');
+
  assert.ok(s.includes('data-apois-map-picker-visible="true"')&&s.includes('Confirmar ponto sem endereço')&&s.includes('setMapSelectionCenter(null)'));
 
  return s;
