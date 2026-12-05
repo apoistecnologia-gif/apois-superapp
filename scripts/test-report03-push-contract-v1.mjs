@@ -26,10 +26,19 @@ for(const [status,body,expected,label]of cases){
 }
 assert(source.includes('error: "too_many_recipients", maximum: 100'),"No explicit 100 maximum rejection");
 assert(!source.includes("finalUserIds = [...new Set(input.user_ids.filter(Boolean))].slice(0, 100)"),"Silent slice survived");
-assert(source.includes('const noTokenIds = allowedUsers.filter((id) => !outcomes.has(id))'),"No token reconciliation absent");
-assert(source.includes('status = suppressedIds.includes(userId) ? "suppressed"'),"Suppressed logs absent");
-assert(source.includes('"no_token" : outcome.sent > 0 ? "sent" : "failed"'),"No-token/failure mapping absent");
+// Evaluate the actual reconciliation expressions, including authority failures.
+const noTokenExpr=source.match(/const noTokenIds = ([^;]+);/);
+assert(noTokenExpr,"No token reconciliation absent");
+const reconcile=new Function("allowedUsers","outcomes","unavailableOwners","return "+noTokenExpr[1]);
+assert.deepEqual(reconcile(["empty","failed","sent","authority"],new Map([["failed",{sent:0,failed:1}],["sent",{sent:1,failed:0}]]),new Set(["authority"])),["empty"],"Unavailable authority cannot masquerade as no-token");
+const logExpr=source.match(/const status = (suppressedIds\.includes\(userId\)[\s\S]*?);/);
+assert(logExpr,"Log status reconciliation absent");
+const status=new Function("suppressedIds","userId","outcome","unavailableOwners","return "+logExpr[1]);
+for(const [suppressed,outcome,unavailable,expected] of [
+ [true,undefined,false,"suppressed"],[false,undefined,false,"no_token"],[false,undefined,true,"failed"],
+ [false,{sent:0,failed:1},false,"failed"],[false,{sent:1,failed:0},false,"sent"]
+])assert.equal(status(suppressed?["u"]:[],"u",outcome,new Set(unavailable?["u"]:[])),expected);
 assert(generator.includes("normalizeRecipientDomainIds"),"Domain normalizer absent");
 assert(!generator.includes("normalizeRecipientAuthIds"),"Legacy AUTH conversion survived");
-checked+=7;
+checked+=10;
 console.log("[OK] INV-035/036/039/043 "+checked+" pure assertions using versioned source; no real push");
