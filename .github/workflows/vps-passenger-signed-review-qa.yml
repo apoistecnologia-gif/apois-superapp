@@ -63,10 +63,12 @@ jobs:
           PY
           bun run typecheck
           VITE_APOIS_NAVIGATION_PILOT=1 VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
-          grep -R -Fq 'request-ride-navigation-hml' dist/assets
-          grep -R -Fq 'Confirmar pontos e consultar preço' dist/assets
-          grep -R -Fq 'expected_price_cents' dist/assets
-          grep -R -Fq 'O preço foi atualizado pelo servidor' dist/assets
+          for marker in 'request-ride-navigation-hml' 'Confirmar pontos e consultar preço' 'expected_price_cents' 'Preço atualizado pelo servidor' 'Preço confirmado pelo servidor' 'data-apois-review-fare-notice'; do
+            if ! grep -R -Fq "$marker" dist/assets; then
+              echo "::error::Missing signed review bundle marker: $marker"
+              exit 1
+            fi
+          done
           echo OFFICIAL_PASSENGER_SIGNED_REVIEW_SOURCE_QA_ONLY
   external:
     if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201'
