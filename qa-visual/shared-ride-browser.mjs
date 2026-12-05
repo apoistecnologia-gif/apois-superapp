@@ -207,17 +207,29 @@ async function open(kind,path,entry,route,a){
    const track=e.closest('[data-apois-slide-action]')?.firstElementChild;
    return {x,y,hit:!!at&&(e===at||e.contains(at)),travel:track?Math.max(1,track.getBoundingClientRect().width-54):0,viewport:{width:innerWidth,height:innerHeight},cover:at?{tag:at.tagName,role:at.getAttribute('role'),label:at.getAttribute('aria-label')}:null};
   });
-  let t;
-  // Await layout/scroll settlement, but never bypass the real touch hit target.
-  for(let i=0;i<30;i++){
-   t=await evalJS('('+code+')('+JSON.stringify(re)+','+(i%10===0)+')');
-   if(t?.hit)break;
+  let t,previous=null,stable=0;
+  // A hit during the bottom-sheet spring animation is not a stable touch target.
+  for(let i=0;i<60;i++){
+   t=await evalJS('('+code+')('+JSON.stringify(re)+','+(i%20===0)+')');
+   if(t?.hit&&previous?.hit&&Math.abs(t.x-previous.x)<1&&Math.abs(t.y-previous.y)<1)stable++;else stable=0;
+   if(stable>=3)break;
+   previous=t;
    await sleep(100);
   }
+  assert.ok(stable>=3,kind+' touch target did not settle '+re+' '+JSON.stringify(t));
   assert.ok(t?.hit,kind+' actionable '+re+' '+JSON.stringify({t,view:await view()}));
-  await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:t.x,y:t.y}]});
-  if(t.travel){for(let i=1;i<=8;i++){await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:t.x+t.travel*fraction*i/8,y:t.y}]});await sleep(25);}}
+  // Record trusted browser events, without invoking the target's handler directly.
+  if(creation&&kind==='passenger'){
+   await evalJS('(()=>{window.__apoisQaTouch=[];if(!window.__apoisQaListening){window.__apoisQaListening=true;for(const type of ["pointerdown","pointerup","pointercancel","touchstart","touchend","touchcancel","click","focusout"]){document.addEventListener(type,e=>{const b=e.target?.closest?.("button");window.__apoisQaTouch.push({type:e.type,trusted:e.isTrusted,target:e.target?.tagName,button:b?.innerText?.trim().slice(0,120)??null,x:e.clientX,y:e.clientY});},true)}}return true})()');
+  }
+  await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:t.x,y:t.y,id:1,radiusX:4,radiusY:4}]});
+  await sleep(80);
+  if(t.travel){for(let i=1;i<=8;i++){await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:t.x+t.travel*fraction*i/8,y:t.y,id:1,radiusX:4,radiusY:4}]});await sleep(25);}}
   await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  if(creation&&kind==='passenger'){
+   await sleep(350);
+   console.log('SHARED_CREATION_TOUCH_TRACE '+JSON.stringify({selector:re,target:t,events:await evalJS('window.__apoisQaTouch??[]'),route:(await view()).route}));
+  }
  };
  const setGps=async(lat,lng)=>{
   await call('Browser.grantPermissions',{origin,permissions:['geolocation']});
