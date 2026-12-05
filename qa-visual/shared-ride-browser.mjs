@@ -28,6 +28,19 @@ const actor=async(a,expr)=>JSON.parse((await sql("SET ROLE authenticated; SELECT
 const readRide=a=>actor(a,"(SELECT row_to_json(r) FROM public.rides r WHERE id="+lit(rideId)+")");
 const writes=[],attempts=[],reads={passenger:0,driver:0},blocked=new Map();
 let cancelCalls=0,lostCancelReply=false;const offline=new Set();
+const creation=process.argv[4]==='creation';
+const maps='https://cartografia-hml.apoisbrasil.com.br';
+const pickup={lat:-9.4,lng:-40.5},destination={lat:-9.42,lng:-40.51};
+const picked={id:fid(88),placeId:'qa-destination-88',label:'DESTINO SALVO QA',formattedAddress:'DESTINO SALVO QA, Petrolina - PE',latitude:destination.lat,longitude:destination.lng,source:'map_selection',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),favorite:false};
+const protocol=[];let created=0,receiptKey=null;
+function encodeLine(points){
+ let lat=0,lng=0,out='';
+ const put=n=>{let x=n<0?~(n<<1):n<<1;while(x>=32){out+=String.fromCharCode((32|(x&31))+63);x>>=5;}out+=String.fromCharCode(x+63);};
+ for(const p of points){const y=Math.round(p.lat*1e5),x=Math.round(p.lng*1e5);put(y-lat);put(x-lng);lat=y;lng=x;}return out;
+}
+const routeLine=encodeLine([pickup,destination]);
+const quoteCents=1332;
+
 const state=()=>sql('SELECT status FROM public.rides WHERE id='+lit(rideId));
 const rpc=(a,name,args)=>{
  assert.equal(args._ride_id,rideId);
@@ -36,7 +49,25 @@ const rpc=(a,name,args)=>{
 };
 const bodyOf=req=>{try{return JSON.parse(req.postData??'{}')}catch{return null}};
 async function fixture(kind,req){
- const u=new URL(req.url);if(u.origin!==host)return null;
+ const u=new URL(req.url);
+ if(creation&&kind==='passenger'&&u.origin===maps){
+  if(req.method==='OPTIONS')return {status:204,body:null};
+  const auth=Object.entries(req.headers??{}).find(([k])=>k.toLowerCase()==='authorization')?.[1];
+  if(auth!=='Bearer '+pax.token)return {status:401,body:{message:'synthetic auth mismatch'}};
+  if(req.method==='GET'&&u.pathname==='/maps/v3/reverse')return {status:200,body:{source:'APOIS_OWN_REVERSE_V3',status:'nearby_address',reference:{id:'node:10001',label:'EMBARQUE GPS QA, Petrolina - PE',city:'Petrolina',uf:'PE',distance_m:0,source:'OSM_PBF_V2',kind:'numbered_address'},approximate:true,requires_confirmation:true,eligible_for_ride:false}};
+  if(req.method==='POST'&&u.pathname==='/maps/v1/route'){
+   const b=bodyOf(req);assert.deepEqual(b.origin,pickup);assert.deepEqual(b.destination,destination);assert.deepEqual(b.stops,[]);
+   protocol.push('route');
+   return {status:200,body:{ok:true,provider:'valhalla',distanceMeters:3000,distanceKm:3,durationSeconds:360,durationMinutes:6,encodedPolyline:routeLine,steps:[]}};
+  }
+  if(req.method==='POST'&&u.pathname==='/navigation/v1/receipt'){
+   const b=bodyOf(req);assert.equal(b.action,'confirm_manual_pins');assert.deepEqual(b.origin,pickup);assert.deepEqual(b.destination,destination);assert.equal(b.category,'carros');assert.equal(b.paymentMethod,'cash');assert.deepEqual(b.intermediates,[]);assert.match(b.requestKey,/^[a-f0-9-]{36}$/);
+   receiptKey=b.requestKey;protocol.push('receipt');
+   return {status:200,body:{ok:true,navigation_receipt:'synthetic.fixture',navigation_polyline:routeLine,distanceMeters:3000,durationSeconds:360}};
+  }
+  return null;
+ }
+ if(u.origin!==host)return null;
  const a=kind==='passenger'?pax:driver;
  if(req.method==='OPTIONS')return {status:204,body:null};
  const hdr=k=>Object.entries(req.headers??{}).find(([n])=>n.toLowerCase()===k)?.[1];
@@ -79,6 +110,16 @@ async function fixture(kind,req){
    try{const result=await rpc(a,name,args);attempts.push({name,ok:result?.ok!==false});if(result?.ok!==false)writes.push(name);return ok(result)}catch(e){return {status:409,body:{message:(e.stderr??'fixture failure').split('\n')[0]}}}
   }
   if(name==='get_passenger_payment_methods'&&kind==='passenger')return ok([{id:fid(81),code:'cash',is_active:true,enabled:true,requires_balance:false}]);
+ }
+ if(creation&&kind==='passenger'&&method==='POST'&&path==='/functions/v1/passenger-pricing-estimate'){
+  protocol.push('estimate');return ok({ok:true,currency:'BRL',estimates:[{categoryId:fid(81),category_id:fid(81),category_key:'carros',available:true,estimatedPrice:10,total:10,originalPrice:10,pricingVersion:'fixture-v1',estimatedPickupMinutes:3}]});
+ }
+ if(creation&&kind==='passenger'&&method==='POST'&&path==='/functions/v1/request-ride-navigation-hml'){
+  const b=bodyOf(req);assert.equal(b.request_key,receiptKey);assert.equal(b.category,'carros');assert.equal(b.payment_method,'cash');assert.deepEqual(b.origin,pickup);assert.deepEqual(b.destination,destination);assert.deepEqual(b.intermediates,[]);assert.equal(b.navigation_receipt,'synthetic.fixture');assert.equal(b.navigation_polyline,routeLine);
+  if(b.action==='navigation_quote'){assert.equal(b.expected_price_cents,0);protocol.push('quote');assert.equal(await sql('SELECT count(*) FROM public.rides'),'0');return ok({ok:true,quote:true,request_key:receiptKey,estimated_price:quoteCents/100,fare_amount_cents:quoteCents,distance_km:3,duration_min:6});}
+  assert.equal(b.action,'navigation_create');assert.equal(b.expected_price_cents,quoteCents);assert.equal(created,0);protocol.push('create');
+  await sql("INSERT INTO public.rides(id,passenger_id,status,category,origin,destination,origin_lat,origin_lng,destination_lat,destination_lng,origin_name,destination_name,intermediates,estimated_price,fare_amount_cents,payment_method,request_key,distance_km,duration_min,offered_driver_ids,candidate_driver_ids,request_expires_at,search_expires_at) VALUES("+lit(rideId)+",fid(21),'procurar_motorista','carros','{\"lat\":-9.4,\"lng\":-40.5}','{\"lat\":-9.42,\"lng\":-40.51}',-9.4,-40.5,-9.42,-40.51,'EMBARQUE GPS QA','DESTINO SALVO QA','[]',13.32,1332,'cash',"+lit(receiptKey)+",3,6,ARRAY[fid(22)],ARRAY[fid(22)],clock_timestamp()+interval '2 minutes',clock_timestamp()+interval '3 minutes')");
+  created++;return ok({ok:true,rideId,status:'procurar_motorista',estimated_price:13.32,fare_amount_cents:1332,distance_km:3,duration_min:6,candidates:1});
  }
  if(method==='POST'&&path==='/functions/v1/cancel-ride'&&kind==='passenger'&&bodyOf(req)?.ride_id===rideId){
   cancelCalls++;
@@ -143,6 +184,12 @@ async function open(kind,path,entry,route,a){
  const key=kind==='passenger'?'apois-superapp-corridas-auth-v1':'sb-tbbzkrfupmqdywnzgnms-auth-token';
  await call('Page.addScriptToEvaluateOnNewDocument',{source:'if(location.origin==='+JSON.stringify(origin)+'){localStorage.setItem('+JSON.stringify(key)+','+JSON.stringify(JSON.stringify(a.session))+');localStorage.setItem("apois:driver:online","1");}'});
  const evalJS=async expression=>(await call('Runtime.evaluate',{expression,returnByValue:true})).result.value;
+ if(creation&&kind==='passenger'){
+  const seedKey='apois:passageiro:'+a.auth+':recent-destinations';
+  await call('Page.addScriptToEvaluateOnNewDocument',{source:'if(location.origin==='+JSON.stringify(origin)+'){localStorage.setItem('+JSON.stringify(seedKey)+','+JSON.stringify(JSON.stringify({version:1,items:[picked]}))+');}'});
+  await call('Browser.grantPermissions',{origin,permissions:['geolocation']});
+  await call('Emulation.setGeolocationOverride',{latitude:pickup.lat,longitude:pickup.lng,accuracy:8});
+ }
  await call('Page.navigate',{url:origin+'/'+entry+'#'+route});
  const view=()=>evalJS('({route:location.hash,body:document.body?.innerText??"",buttons:[...document.querySelectorAll("button")].filter(e=>e.getClientRects().length).map(e=>e.getAttribute("aria-label")||e.innerText.trim())})');
  const wait=async(check,label)=>{let v;for(let i=0;i<140;i++){await sleep(150);try{v=await view();if(check(v))return v}catch{}}throw Error(kind+' '+label+' '+JSON.stringify({v,reads,writes,blocked:Object.fromEntries(blocked),exceptions}));};
@@ -180,6 +227,33 @@ async function open(kind,path,entry,route,a){
  return {view,wait,act,evalJS,call,exceptions,setGps,fillPin,go};
 }
 try{
+ if(creation){
+  await sql("UPDATE public.drivers SET name='CONDUTOR',vehicle_model='Veículo QA',vehicle_color='Branco',vehicle_plate='QAA1B23',last_location_at=clock_timestamp() WHERE id=fid(32)");
+  const p=await open('passenger',process.argv[2],'modules/corridas/index.html','/inicio',pax);
+  await p.wait(v=>v.buttons.some(t=>/para onde vamos/i.test(t)),'home destination selector');
+  await p.act('para onde vamos');
+  await p.wait(v=>v.body.includes('DESTINO SALVO QA'),'account saved destination');
+  await p.act('DESTINO SALVO QA');
+  await p.wait(v=>v.route.includes('/inicio')&&v.buttons.some(t=>/confirmar carro/i.test(t)),'route and checkout');
+  assert.equal(await sql('SELECT count(*) FROM public.rides'),'0');
+  await p.act('confirmar carro');
+  await p.wait(v=>v.route.includes('/revisar-solicitacao')&&v.buttons.some(t=>/confirmar pontos e consultar preço/i.test(t)),'review before quote');
+  await p.act('confirmar pontos e consultar preço');
+  await p.wait(v=>/preço confirmado pelo servidor/i.test(v.body)&&v.buttons.some(t=>/confirmar corrida por.*13,32/i.test(t)),'server quote displayed');
+  assert.equal(await sql('SELECT count(*) FROM public.rides'),'0');assert.equal(created,0);assert.deepEqual(protocol.filter(x=>['receipt','quote','create'].includes(x)),['receipt','quote']);
+  await p.act('confirmar corrida por.*13,32');
+  await p.wait(v=>v.route.includes(rideId)&&/buscando motoristas|procurando/i.test(v.body),'ride search after explicit confirmation');
+  assert.equal(created,1);assert.equal(await sql('SELECT count(*) FROM public.rides'),'1');assert.equal(await sql("SELECT fare_amount_cents FROM public.rides WHERE id="+lit(rideId)),'1332');
+  assert.deepEqual(protocol.filter(x=>['receipt','quote','create'].includes(x)),['receipt','quote','create']);
+  const d=await open('driver',process.argv[3],'index.html','/motorista/app',driver);
+  await d.wait(v=>v.buttons.some(t=>/aceitar corrida/i.test(t)),'created ride driver offer');
+  await d.act('aceitar corrida');
+  await d.wait(v=>/indo ao passageiro/i.test(v.body),'created ride accepted');
+  await p.evalJS('window.dispatchEvent(new Event("online"))');
+  await p.wait(v=>/CONDUTOR/i.test(v.body),'created ride passenger observes acceptance');
+  assert.equal(await state(),'motorista_a_caminho');assert.equal(created,1);
+  console.log('SHARED_UI_CREATE_SIGNED_QUOTE_QA_OK '+JSON.stringify({protocol,created,priceCents:1332,explicitTwoPresses:true,savedDestination:true,simulatedGps:true,simulatedReceipt:true,realWrites:0}));
+ }else{
  await sql("UPDATE public.drivers SET name='CONDUTOR',vehicle_model='Veículo QA',vehicle_color='Branco',vehicle_plate='QAA1B23',last_location_at=clock_timestamp() WHERE id=fid(32)");
  await sql("INSERT INTO public.rides(id,passenger_id,status,category,origin, destination,origin_lat,origin_lng,destination_lat,destination_lng,origin_name,destination_name,intermediates,estimated_price,fare_amount_cents,payment_method,offered_driver_ids,candidate_driver_ids,request_expires_at,search_expires_at) VALUES("+lit(rideId)+",fid(21),'procurar_motorista','carros','{\"lat\":-9.4,\"lng\":-40.5}','{\"lat\":-9.42,\"lng\":-40.51}',-9.4,-40.5,-9.42,-40.51,'EMBARQUE COMPARTILHADO QA','DESTINO COMPARTILHADO QA','[]',10,1000,'cash',ARRAY[fid(22)],ARRAY[fid(22)],clock_timestamp()+interval '2 minutes',clock_timestamp()+interval '3 minutes')");
  const [p,d]=await Promise.all([open('passenger',process.argv[2],'modules/corridas/index.html','/corrida/'+rideId,pax),open('driver',process.argv[3],'index.html','/motorista/app',driver)]);
@@ -307,5 +381,6 @@ try{
  assert.equal(cancelCalls,1);
  console.log('SHARED_CANCEL_LOST_REPLY_RECOVERY_QA_OK '+JSON.stringify({cancelCalls,driverRecovered:true,passengerRecovered:true,pinRevoked:true,syntheticFee:0,realWrites:0}));
 
+ }
 }catch(e){console.error('SHARED_COMPILED_APPS_FAILURE',String(e));throw e}
 finally{for(const a of resources){a.ws?.close();a.chrome?.kill();await new Promise(ok=>a.server.close(ok));await sleep(300);rmSync(a.profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});}}

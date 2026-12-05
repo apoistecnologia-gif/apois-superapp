@@ -205,3 +205,5 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d apois_ride_lifecycle_qa -f migration/qa-visual/shared-db/ride-active-cycle.setup.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d apois_ride_lifecycle_qa -f migration/qa-visual/shared-db/dispatch-v16.setup.sql
           node --unhandled-rejections=strict migration/qa-visual/shared-ride-browser.mjs baseline/superapp/shell/dist "$RUNNER_TEMP/apois-qa307-official/.work/partner-motorista/dist/client"
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d apois_ride_lifecycle_qa -c 'TRUNCATE public.rides,public.ride_security_secrets,public.cancellation_fees,public.passenger_wallets;'
+          node --unhandled-rejections=strict migration/qa-visual/shared-ride-browser.mjs baseline/superapp/shell/dist "$RUNNER_TEMP/apois-qa307-official/.work/partner-motorista/dist/client" creation
