@@ -50,12 +50,13 @@ export async function collectActiveTokens(read:(from:number,to:number)=>Promise<
   if(ids.size===count)return [...tokens];
  }
 }
-export async function boundedRevocation(revoke:()=>Promise<void>,ms=3000):Promise<"confirmed"|"unconfirmed">{
+export async function boundedRevocation(revoke:(signal:AbortSignal)=>Promise<void>,ms=3000):Promise<"confirmed"|"unconfirmed">{
  let timer:ReturnType<typeof setTimeout>|undefined;
+ const controller=new AbortController();
  try{
   return await Promise.race([
-   Promise.resolve().then(revoke).then(()=>"confirmed" as const,()=>"unconfirmed" as const),
-   new Promise<"unconfirmed">(resolve=>{timer=setTimeout(()=>resolve("unconfirmed"),ms);})
+   Promise.resolve().then(()=>revoke(controller.signal)).then(()=>"confirmed" as const,()=>"unconfirmed" as const),
+   new Promise<"unconfirmed">(resolve=>{timer=setTimeout(()=>{controller.abort();resolve("unconfirmed");},ms);})
   ]);
  }finally{if(timer!==undefined)clearTimeout(timer);}
 }

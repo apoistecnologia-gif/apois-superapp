@@ -75,3 +75,9 @@ test("device revocation can recover via stable device ID but never trusts anothe
  assert.deepEqual(ownedDeviceRevocationPlan(cached,a,"android",""),{deviceId:null,cachedToken:"old"});
  assert.deepEqual(ownedDeviceRevocationPlan(cached,null,"android","device-1"),{deviceId:null,cachedToken:null});
 });
+
+test("timed-out local logout revocation aborts future work",async()=>{
+ let signal;
+ const result=await boundedRevocation(async s=>{signal=s;await new Promise(()=>{});},5);
+ assert.equal(result,"unconfirmed");assert.equal(signal.aborted,true);
+});

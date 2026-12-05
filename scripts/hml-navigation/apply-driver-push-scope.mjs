@@ -216,6 +216,40 @@ settings=one(settings,'      await unregisterCurrentDevice();\n      toast.succe
 settings=one(settings,'        await unregisterCurrentDevice();\n      }\n      if(!samePushScope(scope,await readScope()))','        await unregisterCurrentDevice(scope);\n      }\n      if(!samePushScope(scope,await readScope()))');
 writeFileSync(settingsPath,settings);
 console.log("APOIS_DRIVER_PUSH_DEVICE_RECOVERY_AND_DURABLE_OPT_OUT_PATCHED");
+
+// A local logout deadline must invalidate unfinished work before the next account can sign in.
+s=one(s,'export async function unregisterCurrentDevice(expected?:PushSessionScope): Promise<void> {\n  const owner=await readScope();','export async function unregisterCurrentDevice(expected?:PushSessionScope,signal?:AbortSignal): Promise<void> {\n  const assertNotCancelled=()=>{if(signal?.aborted)throw Error("notification_revocation_cancelled");};\n  assertNotCancelled();\n  const owner=await readScope();\n  assertNotCancelled();');
+const finalRevokeStart=s.indexOf('export async function unregisterCurrentDevice(expected?');
+const finalRevokeEnd=s.indexOf('\n/**',finalRevokeStart);
+assert.ok(finalRevokeStart>0&&finalRevokeEnd>finalRevokeStart);
+let finalRevoke=s.slice(finalRevokeStart,finalRevokeEnd);
+finalRevoke=one(finalRevoke,'      if(!samePushScope(owner,await readScope()))throw Error("notification_session_changed");\n      const {data,error,count}','      if(!samePushScope(owner,await readScope()))throw Error("notification_session_changed");\n      assertNotCancelled();\n      const {data,error,count}');
+finalRevoke=one(finalRevoke,'    await deactivateToken(token);','    assertNotCancelled();\n    await deactivateToken(token);');
+finalRevoke=one(finalRevoke,'  if(mayTouchToken(remembered?.owner,owner)','  assertNotCancelled();\n  if(mayTouchToken(remembered?.owner,owner)');
+s=s.slice(0,finalRevokeStart)+finalRevoke+s.slice(finalRevokeEnd);
+signout=one(signout,'boundedRevocation(()=>unregisterCurrentDevice())','boundedRevocation(signal=>unregisterCurrentDevice(undefined,signal))');
+writeFileSync(signoutPath,signout);
+// A partially installed set of Capacitor listeners may be retried only if every own handle is removed.
+const listenerStart=bridge.indexOf('async function attachPushListenersOnly(): Promise<void> {');
+const listenerEnd=bridge.indexOf('\nasync function ensureDriverRideChannel()',listenerStart);
+assert.ok(listenerStart>0&&listenerEnd>listenerStart);
+let listenerSource=bridge.slice(listenerStart,listenerEnd);
+const listenerCount=(listenerSource.match(/^  await PushNotifications\.addListener\(/gm)||[]).length;
+const closeCount=(listenerSource.match(/^  \}\);$/gm)||[]).length;
+assert.ok(listenerCount>=3&&listenerCount===closeCount,"native listener attachment anchors");
+listenerSource=one(listenerSource,'  const { PushNotifications } = await import("@capacitor/push-notifications");','  const { PushNotifications } = await import("@capacitor/push-notifications");\n  const handles:{remove:()=>Promise<void>}[]=[];\n  try{');
+listenerSource=listenerSource.replace(/^  await PushNotifications\.addListener\(/gm,'  handles.push(await PushNotifications.addListener(').replace(/^  \}\);$/gm,'  }));');
+const close=listenerSource.lastIndexOf('\n}');
+assert.ok(close>0);
+listenerSource=listenerSource.slice(0,close)+'\n  }catch(error){\n    const results=await Promise.allSettled(handles.map(handle=>handle.remove()));\n    if(results.some(result=>result.status==="rejected"))throw Error("notification_listener_cleanup_failed");\n    throw error;\n  }'+listenerSource.slice(close);
+bridge=bridge.slice(0,listenerStart)+listenerSource+bridge.slice(listenerEnd);
+bridge=one(bridge,'pushListenersReady = attachPushListenersOnly().catch((error) => { pushListenersReady = null; throw error; });','pushListenersReady = attachPushListenersOnly().catch((error) => {\n      // Do not create duplicate listeners if cleanup cannot be confirmed.\n      if(!(error instanceof Error&&error.message==="notification_listener_cleanup_failed"))pushListenersReady=null;\n      throw error;\n    });');
+writeFileSync(nativePath,bridge);
+const pagePath=resolve(root,"src/components/notifications/NotificationPreferencesPage.tsx");
+let notificationPage=readFileSync(pagePath,"utf8");
+notificationPage=one(notificationPage,'{perm.permission === "granted" && "Notificações ativadas"}','{perm.permission === "granted" && "Permissão do aparelho concedida"}');
+writeFileSync(pagePath,notificationPage);
+console.log("APOIS_DRIVER_PUSH_TIMEOUT_AND_LISTENER_RETRY_PATCHED");
 const target=resolve(root,"src/lib/notifications/driver-push-scope.ts");
 assert.ok(!existsSync(target));
 writeFileSync(path,s);writeFileSync(target,readFileSync(resolve(here,"driver-push-scope.ts"),"utf8"));
