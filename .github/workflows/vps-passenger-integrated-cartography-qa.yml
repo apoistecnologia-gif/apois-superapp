@@ -2,7 +2,7 @@ name: Official passenger complete cartography and signed review QA
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['.github/workflows/vps-passenger-integrated-cartography-qa.yml','scripts/cartography-only/**','scripts/hml-map-migration/**']
+    paths: ['.github/workflows/vps-passenger-integrated-cartography-qa.yml','scripts/cartography-only/**','scripts/hml-map-migration/**','qa-visual/hml-public-composition.mjs']
 permissions:
   contents: read
 jobs:

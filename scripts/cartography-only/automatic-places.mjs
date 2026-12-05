@@ -25,8 +25,11 @@ export function inferSearchScope(query,bias){return searchContext(query,bias).sc
 // ("Rua Hospital", "Avenida Rodoviária") and ambiguous names.
 function isExplicitPoiQuery(query){
  const q=norm(query);
- if(/^(?:rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|rod|praca|ladeira)\b/u.test(q))return false;
- return /^(?:rodoviaria|terminal rodoviari[oa]|hospital|farmacia|drogaria|supermercado|restaurante|escola|clinica|posto de combustivel|hotel)(?:\s|$)/u.test(q);
+ if(/^(?:rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|rod|praca|ladeira|bairro|vila|povoado|sitio)\b/u.test(q))return false;
+ // Named malls and rural services are POIs, not CNEFE street lookups.
+ // Protect explicit street/locality prefixes rather than guessing a house number.
+ return /^(?:rodoviaria|terminal rodoviari[oa]|hospital|farmacia|drogaria|supermercado|mercadinho|restaurante|escola|clinica|posto|hotel|ubs|unidade basica de saude|shopping)(?:\s|$)/u.test(q)||
+  /(?:^|\s)shopping(?:\s|$)/u.test(q);
 }
 
 export function friendlyPlaceLabel(label){
@@ -67,7 +70,7 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
   // directory, but cannot fabricate regional coordinates or call local CNEFE.
   if(context.city&&!isRegionalCartographyUf(context.city.uf))return [];
   const jobs=[{provider:'osm',promise:regional.searchPredictions(q,bias)}];
-  if(scope&&!isExplicitPoiQuery(q)&&context.streetQuery.trim().length>=3)jobs.push({provider:'ibge',promise:cnefe.searchPredictions(context.streetQuery,scope,bias)});
+  if(scope&&!isExplicitPoiQuery(context.streetQuery)&&context.streetQuery.trim().length>=3)jobs.push({provider:'ibge',promise:cnefe.searchPredictions(context.streetQuery,scope,bias)});
   const result=await Promise.allSettled(jobs.map(j=>j.promise));
   const after=await session();
   if(current!==epoch||!same(initial,after))throw Error('places_cancelled');
@@ -125,7 +128,8 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
    if(context.city&&provider==='osm'&&r.regionalUf&&r.regionalUf!==context.city.uf)continue;
    if(allowed.has(r.placeId))continue;
    allowed.set(r.placeId,{provider,scope});
-   selected.push({...r,primaryText:friendlyPlaceLabel(r.primaryText),secondaryText:friendlyContext(r.secondaryText),fullText:friendlyPlaceLabel(r.primaryText)+' · '+friendlyContext(r.secondaryText)});
+   const primaryText=friendlyPlaceLabel(r.primaryText),secondaryText=friendlyContext(r.secondaryText);
+   selected.push({...r,primaryText,secondaryText,fullText:[primaryText,secondaryText].filter(Boolean).join(' · ')});
    if(selected.length>=20)break;
   }
   owner=initial;return selected;

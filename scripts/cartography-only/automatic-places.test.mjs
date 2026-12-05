@@ -219,3 +219,36 @@ test('validated CNEFE spelling recovery outranks unrelated nearby OSM without ov
  const d=make({regional:provider([generic,exact],'osm_regional'),cnefe});
  assert.equal((await d.searchPredictions('Raulins, Petrolina - PE',bias))[0].placeId,exact.placeId);
 });
+
+test('named malls and rural services in all four priority cities use OSM without a street-only dependency',async()=>{
+ const observed=[];
+ const c=make({regional:{...provider([],'osm_regional'),async searchPredictions(query){observed.push(query);return []}},cnefe:{...provider([],'ibge_cnefe_street'),async searchPredictions(){throw Error('places_invalid_response')}}});
+ for(const query of ['River Shopping Petrolina PE','Juá Garden Shopping Juazeiro BA','Hospital Regional Justino Luz Picos PI','Rodoviária de Picos','UBS Vila Barbosa Itainópolis PI','Mercadinho Local Itainópolis PI','Posto de Saúde Itainópolis PI']){
+  assert.deepEqual(await c.searchPredictions(query,bias),[]);
+ }
+ assert.equal(observed.length,7);
+ for(const query of ['Rua Shopping, Petrolina PE','Avenida Hospital, Juazeiro BA','Vila Barbosa, Itainópolis PI','Bairro Shopping, Picos PI']){
+  await assert.rejects(c.searchPredictions(query,bias),/invalid_response/);
+ }
+});
+test('real CNEFE client core keeps municipality and numeric guards through four composed fixture scopes',async()=>{
+ const cases=[
+  ['Petrolina','PE','2611101',-9.3891,-40.5031],
+  ['Juazeiro','BA','2918407',-9.4167,-40.5033],
+  ['Picos','PI','2208007',-7.0769,-41.4667],
+  ['Itainópolis','PI','2205003',-7.446,-41.478]
+ ];
+ for(const [city,uf,scope,lat,lng] of cases){
+  const street={id:'cnefe2022:street:'+'c'.repeat(32),source:'IBGE_CNEFE_2022',kind:'street_cluster',precision:'approximate_street_cluster_2022',candidate:true,eligible_for_ride:false,requires_confirmation:true,match_type:'indexed_search',label:'RUA EXEMPLO',locality:'',postcode:'',municipality:city,uf,lat,lng};
+  const seen=[];const cnefe=createCnefePlacesCore({session,search:async(account,q,municipality)=>{seen.push({account,q,municipality});return [street]}});
+  const c=make({regional:provider([],'osm_regional'),cnefe});
+  const rows=await c.searchPredictions('Rua Exemplo, '+city+' '+uf,{lat,lng});
+  assert.equal(rows[0].placeId,street.id);assert.deepEqual(seen,[{account:'a',q:'Rua Exemplo',municipality:scope}]);
+  const d=await c.selectPrediction(rows[0]);assert.equal(d.eligibleForRide,false);assert.equal(d.requiresConfirmation,true);assert.equal(d.components.cidade,city);
+  c.cancel();await assert.rejects(c.selectPrediction(rows[0]),/details_unavailable/);
+ }
+});
+test('combined display does not introduce a dangling separator for empty secondary context',async()=>{
+ const c=make({regional:provider([{...osm,secondaryText:''}],'osm_regional'),enabled:false});
+ assert.equal((await c.searchPredictions('Vila Barbosa',bias))[0].fullText,'Vila Barbosa');
+});
