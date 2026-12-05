@@ -196,3 +196,26 @@ test('Itaí SP and incomplete Itainópolis PI are disambiguated without fabricat
  await c.searchPredictions('Itai',bias);assert.equal(osmCalls,1);assert.equal(cnefeCalls,0);
  await c.searchPredictions('Itaí SP',bias);assert.equal(osmCalls,1);assert.equal(cnefeCalls,0);
 });
+
+import {createCnefePlacesCore} from '../hml-map-migration/cnefe-places-core.mjs';
+test('validated CNEFE spelling recovery outranks unrelated nearby OSM without overriding exact matches or ride guards',async()=>{
+ const street={id:'cnefe2022:street:'+'b'.repeat(32),source:'IBGE_CNEFE_2022',kind:'street_cluster',precision:'approximate_street_cluster_2022',candidate:true,eligible_for_ride:false,requires_confirmation:true,match_type:'recovered_street_name',label:'RUA RAUL LINS',locality:'',postcode:'',municipality:'Petrolina',uf:'PE',lat:-9.39,lng:-40.50};
+ const generic={...osm,placeId:'osm:v2:way:12345:poi',primaryText:'Mercado Central',secondaryText:'Petrolina · PE',regionalMunicipality:'Petrolina',regionalUf:'PE',distanceMeters:10};
+ const wrong={...generic,placeId:'osm:v2:way:12346:street',primaryText:'Raulins',regionalMunicipality:'Juazeiro',regionalUf:'BA'};
+ const seen=[];
+ const cnefe=createCnefePlacesCore({session,search:async(account,q,scope)=>{seen.push(scope);return [street]}});
+ const c=make({regional:provider([generic,wrong],'osm_regional'),cnefe});
+ for(const q of ['Raulins','Raul Lnis','Rual Lins','Arul Lins']){
+  const rows=await c.searchPredictions(q+', Petrolina - PE',bias);
+  assert.equal(rows[0].placeId,street.id,q);
+  assert.equal(rows.length,2);
+  assert.match(rows[0].secondaryText,/Nome sugerido/);
+  const selected=await c.selectPrediction(rows[0]);
+  assert.equal(selected.eligibleForRide,false);
+  assert.equal(selected.requiresConfirmation,true);
+ }
+ assert.deepEqual(seen,['2611101','2611101','2611101','2611101']);
+ const exact={...generic,placeId:'osm:v2:way:12347:street',primaryText:'Raulins'};
+ const d=make({regional:provider([generic,exact],'osm_regional'),cnefe});
+ assert.equal((await d.searchPredictions('Raulins, Petrolina - PE',bias))[0].placeId,exact.placeId);
+});

@@ -107,7 +107,10 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
    const missing=wanted.filter((t,i)=>!matchesToken(words,t,i)).length;
    const contextWords=tokens(context);
    const contextMatches=wanted.length>0&&wanted.every((t,i)=>matchesToken(contextWords,t,i));
-   const exact=label===withoutCity||label===query?0:missing===0?1:missing<wanted.length||contextMatches?2:3;
+   // The validated CNEFE core emits this standalone marker only for recovered names.
+   // Keep exact lexical matches first; never promote numeric or unscoped guesses.
+   const recovered=x.provider==='ibge'&&scope!==null&&wanted.length>0&&!/\p{N}/u.test(withoutCity)&&String(x.r.secondaryText??'').split('·').some(part=>norm(part)==='nome sugerido');
+   const exact=label===withoutCity||label===query?0:missing===0?1:recovered?1.5:missing<wanted.length||contextMatches?2:3;
    const locality=city?(knownCity?0:namedCity&&!otherCity?1:2):meters<=50000?0:1;
    // For explicitly named cities, relevance wins over distance to the user.
    // Never synthesize a POI or discard regional candidates.
