@@ -28,6 +28,10 @@ const a=ui.indexOf('{cnefeEnabled&&<label'),b=ui.indexOf('</label>}',a);
 assert.ok(a>=0&&b>a&&ui.indexOf('{cnefeEnabled&&<label',a+1)===-1);
 ui=ui.slice(0,a)+ui.slice(b+'</label>}'.length);
 ui='import {nationalStates,municipalitiesByUf,municipalityByCode,isRegionalCartographyUf} from "@/services/places/national-municipalities.mjs";\n'+ui;
+ // Selected city remains an explicit search context without rewriting the input.
+ ui=once(ui,'  const { query, suggestions, status, isLoading, error, setQuery, clearQuery, reset', '  const selectedSearchCity=useRef<{name:string;uf:string}|null>(null);\n  const { query, suggestions, status, isLoading, error, setQuery, clearQuery, reset');
+ ui=once(ui,'useDestinationSearch();','useDestinationSearch(selectedSearchCity);');
+
 assert.ok(ui.includes('details.source==="ibge_cnefe_street"')&&ui.includes('setRegionalCandidateCenter')&&ui.includes('confirmedSearchFallback'));
 assert.doesNotMatch(ui,/searchMunicipality|Busca regional \(OSM\)|setSearchMunicipality/);
 // Keep the destination sheet inside the visible Android viewport, with only
@@ -55,10 +59,10 @@ const inputRow=/<div className="relative flex items-center">(?=\s*<div className
 assert.equal([...ui.matchAll(inputRow)].length,1,'national directory input anchor drift');
 assert.ok(ui.includes('setQuery')&&ui.includes('isSelecting'),'national directory search callback drift');
 ui=ui.replace(inputRow,()=>`<details className="mb-1 rounded-lg border border-white/15 px-3 py-2 text-sm text-white">
-  <summary className="cursor-pointer font-medium">Pesquisar por estado e cidade</summary>
+  <summary className="cursor-pointer font-medium">Pesquisar por estado e cidade{directoryCode&&municipalityByCode(directoryCode)?<span className="mt-1 block text-xs font-medium text-[#586272]">{municipalityByCode(directoryCode)?.name} · {directoryUf}</span>:null}</summary>
   <div className="mt-2 grid grid-cols-2 gap-2">
     <label className="min-w-0 text-xs">Estado
-      <select aria-label="Estado" className="mt-1 w-full rounded-md bg-[#2a2a2a] p-2 text-white" value={directoryUf} disabled={isSelecting} onChange={e=>{setDirectoryUf(e.target.value);setDirectoryCode("");}}>
+      <select aria-label="Estado" className="mt-1 w-full rounded-md bg-[#2a2a2a] p-2 text-white" value={directoryUf} disabled={isSelecting} onChange={e=>{selectedSearchCity.current=null;clearQuery();setDirectoryUf(e.target.value);setDirectoryCode("");}}>
         <option value="">Selecione</option>
         {nationalStates.map(s=><option key={s.uf} value={s.uf}>{s.name} ({s.uf})</option>)}
       </select>
@@ -67,7 +71,7 @@ ui=ui.replace(inputRow,()=>`<details className="mb-1 rounded-lg border border-wh
       <select aria-label="Município" className="mt-1 w-full rounded-md bg-[#2a2a2a] p-2 text-white" value={directoryCode} disabled={!directoryUf||isSelecting} onChange={e=>{
         const code=e.target.value;setDirectoryCode(code);
         const city=municipalityByCode(code);
-        if(city&&city.uf===directoryUf){setQuery(city.name+" "+city.uf);}
+        selectedSearchCity.current=city&&city.uf===directoryUf?{name:city.name,uf:city.uf}:null;clearQuery();if(selectedSearchCity.current){setQuery(city!.name+" "+city!.uf);}
       }}>
         <option value="">Selecione</option>
         {municipalitiesByUf(directoryUf).map(c=><option key={c.code} value={c.code}>{c.name}</option>)}
@@ -150,6 +154,11 @@ ui='import {useLocation as useSearchPickupLocation} from "@/hooks/use-location";
 ui=once(ui,'  const inputRef = useRef<HTMLInputElement>(null);','  const inputRef = useRef<HTMLInputElement>(null);\n  const searchPickupLocation=useSearchPickupLocation();');
 ui=once(ui,'{pickupLabel || "Buscando sua localização..."}','{searchPickupDisplay(pickupLabel,searchPickupLocation.location,searchPickupLocation.isLoading,searchPickupLocation.error)}');
 const hookPath='src/hooks/use-destination-search.tsx';let hook=read(hookPath);
+ hook='import {resolveMunicipalityQuery} from "@/services/places/national-municipalities.mjs";\n'+hook;
+ hook=once(hook,'export function useDestinationSearch() {','export function useDestinationSearch(searchCity?:{current:{name:string;uf:string}|null}) {');
+ hook=once(hook,'      const results = await placesService.searchPredictions(\n        normalizedText,','      const city=searchCity?.current;\n      const explicit=resolveMunicipalityQuery(normalizedText);\n      const scopedText=city&&!explicit.city&&!explicit.blockLocal ? normalizedText+", "+city.name+" - "+city.uf : normalizedText;\n      const results = await placesService.searchPredictions(\n        scopedText,');
+ hook=once(hook,'  }, [currentPosition]);','  }, [currentPosition,searchCity]);');
+
 hook=once(hook,'  const requestSequence = useRef(0);','  const requestSequence = useRef(0);\n  const latestTypedQuery=useRef("");');
 hook=once(hook,'    setQueryState("");','    latestTypedQuery.current="";\n    setQueryState("");');
 hook=once(hook,'    setQueryState(cleanText);','    if(latestTypedQuery.current===cleanText)return;\n    latestTypedQuery.current=cleanText;\n    setQueryState(cleanText);');
