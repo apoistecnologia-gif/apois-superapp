@@ -71,21 +71,27 @@ v=one(v,'checkout.finalTotal','(pilotQuote?pilotQuote.cents/100:legacyQuote?lega
 v=one(v,'      const response = await confirmRide(comfort);','      const response = await confirmRide(comfort, pilotQuote?.cents ?? legacyQuote?.cents ?? reviewedCents(checkout.finalTotal));');
 v=one(v,'[confirmRide, comfort, checkout.readiness, isSubmitting, navigate, recoverActiveRide, walletState]','[confirmRide, comfort, checkout.readiness, checkout.finalTotal, pilotQuote, legacyQuote, isSubmitting, navigate, recoverActiveRide, walletState]');
 v=one(v,'<span>Solicitar corrida</span>','<span>{pilotQuote?"Confirmar corrida por "+formatCurrency(pilotQuote.cents/100):legacyQuote?"Confirmar corrida por "+formatCurrency(legacyQuote.cents/100):inPilot?"Confirmar pontos e consultar preço":"Solicitar corrida"}</span>');
-v=one(v,'        {error && (',`        {legacyQuote && (
-          <section role="status" className="rounded-2xl border border-[#E2E4E8] bg-white p-4 text-[#111827] shadow-sm">
-            <h2 className="font-bold">O preço foi atualizado pelo servidor</h2>
-            <p className="text-sm">{formatCurrency(legacyQuote.cents/100)}</p>
-            <p className="text-xs text-[#4B5563]">Nenhuma corrida foi solicitada nesta tentativa. Confira o novo preço e confirme novamente se concordar.</p>
-          </section>
-        )}
-        {pilotQuote && (
-          <section role="status" className="rounded-2xl border border-[#E2E4E8] bg-white p-4 text-[#111827] shadow-sm">
-            <h2 className="font-bold">Preço confirmado pelo servidor</h2>
-            <p className="text-sm">{formatCurrency(pilotQuote.cents/100)} · {pilotQuote.distanceKm.toFixed(2)} km · {pilotQuote.durationMin} min</p>
-            <p className="text-xs text-[#4B5563]">Confira origem e destino acima. Confirme novamente para solicitar. Se a cotação expirar, será necessário revisar o novo valor.</p>
-          </section>
-        )}
-        {error && (`);
+// Keep the fare notice next to the actual confirmation button, not below the scroll fold.
+// In legacy mode the first call can create a ride; never describe it as a read-only quote.
+v=one(v,'<span>Solicitando corrida...</span>','<span>{inPilot&&!pilotQuote?"Consultando preço...":"Validando preço e solicitação..."}</span>');
+const confirmAnchor='onClick={() => void handleConfirm()}';
+assert.equal(v.split(confirmAnchor).length,2,'review confirm handler drift');
+const confirmAt=v.indexOf(confirmAnchor),buttonAt=v.lastIndexOf('<Button',confirmAt);
+assert.ok(buttonAt>=0&&confirmAt>buttonAt,'review footer button drift');
+const fareStatus=[
+ '        {(legacyQuote||pilotQuote)&&(',
+ '          <section data-apois-review-fare-notice="true" role="status" aria-live="polite" className="mb-2 rounded-xl border border-[#D7DBE0] bg-white px-3 py-2 text-[#171B23]">',
+ '            <p className="text-sm font-bold">{legacyQuote?"Preço atualizado pelo servidor":"Preço confirmado pelo servidor"}: {formatCurrency((pilotQuote?.cents??legacyQuote?.cents??0)/100)}</p>',
+ '            {pilotQuote&&<p className="text-xs text-[#586272]">{pilotQuote.distanceKm.toFixed(2)} km · {pilotQuote.durationMin} min</p>}',
+ '            <p className="text-xs text-[#586272]">Confira o valor. Ao confirmar, você solicita a corrida. Se o preço mudar novamente, será necessário revisar.</p>',
+ '          </section>',
+ '        )}',
+ '        '
+].join('\n');
+v=v.slice(0,buttonAt)+fareStatus+v.slice(buttonAt);
+assert.ok(v.indexOf('data-apois-review-fare-notice="true"')<v.indexOf(confirmAnchor)&&v.includes('aria-live="polite"'));
+assert.ok(h.includes('expected_price_cents:decision.cents')&&h.includes('confirmedCents!==old.prepared.quote.cents')&&h.includes('return null; // No automatic resubmission'));
+
 const dest=file('lib/pilot-ride-client.ts');assert.ok(!existsSync(dest));
 copyFileSync(resolve(here,'pilot-ride-client.ts'),dest);
 for(const name of ['legacy-fare-guard.mjs','legacy-fare-guard.d.mts']){
