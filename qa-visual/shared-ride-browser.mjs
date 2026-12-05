@@ -13,7 +13,7 @@ const exec=promisify(execFile),db='apois_ride_lifecycle_qa';
 const sql=async(s)=>(await exec('sudo',['-u','postgres','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-d',db,'-c',s],{timeout:15000})).stdout.trim();
 assert.equal(await sql('SELECT current_database()'),db);
 const fid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
-const rideId=fid(71),pax={auth:fid(1),domain:fid(21),name:'PASSAGEIRO QA COMPARTILHADO'},driver={auth:fid(2),domain:fid(22),driver:fid(32),name:'CONDUTOR QA COMPARTILHADO'};
+let rideId=fid(71);const pax={auth:fid(1),domain:fid(21),name:'PASSAGEIRO QA COMPARTILHADO'},driver={auth:fid(2),domain:fid(22),driver:fid(32),name:'CONDUTOR QA COMPARTILHADO'};
 const lit=s=>"'"+String(s).replaceAll("'","''")+"'";
 const host='https://tbbzkrfupmqdywnzgnms.supabase.co';
 const now=Math.floor(Date.now()/1000),enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -27,6 +27,7 @@ const profile=a=>({id:a.domain,auth_user_id:a.auth,name:a.name,full_name:a.name,
 const actor=async(a,expr)=>JSON.parse((await sql("SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub',"+lit(a.auth)+",false); SELECT COALESCE(to_jsonb("+expr+"),'null'::jsonb)")).split('\n').at(-1));
 const readRide=a=>actor(a,"(SELECT row_to_json(r) FROM public.rides r WHERE id="+lit(rideId)+")");
 const writes=[],attempts=[],reads={passenger:0,driver:0},blocked=new Map();
+let cancelCalls=0,lostCancelReply=false;const offline=new Set();
 const state=()=>sql('SELECT status FROM public.rides WHERE id='+lit(rideId));
 const rpc=(a,name,args)=>{
  assert.equal(args._ride_id,rideId);
@@ -41,6 +42,7 @@ async function fixture(kind,req){
  const hdr=k=>Object.entries(req.headers??{}).find(([n])=>n.toLowerCase()===k)?.[1];
  if(hdr('authorization')!=='Bearer '+a.token)return {status:401,body:{message:'synthetic auth mismatch'}};
  const method=req.method,path=u.pathname,q=u.searchParams,eq=(k,v)=>q.get(k)==='eq.'+v;
+ if(offline.has(kind)&&path==='/rest/v1/rides')return {status:503,body:{message:'synthetic read outage'}};
  const one=String(hdr('accept')).includes('vnd.pgrst.object');
  const row=v=>v?one?v:[v]:one?null:[];
  const ok=body=>({status:200,body});
@@ -77,6 +79,13 @@ async function fixture(kind,req){
    try{const result=await rpc(a,name,args);attempts.push({name,ok:result?.ok!==false});if(result?.ok!==false)writes.push(name);return ok(result)}catch(e){return {status:409,body:{message:(e.stderr??'fixture failure').split('\n')[0]}}}
   }
   if(name==='get_passenger_payment_methods'&&kind==='passenger')return ok([{id:fid(81),code:'cash',is_active:true,enabled:true,requires_balance:false}]);
+ }
+ if(method==='POST'&&path==='/functions/v1/cancel-ride'&&kind==='passenger'&&bodyOf(req)?.ride_id===rideId){
+  cancelCalls++;
+  const r=await actor(a,"(SELECT row_to_json(c) FROM public.cancel_own_ride("+lit(rideId)+") c)");
+  if(r.ok)writes.push('cancel_own_ride');
+  if(lostCancelReply){lostCancelReply=false;return {status:503,body:{message:'synthetic lost reply after cancellation'}};}
+  return {status:r.ok?200:409,body:r};
  }
  if(method==='POST'&&path==='/functions/v1/driver-finish-redispatch'&&kind==='driver'&&bodyOf(req)?.ride_id===rideId){
   const r=await rpc(a,'driver_finish_ride',{_ride_id:rideId});writes.push('driver_finish_ride');return ok({ok:true,ride:r,redispatch:'not_required'});
@@ -167,7 +176,8 @@ async function open(kind,path,entry,route,a){
   });
   assert.equal(await evalJS('('+script+')('+JSON.stringify(code)+')'),true,'PIN field available');
  };
- return {view,wait,act,evalJS,call,exceptions,setGps,fillPin};
+ const go=async(route)=>{await call('Page.navigate',{url:origin+'/'+entry+'#'+route});};
+ return {view,wait,act,evalJS,call,exceptions,setGps,fillPin,go};
 }
 try{
  await sql("UPDATE public.drivers SET name='CONDUTOR',vehicle_model='Veículo QA',vehicle_color='Branco',vehicle_plate='QAA1B23',last_location_at=clock_timestamp() WHERE id=fid(32)");
@@ -250,5 +260,48 @@ try{
  assert.equal(await sql("SELECT estimated_price=10 AND final_price=10 AND fare_amount_cents=1000 FROM public.rides WHERE id="+lit(rideId)),'t');
  assert.deepEqual(writes,['driver_accept_ride','driver_mark_arrived','driver_start_ride','driver_finish_ride']);
  console.log('SHARED_COMPILED_APPS_PIN_FINISH_QA_OK '+JSON.stringify({reads,writes,wrongPinRejected:true,pricePreserved:true,actualPostgres:true,syntheticGps:true,syntheticAuth:true,device:'NOT_TESTED',realtime:false,creation:'NOT_TESTED'}));
+ // Second independent ride; no terminal row is rewritten.
+ rideId=fid(72);writes.length=0;attempts.length=0;
+ await sql("UPDATE public.drivers SET current_lat=-9.4,current_lng=-40.5,last_location_at=clock_timestamp() WHERE id=fid(32)");
+ await sql("INSERT INTO public.rides(id,passenger_id,status,category,origin,destination,origin_lat,origin_lng,destination_lat,destination_lng,origin_name,destination_name,intermediates,estimated_price,fare_amount_cents,payment_method,offered_driver_ids,candidate_driver_ids,request_expires_at,search_expires_at) VALUES("+lit(rideId)+",fid(21),'procurar_motorista','carros','{\"lat\":-9.4,\"lng\":-40.5}','{\"lat\":-9.42,\"lng\":-40.51}',-9.4,-40.5,-9.42,-40.51,'SEGUNDO EMBARQUE QA','SEGUNDO DESTINO QA','[]',10,1000,'cash',ARRAY[fid(22)],ARRAY[fid(22)],clock_timestamp()+interval '2 minutes',clock_timestamp()+interval '3 minutes')");
+ await d.setGps(-9.38,-40.5);
+ await Promise.all([p.go('/corrida/'+rideId),d.go('/motorista/app')]);
+ await d.wait(v=>v.buttons.some(t=>/aceitar corrida/i.test(t)),'second ride offer');
+ await d.act('aceitar corrida');
+ await d.wait(v=>/indo ao passageiro/i.test(v.body),'second ride accepted');
+ await p.evalJS('window.dispatchEvent(new Event("online"))');
+ await p.wait(v=>/CONDUTOR/i.test(v.body)&&v.route.includes(rideId),'second passenger accepted');
+ assert.equal(await state(),'motorista_a_caminho');
+ await readPin();
+ await p.act('cancelar corrida|cancelar viagem');
+ await p.wait(v=>v.buttons.some(t=>/confirmar cancelamento/i.test(t)),'cancel dialog');
+ await p.act('manter corrida');
+ assert.equal(await state(),'motorista_a_caminho');
+ assert.equal(cancelCalls,0);
+ await p.act('cancelar corrida|cancelar viagem');
+ await p.wait(v=>v.buttons.some(t=>/confirmar cancelamento/i.test(t)),'cancel dialog reopened');
+ // Preserve the driver's last confirmed state while reads are unavailable.
+ offline.add('driver');
+ await d.evalJS('window.dispatchEvent(new Event("offline"))');
+ const before=await d.view();
+ assert.match(before.body,/indo ao passageiro/i);
+ lostCancelReply=true;
+ await p.act('confirmar cancelamento');
+ for(let i=0;i<80&&await state()!=='cancelada_passageiro';i++)await sleep(150);
+ assert.equal(await state(),'cancelada_passageiro');
+ assert.equal(cancelCalls,1);
+ assert.equal(await sql("SELECT cancellation_fee=0 AND cancelled_by='passenger' FROM public.rides WHERE id="+lit(rideId)),'t');
+ assert.equal(await sql("SELECT count(*) FROM public.cancellation_fees"),'0');
+ assert.equal(await sql("SELECT count(*) FROM public.ride_security_secrets WHERE ride_id="+lit(rideId)),'0');
+ assert.equal((await rpc(pax,'get_passenger_ride_security_code',{_ride_id:rideId})).ok,false);
+ await p.evalJS('window.dispatchEvent(new Event("online"))');
+ await p.wait(v=>/cancelad|encerrad/i.test(v.body)&&!/pin de segurança/i.test(v.body),'passenger recovers committed cancellation');
+ offline.delete('driver');
+ await d.evalJS('window.dispatchEvent(new Event("online"));window.dispatchEvent(new Event("focus"))');
+ await d.wait(v=>!/indo ao passageiro|digitar PIN e iniciar corrida/i.test(v.body)&&!v.buttons.some(t=>/digitar PIN e iniciar corrida/i.test(t)),'driver recovers terminal cancellation');
+ assert.deepEqual(writes,['driver_accept_ride','cancel_own_ride']);
+ assert.equal(cancelCalls,1);
+ console.log('SHARED_CANCEL_LOST_REPLY_RECOVERY_QA_OK '+JSON.stringify({cancelCalls,driverRecovered:true,passengerRecovered:true,pinRevoked:true,syntheticFee:0,realWrites:0}));
+
 }catch(e){console.error('SHARED_COMPILED_APPS_FAILURE',String(e));throw e}
 finally{for(const a of resources){a.ws?.close();a.chrome?.kill();await new Promise(ok=>a.server.close(ok));await sleep(300);rmSync(a.profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});}}
