@@ -23,7 +23,7 @@ jobs:
       CORRIDAS_WEB_MAPS_API_KEY: ${{ secrets.CORRIDAS_WEB_MAPS_API_KEY }}
       VITE_APOIS_PARTNER_VECTOR_MAP_ID: 1af3628136c58ef870ba9d1a
       VITE_APOIS_PARTNER_CLOUD_STYLE_VERIFIED: 'true'
-      VITE_APOIS_DRIVER_NAVIGATION_PILOT: '1'
+      VITE_APOIS_DRIVER_NAVIGATION_PILOT: '0'
       VITE_APOIS_PROFILE_MUNICIPALITY_HML: 'false'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -147,7 +147,8 @@ jobs:
           node superapp/partner-shell/build.mjs
           python3 "$GITHUB_WORKSPACE/scripts/hml-navigation/reuse-private-partner-shell.py" restore "$RUNNER_TEMP/partner-original-private" superapp/partner-shell/dist
           node scripts/qa/verify-partner-static-assets-v1.mjs superapp/partner-shell/dist
-          grep -R -Fq 'ApoisConfirmedNavigation' superapp/partner-shell/dist/modules/motorista
+          test "$VITE_APOIS_DRIVER_NAVIGATION_PILOT" = 0
+          grep -R -Fq 'data-apois-regional-provider' superapp/partner-shell/dist/modules/motorista
           echo EXACT_ORIGINAL_NON_DRIVER_WEB_ASSETS_REUSED
           cd superapp/partner-shell
           bun install
@@ -227,7 +228,7 @@ jobs:
               module='assets/public/modules/motorista/'
               assert module+'index.html' in names
               files=[z.read(n) for n in names if n.startswith(module) and n.endswith('.js')]
-              for marker in (b'data-apois-regional-provider',b'cartografia-hml.apoisbrasil.com.br',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google',b'ApoisConfirmedNavigation','Navegação APOIS'.encode(), 'Tempo previsto'.encode(), 'Intervalo registrado'.encode()):
+              for marker in (b'data-apois-regional-provider',b'cartografia-hml.apoisbrasil.com.br',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google', 'Tempo previsto'.encode(), 'Intervalo registrado'.encode()):
                   assert any(marker in f for f in files),marker
               assert not any(b'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com' in f for f in files), 'legacy cartography endpoint in final module'
               assert not any(b'sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE' in f for f in files)
@@ -271,7 +272,7 @@ jobs:
           cp "$apk" "$tmp/package/"
           cd "$tmp/package"
           sha256sum 'APOIS-Parceiro-TESTE.apk' > SHA256SUMS
-          printf '%s\n' 'ORIGINAL_BASELINE=328172f7a14101300de6adba8159436899c2ddd9' 'CARTOGRAPHY_ONLY=false' 'FERROSTAR_NAVIGATION_PILOT=true' 'COURIER_WEB_BYTES_IDENTICAL=true' 'OFFICIAL_BACKEND_ACTIVATION_REQUIRED=true' 'DEVICE_TEST_REQUIRED=true' 'ACTIVE_GATEWAY=app-mainland-route-reverse-v3-20261203' 'PRIVATE_LAUNCH_AREA_QA=Petrolina_Juazeiro' 'WESTERN_MARANHAO_VECTOR_COVERAGE_PENDING=true' 'VPS_EXTERNAL_PILOT_VERIFIED=true' 'MOBILE_NETWORK_ALLOWLIST_REQUIRED=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
+          printf '%s\n' 'ORIGINAL_BASELINE=328172f7a14101300de6adba8159436899c2ddd9' 'CARTOGRAPHY_ONLY=false' 'FERROSTAR_NAVIGATION_PILOT=false' 'COURIER_WEB_BYTES_IDENTICAL=true' 'NORMAL_AUTHENTICATED_RIDE_FLOW=true' 'DEVICE_TEST_REQUIRED=true' 'ACTIVE_GATEWAY=app-mainland-route-reverse-v3-20261203' 'PILOT_CITY_GATE_DISABLED=true' 'WESTERN_MARANHAO_VECTOR_COVERAGE_PENDING=true' 'VPS_EXTERNAL_PILOT_VERIFIED=true' 'MAP_GATEWAY_NETWORK_COVERAGE_REQUIRES_DEVICE_QA=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
           tar -cf "$tmp/package.tar" 'APOIS-Parceiro-TESTE.apk' SHA256SUMS TEST-SCOPE.txt
           openssl cms -encrypt -binary -aes-256-gcm -in "$tmp/package.tar" -outform DER -out "$RUNNER_TEMP/cartography-encrypted/driver.cms" "$tmp/recipient.pem"
       - uses: actions/upload-artifact@v4

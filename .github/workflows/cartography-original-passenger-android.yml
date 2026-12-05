@@ -37,7 +37,7 @@ jobs:
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
       FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64 }}
       APOIS_SUPERAPP_RIDES_PUSH_ENABLED: "0"
-      VITE_APOIS_NAVIGATION_PILOT: "1"
+      VITE_APOIS_NAVIGATION_PILOT: "0"
       VITE_APOIS_ANDROID_GEOCODER_FALLBACK: "false"
       CORRIDAS_PUBLIC_APP_URL: "https://tbbzkrfupmqdywnzgnms.supabase.co/functions/v1/public-ride-tracker"
 
@@ -381,7 +381,7 @@ jobs:
           bun install --lockfile-only --ignore-scripts
           bun install --frozen-lockfile
           bun run typecheck
-          VITE_APOIS_PROFILE_MUNICIPALITY_HML=false VITE_APOIS_NAVIGATION_PILOT=1 VITE_APOIS_CNEFE_HML=true VITE_APOIS_OSM_SEARCH_V2=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
+          VITE_APOIS_PROFILE_MUNICIPALITY_HML=false VITE_APOIS_NAVIGATION_PILOT=0 VITE_APOIS_CNEFE_HML=true VITE_APOIS_OSM_SEARCH_V2=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
           grep -R -Fq 'UF e código IBGE ainda não confirmados no cadastro.' 'dist/assets'
           if grep -R -Fq 'Município residencial (opcional)' 'dist/assets'; then echo 'Structured signup unexpectedly enabled'; exit 1; fi
           echo PASSENGER_MUNICIPALITY_LEGACY_SAFE_SIGNED_CHAIN_VERIFIED
@@ -584,7 +584,7 @@ jobs:
               module='assets/public/modules/corridas/'
               assert module+'index.html' in names
               files=[z.read(n) for n in names if n.startswith(module) and n.endswith('.js')]
-              for marker in (b'data-apois-regional-provider',b'cartografia-hml.apoisbrasil.com.br',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google','Rua sem nome oficial'.encode(),b'/maps/v2/street-search',b'/maps/v2/search',b'/maps/v3/reverse',b'/navigation/v1/receipt',b'request-ride-navigation-hml','Confirmar pontos e consultar preço'.encode(), 'Local de partida · automático'.encode(), 'Selecionar no mapa'.encode(), b'data-apois-map-picker-visible', 'Consultando preço...'.encode(), 'Preço atualizado pelo servidor'.encode()):
+              for marker in (b'data-apois-regional-provider',b'cartografia-hml.apoisbrasil.com.br',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google','Rua sem nome oficial'.encode(),b'/maps/v2/street-search',b'/maps/v2/search',b'/maps/v3/reverse',b'request-ride','Solicitar corrida'.encode(), 'Local de partida · automático'.encode(), 'Selecionar no mapa'.encode(), b'data-apois-map-picker-visible', 'Validando preço e solicitação...'.encode(), 'Preço atualizado pelo servidor'.encode()):
                   assert any(marker in f for f in files),marker
               assert not any(b'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com' in f for f in files), 'legacy cartography endpoint in final module'
               assert not any(b'sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE' in f for f in files)
@@ -628,7 +628,7 @@ jobs:
           cp "$apk" "$tmp/package/"
           cd "$tmp/package"
           sha256sum 'APOIS-Cliente-Corridas-TESTE.apk' > SHA256SUMS
-          printf '%s\n' 'ORIGINAL_BASELINE=c96395de164e78109c0153d33b1276560a506771' 'CARTOGRAPHY_ONLY=false' 'SIGNED_NAVIGATION_RECEIPT_PILOT=true' 'OFFICIAL_BACKEND_ACTIVATION_REQUIRED=true' 'DEVICE_TEST_REQUIRED=true' 'ACTIVE_GATEWAY=app-mainland-route-reverse-v3-20261203' 'PRIVATE_LAUNCH_AREA_QA=Petrolina_Juazeiro' 'WESTERN_MARANHAO_VECTOR_COVERAGE_PENDING=true' 'CNEFE_VPS_REGIONAL_HML=true' 'OSM_SEARCH_V2_HML=true' 'VPS_EXTERNAL_PILOT_VERIFIED=true' 'MOBILE_NETWORK_ALLOWLIST_REQUIRED=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
+          printf '%s\n' 'ORIGINAL_BASELINE=c96395de164e78109c0153d33b1276560a506771' 'CARTOGRAPHY_ONLY=false' 'SIGNED_NAVIGATION_RECEIPT_PILOT=false' 'NORMAL_AUTHENTICATED_RIDE_FLOW=true' 'DEVICE_TEST_REQUIRED=true' 'ACTIVE_GATEWAY=app-mainland-route-reverse-v3-20261203' 'PILOT_CITY_GATE_DISABLED=true' 'WESTERN_MARANHAO_VECTOR_COVERAGE_PENDING=true' 'CNEFE_VPS_REGIONAL_HML=true' 'OSM_SEARCH_V2_HML=true' 'VPS_EXTERNAL_PILOT_VERIFIED=true' 'MAP_GATEWAY_NETWORK_COVERAGE_REQUIRES_DEVICE_QA=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
           tar -cf "$tmp/package.tar" 'APOIS-Cliente-Corridas-TESTE.apk' SHA256SUMS TEST-SCOPE.txt
           openssl cms -encrypt -binary -aes-256-gcm -in "$tmp/package.tar" -outform DER -out "$RUNNER_TEMP/cartography-encrypted/passenger.cms" "$tmp/recipient.pem"
       - uses: actions/upload-artifact@v4
