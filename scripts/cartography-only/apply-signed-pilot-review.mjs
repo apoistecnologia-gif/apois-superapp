@@ -10,7 +10,7 @@ const one=(s,a,b)=>{assert.equal(s.split(a).length,2,'pilot anchor '+a);return s
 const hook='hooks/rides/use-ride-request.tsx',review='routes/_authenticated.revisar-solicitacao.tsx';
 let h=read(hook),v=read(review);
 assert.ok(h.includes('APOIS_REPORT09_SUBMIT_GUARD_V1')&&h.includes('APOIS_STOPS_REQUEST_V2')&&v.includes('APOIS_REPORT09_REVIEW_GUARD_V1'));
-h='import {createPilotRideClient,eligible,PilotError,type PilotPrepared,type PilotQuote} from "@/lib/pilot-ride-client";\nimport {decideLegacyFare,readLegacyCounterquote,type LegacyFareQuote} from "@/lib/legacy-fare-guard.mjs";\n'+h;
+h='import {createPilotRideClient,eligible,PilotError,type PilotPrepared,type PilotQuote} from "@/lib/pilot-ride-client";\nimport {decideLegacyFare,readLegacyCounterquote,readLegacyScopeDenial,scopeDenialMessage,type LegacyFareQuote} from "@/lib/legacy-fare-guard.mjs";\n'+h;
 h=one(h,'  requestKey: string | null;','  requestKey: string | null;\n  navigationQuote?: PilotQuote | null;\n  legacyQuote?: LegacyFareQuote | null;');
 h=one(h,'confirmRide: (comfort?: RideComfortPreferences) =>','confirmRide: (comfort?: RideComfortPreferences, confirmedCents?: number | null) =>');
 h=one(h,'async (comfort?: RideComfortPreferences): Promise<RideRequestResponse | null>','async (comfort?: RideComfortPreferences, confirmedCents?: number | null): Promise<RideRequestResponse | null>');
@@ -54,6 +54,11 @@ h=one(h,'        const { data, error } = await invokeRequestRideWithTimeout(payl
             return null;
           }
           ({data,error}=await invokeRequestRideWithTimeout({...payload,expected_price_cents:decision.cents}));
+          if(await readLegacyScopeDenial(error)){
+            legacyQuoteRef.current=null;
+            setRequest(previous=>previous.requestKey!==payload.request_key?previous:({...previous,isSubmitting:false,legacyQuote:null,error:scopeDenialMessage("ride_scope_denied")}));
+            return null; // Server denial is authoritative; never reroute to another ride flow.
+          }
           const counter=await readLegacyCounterquote(data,error);
           if(counter!==null){
             setRequest(previous=>previous.requestKey!==payload.request_key?previous:({...previous,isSubmitting:false,error:null,legacyQuote:{requestKey:payload.request_key,signature,cents:counter}}));
@@ -61,7 +66,7 @@ h=one(h,'        const { data, error } = await invokeRequestRideWithTimeout(payl
           }
         }`);
 h=one(h,'    activeSubmissionRef.current = null;\n    setRequest({','    activeSubmissionRef.current = null;\n    pilotRef.current=null;\n    legacyQuoteRef.current=null;\n    setRequest({');
-h=one(h,'const message = error instanceof Error && error.message === "request_timeout"','const message = error instanceof PilotError ? (error.code==="price_changed"?"O preço mudou. Confira a nova cotação antes de confirmar.":error.code==="pilot_review_changed"?"Os dados mudaram. Revise a solicitação.":"Não foi possível confirmar a cotação ou corrida. Confira a conexão e tente novamente sem alterar os pontos.") : error instanceof Error && error.message === "request_timeout"');
+h=one(h,'const message = error instanceof Error && error.message === "request_timeout"','const message = error instanceof PilotError ? (scopeDenialMessage(error.code)??(error.code==="price_changed"?"O preço mudou. Confira a nova cotação antes de confirmar.":error.code==="pilot_review_changed"?"Os dados mudaram. Revise a solicitação.":"Não foi possível confirmar a cotação ou corrida. Confira a conexão e tente novamente sem alterar os pontos.")) : error instanceof Error && error.message === "request_timeout"');
 v='import {pilotScope} from "@/lib/pilot-ride-client";\nimport {reviewedCents} from "@/lib/legacy-fare-guard.mjs";\n'+v;
 v=one(v,'  const { error, isSubmitting } = request;','  const { error, isSubmitting } = request;\n  const pilotQuote=request.navigationQuote?.requestKey===request.requestKey?request.navigationQuote:null;\n  const legacyQuote=request.legacyQuote?.requestKey===request.requestKey?request.legacyQuote:null;');
 v=one(v,'  const { orderedStops } = useRideStops();','  const { orderedStops } = useRideStops();\n  const inPilot=pilotScope(import.meta.env["VITE_APOIS_NAVIGATION_PILOT"]==="1",selectedCategory?.code,selectedMethod,orderedStops.length,route?.origin,route?.destination);');

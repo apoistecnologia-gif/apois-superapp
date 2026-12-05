@@ -84,16 +84,29 @@ try{
    for(let i=0;i<60;i++){await sleep(200);try{v=await evaluate('('+probe+')()');if(v?.route===route&&v.textLength>=40&&v.fields>0)break;}catch{}}
    await sleep(500);
    v=await evaluate('('+probe+')()');
+   const touchReachability=await evaluate('('+String(function(){
+    const out=[];
+    for(const e of document.querySelectorAll('[data-apois-public-touch-v1]')){
+     if(e.getClientRects().length===0)continue;
+     e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+     const r=e.getBoundingClientRect(),p=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+     out.push({tag:e.tagName,role:e.getAttribute('role'),w:Math.round(r.width),h:Math.round(r.height),reachable:!!p&&(p===e||e.contains(p))});
+    }
+    return out;
+   })+')()');
    const shot=await call('Page.captureScreenshot',{format:'png',fromSurface:true});
    const bytes=Buffer.from(shot.data,'base64'),file=route.replace(/[^a-z0-9]+/g,'-')+'-'+width+'.png';
    writeFileSync(join(out,file),bytes);
-   const report={...v,requested:route,widthRequested:width,exceptions:exceptions-before,screenshotSha256:createHash('sha256').update(bytes).digest('hex')};
+   const report={...v,touchReachability,requested:route,widthRequested:width,exceptions:exceptions-before,screenshotSha256:createHash('sha256').update(bytes).digest('hex')};
    reports.push(report);console.log('HML_VISUAL_ROUTE '+JSON.stringify(report));
   }
  }
  writeFileSync(join(out,'report.json'),JSON.stringify(reports,null,2));
+ const touchFailures=reports.flatMap(v=>v.touchReachability.filter(t=>t.w<44||t.h<44||!t.reachable).map(t=>({...t,route:v.route,width:v.width})));
+ console.log('HML_VISUAL_TOUCH_REACHABILITY '+JSON.stringify({kind,checked:reports.reduce((n,v)=>n+v.touchReachability.length,0),failures:touchFailures}));
  const failed=reports.filter(v=>v.route!==v.requested||v.textLength<40||v.fields<1||v.fatal||v.overflow>2||v.exceptions>0);
  console.log('HML_VISUAL_PUBLIC_SUMMARY '+JSON.stringify({kind,scenarios:reports.length,failed:failed.length,blockedExternal:blocked,smallTargets:reports.reduce((n,v)=>n+v.small.length,0),unnamedControls:reports.reduce((n,v)=>n+v.unnamed.length,0),clippedText:reports.reduce((n,v)=>n+v.clipped.length,0),privateScreens:'NOT_TESTED',device:'NOT_TESTED'}));
+ assert.equal(touchFailures.length,0,'Corrected control is not reachable after scroll');
  assert.equal(failed.length,0,'Public route render/overflow gate failed; examine HML_VISUAL_ROUTE');
 }finally{
  ws?.close();chrome?.kill();await new Promise(ok=>server.close(ok));await sleep(500);rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});

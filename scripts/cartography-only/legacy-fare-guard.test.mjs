@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reviewedCents,decideLegacyFare,readLegacyCounterquote} from './legacy-fare-guard.mjs';
+import {reviewedCents,decideLegacyFare,readLegacyCounterquote,readLegacyScopeDenial,scopeDenialMessage} from './legacy-fare-guard.mjs';
 const original={confirmedCents:19633,previewTotal:196.33,requestKey:'r',signature:'s',quote:null};
 const quote={requestKey:'r',signature:'s',cents:12205};
 const response={ok:false,error_code:'price_changed',fare_amount_cents:12205,estimated_price:122.05};
@@ -25,4 +25,17 @@ test('04 Dec physical counterquote requires fresh consent for exact observed val
  assert.deepEqual(decideLegacyFare({...updated,confirmedCents:12563}),{ok:true,cents:12563});
  assert.equal(decideLegacyFare({...updated,confirmedCents:12563,signature:'changed-route-or-payment'}).ok,false);
  assert.equal(decideLegacyFare({...updated,confirmedCents:12563,requestKey:'new-intent'}).ok,false);
+});
+
+test('only exact HTTP 403 scope denial produces the account restriction message',async()=>{
+ const body={ok:false,error_code:'ride_scope_denied',message:'untrusted text'};
+ const err=(status,data)=>({context:{status,clone:()=>({json:async()=>data})}});
+ assert.equal(await readLegacyScopeDenial(err(403,body)),true);
+ for(const [status,data] of [[409,body],[500,body],[403,{...body,ok:true}],[403,{ok:false,error_code:'passenger_debt_block'}],[403,{}]])assert.equal(await readLegacyScopeDenial(err(status,data)),false);
+ assert.equal(await readLegacyScopeDenial(new Error('offline')),false);
+ assert.equal(await readLegacyScopeDenial({context:{status:403,clone:()=>({json:async()=>{throw Error('bad json')}})}}),false);
+ assert.match(scopeDenialMessage('ride_scope_denied'),/não está autorizada/);
+ for(const code of ['pilot_denied','navigation_denied'])assert.match(scopeDenialMessage(code),/não tem autorização ativa/);
+ for(const code of ['price_changed','origin_denied','passenger_blocked','pilot_connection_uncertain'])assert.equal(scopeDenialMessage(code),null);
+ assert.equal(await readLegacyCounterquote(null,err(403,body)),null);
 });

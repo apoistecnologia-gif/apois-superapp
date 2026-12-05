@@ -14,3 +14,19 @@ export async function readLegacyCounterquote(data,error){
   return value.fare_amount_cents;
  }catch{return null;}
 }
+
+// Only the explicitly documented server denial is classified as a scope denial.
+// Other 403 responses, network errors, or malformed responses keep their normal treatment.
+export async function readLegacyScopeDenial(error){
+ try{
+  const response=error?.context;
+  if(response?.status!==403||typeof response.clone!=='function')return false;
+  const value=await response.clone().json();
+  return value?.ok===false&&value.error_code==='ride_scope_denied';
+ }catch{return false;}
+}
+export function scopeDenialMessage(code){
+ if(code==='ride_scope_denied')return 'Esta conta não está autorizada a solicitar corridas por este fluxo. Procure o suporte APOIS para verificar seu acesso.';
+ if(code==='pilot_denied'||code==='navigation_denied')return 'Esta conta não tem autorização ativa para este teste de corrida. Procure o suporte APOIS.';
+ return null;
+}
