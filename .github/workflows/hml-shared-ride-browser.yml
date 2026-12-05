@@ -204,6 +204,14 @@ jobs:
           trap 'sudo -u postgres dropdb --if-exists apois_ride_lifecycle_qa' EXIT
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d apois_ride_lifecycle_qa -f migration/qa-visual/shared-db/ride-active-cycle.setup.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d apois_ride_lifecycle_qa -f migration/qa-visual/shared-db/dispatch-v16.setup.sql
-          node --unhandled-rejections=strict migration/qa-visual/shared-ride-browser.mjs baseline/superapp/shell/dist "$RUNNER_TEMP/apois-qa307-official/.work/partner-motorista/dist/client"
-          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d apois_ride_lifecycle_qa -c 'TRUNCATE public.rides,public.ride_security_secrets,public.cancellation_fees,public.passenger_wallets;'
-          node --unhandled-rejections=strict migration/qa-visual/shared-ride-browser.mjs baseline/superapp/shell/dist "$RUNNER_TEMP/apois-qa307-official/.work/partner-motorista/dist/client" creation
+          failed=0
+          for mode in lifecycle creation search; do
+            sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d apois_ride_lifecycle_qa -c 'TRUNCATE public.rides,public.ride_security_secrets,public.cancellation_fees,public.passenger_wallets;'
+            if node --unhandled-rejections=strict migration/qa-visual/shared-ride-browser.mjs baseline/superapp/shell/dist "$RUNNER_TEMP/apois-qa307-official/.work/partner-motorista/dist/client" "$mode"; then
+              echo "SHARED_INDEPENDENT_MODE_PASSED $mode"
+            else
+              echo "SHARED_INDEPENDENT_MODE_FAILED $mode"
+              failed=1
+            fi
+          done
+          exit "$failed"
