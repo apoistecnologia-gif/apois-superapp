@@ -146,5 +146,7 @@ jobs:
           node scripts/qa/verify-client-corridas-loading-v1.mjs superapp/shell/dist/modules/corridas/index.html
           grep -R -Fq 'request-ride-navigation-hml' superapp/shell/dist/modules/corridas
           grep -R -Fq 'Sem avaliação' superapp/shell/dist/modules/corridas
+          grep -R -Fq 'Município residencial (opcional)' superapp/shell/dist/modules/corridas
+          echo PASSENGER_STRUCTURED_MUNICIPALITY_ISOLATED_QA_ONLY
           echo COMPLETE_OFFICIAL_PASSENGER_SHELL_CARTOGRAPHY_AND_RECEIPT_QA_NO_APK_NO_DEPLOY
           echo PASSENGER_READ_MODEL_INCLUDED_IN_EXACT_RELEASE_CHAIN_QA

@@ -4,7 +4,7 @@ name: APOIS original passenger cartography Android QA — VPS pilot
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['.github/workflows/cartography-original-passenger-android.yml', 'scripts/cartography-only/android-offline-launch-smoke.sh', 'scripts/cartography-only/restore-official-entry-bridges.mjs', 'scripts/cartography-only/apply-passenger-recovery-proof.mjs', 'scripts/cartography-only/passenger-recovery-proof*', 'scripts/cartography-only/apply-passenger-email-return.mjs', 'scripts/cartography-only/passenger-email-return*', 'scripts/cartography-only/PassengerEmailReturnNotice.tsx', 'scripts/cartography-only/install-passenger-email-return-bridge.mjs', 'scripts/cartography-only/apply-renderer-only.mjs', 'scripts/hml-map-migration/RegionalMapSurface.tsx', 'scripts/hml-map-migration/PassengerMap.tsx', 'scripts/hml-map-migration/premium-map-source.test.mjs', 'scripts/cartography-only/apply-passenger-search-ux.mjs', 'scripts/cartography-only/apply-passenger-pickup-intent.mjs', 'scripts/cartography-only/pickup-intent*', 'scripts/cartography-only/pix-direct-methods*', 'scripts/cartography-only/apply-pix-direct-passenger.mjs', 'scripts/cartography-only/apply-passenger-read-model.mjs', 'scripts/cartography-only/passenger-read-model*', 'scripts/cartography-only/apply-passenger-native-lifecycle.mjs', 'scripts/cartography-only/passenger-native-lifecycle.test.mjs', 'scripts/cartography-only/automatic-places*.mjs', 'scripts/cartography-only/osm-v2-search-client*', 'scripts/hml-map-migration/regional-places-core*', 'scripts/cartography-only/pilot-ride-client*', 'scripts/cartography-only/apply-signed-pilot-review.mjs', 'scripts/cartography-only/legacy-fare-guard*']
+    paths: ['.github/workflows/cartography-original-passenger-android.yml', 'scripts/cartography-only/android-offline-launch-smoke.sh', 'scripts/cartography-only/restore-official-entry-bridges.mjs', 'scripts/cartography-only/apply-passenger-recovery-proof.mjs', 'scripts/cartography-only/passenger-recovery-proof*', 'scripts/cartography-only/apply-passenger-email-return.mjs', 'scripts/cartography-only/passenger-email-return*', 'scripts/cartography-only/PassengerEmailReturnNotice.tsx', 'scripts/cartography-only/install-passenger-email-return-bridge.mjs', 'scripts/cartography-only/apply-renderer-only.mjs', 'scripts/hml-map-migration/RegionalMapSurface.tsx', 'scripts/hml-map-migration/PassengerMap.tsx', 'scripts/hml-map-migration/premium-map-source.test.mjs', 'scripts/cartography-only/apply-passenger-search-ux.mjs', 'scripts/cartography-only/apply-passenger-pickup-intent.mjs', 'scripts/cartography-only/pickup-intent*', 'scripts/cartography-only/pix-direct-methods*', 'scripts/cartography-only/apply-pix-direct-passenger.mjs', 'scripts/cartography-only/apply-passenger-read-model.mjs', 'scripts/cartography-only/passenger-read-model*', 'scripts/cartography-only/apply-passenger-native-lifecycle.mjs', 'scripts/cartography-only/passenger-native-lifecycle.test.mjs', 'scripts/cartography-only/automatic-places*.mjs', 'scripts/cartography-only/osm-v2-search-client*', 'scripts/hml-map-migration/regional-places-core*', 'scripts/cartography-only/pilot-ride-client*', 'scripts/cartography-only/apply-signed-pilot-review.mjs', 'scripts/cartography-only/legacy-fare-guard*', 'scripts/cartography-only/apply-passenger-profile-municipality.mjs', 'scripts/cartography-only/profile-municipality*']
 permissions:
   contents: read
 jobs:
@@ -369,12 +369,18 @@ jobs:
           node ../migration/scripts/cartography-only/apply-passenger-recovery-proof.mjs .work/corridas
           node --experimental-strip-types --test ../migration/scripts/cartography-only/passenger-email-return.test.mjs
           node ../migration/scripts/cartography-only/apply-passenger-email-return.mjs .work/corridas
+          node --test ../migration/scripts/cartography-only/profile-municipality.test.mjs
+          node ../migration/scripts/cartography-only/apply-passenger-profile-municipality.mjs .work/corridas
+          grep -Fq 'VITE_APOIS_PROFILE_MUNICIPALITY_HML' .work/corridas/src/components/profile/PassengerProfileEditor.tsx
           cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
           cd '.work/corridas'
           bun install --lockfile-only --ignore-scripts
           bun install --frozen-lockfile
           bun run typecheck
-          VITE_APOIS_NAVIGATION_PILOT=1 VITE_APOIS_CNEFE_HML=true VITE_APOIS_OSM_SEARCH_V2=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
+          VITE_APOIS_PROFILE_MUNICIPALITY_HML=false VITE_APOIS_NAVIGATION_PILOT=1 VITE_APOIS_CNEFE_HML=true VITE_APOIS_OSM_SEARCH_V2=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
+          grep -R -Fq 'UF e código IBGE ainda não confirmados no cadastro.' 'dist/assets'
+          if grep -R -Fq 'Município residencial (opcional)' 'dist/assets'; then echo 'Structured signup unexpectedly enabled'; exit 1; fi
+          echo PASSENGER_MUNICIPALITY_LEGACY_SAFE_SIGNED_CHAIN_VERIFIED
           grep -R -Fq 'Rua sem nome oficial' 'dist/assets'
           grep -R -Fq '/maps/v2/street-search' 'dist/assets'
           grep -R -Fq '/maps/v2/search' 'dist/assets'
