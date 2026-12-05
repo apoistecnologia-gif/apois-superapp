@@ -215,7 +215,11 @@ try{
      out.push({name:e.getAttribute('aria-label')||e.innerText?.trim(),w:Math.round(r.width),h:Math.round(r.height),reachable:!!p&&(p===e||e.contains(p)),disabled:e.disabled});
     }
     const photoInputs=[...document.querySelectorAll('input[type=file]')].map(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return {name:e.getAttribute('aria-label'),tabIndex:e.tabIndex,clip:s.clip,clipPath:s.clipPath,position:s.position,w:Math.round(r.width),h:Math.round(r.height)};});
-    return {controls:out,photoInputs};
+    const bottomNav=[...document.querySelectorAll('[data-apois-bottom-nav-v1]')].map(e=>{
+     const r=e.getBoundingClientRect(),p=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2),label=e.querySelector('span');
+     return {name:e.innerText.trim(),href:e.getAttribute('href'),w:Math.round(r.width),h:Math.round(r.height),reachable:!!p&&(p===e||e.contains(p)),labelFits:!!label&&label.scrollWidth<=label.clientWidth+1&&e.scrollWidth<=e.clientWidth+1};
+    });
+    return {controls:out,photoInputs,bottomNav};
    })+')()');
    const result={...v,privateTouch,requested:route,widthRequested:width,expectedMarker:marker,markerPresent:details.body.includes(marker),exceptions:exceptions-before,contrastCandidates:details.contrast,versionContrast:details.versionContrast,screenshotSha256:createHash('sha256').update(bytes).digest('hex')};
    privateReports.push(result);console.log('HML_VISUAL_AUTH_ROUTE '+JSON.stringify(result));
@@ -233,6 +237,14 @@ try{
  console.log('HML_VISUAL_TARGET_CONTRAST '+JSON.stringify({kind,failures:targetContrastFailures}));
  assert.equal(targetContrastFailures.length,0,'Targeted contrast correction still below threshold');
  if(kind==='passenger'){
+  const names=['Início','Corridas','Carteira','Notificações','Perfil'];
+  const navResults=privateReports.map(v=>({route:v.requested,width:v.width,items:v.privateTouch.bottomNav}));
+  console.log('HML_VISUAL_BOTTOM_NAV '+JSON.stringify(navResults));
+  for(const v of navResults){
+   assert.deepEqual(v.items.map(x=>x.name),names,'All five bottom navigation labels must remain');
+   assert.equal(new Set(v.items.map(x=>x.href)).size,5,'All five bottom navigation destinations must remain distinct');
+   for(const item of v.items)assert.ok(item.w>=44&&item.h>=44&&item.reachable&&item.labelFits,'Bottom navigation fit/hit failed: '+JSON.stringify({route:v.route,width:v.width,item}));
+  }
   const versions=privateReports.filter(v=>v.requested==='/perfil');
   assert.equal(versions.length,3,'Passenger version must be measured at three widths');
   const measurements=versions.map(v=>({width:v.width,labels:v.versionContrast}));

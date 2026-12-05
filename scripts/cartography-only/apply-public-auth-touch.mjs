@@ -52,6 +52,21 @@ if(kind==='passenger'){
  assert.equal(profileSource.split(whole).length,2,'Unique version footer');
  writeFileSync(profile,profileSource.replace(whole,()=>versionNext));
  console.log('APOIS_PASSENGER_VERSION_CONTRAST_V1');
+ // Keep all five destinations and the existing safe area. Remove horizontal
+ // padding from each link so the full notification label fits at 320px.
+ const navPath=join(root,'src/components/BottomNavigation.tsx');
+ let nav=readFileSync(navPath,'utf8');
+ const navAnchor='rounded-xl px-1 transition-all active:scale-90';
+ assert.equal(nav.split(navAnchor).length,2,'Passenger footer link spacing anchor');
+ nav=nav.replace(navAnchor,'rounded-xl px-0 transition-all active:scale-90');
+ const labelAnchor='"text-[10px] font-black leading-none"';
+ assert.equal(nav.split(labelAnchor).length,2,'Passenger footer label anchor');
+ nav=nav.replace(labelAnchor,'"text-[10px] font-black leading-none tracking-normal text-center"');
+ const linkAnchor='to={item.path}';
+ assert.equal(nav.split(linkAnchor).length,2,'Passenger footer route link anchor');
+ nav=nav.replace(linkAnchor,linkAnchor+' data-apois-bottom-nav-v1="true"');
+ writeFileSync(navPath,nav);
+ console.log('APOIS_PASSENGER_BOTTOM_NAV_FIT_V1');
  privateEdit('_authenticated.corridas.tsx',[
   ['aria-pressed={filter===option.id}','aria-pressed={filter===option.id} data-apois-private-touch-v1="history-filter" style={{minHeight:44,minWidth:44}}']
  ]);
