@@ -147,3 +147,14 @@ test("generated pickup reverse rejects stale account and permission epochs; lege
  for(const token of ['requestGeneration===pickupScopeRef.current.generation','pickupScopeRef.current.permission','const referenceCurrent=["granted","unknown","prompt"].includes(pickupPermission)','if(!stillCurrent())return;'])assert.ok(hook.includes(token),token);
  assert.ok(home.includes("data-apois-home-map-credit")&&home.includes("· Embarque"));
 });
+
+test('composed national directory keeps readable touch targets without changing municipality scope',()=>{
+ const search=src('routes/_authenticated.buscar-destino.tsx');
+ const start=search.indexOf('Pesquisar por estado e cidade');
+ assert.ok(start>=0);
+ const section=search.slice(search.lastIndexOf('<summary',start),search.indexOf('</details>',start));
+ assert.match(section,/rounded-md py-3 font-bold text-\[#171B23\]/);
+ assert.equal((section.match(/min-h-11 border border-\[#D7DBE0\] bg-white p-2 text-base/g)||[]).length,2);
+ for(const token of ['aria-label="Estado"','aria-label="Município"','selectedSearchCity.current','clearQuery()','setDirectoryCode'])assert.ok(section.includes(token),token);
+ assert.doesNotMatch(section,/bg-\[#2a2a2a\]|text-white\/70/);
+});

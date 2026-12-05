@@ -65,3 +65,6 @@ jobs:
           grep -R -Fq 'Navegação APOIS' .work/partner-motorista/dist/client
           grep -R -Fq 'ApoisConfirmedNavigation' .work/partner-motorista/dist/client
           echo QA307_OFFICIAL_DRIVER_WEB_BRIDGE_COMPILED_NO_APK_NO_DEPLOY
+
+      - name: Render actual assembled Motorista public routes in isolated Chromium
+        run: node qa-visual/hml-public-composition.mjs driver "$RUNNER_TEMP/apois-qa307-official/.work/partner-motorista/dist/client"

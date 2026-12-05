@@ -150,3 +150,6 @@ jobs:
           echo PASSENGER_STRUCTURED_MUNICIPALITY_ISOLATED_QA_ONLY
           echo COMPLETE_OFFICIAL_PASSENGER_SHELL_CARTOGRAPHY_AND_RECEIPT_QA_NO_APK_NO_DEPLOY
           echo PASSENGER_READ_MODEL_INCLUDED_IN_EXACT_RELEASE_CHAIN_QA
+
+      - name: Render actual assembled Passenger public routes in isolated Chromium
+        run: node migration/qa-visual/hml-public-composition.mjs passenger baseline/superapp/shell/dist modules/corridas/index.html
