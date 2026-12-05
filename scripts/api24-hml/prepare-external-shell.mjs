@@ -96,3 +96,54 @@ assert.ok(!existsSync(dst));
 assert.doesNotMatch(read(join(java,'MainActivity.java')),/ApoisConfirmedNavigationPlugin|GuardedVpsHostLifecycle/);
 console.log('QA307_API24_EXTERNAL_HOST_NO_FERROSTAR_NO_MANIFEST_CHANGE');
 console.log('DRIVER_NATIVE_BUBBLE_DISABLED_COURIER_OVERLAY_AND_GPS_PRESERVED');
+// Separate API24-only review candidate: retain the approved role/permission/ride
+// gates and notification fallback. Change only the Android window type selection.
+// Never included in the release installer or upstream Entregas repository.
+const courierBefore=read(bubble);
+const selector=`    @SuppressWarnings("deprecation")
+    private static int windowTypeForSdk(int sdk) {
+        return sdk >= Build.VERSION_CODES.O
+            ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            : WindowManager.LayoutParams.TYPE_PHONE;
+    }
+
+`;
+const courierAfter=once(once(courierBefore,
+  '                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,',
+  '                windowTypeForSdk(Build.VERSION.SDK_INT),'),
+  '    private static int dp(Context context, int value) {',
+  selector+'    private static int dp(Context context, int value) {');
+assert.equal(courierAfter.replace(selector,'').replace('windowTypeForSdk(Build.VERSION.SDK_INT),','WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,'),courierBefore);
+assert.ok(courierAfter.includes('Settings.canDrawOverlays(context)'));
+assert.equal(courierAfter.split('if (!"entregador".equals(context.getSharedPreferences').length,3);
+assert.ok(courierAfter.includes('wm.addView(container, params);')&&courierAfter.includes('app.startActivity(back);'));
+const sdkRoot=process.env.ANDROID_HOME||process.env.ANDROID_SDK_ROOT;
+assert.ok(sdkRoot,'Android SDK required');
+const platforms=join(sdkRoot,'platforms');
+const levels=readdirSync(platforms).map(n=>/^android-(\d+)$/.exec(n)).filter(Boolean).map(m=>Number(m[1])).sort((a,b)=>b-a);
+const jar=join(platforms,'android-'+levels[0],'android.jar');
+assert.ok(existsSync(jar)&&levels[0]>=26);
+const windowTest=join(process.env.RUNNER_TEMP,'apois-courier-window-type-jvm');
+mkdirSync(windowTest,{recursive:true});
+const windowTestFile=join(windowTest,'CourierWindowTypeTest.java');
+const actualSelector=courierAfter.match(/    @SuppressWarnings\("deprecation"\)\n    private static int windowTypeForSdk\(int sdk\) \{[\s\S]*?\n    \}/)?.[0];
+assert.equal(actualSelector,selector.trimEnd());
+write(windowTestFile,`import android.os.Build;
+import android.view.WindowManager;
+public final class CourierWindowTypeTest {
+${actualSelector}
+    public static void main(String[] args) {
+        for (int sdk : new int[]{23,24,25,26,27,30,33,35,36}) {
+            int expected = sdk < 26 ? 2002 : 2038;
+            if (windowTypeForSdk(sdk) != expected) throw new AssertionError("SDK "+sdk);
+        }
+        System.out.println("COURIER_WINDOW_TYPE_API23_25_LEGACY_API26_PLUS_QA_OK");
+    }
+}
+`);
+execFileSync('javac',['-cp',jar,'-d',windowTest,windowTestFile],{stdio:'inherit'});
+execFileSync('java',['-cp',windowTest,'CourierWindowTypeTest'],{stdio:'inherit'});
+write(bubble,courierAfter);
+assert.equal(hash(manifest),manifestBefore);assert.equal(hash(vars),varsBefore);
+for(const name of ['CourierLocationService.java','CourierLocationPlugin.java','APOISExternalNavigationPlugin.java'])assert.equal(hash(join(java,name)),before[name],name);
+console.log('COURIER_WINDOW_TYPE_REVIEW_CANDIDATE_ONLY_NO_DEVICE_OVERLAY_PROOF');
