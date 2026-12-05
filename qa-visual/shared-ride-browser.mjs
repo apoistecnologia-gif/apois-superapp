@@ -214,7 +214,7 @@ async function open(kind,path,entry,route,a){
  const act=async(re,fraction=1)=>{
   const code=String(function(re,scroll){
    const rx=new RegExp(re,'i');
-   const e=[...document.querySelectorAll('button')].find(e=>!e.disabled&&e.getClientRects().length&&rx.test((e.getAttribute('aria-label')||'')+' '+e.innerText.trim()));
+   const e=[...document.querySelectorAll('button')].find(e=>!e.disabled&&e.getClientRects().length&&(rx.test((e.getAttribute('aria-label')||'').trim())||rx.test(e.innerText.trim())));
    if(!e)return null;
    if(scroll)e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
    const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,at=document.elementFromPoint(x,y);
