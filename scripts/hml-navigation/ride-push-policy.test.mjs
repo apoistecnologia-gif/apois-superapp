@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { scopePushRecipients, canonicalPushData } from "../../supabase/functions/send-ride-push/scope-policy.ts";
+import { scopePushRecipients, canonicalPushData, firebaseConfigurationStatus, requireFirebaseConfiguration, GOOGLE_FCM_TOKEN_URI } from "../../supabase/functions/send-ride-push/scope-policy.ts";
 test("ride offer without ride ID is rejected without lookup", async () => {
   let calls=0;
   assert.deepEqual(await scopePushRecipients("driver.new_ride_request",undefined,["a"],async()=>{calls++;return {data:[],error:null}}),{kind:"missing_ride"});
@@ -41,4 +41,28 @@ test("exact candidate wires scope before token lookup and avoids stale deactivat
   assert.ok(source.includes('.eq("token", row.token).eq("updated_at", row.updated_at)'));
   assert.ok(source.includes('.eq("id", row.id).eq("user_id", row.user_id)'));
   assert.ok(source.includes("if (allowedUsers.length) {"));
+});
+
+const fakeAccount={project_id:"fixture-project",client_email:"fixture@example.invalid",private_key:"-----BEGIN PRIVATE KEY-----\nsynthetic-no-key\n-----END PRIVATE KEY-----",token_uri:GOOGLE_FCM_TOKEN_URI};
+test("Firebase config only accepts exact verified project and Google endpoint",()=>{
+ assert.equal(firebaseConfigurationStatus(fakeAccount,"fixture-project").ready,true);
+ assert.equal(requireFirebaseConfiguration(fakeAccount,"fixture-project"),fakeAccount);
+ for(const [account,expected] of [[fakeAccount,""],[fakeAccount,"other-project"],[{...fakeAccount,project_id:"../../wrong"},"fixture-project"],[{...fakeAccount,token_uri:"https://example.invalid/token"},"fixture-project"],[{...fakeAccount,private_key:"bad"},"fixture-project"],[null,"fixture-project"]]){
+  assert.equal(firebaseConfigurationStatus(account,expected).ready,false);
+  assert.throws(()=>requireFirebaseConfiguration(account,expected),{message:"firebase_configuration_unconfirmed"});
+ }
+});
+test("readiness check reveals no credential values",()=>{
+ const status=firebaseConfigurationStatus(fakeAccount,"fixture-project");
+ assert.ok(Object.values(status).every(value=>typeof value==="boolean"));
+});
+test("Firebase transport uses verified project, fixed endpoint and diagnostics never prove delivery",()=>{
+ const s=readFileSync(new URL("../../supabase/functions/send-ride-push/index.ts",import.meta.url),"utf8");
+ assert.ok(s.includes('Deno.env.get("APOIS_CORRIDAS_FIREBASE_PROJECT_ID")'));
+ assert.ok(s.includes("requireFirebaseConfiguration(parseServiceAccount(), EXPECTED_FIREBASE_PROJECT)"));
+ assert.ok(s.includes("fetch(GOOGLE_FCM_TOKEN_URI,"));
+ assert.ok(!s.includes("fetch(account.token_uri"));
+ assert.ok(s.includes("delivery_verified: false"));
+ assert.ok(s.includes("active_device_tokens: readinessTokenError ? null"));
+ assert.ok(s.indexOf("const account = tokenRows")<s.indexOf("const bearer = account ? await accessToken"));
 });
