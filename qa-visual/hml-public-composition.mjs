@@ -204,11 +204,33 @@ try{
    const shot=await call('Page.captureScreenshot',{format:'png',fromSurface:true});
    const bytes=Buffer.from(shot.data,'base64'),file='private-'+route.replace(/[^a-z0-9]+/g,'-')+'-'+width+'.png';
    writeFileSync(join(out,file),bytes);
-   const result={...v,requested:route,widthRequested:width,expectedMarker:marker,markerPresent:details.body.includes(marker),exceptions:exceptions-before,contrastCandidates:details.contrast,screenshotSha256:createHash('sha256').update(bytes).digest('hex')};
+   const privateTouch=await evaluate('('+String(function(){
+    const out=[];
+    const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+    for(const e of document.querySelectorAll('[data-apois-private-touch-v1],button[aria-label="Adicionar foto de perfil"],button[aria-label="Alterar foto de perfil"]')){
+     if(!visible(e))continue;
+     e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+     const r=e.getBoundingClientRect(),p=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+     out.push({name:e.getAttribute('aria-label')||e.innerText?.trim(),w:Math.round(r.width),h:Math.round(r.height),reachable:!!p&&(p===e||e.contains(p)),disabled:e.disabled});
+    }
+    const photoInputs=[...document.querySelectorAll('input[type=file]')].map(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return {name:e.getAttribute('aria-label'),tabIndex:e.tabIndex,clip:s.clip,clipPath:s.clipPath,position:s.position,w:Math.round(r.width),h:Math.round(r.height)};});
+    return {controls:out,photoInputs};
+   })+')()');
+   const result={...v,privateTouch,requested:route,widthRequested:width,expectedMarker:marker,markerPresent:details.body.includes(marker),exceptions:exceptions-before,contrastCandidates:details.contrast,screenshotSha256:createHash('sha256').update(bytes).digest('hex')};
    privateReports.push(result);console.log('HML_VISUAL_AUTH_ROUTE '+JSON.stringify(result));
   }
  }
  const privateFailed=privateReports.filter(v=>v.route!==v.requested||!v.markerPresent||v.fatal||v.overflow>2||v.exceptions>0);
+ const privateTouchFailures=privateReports.flatMap(v=>v.privateTouch.controls.filter(c=>c.w<44||c.h<44||!c.reachable||c.disabled).map(c=>({...c,route:v.route,width:v.width})));
+ const expectedTouch=kind==='driver'?3:9;
+ const privateTouchCount=privateReports.reduce((n,v)=>n+v.privateTouch.controls.length,0);
+ console.log('HML_VISUAL_PRIVATE_TOUCH '+JSON.stringify({kind,checked:privateTouchCount,expected:expectedTouch,failures:privateTouchFailures}));
+ assert.equal(privateTouchCount,expectedTouch,'Expected private touch controls absent');
+ assert.equal(privateTouchFailures.length,0,'Private touch control not reachable');
+ const targets=kind==='driver'?/Mensalidade APOIS|Confira o crédito|Consultando recebimentos|O resumo cobre|^Hoje$|^7 dias$|^Personalizado$|Complete sua primeira viagem/:/Você pode alterar|O saldo e as pendências/;
+ const targetContrastFailures=privateReports.flatMap(v=>v.contrastCandidates.filter(c=>targets.test(c.text)).map(c=>({...c,route:v.route,width:v.width})));
+ console.log('HML_VISUAL_TARGET_CONTRAST '+JSON.stringify({kind,failures:targetContrastFailures}));
+ assert.equal(targetContrastFailures.length,0,'Targeted contrast correction still below threshold');
  const fixtureTraffic=Object.fromEntries(fixtureCounts);
  console.log('HML_VISUAL_AUTHENTICATED_SUMMARY '+JSON.stringify({kind,scenarios:privateReports.length,failed:privateFailed.length,smallTargets:privateReports.reduce((n,v)=>n+v.small.length,0),unnamedControls:privateReports.reduce((n,v)=>n+v.unnamed.length,0),clippedText:privateReports.reduce((n,v)=>n+v.clipped.length,0),contrastCandidates:privateReports.reduce((n,v)=>n+v.contrastCandidates.length,0),fixtureTraffic,mode:'SYNTHETIC_SESSION_READ_ONLY_MOCK',device:'NOT_TESTED'}));
  writeFileSync(join(out,'private-report.json'),JSON.stringify(privateReports,null,2));

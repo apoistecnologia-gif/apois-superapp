@@ -1,5 +1,5 @@
 // Final public auth touch-target correction, shared by exact HML QA and APK chain.
-// Only four public route files. No handler, route, identity, or submission changes.
+// Public touch and narrowly scoped authenticated visual correction. No handler, route, identity, or submission changes.
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,realpathSync} from 'node:fs';
 import {join} from 'node:path';
@@ -26,4 +26,33 @@ if(kind==='passenger'){
  patch('_public.recuperar-senha.tsx',[[/<Link to="\/login"/g,1,3]]);
 }else{
  patch('motorista.login.tsx',[[/<Link to="\/motorista\/cadastro"/g,1,1]]);
+}
+
+function privateEdit(file,changes){
+ const p=join(root,'src/routes',file);
+ let s=readFileSync(p,'utf8');
+ for(const [from,to] of changes){
+  assert.equal(s.split(from).length,2,file+' private visual anchor '+from);
+  s=s.replace(from,()=>to);
+ }
+ writeFileSync(p,s);
+ console.log('APOIS_PRIVATE_VISUAL_V1 '+file);
+}
+if(kind==='passenger'){
+ privateEdit('_authenticated.corridas.tsx',[
+  ['aria-pressed={filter===option.id}','aria-pressed={filter===option.id} data-apois-private-touch-v1="history-filter" style={{minHeight:44,minWidth:44}}']
+ ]);
+ privateEdit('_authenticated.carteira.tsx',[
+  ['text-xs leading-relaxed text-[#818793]">Você pode alterar','text-xs leading-relaxed text-[#4B5563]">Você pode alterar'],
+  ['text-center text-xs leading-relaxed text-[#818793]">','text-center text-xs leading-relaxed text-[#4B5563]">']
+ ]);
+}else{
+ privateEdit('motorista.perfil.tsx',[
+  ['<Body className="break-words font-semibold">Mensalidade APOIS</Body>','<Body className="break-words font-semibold text-[#111827]">Mensalidade APOIS</Body>']
+ ]);
+ privateEdit('motorista.corridas.tsx',[
+  ['!active && "bg-card text-muted-foreground hover:text-foreground"','!active && "bg-white text-[#4B5563] hover:text-[#111827]"'],
+  ['<Caption className="break-words pl-1">O resumo cobre','<Caption className="break-words pl-1 text-[#4B5563]">O resumo cobre'],
+  ['<EmptyState\n              icon={ClipboardList}','<EmptyState\n              className="bg-white [&_p]:text-[#4B5563] [&_h4]:text-[#111827]"\n              icon={ClipboardList}']
+ ]);
 }

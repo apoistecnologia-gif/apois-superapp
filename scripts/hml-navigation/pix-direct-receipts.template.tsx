@@ -72,7 +72,7 @@ export function PixDirectReceipts({ rideId }: { rideId?: string }) {
     finally{lock.current=false;setBusy(false);}
   }
   if(!rideId&&!loading&&!error&&!rows.length)return null;
-  return <section className="my-3 min-w-0 space-y-2 rounded-xl border border-border bg-background p-3 text-sm text-foreground" aria-label="Pix direto ao motorista">
+  return <section className="my-3 min-w-0 space-y-2 rounded-xl border border-[#E2E4E8] bg-white p-3 text-sm text-[#111827]" aria-label="Pix direto ao motorista">
     <strong>Pix direto ao motorista</strong>
     <p className="text-xs">Confira o crédito na sua própria conta bancária antes de declarar o recebimento. A APOIS não processa nem verifica o Pix.</p>
     {loading&&<p role="status">Consultando recebimentos…</p>}
