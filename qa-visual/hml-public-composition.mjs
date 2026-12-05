@@ -43,7 +43,9 @@ const fixtureUser={id:fixtureId,aud:'authenticated',role:'authenticated',email:'
 const fixtureProfile={id:fixtureDomainId,auth_user_id:fixtureId,name:fixtureName,full_name:fixtureName,email:fixtureUser.email,phone:null,avatar_url:null,city:'Petrolina',average_rating:null,completed_rides:0,is_blocked:false,created_at:fixtureDate,updated_at:fixtureDate};
 const fixtureDriver={id:fixtureDriverId,user_id:fixtureDomainId,name:fixtureName,email:fixtureUser.email,photo_url:null,category:'carros',vehicle_model:'Veículo de teste',vehicle_color:'Branco',vehicle_plate:null,vehicle_year:2025,rating:null,average_rating:null,total_ratings:0,completed_rides:0,approval_status:'approved',documents_status:'approved',subscription_status:'teste',city:'Petrolina',is_online:false,created_at:fixtureDate};
 const fixtureCounts=new Map(),blockedDriverReads=new Map();
-let driverPublicCountAvailable=true;
+let driverPublicCountAvailable=true,driverOwnerAvailable=true;
+const fixturePixRideId='00000000-0000-4000-8000-000000000104';
+const fixturePixRow={id:fixturePixRideId,origin_name:'Origem sintética QA',destination_name:'Destino sintético QA',final_price:18,estimated_price:18,payment_status:'pending'};
 const fixtureCompletedRides=7; // deliberate nonzero synthetic count, never operational data
 const countFixture=(key)=>fixtureCounts.set(key,(fixtureCounts.get(key)??0)+1);
 function fixtureResponse(request){
@@ -73,6 +75,14 @@ function fixtureResponse(request){
  if(method!=='GET'&&method!=='HEAD')return null;
  const idEq=(field,value)=>u.searchParams.get(field)==='eq.'+value;
  if(path==='/rest/v1/users'&&(idEq('auth_user_id',fixtureId)||idEq('id',fixtureDomainId)))return {status:200,body:row(fixtureProfile)};
+ // The assembled PixDirectReceipts, HelpCenterView, IncidentReportSheet and
+ // ride detail use this exact owner lookup. Never allow a broad driver listing.
+ if(path==='/rest/v1/drivers'&&kind==='driver'&&driverOwnerAvailable&&method==='GET'&&u.searchParams.get('select')==='id'&&idEq('user_id',fixtureDomainId)&&[...u.searchParams.keys()].length===2)return {status:200,body:row({id:fixtureDriverId})};
+ if(path==='/rest/v1/rides'&&kind==='driver'&&u.searchParams.has('payment_method')){
+  const q=u.searchParams;
+  if(method==='GET'&&driverOwnerAvailable&&q.get('select')==='id,origin_name,destination_name,final_price,estimated_price,payment_status'&&idEq('driver_id',fixtureDriverId)&&idEq('payment_method','pix_direct')&&idEq('status','finalizada')&&idEq('payment_status','pending')&&q.get('order')==='completed_at.desc'&&q.get('limit')==='20'&&[...q.keys()].length===7)return {status:200,body:[fixturePixRow]};
+  return null;
+ }
  if(path==='/rest/v1/passenger_wallets'&&idEq('passenger_id',fixtureDomainId))return {status:200,body:row({id:fixtureDriverId,passenger_id:fixtureDomainId,balance:0,currency:'BRL',is_blocked:false,blocked_reason:null,updated_at:fixtureDate})};
  if(path==='/rest/v1/driver_wallets'&&idEq('driver_id',fixtureDriverId))return {status:200,body:row({driver_id:fixtureDriverId,balance:0,available_balance:0,updated_at:fixtureDate})};
  if(path==='/rest/v1/ride_categories')return {status:200,body:[{id:fixtureDriverId,code:'carros',name:'Carro',is_active:true,sort_order:1}]};
@@ -90,6 +100,18 @@ if(kind==='driver'){
  assert.equal(fixtureResponse(request(fixtureDriverId)),null,'Foreign fixture driver ID must not be accepted');
  assert.equal(fixtureResponse({url:rpc,method:'POST',postData:JSON.stringify({target_user_id:fixtureId,unexpected:true})}),null);
  assert.equal(fixtureResponse({url:rpc,method:'PATCH',postData:'{}'}),null);
+ const drivers=fixtureHost+'/rest/v1/drivers?select=id&user_id=eq.';
+ const get=url=>fixtureResponse({url,method:'GET'});
+ assert.equal(get(drivers+fixtureDomainId).body[0].id,fixtureDriverId);
+ assert.equal(get(drivers+fixtureId),null,'Auth UUID must not substitute the domain UUID');
+ assert.equal(get(drivers+fixtureDriverId),null,'Foreign/driver UUID must not substitute the domain UUID');
+ assert.equal(get(fixtureHost+'/rest/v1/drivers?select=id'),null,'No broad driver listing');
+ assert.equal(get(drivers+fixtureDomainId+'&limit=1'),null,'No widened owner fixture');
+ const rides=fixtureHost+'/rest/v1/rides?select=id,origin_name,destination_name,final_price,estimated_price,payment_status&payment_method=eq.pix_direct&status=eq.finalizada&payment_status=eq.pending&order=completed_at.desc&limit=20&driver_id=eq.';
+ assert.equal(get(rides+fixtureDriverId).body[0].id,fixturePixRideId);
+ assert.equal(get(rides+fixtureDomainId),null);
+ assert.equal(get(rides+fixtureDriverId+'&id=eq.'+fixturePixRideId),null);
+ assert.equal(fixtureResponse({url:rides+fixtureDriverId,method:'PATCH'}),null);
 }
 try{
  const browser=execFileSync('sh',['-c','command -v google-chrome || command -v chromium || command -v chromium-browser'],{encoding:'utf8'}).trim();
@@ -239,7 +261,7 @@ try{
     const profileValues=[...document.querySelectorAll('[data-apois-profile-value-v1]')].map(e=>({text:e.innerText.trim(),w:e.clientWidth,h:e.clientHeight,fits:e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1}));
     return {controls:out,photoInputs,bottomNav,profileValues};
    })+')()');
-   const result={...v,privateTouch,requested:route,widthRequested:width,expectedMarker:marker,markerPresent:details.body.includes(marker),driverCountVisible:kind==='driver'&&route==='/motorista/perfil'?details.body.includes(fixtureCompletedRides+' corridas'):null,exceptions:exceptions-before,contrastCandidates:details.contrast,versionContrast:details.versionContrast,screenshotSha256:createHash('sha256').update(bytes).digest('hex')};
+   const result={...v,privateTouch,requested:route,widthRequested:width,expectedMarker:marker,markerPresent:details.body.includes(marker),driverCountVisible:kind==='driver'&&route==='/motorista/perfil'?details.body.includes(fixtureCompletedRides+' corridas'):null,driverPendingVisible:kind==='driver'&&route==='/motorista/corridas'?details.body.includes(fixturePixRow.origin_name)&&details.body.includes(fixturePixRow.destination_name)&&details.body.includes('Declarar recebimento')&&details.body.includes('A APOIS não processa nem verifica o Pix.'):null,exceptions:exceptions-before,contrastCandidates:details.contrast,versionContrast:details.versionContrast,screenshotSha256:createHash('sha256').update(bytes).digest('hex')};
    privateReports.push(result);console.log('HML_VISUAL_AUTH_ROUTE '+JSON.stringify(result));
   }
  }
@@ -353,6 +375,35 @@ try{
   assert.ok(unavailable,'Unavailable completed rides RPC must show unknown, not fake zero or stale count');
   assert.equal(exceptions-unavailableBefore,0,'Unavailable RPC fallback caused an uncaught browser exception');
   console.log('HML_VISUAL_DRIVER_COUNT_CONTRACT '+JSON.stringify({verifiedWidths:profiles.map(v=>v.width),syntheticCount:fixtureCompletedRides,unavailableShowsUnknown:unavailable,foreignIdentityMocked:false,blockedDriverReads:[...blockedDriverReads].map(([query,count])=>({query:JSON.parse(query),count}))}));
+  const history=privateReports.filter(v=>v.requested==='/motorista/corridas');
+  assert.equal(history.length,3);
+  assert.ok(history.every(v=>v.driverPendingVisible),'Owner-scoped pending fixture must be visible at all three widths');
+  assert.ok((fixtureCounts.get('GET /rest/v1/drivers')??0)>=3,'Expected exact domain-to-driver lookup');
+  // Navigate back with only the owner lookup unavailable. No receipt is declared.
+  driverOwnerAvailable=false;
+  await evaluate('location.hash="/motorista/corridas"');
+  const waitForReceipt=async(wanted)=>{
+   for(let i=0;i<60;i++){
+    await sleep(150);
+    try{
+     const d=await evaluate('('+privateProbe+')()');
+     const view=await evaluate('('+probe+')()');
+     if(view.route!=='/motorista/corridas'||view.fatal||view.overflow>2)continue;
+     const has=d.body.includes(fixturePixRow.origin_name);
+     const fail=d.body.includes('Não foi possível consultar os recebimentos. Tente novamente.');
+     if(wanted==='error'&&fail&&!has)return true;
+     if(wanted==='success'&&has&&!fail&&d.body.includes('Declarar recebimento'))return true;
+    }catch{}
+   }
+   return false;
+  };
+  assert.ok(await waitForReceipt('error'),'Owner read outage must show retry and no stale receipt');
+  driverOwnerAvailable=true;
+  await evaluate('window.dispatchEvent(new Event("online"))');
+  assert.ok(await waitForReceipt('success'),'Online event must restore the same owner-scoped receipt');
+  const receiptMutationAttempts=[...fixtureCounts.keys()].filter(k=>/POST .*confirm.*pix|PATCH .*rides|DELETE .*rides/i.test(k));
+  assert.equal(receiptMutationAttempts.length,0,'No financial mutation must be attempted');
+  console.log('HML_VISUAL_DRIVER_OWNER_CONTRACT '+JSON.stringify({verifiedWidths:history.map(v=>v.width),ownerScoped:true,foreignDenied:true,lookupOutageShowsError:true,recoveredOnOnline:true,financialMutationAttempts:receiptMutationAttempts.length,device:'NOT_TESTED'}));
  }
  const fixtureTraffic=Object.fromEntries(fixtureCounts);
  console.log('HML_VISUAL_AUTHENTICATED_SUMMARY '+JSON.stringify({kind,scenarios:privateReports.length,failed:privateFailed.length,smallTargets:privateReports.reduce((n,v)=>n+v.small.length,0),unnamedControls:privateReports.reduce((n,v)=>n+v.unnamed.length,0),clippedText:privateReports.reduce((n,v)=>n+v.clipped.length,0),contrastCandidates:privateReports.reduce((n,v)=>n+v.contrastCandidates.length,0),fixtureTraffic,mode:'SYNTHETIC_SESSION_READ_ONLY_MOCK',device:'NOT_TESTED'}));
