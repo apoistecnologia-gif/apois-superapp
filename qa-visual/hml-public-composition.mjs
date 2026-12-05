@@ -36,11 +36,12 @@ let fixtureMode=false;
 const fixtureHost='https://tbbzkrfupmqdywnzgnms.supabase.co';
 const fixtureId='00000000-0000-4000-8000-000000000101';
 const fixtureDriverId='00000000-0000-4000-8000-000000000102';
+const fixtureDomainId='00000000-0000-4000-8000-000000000103';
 const fixtureName='Pessoa de Teste APOIS Homologação';
 const fixtureDate='2026-12-01T12:00:00Z';
 const fixtureUser={id:fixtureId,aud:'authenticated',role:'authenticated',email:'qa@example.invalid',app_metadata:{provider:'email',providers:['email']},user_metadata:{name:fixtureName,full_name:fixtureName},created_at:fixtureDate,updated_at:fixtureDate};
-const fixtureProfile={id:fixtureId,name:fixtureName,full_name:fixtureName,email:fixtureUser.email,phone:null,avatar_url:null,city:'Petrolina',average_rating:null,completed_rides:0,is_blocked:false,created_at:fixtureDate,updated_at:fixtureDate};
-const fixtureDriver={id:fixtureDriverId,user_id:fixtureId,name:fixtureName,email:fixtureUser.email,photo_url:null,category:'carros',vehicle_model:'Veículo de teste',vehicle_color:'Branco',vehicle_plate:null,vehicle_year:2025,rating:null,average_rating:null,total_ratings:0,completed_rides:0,approval_status:'approved',documents_status:'approved',subscription_status:'teste',city:'Petrolina',is_online:false,created_at:fixtureDate};
+const fixtureProfile={id:fixtureDomainId,auth_user_id:fixtureId,name:fixtureName,full_name:fixtureName,email:fixtureUser.email,phone:null,avatar_url:null,city:'Petrolina',average_rating:null,completed_rides:0,is_blocked:false,created_at:fixtureDate,updated_at:fixtureDate};
+const fixtureDriver={id:fixtureDriverId,user_id:fixtureDomainId,name:fixtureName,email:fixtureUser.email,photo_url:null,category:'carros',vehicle_model:'Veículo de teste',vehicle_color:'Branco',vehicle_plate:null,vehicle_year:2025,rating:null,average_rating:null,total_ratings:0,completed_rides:0,approval_status:'approved',documents_status:'approved',subscription_status:'teste',city:'Petrolina',is_online:false,created_at:fixtureDate};
 const fixtureCounts=new Map();
 const countFixture=(key)=>fixtureCounts.set(key,(fixtureCounts.get(key)??0)+1);
 function fixtureResponse(request){
@@ -54,6 +55,7 @@ function fixtureResponse(request){
  // Only explicit read methods and the known read-only profile RPC are mocked.
  // No POST/PATCH/DELETE for rides, presence, payments, uploads, messages or users.
  if(method==='POST'&&path==='/rest/v1/rpc/driver_get_profile'&&kind==='driver')return {status:200,body:fixtureDriver};
+ if(method==='POST'&&path==='/rest/v1/rpc/get_passenger_payment_methods'&&kind==='passenger')return {status:200,body:[{id:fixtureDriverId,code:'cash',is_active:true,enabled:true,requires_balance:false}]};
  if(method==='POST'&&path==='/rest/v1/rpc/get_driver_financial_dashboard'&&kind==='driver'){
   let args;try{args=JSON.parse(request.postData??'{}')}catch{return null}
   if(typeof args._from!=='string'||typeof args._to!=='string'||!Number.isFinite(Date.parse(args._from))||!Number.isFinite(Date.parse(args._to))||Date.parse(args._from)>Date.parse(args._to))return null;
@@ -61,8 +63,8 @@ function fixtureResponse(request){
  }
  if(method!=='GET'&&method!=='HEAD')return null;
  const idEq=(field,value)=>u.searchParams.get(field)==='eq.'+value;
- if(path==='/rest/v1/users'&&idEq('id',fixtureId))return {status:200,body:row(fixtureProfile)};
- if(path==='/rest/v1/passenger_wallets'&&idEq('passenger_id',fixtureId))return {status:200,body:row({id:fixtureId,passenger_id:fixtureId,balance:0,currency:'BRL',is_blocked:false,blocked_reason:null,updated_at:fixtureDate})};
+ if(path==='/rest/v1/users'&&(idEq('auth_user_id',fixtureId)||idEq('id',fixtureDomainId)))return {status:200,body:row(fixtureProfile)};
+ if(path==='/rest/v1/passenger_wallets'&&idEq('passenger_id',fixtureDomainId))return {status:200,body:row({id:fixtureDriverId,passenger_id:fixtureDomainId,balance:0,currency:'BRL',is_blocked:false,blocked_reason:null,updated_at:fixtureDate})};
  if(path==='/rest/v1/driver_wallets'&&idEq('driver_id',fixtureDriverId))return {status:200,body:row({driver_id:fixtureDriverId,balance:0,available_balance:0,updated_at:fixtureDate})};
  if(path==='/rest/v1/ride_categories')return {status:200,body:[{id:fixtureDriverId,code:'carros',name:'Carro',is_active:true,sort_order:1}]};
  if(path==='/rest/v1/payment_methods')return {status:200,body:[{id:fixtureDriverId,code:'cash',name:'Dinheiro',is_active:true,sort_order:1,requires_balance:false}]};
