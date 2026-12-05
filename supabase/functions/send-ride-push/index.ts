@@ -287,10 +287,11 @@ Deno.serve(async (req) => {
     const deliveryLookup=async(id:string,owner:string,updatedAt:string)=>await admin.rpc("apois_push_delivery_eligible_v1",{_token_id:id,_owner_id:owner,_token_updated_at:updatedAt});
     const eligibleRows:typeof tokenRows=[];
     let staleTokens=0;
+    const staleOwners=new Set<string>();
     for(const row of tokenRows){
       const state=await checkPushDeliveryEligibility(row,deliveryLookup);
       if(state==="unavailable")return json(req,{error:"push_delivery_authority_unavailable",sent:0},503);
-      if(state==="eligible")eligibleRows.push(row);else staleTokens++;
+      if(state==="eligible")eligibleRows.push(row);else {staleTokens++;staleOwners.add(row.user_id);}
     }
     tokenRows=eligibleRows;
     // Sem dispositivos elegíveis não há motivo para consultar Firebase.
@@ -299,14 +300,16 @@ Deno.serve(async (req) => {
     let sent = 0;
     let failedDevices = 0;
     let deliveryAuthorityUnavailable=false;
-    const staleOwners=new Set<string>();
+    const unavailableOwners=new Set<string>();
+    let unattemptedDueToAuthority=0;
     const outcomes = new Map<string, { sent: number; failed: number }>();
 
     for (const row of tokenRows ?? []) {
       if (!account || !bearer) throw new Error("firebase_credentials_unavailable");
       // Recheck just before the network request; this narrows but cannot eliminate the external-send race.
+      if(deliveryAuthorityUnavailable){unavailableOwners.add(row.user_id);unattemptedDueToAuthority++;continue;}
       const current=await checkPushDeliveryEligibility(row,deliveryLookup);
-      if(current==="unavailable"){deliveryAuthorityUnavailable=true;break;}
+      if(current==="unavailable"){deliveryAuthorityUnavailable=true;unavailableOwners.add(row.user_id);unattemptedDueToAuthority++;continue;}
       if(current==="stale"){staleTokens++;staleOwners.add(row.user_id);continue;}
       const outcome = outcomes.get(row.user_id) ?? { sent: 0, failed: 0 };
       outcomes.set(row.user_id, outcome);
@@ -358,27 +361,27 @@ Deno.serve(async (req) => {
     }
 
     const suppressedIds = finalUserIds.filter((id) => !allowedUsers.includes(id));
-    const noTokenIds = allowedUsers.filter((id) => !outcomes.has(id));
+    const noTokenIds = allowedUsers.filter((id) => !outcomes.has(id) && !unavailableOwners.has(id));
     const failedUsers = allowedUsers.filter((id) => {
       const outcome = outcomes.get(id);
-      return !!outcome && outcome.sent === 0 && outcome.failed > 0;
+      return (outcome?.sent ?? 0) === 0 && ((outcome?.failed ?? 0)>0 || unavailableOwners.has(id));
     });
     const partialUsers = allowedUsers.filter((id) => {
       const outcome = outcomes.get(id);
-      return !!outcome && outcome.sent > 0 && outcome.failed > 0;
+      return !!outcome && outcome.sent > 0 && (outcome.failed > 0 || unavailableOwners.has(id));
     });
     const { error: logError } = await admin.from("notification_logs").insert(
       finalUserIds.map((userId) => {
         const outcome = outcomes.get(userId);
         const status = suppressedIds.includes(userId) ? "suppressed"
-          : !outcome ? (deliveryAuthorityUnavailable ? "failed" : "no_token") : outcome.sent > 0 ? "sent" : "failed";
+          : !outcome ? (unavailableOwners.has(userId) ? "failed" : "no_token") : outcome.sent > 0 ? "sent" : "failed";
         return {
           user_id: userId, event: input.event, channel: "fcm", title: finalTitle,
           body: finalBody || null, ride_id: input.ride_id ?? null, status,
           data: { url: finalUrl || null, attempted: (outcome?.sent ?? 0) + (outcome?.failed ?? 0),
             accepted: outcome?.sent ?? 0, failed: outcome?.failed ?? 0,
             partial: partialUsers.includes(userId), stale_snapshot: staleOwners.has(userId),
-            delivery_authority_unavailable: deliveryAuthorityUnavailable },
+            delivery_authority_unavailable: unavailableOwners.has(userId) },
         };
       }),
     );
@@ -387,6 +390,7 @@ Deno.serve(async (req) => {
       ok: failedDevices === 0 && !deliveryAuthorityUnavailable, selected: finalUserIds.length, processed: finalUserIds.length,
       attempted: sent + failedDevices, sent, failed: failedDevices,
       stale_tokens: staleTokens, delivery_authority_unavailable: deliveryAuthorityUnavailable,
+      unattempted_due_to_authority: unattemptedDueToAuthority,
       failed_users: failedUsers.length, partial_users: partialUsers.length,
       no_tokens: noTokenIds.length, suppressed: suppressedIds.length,
     }, 200);
