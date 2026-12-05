@@ -563,14 +563,14 @@ try{
   passengerOutage=false;
   paxCurrent={...paxA,status:'em_viagem',started_at:paxTimeNew,updated_at:paxTimeNew};
   await evaluate('window.dispatchEvent(new Event("online"))');
-  await paxWait(paxRideA,t=>t.includes('Em viagem')&&t.includes(paxA.driver_name),'read recovery to in-trip');
+  await paxWait(paxRideA,t=>t.includes('A caminho do destino')&&t.includes(paxA.driver_name),'read recovery to in-trip');
   paxCurrent=paxA;
   const beforeStale=passengerReads;
   await evaluate('window.dispatchEvent(new Event("online"))');
   for(let i=0;i<60&&passengerReads===beforeStale;i++)await sleep(100);
   assert.ok(passengerReads>beforeStale,'stale read not exercised');
   await sleep(300);
-  await paxWait(paxRideA,t=>t.includes('Em viagem'),'older server snapshot cannot regress trip');
+  await paxWait(paxRideA,t=>t.includes('A caminho do destino'),'older server snapshot cannot regress trip');
   paxCurrent=paxB;passengerDelayB=true;
   await paxNav(paxRideB);
   for(let i=0;i<50&&!passengerBReads;i++)await sleep(30);
