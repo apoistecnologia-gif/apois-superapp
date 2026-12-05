@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { importPKCS8, SignJWT } from "npm:jose@5.9.6";
 import { getCorsHeaders } from "./cors.ts";
-import { scopePushRecipients, canonicalPushData, firebaseConfigurationStatus, requireFirebaseConfiguration, GOOGLE_FCM_TOKEN_URI, type FirebaseAccount as ServiceAccount } from "./scope-policy.ts";
+import { scopePushRecipients, canonicalPushData, firebaseConfigurationStatus, requireFirebaseConfiguration, GOOGLE_FCM_TOKEN_URI, checkPushDeliveryEligibility, type FirebaseAccount as ServiceAccount } from "./scope-policy.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -168,8 +168,10 @@ Deno.serve(async (req) => {
         .eq("is_active", true)
         .eq("permission_status", "granted");
 
+      const {data:leaseReadiness,error:leaseReadinessError}=await admin.rpc("apois_push_delivery_eligible_v1",{_token_id:null,_owner_id:null,_token_updated_at:null});
+      const leaseReady=!leaseReadinessError&&leaseReadiness===false;
       return json(req, {
-        ok: !readinessTokenError && config.ready,
+        ok: !readinessTokenError && config.ready && leaseReady,
         mode: "readiness",
         sent: 0,
         firebase_secret_present: FIREBASE_B64.length > 0,
@@ -178,6 +180,7 @@ Deno.serve(async (req) => {
         project_match_confirmed: config.projectMatches,
         oauth_endpoint_verified: config.tokenUri,
         delivery_verified: false,
+        session_lease_check_available: leaseReady,
         service_account_fields: {
           project_id: config.project,
           client_email: config.email,
@@ -280,15 +283,31 @@ Deno.serve(async (req) => {
       if (tokenError) throw new Error(`notification_token_lookup_failed:${tokenError.message}`);
       tokenRows = data ?? [];
     }
-    // Sem dispositivos não há motivo para consultar Firebase.
+    // Require server-only live session eligibility; never use an unbound historical token.
+    const deliveryLookup=async(id:string,owner:string,updatedAt:string)=>await admin.rpc("apois_push_delivery_eligible_v1",{_token_id:id,_owner_id:owner,_token_updated_at:updatedAt});
+    const eligibleRows:typeof tokenRows=[];
+    let staleTokens=0;
+    for(const row of tokenRows){
+      const state=await checkPushDeliveryEligibility(row,deliveryLookup);
+      if(state==="unavailable")return json(req,{error:"push_delivery_authority_unavailable",sent:0},503);
+      if(state==="eligible")eligibleRows.push(row);else staleTokens++;
+    }
+    tokenRows=eligibleRows;
+    // Sem dispositivos elegíveis não há motivo para consultar Firebase.
     const account = tokenRows?.length ? readServiceAccount() : null;
     const bearer = account ? await accessToken(account) : null;
     let sent = 0;
     let failedDevices = 0;
+    let deliveryAuthorityUnavailable=false;
+    const staleOwners=new Set<string>();
     const outcomes = new Map<string, { sent: number; failed: number }>();
 
     for (const row of tokenRows ?? []) {
       if (!account || !bearer) throw new Error("firebase_credentials_unavailable");
+      // Recheck just before the network request; this narrows but cannot eliminate the external-send race.
+      const current=await checkPushDeliveryEligibility(row,deliveryLookup);
+      if(current==="unavailable"){deliveryAuthorityUnavailable=true;break;}
+      if(current==="stale"){staleTokens++;staleOwners.add(row.user_id);continue;}
       const outcome = outcomes.get(row.user_id) ?? { sent: 0, failed: 0 };
       outcomes.set(row.user_id, outcome);
       const response = await fetch(
@@ -352,20 +371,22 @@ Deno.serve(async (req) => {
       finalUserIds.map((userId) => {
         const outcome = outcomes.get(userId);
         const status = suppressedIds.includes(userId) ? "suppressed"
-          : !outcome ? "no_token" : outcome.sent > 0 ? "sent" : "failed";
+          : !outcome ? (deliveryAuthorityUnavailable ? "failed" : "no_token") : outcome.sent > 0 ? "sent" : "failed";
         return {
           user_id: userId, event: input.event, channel: "fcm", title: finalTitle,
           body: finalBody || null, ride_id: input.ride_id ?? null, status,
           data: { url: finalUrl || null, attempted: (outcome?.sent ?? 0) + (outcome?.failed ?? 0),
             accepted: outcome?.sent ?? 0, failed: outcome?.failed ?? 0,
-            partial: partialUsers.includes(userId) },
+            partial: partialUsers.includes(userId), stale_snapshot: staleOwners.has(userId),
+            delivery_authority_unavailable: deliveryAuthorityUnavailable },
         };
       }),
     );
     if (logError) console.error("[APOIS FCM] notification_log_failed", logError.message);
     return json(req, {
-      ok: failedDevices === 0, selected: finalUserIds.length, processed: finalUserIds.length,
-      attempted: tokenRows?.length ?? 0, sent, failed: failedDevices,
+      ok: failedDevices === 0 && !deliveryAuthorityUnavailable, selected: finalUserIds.length, processed: finalUserIds.length,
+      attempted: sent + failedDevices, sent, failed: failedDevices,
+      stale_tokens: staleTokens, delivery_authority_unavailable: deliveryAuthorityUnavailable,
       failed_users: failedUsers.length, partial_users: partialUsers.length,
       no_tokens: noTokenIds.length, suppressed: suppressedIds.length,
     }, 200);
