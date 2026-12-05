@@ -230,13 +230,14 @@ try{
  if(creation){
   await sql("UPDATE public.drivers SET name='CONDUTOR',vehicle_model='Veículo QA',vehicle_color='Branco',vehicle_plate='QAA1B23',last_location_at=clock_timestamp() WHERE id=fid(32)");
   const p=await open('passenger',process.argv[2],'modules/corridas/index.html','/inicio',pax);
-  await p.wait(v=>v.buttons.some(t=>/para onde vamos/i.test(t)),'home destination selector');
-  await p.act('para onde vamos');
+  await p.wait(v=>v.buttons.some(t=>/digite seu destino/i.test(t))&&v.body.includes('EMBARQUE GPS QA'),'home destination selector');
+  await p.act('digite seu destino');
   await p.wait(v=>v.body.includes('DESTINO SALVO QA'),'account saved destination');
   await p.act('DESTINO SALVO QA');
-  await p.wait(v=>v.route.includes('/inicio')&&v.buttons.some(t=>/confirmar carro/i.test(t)),'route and checkout');
+  await p.wait(v=>v.route.includes('/inicio')&&v.body.includes('DESTINO SALVO QA')&&/10,00/.test(v.body)&&v.buttons.some(t=>/solicitar corrida|confirmar carro/i.test(t)),'route and checkout');
+  for(let i=0;i<80;i++){if(await p.evalJS('Array.from(document.querySelectorAll("button")).some(e=>!e.disabled&&e.getClientRects().length&&/solicitar corrida|confirmar carro/i.test(e.innerText))'))break;await sleep(150);}
   assert.equal(await sql('SELECT count(*) FROM public.rides'),'0');
-  await p.act('confirmar carro');
+  await p.act('solicitar corrida|confirmar carro');
   await p.wait(v=>v.route.includes('/revisar-solicitacao')&&v.buttons.some(t=>/confirmar pontos e consultar preço/i.test(t)),'review before quote');
   await p.act('confirmar pontos e consultar preço');
   await p.wait(v=>/preço confirmado pelo servidor/i.test(v.body)&&v.buttons.some(t=>/confirmar corrida por.*13,32/i.test(t)),'server quote displayed');
