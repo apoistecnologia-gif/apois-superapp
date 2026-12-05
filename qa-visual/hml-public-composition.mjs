@@ -55,6 +55,17 @@ const foreignNotice={...legacyNotice,id:'00000000-0000-4000-8000-000000000203',u
 let notificationWrites=0;
 const fixturePixRideId='00000000-0000-4000-8000-000000000104';
 const fixturePixRow={id:fixturePixRideId,origin_name:'Origem sintética QA',destination_name:'Destino sintético QA',final_price:18,estimated_price:18,payment_status:'pending'};
+
+// History/detail fixtures are enabled only after the existing empty-history tests.
+let driverRideMode=false,driverRideOutage=false,delayRideId=null,delayedDetailReads=0;
+const rideA='10000000-0000-4000-8000-000000000301',rideB='20000000-0000-4000-8000-000000000302',foreignRide='30000000-0000-4000-8000-000000000303';
+const syntheticNow=new Date(),syntheticOlder=new Date(syntheticNow.getTime()-3*86400000);
+const fixtureHistoryRows=[rideA,rideB].map((id,i)=>{
+ const at=(i?syntheticOlder:syntheticNow).toISOString();
+ return {id,status:i?'cancelada_passageiro':'finalizada',category:'carros',origin_name:i?'EMBARQUE B SINTETICO':'EMBARQUE A SINTETICO',destination_name:i?'DESTINO B SINTETICO':'DESTINO A SINTETICO',pickup_label:null,pickup_short_label:null,distance_km:5,duration_min:12,estimated_price:25,final_price:i?null:25,payment_method:'cash',created_at:at,accepted_at:at,started_at:i?null:at,completed_at:i?null:at,cancelled_at:i?at:null,cancellation_reason:i?'Cancelamento sintético':null,passenger_id:null,driver_to_passenger_rating:i?null:4,driver_to_passenger_comment:i?null:'AVALIACAO SINTETICA A',driver_rated_at:i?null:at,passenger_rating:i?null:5,passenger_rating_comment:null,passenger_rated_at:i?null:at,driver_name:fixtureName,driver_vehicle_model:'Veículo sintético',driver_vehicle_color:'Branco',driver_vehicle_plate:null};
+});
+const detailSelect='id,status,category,origin_name,destination_name,pickup_label,pickup_short_label,distance_km,duration_min,estimated_price,final_price,payment_method,created_at,accepted_at,started_at,completed_at,cancelled_at,cancellation_reason,passenger_id,driver_to_passenger_rating,driver_to_passenger_comment,driver_rated_at,driver_name,driver_vehicle_model,driver_vehicle_color,driver_vehicle_plate';
+const historySelect='id,status,category,payment_method,passenger_id,origin_name,destination_name,final_price,estimated_price,distance_km,duration_min,completed_at,created_at,accepted_at,passenger_rating,passenger_rating_comment,passenger_rated_at';
 const fixtureCompletedRides=7; // deliberate nonzero synthetic count, never operational data
 const countFixture=(key)=>fixtureCounts.set(key,(fixtureCounts.get(key)??0)+1);
 function fixtureResponse(request){
@@ -70,6 +81,11 @@ function fixtureResponse(request){
  if(method==='POST'&&path==='/rest/v1/rpc/driver_get_profile'&&kind==='driver')return {status:200,body:fixtureDriver};
  // QA283 pinned consumer sends the current AUTH UUID, and the scoped RPC
  // returns an array of public fields. Never mock another identity or mutation.
+ if(method==='POST'&&path==='/rest/v1/rpc/get_driver_ride_settlement'&&kind==='driver'&&driverRideMode){
+  let args;try{args=JSON.parse(request.postData??'{}')}catch{return null}
+  if(Object.keys(args).length!==1||![rideA,rideB].includes(args._ride_id))return null;
+  return {status:200,body:args._ride_id===rideA?{ok:true,settlement:{passenger_charge:25,driver_earning:25,payment_method:'cash',payment_status:'cash_confirmed',status:'settled',currency:'BRL',settled_at:syntheticNow.toISOString()}}:{ok:false}};
+ }
  if(method==='POST'&&path==='/rest/v1/rpc/get_driver_public_profile'&&kind==='driver'&&driverPublicCountAvailable){
   let args;try{args=JSON.parse(request.postData??'{}')}catch{return null}
   if(!args||Object.keys(args).length!==1||args.target_user_id!==fixtureId)return null;
@@ -112,6 +128,25 @@ function fixtureResponse(request){
   const q=u.searchParams;
   if(method==='GET'&&driverOwnerAvailable&&q.get('select')==='id,origin_name,destination_name,final_price,estimated_price,payment_status'&&idEq('driver_id',fixtureDriverId)&&idEq('payment_method','pix_direct')&&idEq('status','finalizada')&&idEq('payment_status','pending')&&q.get('order')==='completed_at.desc'&&q.get('limit')==='20'&&[...q.keys()].length===7)return {status:200,body:[fixturePixRow]};
   return null;
+ }
+ if(path==='/rest/v1/rides'&&kind==='driver'&&driverRideMode){
+  const q=u.searchParams,select=q.get('select');
+  if(method!=='GET'||!idEq('driver_id',fixtureDriverId))return null;
+  if(q.has('id')){
+   if(select!==detailSelect||[...q.keys()].length!==3)return null;
+   const result=fixtureHistoryRows.find(v=>idEq('id',v.id));
+   if(driverRideOutage)return {status:503,body:{message:'synthetic details outage'}};
+   if(!result)return String(accept).includes('vnd.pgrst.object')?{status:406,body:{code:'PGRST116',message:'No fixture rows',details:'The result contains 0 rows'}}:{status:200,body:[]};
+   const delayMs=delayRideId===result.id?900:0;if(delayMs)delayedDetailReads++;
+   return {status:200,body:row(result),delayMs};
+  }
+  if(![historySelect,'id,status,final_price,estimated_price'].includes(select)||q.get('order')!=='created_at.desc,id.desc'||!q.has('or')||[...q.keys()].some(k=>!['select','driver_id','or','order','limit','offset'].includes(k)))return null;
+  const period=q.get('or');
+  const from=period.match(/(?:completed_at|created_at)\.gte\.([^,)]+)/)?.[1];
+  const to=period.match(/(?:completed_at|created_at)\.lte\.([^,)]+)/)?.[1];
+  if(!from||!to||!Number.isFinite(Date.parse(from))||!Number.isFinite(Date.parse(to)))return null;
+  const result=fixtureHistoryRows.filter(v=>Date.parse(v.completed_at??v.created_at)>=Date.parse(from)&&Date.parse(v.completed_at??v.created_at)<=Date.parse(to));
+  return {status:200,body:result};
  }
  if(path==='/rest/v1/passenger_wallets'&&idEq('passenger_id',fixtureDomainId))return {status:200,body:row({id:fixtureDriverId,passenger_id:fixtureDomainId,balance:0,currency:'BRL',is_blocked:false,blocked_reason:null,updated_at:fixtureDate})};
  if(path==='/rest/v1/driver_wallets'&&idEq('driver_id',fixtureDriverId))return {status:200,body:row({driver_id:fixtureDriverId,balance:0,available_balance:0,updated_at:fixtureDate})};
@@ -170,7 +205,8 @@ try{
      const key=request.method+' '+new URL(request.url).pathname;countFixture(key);
      const requested=Object.entries(request.headers??{}).find(([k])=>k.toLowerCase()==='access-control-request-headers')?.[1]??'authorization,apikey,content-type,x-client-info,prefer,range,range-unit,accept-profile';
      const responseHeaders=[{name:'Access-Control-Allow-Origin',value:origin},{name:'Access-Control-Allow-Methods',value:new URL(request.url).pathname==='/rest/v1/notifications'&&kind==='passenger'?'GET,HEAD,PATCH,OPTIONS':'GET,HEAD,POST,OPTIONS'},{name:'Access-Control-Allow-Headers',value:String(requested)},{name:'Access-Control-Expose-Headers',value:'content-range'},{name:'Content-Type',value:'application/json'},{name:'Cache-Control',value:'no-store'}];
-     void call('Fetch.fulfillRequest',{requestId,responseCode:fixture.status,responseHeaders,body:fixture.body===null||request.method==='HEAD'?'':Buffer.from(JSON.stringify(fixture.body)).toString('base64')}).catch(()=>{});
+     const fulfill=()=>void call('Fetch.fulfillRequest',{requestId,responseCode:fixture.status,responseHeaders,body:fixture.body===null||request.method==='HEAD'?'':Buffer.from(JSON.stringify(fixture.body)).toString('base64')}).catch(()=>{});
+     if(fixture.delayMs)setTimeout(fulfill,fixture.delayMs);else fulfill();
     }else{
      blocked++;
      if(fixtureMode){try{const u=new URL(request.url);if(u.origin===fixtureHost){countFixture('BLOCKED '+request.method+' '+u.pathname);if(kind==='driver'&&request.method==='GET'&&u.pathname==='/rest/v1/drivers'){const signature=JSON.stringify({select:u.searchParams.get('select'),filters:[...u.searchParams].filter(([key])=>key!=='select')});blockedDriverReads.set(signature,(blockedDriverReads.get(signature)??0)+1);}}}catch{}}
@@ -484,6 +520,59 @@ try{
   driverOwnerAvailable=true;
   await evaluate('window.dispatchEvent(new Event("online"))');
   assert.ok(await waitForReceipt('success'),'Online event must restore the same owner-scoped receipt');
+  // Populated history and details on the actual compiled SPA; no real tokens or rides.
+  driverRideMode=true;
+  const navigateDriver=async route=>{await evaluate('location.hash='+JSON.stringify(route));};
+  const waitDriver=async(route,predicate,label)=>{
+   for(let i=0;i<70;i++){await sleep(150);try{
+    const v=await evaluate('('+probe+')()'),body=await evaluate('document.body.innerText');
+    if(v?.route===route&&!v.fatal&&v.overflow<=2&&predicate(body))return;
+   }catch{}}
+   throw Error('Driver ride fixture failed: '+label+' '+(await evaluate('document.body.innerText')).slice(0,600));
+  };
+  const historyRoute='/motorista/corridas';
+  const detailRoute=id=>historyRoute+'/'+id;
+  const clickText=async label=>assert.equal(await evaluate('(()=>{const b=[...document.querySelectorAll("button")].find(e=>e.innerText.trim()==='+JSON.stringify(label)+');if(!b)return false;b.click();return true;})()'),true,label);
+  await navigateDriver('/motorista/ganhos');await waitDriver('/motorista/ganhos',t=>t.includes('Saques indisponíveis'),'leave history');
+  await navigateDriver(historyRoute);
+  await waitDriver(historyRoute,t=>t.includes('EMBARQUE A SINTETICO')&&t.includes('EMBARQUE B SINTETICO'),'populated history');
+  // Today has only A, the older B must disappear after filtering.
+  await clickText('Hoje');
+  await waitDriver(historyRoute,t=>t.includes('EMBARQUE A SINTETICO')&&!t.includes('EMBARQUE B SINTETICO'),'today filter');
+  await clickText('7 dias');
+  await waitDriver(historyRoute,t=>t.includes('EMBARQUE A SINTETICO')&&t.includes('EMBARQUE B SINTETICO'),'seven day filter');
+  await evaluate('(()=>{const e=document.querySelector("#ride-search");if(!e)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,"DESTINO B SINTETICO");e.dispatchEvent(new Event("input",{bubbles:true}));return true;})()');
+  await waitDriver(historyRoute,t=>!t.includes('EMBARQUE A SINTETICO')&&t.includes('EMBARQUE B SINTETICO'),'local text search');
+  const detailBefore=exceptions;
+  for(const [width,height] of [[320,640],[390,844],[430,932]]){
+   await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true,screenWidth:width,screenHeight:height});
+   await navigateDriver(detailRoute(rideA));
+   await waitDriver(detailRoute(rideA),t=>t.includes('EMBARQUE A SINTETICO')&&t.includes('AVALIACAO SINTETICA A')&&!t.includes('EMBARQUE B SINTETICO'),'ride A '+width);
+   await clickText('Ver recibo');
+   await waitDriver(detailRoute(rideA),t=>t.includes('Recibo de corrida')||t.includes('Recibo da corrida'),'receipt '+width);
+   await navigateDriver(detailRoute(rideB));
+   await waitDriver(detailRoute(rideB),t=>t.includes('EMBARQUE B SINTETICO')&&!t.includes('EMBARQUE A SINTETICO')&&!t.includes('AVALIACAO SINTETICA A')&&t.includes('Cancelamento sintético'),'ride B no stale data '+width);
+   assert.equal(await evaluate('Boolean(document.querySelector("[role=dialog]"))'),false,'Old receipt dialog must close after ride change');
+  }
+  // An absent/foreign ride must not display previously owned records.
+  await navigateDriver(detailRoute(foreignRide));
+  await waitDriver(detailRoute(foreignRide),t=>t.includes('não foi encontrada')&&!t.includes('EMBARQUE B SINTETICO'),'foreign or missing ride');
+  driverRideOutage=true;
+  await navigateDriver(detailRoute(rideA));
+  await waitDriver(detailRoute(rideA),t=>t.includes('Não foi possível carregar os detalhes')&&!t.includes('EMBARQUE A SINTETICO'),'detail outage');
+  driverRideOutage=false;await evaluate('window.dispatchEvent(new Event("online"))');
+  await waitDriver(detailRoute(rideA),t=>t.includes('EMBARQUE A SINTETICO'),'online detail recovery');
+  await navigateDriver(detailRoute(rideB));
+  await waitDriver(detailRoute(rideB),t=>t.includes('EMBARQUE B SINTETICO'),'before delayed request');
+  delayRideId=rideA;await navigateDriver(detailRoute(rideA));
+  for(let i=0;i<40&&!delayedDetailReads;i++)await sleep(50);
+  assert.ok(delayedDetailReads>0,'Delayed detail request was not reached');
+  await navigateDriver(detailRoute(rideB));delayRideId=null;
+  await waitDriver(detailRoute(rideB),t=>t.includes('EMBARQUE B SINTETICO')&&!t.includes('EMBARQUE A SINTETICO'),'new ride before late response');
+  await sleep(1100);
+  await waitDriver(detailRoute(rideB),t=>t.includes('EMBARQUE B SINTETICO')&&!t.includes('EMBARQUE A SINTETICO'),'late response ignored');
+  assert.equal(exceptions-detailBefore,0,'Uncaught exception in detail journeys');
+  console.log('HML_DRIVER_HISTORY_DETAILS_CONTRACT '+JSON.stringify({populatedHistory:true,todayAndSevenDayFilters:true,textSearch:true,widths:[320,390,430],receiptClosedOnRideChange:true,missingOrForeignDenied:true,outageRecovery:true,lateResponseIgnored:true,accountSwitch:'UNIT_ONLY',realWrites:0,device:'NOT_TESTED'}));
   const receiptMutationAttempts=[...fixtureCounts.keys()].filter(k=>/POST .*confirm.*pix|PATCH .*rides|DELETE .*rides/i.test(k));
   assert.equal(receiptMutationAttempts.length,0,'No financial mutation must be attempted');
   console.log('HML_VISUAL_DRIVER_OWNER_CONTRACT '+JSON.stringify({verifiedWidths:history.map(v=>v.width),ownerScoped:true,foreignDenied:true,lookupOutageShowsError:true,recoveredOnOnline:true,financialMutationAttempts:receiptMutationAttempts.length,device:'NOT_TESTED'}));
