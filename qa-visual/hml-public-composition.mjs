@@ -73,6 +73,13 @@ const secondUser={...fixtureUser,id:secondAuth,email:'qa2@example.invalid',user_
 const secondProfile={...fixtureProfile,id:secondDomain,auth_user_id:secondAuth,name:'Segunda pessoa sintética',full_name:'Segunda pessoa sintética',email:secondUser.email};
 const secondDriverRow={...fixtureDriver,id:secondDriver,user_id:secondDomain,name:secondProfile.name,email:secondUser.email};
 const secondRideRow={...fixtureHistoryRows[0],id:secondRide,origin_name:'EMBARQUE CONTA B SINTETICO',destination_name:'DESTINO CONTA B SINTETICO',driver_to_passenger_comment:null,driver_to_passenger_rating:null,driver_name:secondProfile.name};
+// Passenger active ride fixtures are enabled only after the existing public/private gates.
+let passengerActiveMode=false,passengerOutage=false,passengerDelayB=false,passengerReads=0,passengerBReads=0;
+const paxRideA='50000000-0000-4000-8000-000000000501',paxRideB='50000000-0000-4000-8000-000000000502',paxForeign='50000000-0000-4000-8000-000000000503';
+const paxTime=new Date().toISOString(),paxTimeNew=new Date(Date.now()+1000).toISOString();
+const paxBase={passenger_id:fixtureDomainId,driver_id:fixtureDriverId,status:'motorista_a_caminho',category:'carros',origin:{lat:-9.4,lng:-40.5},destination:{lat:-9.42,lng:-40.51},origin_lat:-9.4,origin_lng:-40.5,destination_lat:-9.42,destination_lng:-40.51,origin_name:'EMBARQUE PAX QA',destination_name:'DESTINO PAX QA',intermediates:[],estimated_price:15,payment_method:'cash',created_at:paxTime,updated_at:paxTime,accepted_at:paxTime,driver_vehicle_model:'Veículo QA',driver_vehicle_color:'Branco',driver_vehicle_plate:'QAA1B23',driver_rating:4.8,security_code:null};
+const paxA={...paxBase,id:paxRideA,driver_name:'CONDUTOR A SINTETICO'},paxB={...paxBase,id:paxRideB,driver_name:'CONDUTOR B SINTETICO'},paxOther={...paxBase,id:paxForeign,passenger_id:secondDomain,driver_name:'CONDUTOR ESTRANHO SINTETICO'};
+let paxCurrent=paxA;
 const fixtureCompletedRides=7; // deliberate nonzero synthetic count, never operational data
 const countFixture=(key)=>fixtureCounts.set(key,(fixtureCounts.get(key)??0)+1);
 function fixtureResponse(request){
@@ -156,12 +163,35 @@ function fixtureResponse(request){
   }
   return null;
  }
+ if(passengerActiveMode&&kind==='passenger'&&method==='POST'&&path==='/rest/v1/rpc/get_passenger_ride_security_code'){
+  let args;try{args=JSON.parse(request.postData??'{}')}catch{return null}
+  if(Object.keys(args).length===1&&[paxRideA,paxRideB].includes(args._ride_id))return {status:200,body:{ok:false,code:'security_code_unavailable'}};
+  return null;
+ }
  if(method!=='GET'&&method!=='HEAD')return null;
  const idEq=(field,value)=>u.searchParams.get(field)==='eq.'+value;
  if(path==='/rest/v1/users'&&(idEq('auth_user_id',fixtureId)||idEq('id',fixtureDomainId)))return {status:200,body:row(fixtureProfile)};
  // The assembled PixDirectReceipts, HelpCenterView, IncidentReportSheet and
  // ride detail use this exact owner lookup. Never allow a broad driver listing.
  if(path==='/rest/v1/drivers'&&kind==='driver'&&driverOwnerAvailable&&method==='GET'&&u.searchParams.get('select')==='id'&&idEq('user_id',fixtureDomainId)&&[...u.searchParams.keys()].length===2)return {status:200,body:row({id:fixtureDriverId})};
+ if(passengerActiveMode&&path==='/rest/v1/rides'&&kind==='passenger'&&method==='GET'){
+  const q=u.searchParams;
+  if(q.get('select')==='*'&&q.has('id')&&[...q.keys()].every(k=>['select','id','passenger_id'].includes(k))&&(!q.has('passenger_id')||idEq('passenger_id',fixtureDomainId))){
+   const requested=[paxRideA,paxRideB,paxForeign].find(id=>idEq('id',id));
+   if(requested){
+    passengerReads++;
+    if(passengerOutage)return {status:503,body:{message:'synthetic ride read outage'}};
+    const result=requested===paxForeign?paxOther:requested===paxCurrent.id?paxCurrent:requested===paxRideA?paxA:paxB;
+    if(requested===paxRideB)passengerBReads++;
+    return {status:200,body:row(result),delayMs:passengerDelayB&&requested===paxRideB?1200:0};
+   }
+  }
+  if(q.get('select')==='*'&&idEq('passenger_id',fixtureDomainId)&&q.get('status')?.startsWith('in.(')&&q.get('order')==='created_at.desc'&&q.get('limit')==='1'&&[...q.keys()].length===5){
+   passengerReads++;
+   if(passengerOutage)return {status:503,body:{message:'synthetic recovery outage'}};
+   return {status:200,body:row(paxCurrent),delayMs:passengerDelayB&&paxCurrent.id===paxRideB?1200:0};
+  }
+ }
  if(path==='/rest/v1/rides'&&kind==='driver'&&u.searchParams.has('payment_method')){
   const q=u.searchParams;
   if(method==='GET'&&driverOwnerAvailable&&q.get('select')==='id,origin_name,destination_name,final_price,estimated_price,payment_status'&&idEq('driver_id',fixtureDriverId)&&idEq('payment_method','pix_direct')&&idEq('status','finalizada')&&idEq('payment_status','pending')&&q.get('order')==='completed_at.desc'&&q.get('limit')==='20'&&[...q.keys()].length===7)return {status:200,body:[fixturePixRow]};
@@ -507,6 +537,56 @@ try{
   await waitNotices(v=>v.body.includes('Tudo em dia')&&v.cards.length===2&&v.cards.every(c=>c.status==='Lida.'),'online recovery');
   assert.equal(notificationWrites,3);
   console.log('HML_VISUAL_PASSENGER_NOTIFICATION_CONTRACT '+JSON.stringify({distinctOwned:2,duplicateDiscarded:true,foreignDiscarded:true,readConfirmed:true,failedReadRestored:true,markAllConfirmed:true,readOutageRecovery:true,syntheticWriteAttempts:notificationWrites,realWrites:0,pushDelivery:'NOT_TESTED'}));
+  // Read-only operational state updates in the actual compiled passenger SPA.
+  // No ride creation, dispatch, GPS or RPC mutation is simulated as a success.
+  passengerActiveMode=true;
+  const paxRoute=id=>'/corrida/'+id;
+  const paxNav=async id=>evaluate('location.hash='+JSON.stringify(paxRoute(id)));
+  const paxView=()=>evaluate('({route:location.hash.slice(1),body:document.body.innerText,overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth)})');
+  const paxWait=async(id,check,label)=>{
+   let last;
+   for(let i=0;i<120;i++){
+    await sleep(150);
+    try{last=await paxView();if(last.route===paxRoute(id)&&last.overflow<=2&&check(last.body))return last;}catch{}
+   }
+   throw Error('Passenger active ride QA '+label+' '+JSON.stringify({last,passengerReads,passengerBReads}));
+  };
+  const beforeActive=exceptions;
+  await paxNav(paxRideA);
+  await paxWait(paxRideA,t=>t.includes(paxA.driver_name),'own accepted ride');
+  passengerOutage=true;
+  const beforeOutage=passengerReads;
+  await evaluate('window.dispatchEvent(new Event("online"))');
+  for(let i=0;i<60&&passengerReads===beforeOutage;i++)await sleep(100);
+  assert.ok(passengerReads>beforeOutage,'recovery read not exercised');
+  await paxWait(paxRideA,t=>t.includes(paxA.driver_name),'transport outage retains confirmed ride');
+  passengerOutage=false;
+  paxCurrent={...paxA,status:'em_viagem',started_at:paxTimeNew,updated_at:paxTimeNew};
+  await evaluate('window.dispatchEvent(new Event("online"))');
+  await paxWait(paxRideA,t=>t.includes('Em viagem')&&t.includes(paxA.driver_name),'read recovery to in-trip');
+  paxCurrent=paxA;
+  const beforeStale=passengerReads;
+  await evaluate('window.dispatchEvent(new Event("online"))');
+  for(let i=0;i<60&&passengerReads===beforeStale;i++)await sleep(100);
+  assert.ok(passengerReads>beforeStale,'stale read not exercised');
+  await sleep(300);
+  await paxWait(paxRideA,t=>t.includes('Em viagem'),'older server snapshot cannot regress trip');
+  paxCurrent=paxB;passengerDelayB=true;
+  await paxNav(paxRideB);
+  for(let i=0;i<50&&!passengerBReads;i++)await sleep(30);
+  assert.ok(passengerBReads>0,'delayed next ride request not observed');
+  const during=await paxView();
+  assert.equal(during.route,paxRoute(paxRideB));
+  assert.ok(!during.body.includes(paxA.driver_name),'previous ride rendered while next route loaded');
+  await paxWait(paxRideB,t=>t.includes(paxB.driver_name)&&!t.includes(paxA.driver_name),'next owned ride');
+  passengerDelayB=false;
+  await paxNav(paxForeign);
+  await paxWait(paxForeign,t=>(t.includes('permissão')||t.includes('não foi encontrada')||t.includes('Ops! Algo deu errado'))&&!t.includes(paxB.driver_name)&&!t.includes(paxOther.driver_name),'foreign ride denied');
+  assert.equal(exceptions-beforeActive,0,'Uncaught JS error in passenger ride journey');
+  const rideWrites=[...fixtureCounts.keys()].filter(k=>/^(POST|PATCH|DELETE) \/rest\/v1\/rides$/.test(k));
+  assert.equal(rideWrites.length,0);
+  console.log('HML_PASSENGER_ACTIVE_RIDE_CONTRACT '+JSON.stringify({acceptedOwnRide:true,outageRetainsConfirmedRide:true,onlineRecoversInTrip:true,oldPhaseIgnored:true,nextRouteNoStaleRender:true,foreignRideDenied:true,realWrites:0,device:'NOT_TESTED'}));
+
  }
  if(kind==='driver'){
   const profiles=privateReports.filter(v=>v.requested==='/motorista/perfil');
