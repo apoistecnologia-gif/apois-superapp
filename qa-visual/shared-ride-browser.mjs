@@ -67,7 +67,7 @@ async function fixture(kind,req){
   if(q.has('status')){const v=q.get('status');if(v.startsWith('eq.')&&v.slice(3)!==r.status)return missing();if(v.startsWith('in.(')&&!v.slice(4,-1).replaceAll('"','').split(',').includes(r.status))return missing();}
   // Never serve a ride to a broad, unscoped query.
   if(!['id','passenger_id','driver_id','offered_driver_ids'].some(k=>q.has(k)))return missing();
-  return ok(row({...r,security_code:null,driver_name:r.driver_id?driver.name:null,driver_vehicle_model:driverRow.vehicle_model,driver_vehicle_color:driverRow.vehicle_color,driver_vehicle_plate:driverRow.vehicle_plate,driver_latitude:-9.4,driver_longitude:-40.5,passenger_rating:null}));
+  return ok(row({...r,security_code:null,passenger_rating:null}));
  }
  if(method==='POST'&&path.startsWith('/rest/v1/rpc/')){
   const name=path.split('/').at(-1),args=bodyOf(req);
@@ -135,12 +135,28 @@ async function open(kind,path,entry,route,a){
  await call('Page.addScriptToEvaluateOnNewDocument',{source:'if(location.origin==='+JSON.stringify(origin)+'){localStorage.setItem('+JSON.stringify(key)+','+JSON.stringify(JSON.stringify(a.session))+');localStorage.setItem("apois:driver:online","1");}'});
  const evalJS=async expression=>(await call('Runtime.evaluate',{expression,returnByValue:true})).result.value;
  await call('Page.navigate',{url:origin+'/'+entry+'#'+route});
- const view=()=>evalJS('({route:location.hash,body:document.body?.innerText??"",buttons:[...document.querySelectorAll("button")].filter(e=>e.getClientRects().length).map(e=>e.innerText.trim())})');
+ const view=()=>evalJS('({route:location.hash,body:document.body?.innerText??"",buttons:[...document.querySelectorAll("button")].filter(e=>e.getClientRects().length).map(e=>e.getAttribute("aria-label")||e.innerText.trim())})');
  const wait=async(check,label)=>{let v;for(let i=0;i<140;i++){await sleep(150);try{v=await view();if(check(v))return v}catch{}}throw Error(kind+' '+label+' '+JSON.stringify({v,reads,writes,blocked:Object.fromEntries(blocked),exceptions}));};
- const click=async re=>{const found=await evalJS('(()=>{const re=new RegExp('+JSON.stringify(re)+',"i");const e=[...document.querySelectorAll("button")].find(e=>!e.disabled&&e.getClientRects().length&&re.test(e.innerText.trim()));if(!e)return false;e.scrollIntoView({block:"center"});e.click();return true})()');assert.ok(found,kind+' click '+re+' '+JSON.stringify(await view()));};
- return {view,wait,click,evalJS,call,exceptions};
+ const act=async(re,fraction=1)=>{
+  const code=String(function(re){
+   const rx=new RegExp(re,'i');
+   const e=[...document.querySelectorAll('button')].find(e=>!e.disabled&&e.getClientRects().length&&rx.test((e.getAttribute('aria-label')||'')+' '+e.innerText.trim()));
+   if(!e)return null;
+   e.scrollIntoView({block:'center',inline:'nearest'});
+   const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,at=document.elementFromPoint(x,y);
+   const track=e.closest('[data-apois-slide-action]')?.firstElementChild;
+   return {x,y,hit:!!at&&(e===at||e.contains(at)),travel:track?Math.max(1,track.getBoundingClientRect().width-54):0};
+  });
+  const t=await evalJS('('+code+')('+JSON.stringify(re)+')');
+  assert.ok(t?.hit,kind+' actionable '+re+' '+JSON.stringify({t,view:await view()}));
+  await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:t.x,y:t.y}]});
+  if(t.travel){for(let i=1;i<=8;i++){await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:t.x+t.travel*fraction*i/8,y:t.y}]});await sleep(25);}}
+  await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ };
+ return {view,wait,act,evalJS,call,exceptions};
 }
 try{
+ await sql("UPDATE public.drivers SET name='CONDUTOR',vehicle_model='Veículo QA',vehicle_color='Branco',vehicle_plate='QAA1B23',last_location_at=clock_timestamp() WHERE id=fid(32)");
  await sql("INSERT INTO public.rides(id,passenger_id,status,category,origin, destination,origin_lat,origin_lng,destination_lat,destination_lng,origin_name,destination_name,intermediates,estimated_price,fare_amount_cents,payment_method,offered_driver_ids,candidate_driver_ids,request_expires_at,search_expires_at) VALUES("+lit(rideId)+",fid(21),'procurar_motorista','carros','{\"lat\":-9.4,\"lng\":-40.5}','{\"lat\":-9.42,\"lng\":-40.51}',-9.4,-40.5,-9.42,-40.51,'EMBARQUE COMPARTILHADO QA','DESTINO COMPARTILHADO QA','[]',10,1000,'cash',ARRAY[fid(22)],ARRAY[fid(22)],clock_timestamp()+interval '2 minutes',clock_timestamp()+interval '3 minutes')");
  const [p,d]=await Promise.all([open('passenger',process.argv[2],'modules/corridas/index.html','/corrida/'+rideId,pax),open('driver',process.argv[3],'index.html','/motorista/app',driver)]);
  await p.wait(v=>/procurando|buscando|motorista/i.test(v.body)&&v.route.includes(rideId),'search screen');
@@ -148,10 +164,12 @@ try{
  await d.evalJS('window.dispatchEvent(new Event("online"))');
  await d.wait(v=>v.buttons.some(t=>/aceitar corrida/i.test(t)),'offer screen');
  assert.equal(await state(),'procurar_motorista');
- await d.click('aceitar corrida');
+ await d.act('aceitar corrida',0.35);
+ await sleep(300);assert.equal(await state(),'procurar_motorista');assert.equal(writes.length,0);
+ await d.act('aceitar corrida');
  await d.wait(v=>v.buttons.some(t=>/cheguei/i.test(t)),'accepted controls');
  await p.evalJS('window.dispatchEvent(new Event("online"))');
- await p.wait(v=>v.body.includes(driver.name),'passenger observes acceptance');
+ await p.wait(v=>v.body.includes('CONDUTOR')&&v.body.includes('QAA1B23'),'passenger observes acceptance');
  assert.equal(await state(),'motorista_a_caminho');
  assert.deepEqual(writes,['driver_accept_ride']);
  console.log('SHARED_COMPILED_APPS_ACCEPT_QA_OK '+JSON.stringify({rideId,reads,writes,actualPostgres:true,syntheticAuth:true,device:'NOT_TESTED',realtime:false,creation:'NOT_TESTED'}));
