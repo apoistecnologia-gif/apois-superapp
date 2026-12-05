@@ -9,6 +9,7 @@ import {tmpdir} from 'node:os';
 import {spawn,execFileSync,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {setTimeout as sleep} from 'node:timers/promises';
+import {createHash} from 'node:crypto';
 const exec=promisify(execFile),db='apois_ride_lifecycle_qa';
 const sql=async(s)=>(await exec('sudo',['-u','postgres','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-d',db,'-c',s],{timeout:15000})).stdout.trim();
 assert.equal(await sql('SELECT current_database()'),db);
@@ -35,7 +36,29 @@ const maps='https://cartografia-hml.apoisbrasil.com.br';
 const pickup={lat:-9.4,lng:-40.5},destination={lat:-9.42,lng:-40.51};
 const picked={id:fid(88),placeId:'qa-destination-88',label:'DESTINO SALVO QA',formattedAddress:'DESTINO SALVO QA, Petrolina - PE',latitude:destination.lat,longitude:destination.lng,source:'map_selection',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),favorite:false};
 const protocol=[];let created=0,receiptKey=null;
-const stopPoint={lat:-9.41,lng:-40.505},searchCalls=[],routeRequests=[],reversePoints=[];
+const stopPoint={lat:-9.41,lng:-40.505},searchCalls=[],routeRequests=[],reversePoints=[],tileRanges=[];
+ // Minimal valid PMTiles v3 archive, deliberately synthetic geometry. No real
+ // map data, no external network and no bypass of the renderer readiness gate.
+ function syntheticArchive(){
+  const vi=n=>{assert.ok(Number.isSafeInteger(n)&&n>=0);const b=[];while(n>=128){b.push(n%128+128);n=Math.floor(n/128);}b.push(n);return Buffer.from(b);};
+  const bytes=(field,data)=>Buffer.concat([vi(field*8+2),vi(data.length),data]);
+  const num=(field,n)=>Buffer.concat([vi(field*8),vi(n)]);
+  const geometry=Buffer.concat([9,0,0,26,8192,0,0,8192,8191,0,15].map(vi));
+  const feature=Buffer.concat([num(3,3),bytes(4,geometry)]);
+  const layer=Buffer.concat([bytes(1,Buffer.from('green')),bytes(2,feature),num(5,4096),num(15,2)]);
+  const tile=bytes(3,layer);
+  const first=(4**6-1)/3,count=(4**16-1)/3-first;
+  const root=Buffer.concat([1,first,count,tile.length,1].map(vi));
+  const meta=Buffer.from(JSON.stringify({vector_layers:[{id:'green',fields:{},minzoom:6,maxzoom:15}]}));
+  const h=Buffer.alloc(127);h.write('PMTiles');h[7]=3;
+  [127,root.length,127+root.length,meta.length,16384,0,16384,tile.length,count,1,1].forEach((n,i)=>h.writeBigUInt64LE(BigInt(n),8+i*8));
+  h[96]=1;h[97]=1;h[98]=1;h[99]=1;h[100]=6;h[101]=15;
+  [-49,-18.6,-34.5,-1].forEach((v,i)=>h.writeInt32LE(Math.round(v*1e7),102+i*4));
+  h[118]=15;h.writeInt32LE(-405100000,119);h.writeInt32LE(-94200000,123);
+  return Buffer.concat([h,root,meta,Buffer.alloc(16384-h.length-root.length-meta.length),tile]);
+ }
+ const archive=searchOnly?syntheticArchive():null;
+ const archiveEtag=archive?'"'+createHash('sha256').update(archive).digest('hex')+'"':null;
 function encodeLine(points){
  let lat=0,lng=0,out='';
  const put=n=>{let x=n<0?~(n<<1):n<<1;while(x>=32){out+=String.fromCharCode((32|(x&31))+63);x>>=5;}out+=String.fromCharCode(x+63);};
@@ -57,6 +80,16 @@ async function fixture(kind,req){
   if(req.method==='OPTIONS')return {status:204,body:null};
   const auth=Object.entries(req.headers??{}).find(([k])=>k.toLowerCase()==='authorization')?.[1];
   if(auth!=='Bearer '+pax.token)return {status:401,body:{message:'synthetic auth mismatch'}};
+  if(searchOnly&&req.method==='GET'&&u.pathname==='/maps/v1/nordeste.pmtiles'){
+   const header=k=>Object.entries(req.headers??{}).find(([n])=>n.toLowerCase()===k)?.[1];
+   const range=/^bytes=(\d+)-(\d+)$/.exec(header('range')??'');
+   assert.ok(range,'authenticated range request required');
+   const start=Number(range[1]),end=Number(range[2]);
+   if(header('if-match')&&header('if-match')!==archiveEtag)return {status:412,body:null};
+   assert.ok(start<=end&&end<archive.length&&end-start+1<=2*1024*1024,'fixture range outside archive');
+   const data=archive.subarray(start,end+1);tileRanges.push([start,end]);
+   return {status:206,binary:data,headers:{'content-type':'application/octet-stream','content-length':String(data.length),'content-range':'bytes '+start+'-'+end+'/'+archive.length,etag:archiveEtag,'access-control-expose-headers':'etag,content-range,content-length,content-type'}};
+  }
   if(searchOnly&&req.method==='GET'&&u.pathname==='/maps/v2/search'){
    const q=u.searchParams.get('q')??'';
    searchCalls.push(q);
@@ -188,7 +221,7 @@ async function open(kind,path,entry,route,a){
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  const origin='http://127.0.0.1:'+server.address().port;
  const profile=mkdtempSync(join(tmpdir(),'apois-shared-'+kind+'-'));
- const chrome=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--no-first-run','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ const chrome=spawn(browser,['--headless','--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--no-first-run','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
  const item={server,chrome,profile};resources.push(item);
  let chromeError='',launchError=null;
  chrome.stderr.on('data',chunk=>{chromeError=(chromeError+String(chunk)).slice(-6000)});
@@ -212,7 +245,7 @@ async function open(kind,path,entry,route,a){
    let result;try{result=await fixture(kind,request)}catch(e){console.log('SHARED_FIXTURE_ERROR',kind,u.pathname,String(e));result={status:500,body:{message:'fixture failure'}};}
    if(!result){const k=kind+' '+request.method+' '+u.pathname;blocked.set(k,(blocked.get(k)??0)+1);await call('Fetch.failRequest',{requestId,errorReason:'BlockedByClient'});return;}
    const requested=Object.entries(request.headers??{}).find(([k])=>k.toLowerCase()==='access-control-request-headers')?.[1]??'authorization,apikey,content-type,x-client-info,prefer';
-   await call('Fetch.fulfillRequest',{requestId,responseCode:result.status,responseHeaders:[{name:'Access-Control-Allow-Origin',value:origin},{name:'Access-Control-Allow-Methods',value:'GET,HEAD,POST,OPTIONS'},{name:'Access-Control-Allow-Headers',value:String(requested)},{name:'content-type',value:'application/json'},{name:'cache-control',value:'no-store'}],body:result.body===null?'':Buffer.from(JSON.stringify(result.body)).toString('base64')});
+   await call('Fetch.fulfillRequest',{requestId,responseCode:result.status,responseHeaders:[{name:'Access-Control-Allow-Origin',value:origin},{name:'Access-Control-Allow-Methods',value:'GET,HEAD,POST,OPTIONS'},{name:'Access-Control-Allow-Headers',value:String(requested)},{name:'content-type',value:result.headers?.['content-type']??'application/json'},{name:'cache-control',value:'no-store'},...Object.entries(result.headers??{}).filter(([k])=>k!=='content-type').map(([name,value])=>({name,value}))],body:result.binary?result.binary.toString('base64'):result.body===null?'':Buffer.from(JSON.stringify(result.body)).toString('base64')});
   })().catch(e=>console.log('SHARED_CDP_ERROR',String(e)));
  });
  for(const method of ['Page.enable','Runtime.enable','Network.enable'])await call(method);
@@ -233,6 +266,8 @@ async function open(kind,path,entry,route,a){
  const view=()=>evalJS('({route:location.hash,body:document.body?.innerText??"",buttons:[...document.querySelectorAll("button")].filter(e=>e.getClientRects().length).map(e=>e.getAttribute("aria-label")||e.innerText.trim())})');
  const wait=async(check,label)=>{let v;for(let i=0;i<140;i++){await sleep(150);try{v=await view();if(check(v))return v}catch{}}throw Error(kind+' '+label+' '+JSON.stringify({v,reads,writes,blocked:Object.fromEntries(blocked),exceptions}));};
  const act=async(re,fraction=1)=>{
+  await call('Page.bringToFront');
+  if(!creation&&kind==='driver')console.log('SHARED_DRIVER_ACTION_BEGIN '+JSON.stringify({selector:re,fraction,route:(await view()).route,state:await state()}));
   const code=String(function(re,scroll){
    const rx=new RegExp(re,'i');
    const e=[...document.querySelectorAll('button')].find(e=>!e.disabled&&e.getClientRects().length&&(rx.test((e.getAttribute('aria-label')||'').trim())||rx.test(e.innerText.trim())));
@@ -261,6 +296,7 @@ async function open(kind,path,entry,route,a){
   await sleep(80);
   if(t.travel){for(let i=1;i<=8;i++){await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:t.x+t.travel*fraction*i/8,y:t.y,id:1,radiusX:4,radiusY:4}]});await sleep(25);}}
   await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  if(!creation&&kind==='driver')console.log('SHARED_DRIVER_ACTION_TOUCH_COMPLETE '+JSON.stringify({selector:re,fraction,state:await state()}));
   if(creation&&kind==='passenger'){
    await sleep(350);
    console.log('SHARED_CREATION_TOUCH_TRACE '+JSON.stringify({selector:re,target:t,events:await evalJS('window.__apoisQaTouch??[]'),route:(await view()).route}));
@@ -301,6 +337,7 @@ try{
    await p.wait(v=>v.route.includes('/buscar-destino')&&v.buttons.some(t=>t.includes(confirm))&&v.body.includes('Ajuste o marcador'),'explicit map confirmation '+label);
    assert.equal(await sql('SELECT count(*) FROM public.rides'),'0');assert.equal(created,0);
    assert.ok(!protocol.includes('receipt')&&!protocol.includes('create'));
+   await p.wait(v=>v.buttons.some(t=>t.includes(confirm))&&!/Não foi possível carregar os dados do mapa|Carregando mapa|Nenhuma feição cartográfica visível/i.test(v.body),'map renderer ready before '+label);
    await p.act(confirm);
    await p.wait(v=>v.route.includes('/inicio')&&v.body.includes(label),'confirmed map selection '+label);
   };
@@ -315,7 +352,8 @@ try{
   assert.ok(routeRequests.some(b=>near(b.destination,destination)&&b.stops.length===1&&near(b.stops[0],stopPoint)),'confirmed ordered stop included in routing request '+JSON.stringify(routeRequests));
   assert.ok(searchCalls.some(q=>q.includes('Hospital Destino QA'))&&searchCalls.some(q=>q.includes('Hospital Parada QA')));
   assert.equal(await sql('SELECT count(*) FROM public.rides'),'0');assert.equal(created,0);
-  console.log('SHARED_UI_TYPED_SEARCH_STOP_CONFIRMATION_QA_OK '+JSON.stringify({searchCalls,reversePoints,routeRequests,created,syntheticCartography:true,physicalMap:false}));
+  assert.ok(tileRanges.length>0,'real range contract exercised');
+  console.log('SHARED_UI_TYPED_SEARCH_STOP_CONFIRMATION_QA_OK '+JSON.stringify({searchCalls,reversePoints,routeRequests,tileRanges,created,syntheticCartography:true,physicalMap:false}));
  }else if(creation){
   await sql("UPDATE public.drivers SET name='CONDUTOR',vehicle_model='Veículo QA',vehicle_color='Branco',vehicle_plate='QAA1B23',last_location_at=clock_timestamp() WHERE id=fid(32)");
   const p=await open('passenger',process.argv[2],'modules/corridas/index.html','/inicio',pax);
