@@ -36,3 +36,15 @@ export function canonicalPushData(extra: Record<string, string>, event: string, 
    if(!firebaseConfigurationStatus(value,expectedProject).ready)throw Error("firebase_configuration_unconfirmed");
    return value as FirebaseAccount;
  }
+
+export type PushTokenSnapshot={id:string;user_id:string;updated_at:string};
+export type PushDeliveryEligibility="eligible"|"stale"|"unavailable";
+type DeliveryLookup=(id:string,owner:string,updatedAt:string)=>PromiseLike<{data:unknown;error:unknown}>;
+export async function checkPushDeliveryEligibility(row:PushTokenSnapshot,lookup:DeliveryLookup):Promise<PushDeliveryEligibility>{
+ if(!row.id||!row.user_id||!row.updated_at)return "unavailable";
+ try{
+  const {data,error}=await lookup(row.id,row.user_id,row.updated_at);
+  if(error||typeof data!=="boolean")return "unavailable";
+  return data?"eligible":"stale";
+ }catch{return "unavailable";}
+}
