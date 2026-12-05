@@ -31,7 +31,42 @@ const server=createServer((req,res)=>{
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
 const origin='http://127.0.0.1:'+server.address().port;
 let chrome,ws;
-const reports=[];
+const reports=[],privateReports=[];
+let fixtureMode=false;
+const fixtureHost='https://tbbzkrfupmqdywnzgnms.supabase.co';
+const fixtureId='00000000-0000-4000-8000-000000000101';
+const fixtureDriverId='00000000-0000-4000-8000-000000000102';
+const fixtureName='Pessoa de Teste APOIS Homologação';
+const fixtureDate='2026-12-01T12:00:00Z';
+const fixtureUser={id:fixtureId,aud:'authenticated',role:'authenticated',email:'qa@example.invalid',app_metadata:{provider:'email',providers:['email']},user_metadata:{name:fixtureName,full_name:fixtureName},created_at:fixtureDate,updated_at:fixtureDate};
+const fixtureProfile={id:fixtureId,name:fixtureName,full_name:fixtureName,email:fixtureUser.email,phone:null,avatar_url:null,city:'Petrolina',average_rating:null,completed_rides:0,is_blocked:false,created_at:fixtureDate,updated_at:fixtureDate};
+const fixtureDriver={id:fixtureDriverId,user_id:fixtureId,name:fixtureName,email:fixtureUser.email,photo_url:null,category:'carros',vehicle_model:'Veículo de teste',vehicle_color:'Branco',vehicle_plate:null,vehicle_year:2025,rating:null,average_rating:null,total_ratings:0,completed_rides:0,approval_status:'approved',documents_status:'approved',subscription_status:'teste',city:'Petrolina',is_online:false,created_at:fixtureDate};
+const fixtureCounts=new Map();
+const countFixture=(key)=>fixtureCounts.set(key,(fixtureCounts.get(key)??0)+1);
+function fixtureResponse(request){
+ const u=new URL(request.url);
+ if(u.origin!==fixtureHost)return null;
+ const method=request.method,path=u.pathname;
+ if(method==='OPTIONS')return {status:204,body:null};
+ const accept=Object.entries(request.headers??{}).find(([k])=>k.toLowerCase()==='accept')?.[1]??'';
+ const row=x=>String(accept).includes('vnd.pgrst.object')?x:[x];
+ if(method==='GET'&&path==='/auth/v1/user')return {status:200,body:fixtureUser};
+ // Only explicit read methods and the known read-only profile RPC are mocked.
+ // No POST/PATCH/DELETE for rides, presence, payments, uploads, messages or users.
+ if(method==='POST'&&path==='/rest/v1/rpc/driver_get_profile'&&kind==='driver')return {status:200,body:fixtureDriver};
+ if(method!=='GET'&&method!=='HEAD')return null;
+ const idEq=(field,value)=>u.searchParams.get(field)==='eq.'+value;
+ if(path==='/rest/v1/users'&&idEq('id',fixtureId))return {status:200,body:row(fixtureProfile)};
+ if(path==='/rest/v1/passenger_wallets'&&idEq('passenger_id',fixtureId))return {status:200,body:row({id:fixtureId,passenger_id:fixtureId,balance:0,currency:'BRL',is_blocked:false,blocked_reason:null,updated_at:fixtureDate})};
+ if(path==='/rest/v1/driver_wallets'&&idEq('driver_id',fixtureDriverId))return {status:200,body:row({driver_id:fixtureDriverId,balance:0,available_balance:0,updated_at:fixtureDate})};
+ if(path==='/rest/v1/ride_categories')return {status:200,body:[{id:fixtureDriverId,code:'carros',name:'Carro',is_active:true,sort_order:1}]};
+ if(path==='/rest/v1/payment_methods')return {status:200,body:[{id:fixtureDriverId,code:'cash',name:'Dinheiro',is_active:true,sort_order:1,requires_balance:false}]};
+ if(['/rest/v1/rides','/rest/v1/notifications','/rest/v1/cancellation_fees','/rest/v1/driver_wallet_transactions','/rest/v1/driver_payout_destinations','/rest/v1/driver_withdrawals','/rest/v1/app_settings'].includes(path)){
+  // Empty fixture data are intentional, not a claim of official record absence.
+  return String(accept).includes('vnd.pgrst.object')?{status:406,body:{code:'PGRST116',message:'No fixture rows',details:'The result contains 0 rows'}}:{status:200,body:[]};
+ }
+ return null;
+}
 try{
  const browser=execFileSync('sh',['-c','command -v google-chrome || command -v chromium || command -v chromium-browser'],{encoding:'utf8'}).trim();
  chrome=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
@@ -52,10 +87,23 @@ try{
    const {requestId,request}=m.params;
    let allowed=false;try{const u=new URL(request.url);allowed=u.origin===origin&&['GET','HEAD'].includes(request.method);}catch{}
    if(allowed)void call('Fetch.continueRequest',{requestId}).catch(()=>{});
-   else{blocked++;void call('Fetch.failRequest',{requestId,errorReason:'BlockedByClient'}).catch(()=>{});}
+   else{
+    let fixture=null;
+    try{if(fixtureMode)fixture=fixtureResponse(request);}catch{}
+    if(fixture){
+     const key=request.method+' '+new URL(request.url).pathname;countFixture(key);
+     const requested=Object.entries(request.headers??{}).find(([k])=>k.toLowerCase()==='access-control-request-headers')?.[1]??'authorization,apikey,content-type,x-client-info,prefer,range,range-unit,accept-profile';
+     const responseHeaders=[{name:'Access-Control-Allow-Origin',value:origin},{name:'Access-Control-Allow-Methods',value:'GET,HEAD,POST,OPTIONS'},{name:'Access-Control-Allow-Headers',value:String(requested)},{name:'Access-Control-Expose-Headers',value:'content-range'},{name:'Content-Type',value:'application/json'},{name:'Cache-Control',value:'no-store'}];
+     void call('Fetch.fulfillRequest',{requestId,responseCode:fixture.status,responseHeaders,body:fixture.body===null||request.method==='HEAD'?'':Buffer.from(JSON.stringify(fixture.body)).toString('base64')}).catch(()=>{});
+    }else{
+     blocked++;
+     if(fixtureMode){try{const u=new URL(request.url);if(u.origin===fixtureHost)countFixture('BLOCKED '+request.method+' '+u.pathname)}catch{}}
+     void call('Fetch.failRequest',{requestId,errorReason:'BlockedByClient'}).catch(()=>{});
+    }
+   }
   }
  });
- await call('Page.enable');await call('Runtime.enable');await call('Network.enable');await call('Network.setBypassServiceWorker',{bypass:true});
+ await call('Page.enable');await call('Runtime.enable');await call('Network.enable');await call('Network.setBypassServiceWorker',{bypass:true});await call('Network.setBlockedURLs',{urls:['ws://*','wss://*']});
  await call('Fetch.enable',{patterns:[{urlPattern:'http*',requestStage:'Request'}]});
  const evaluate=async expression=>(await call('Runtime.evaluate',{expression,returnByValue:true})).result.value;
  const health=await call('Page.navigate',{url:origin+'/__apois_visual_health'});
@@ -108,6 +156,55 @@ try{
  console.log('HML_VISUAL_PUBLIC_SUMMARY '+JSON.stringify({kind,scenarios:reports.length,failed:failed.length,blockedExternal:blocked,smallTargets:reports.reduce((n,v)=>n+v.small.length,0),unnamedControls:reports.reduce((n,v)=>n+v.unnamed.length,0),clippedText:reports.reduce((n,v)=>n+v.clipped.length,0),privateScreens:'NOT_TESTED',device:'NOT_TESTED'}));
  assert.equal(touchFailures.length,0,'Corrected control is not reachable after scroll');
  assert.equal(failed.length,0,'Public route render/overflow gate failed; examine HML_VISUAL_ROUTE');
+ // Separate synthetic authenticated phase. Never pass a real credential or send a request to a backend.
+ fixtureMode=true;
+ const now=Math.floor(Date.now()/1000),encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+ const token=encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:fixtureId,aud:'authenticated',role:'authenticated',iat:now,exp:now+3600,session_id:fixtureDriverId})+'.synthetic-signature-not-valid';
+ const session={access_token:token,refresh_token:'synthetic-refresh-not-valid',token_type:'bearer',expires_in:3600,expires_at:now+3600,user:fixtureUser};
+ const storageKey='sb-'+new URL(fixtureHost).hostname.split('.')[0]+'-auth-token';
+ await call('Page.addScriptToEvaluateOnNewDocument',{source:'if(location.origin==='+JSON.stringify(origin)+'){localStorage.setItem('+JSON.stringify(storageKey)+','+JSON.stringify(JSON.stringify(session))+');localStorage.setItem("apois:driver:online","0");}'});
+ await call('Page.navigate',{url:origin+'/__apois_visual_health'});await sleep(250);
+ const privateRoutes=kind==='passenger'?[['/perfil',fixtureName],['/corridas','Nenhuma corrida encontrada'],['/carteira','Minha Carteira']]:[['/motorista/perfil',fixtureName],['/motorista/corridas','Nenhuma corrida encontrada'],['/motorista/carteira','Minha carteira']];
+ const privateProbe=String(function(){
+  const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&s.opacity!=='0';};
+  const rgb=s=>{const m=s.match(/^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*(\d+(?:\.\d+)?))?\s*\)$/);return m?[+m[1],+m[2],+m[3],m[4]===undefined?1:+m[4]]:null};
+  const luminance=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+  const contrast=[];
+  for(const e of document.querySelectorAll('button,a,label,h1,h2,h3,p,span')){
+   const str=[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join(' ').trim();
+   if(!str||!visible(e))continue;
+   const r=e.getBoundingClientRect();if(r.width<4||r.height<4)continue;
+   const style=getComputedStyle(e),fg=rgb(style.color);if(!fg||fg[3]!==1)continue;
+   let bg=null;
+   for(let p=e;p;p=p.parentElement){const c=getComputedStyle(p);if(c.backgroundImage!=='none'||c.opacity!=='1'){bg=null;break}const v=rgb(c.backgroundColor);if(v&&v[3]===1){bg=v;break}if(v&&v[3]>0){bg=null;break}}
+   if(!bg)continue;
+   const a=luminance(fg),b=luminance(bg),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+   const font=parseFloat(style.fontSize),weight=parseInt(style.fontWeight),threshold=font>=24||font>=18.66&&weight>=700?3:4.5;
+   if(ratio<threshold)contrast.push({tag:e.tagName,text:str.slice(0,60),ratio:Math.round(ratio*100)/100,threshold});
+  }
+  return {body:document.body.innerText,contrast:contrast.slice(0,20)};
+ });
+ for(const [width,height] of [[320,640],[390,844],[430,932]]){
+  await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true,screenWidth:width,screenHeight:height});
+  for(const [route,marker] of privateRoutes){
+   const before=exceptions,nav=await call('Page.navigate',{url:origin+'/'+entry+'#'+route});
+   assert.ok(!nav.errorText,'private route navigation failed: '+nav.errorText);
+   let v,details;
+   for(let i=0;i<60;i++){await sleep(200);try{v=await evaluate('('+probe+')()');details=await evaluate('('+privateProbe+')()');if(v?.route===route&&details?.body?.includes(marker))break}catch{}}
+   await sleep(300);
+   v=await evaluate('('+probe+')()');details=await evaluate('('+privateProbe+')()');
+   const shot=await call('Page.captureScreenshot',{format:'png',fromSurface:true});
+   const bytes=Buffer.from(shot.data,'base64'),file='private-'+route.replace(/[^a-z0-9]+/g,'-')+'-'+width+'.png';
+   writeFileSync(join(out,file),bytes);
+   const result={...v,requested:route,widthRequested:width,expectedMarker:marker,markerPresent:details.body.includes(marker),exceptions:exceptions-before,contrastCandidates:details.contrast,screenshotSha256:createHash('sha256').update(bytes).digest('hex')};
+   privateReports.push(result);console.log('HML_VISUAL_AUTH_ROUTE '+JSON.stringify(result));
+  }
+ }
+ const privateFailed=privateReports.filter(v=>v.route!==v.requested||!v.markerPresent||v.fatal||v.overflow>2||v.exceptions>0);
+ const fixtureTraffic=Object.fromEntries(fixtureCounts);
+ console.log('HML_VISUAL_AUTHENTICATED_SUMMARY '+JSON.stringify({kind,scenarios:privateReports.length,failed:privateFailed.length,smallTargets:privateReports.reduce((n,v)=>n+v.small.length,0),unnamedControls:privateReports.reduce((n,v)=>n+v.unnamed.length,0),clippedText:privateReports.reduce((n,v)=>n+v.clipped.length,0),contrastCandidates:privateReports.reduce((n,v)=>n+v.contrastCandidates.length,0),fixtureTraffic,mode:'SYNTHETIC_SESSION_READ_ONLY_MOCK',device:'NOT_TESTED'}));
+ writeFileSync(join(out,'private-report.json'),JSON.stringify(privateReports,null,2));
+ assert.equal(privateFailed.length,0,'Synthetic authenticated route render gate failed; examine HML_VISUAL_AUTH_ROUTE');
 }finally{
  ws?.close();chrome?.kill();await new Promise(ok=>server.close(ok));await sleep(500);rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});
 }
