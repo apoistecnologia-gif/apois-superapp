@@ -44,6 +44,15 @@ const fixtureProfile={id:fixtureDomainId,auth_user_id:fixtureId,name:fixtureName
 const fixtureDriver={id:fixtureDriverId,user_id:fixtureDomainId,name:fixtureName,email:fixtureUser.email,photo_url:null,category:'carros',vehicle_model:'Veículo de teste',vehicle_color:'Branco',vehicle_plate:null,vehicle_year:2025,rating:null,average_rating:null,total_ratings:0,completed_rides:0,approval_status:'approved',documents_status:'approved',subscription_status:'teste',city:'Petrolina',is_online:false,created_at:fixtureDate};
 const fixtureCounts=new Map(),blockedDriverReads=new Map();
 let driverPublicCountAvailable=true,driverOwnerAvailable=true;
+let notificationMode='empty',notificationWriteFail=false;
+const noticeA='00000000-0000-4000-8000-000000000201',noticeB='00000000-0000-4000-8000-000000000202';
+const legacyNotice={user_id:fixtureDomainId,title:'Pagamento confirmado',body:'A multa foi paga e sua carteira foi atualizada.',read_at:null,created_at:fixtureDate};
+const notificationRows=[
+ {...legacyNotice,id:noticeA,data:{category:'payment',fee_id:'12345678-aaaa-4aaa-aaaa-aaaaaaaaaaaa'}},
+ {...legacyNotice,id:noticeB,data:{category:'payment',fee_id:'87654321-aaaa-4aaa-aaaa-aaaaaaaaaaaa'}}
+];
+const foreignNotice={...legacyNotice,id:'00000000-0000-4000-8000-000000000203',user_id:fixtureId,title:'NOTIFICACAO DE OUTRA IDENTIDADE',data:null};
+let notificationWrites=0;
 const fixturePixRideId='00000000-0000-4000-8000-000000000104';
 const fixturePixRow={id:fixturePixRideId,origin_name:'Origem sintética QA',destination_name:'Destino sintético QA',final_price:18,estimated_price:18,payment_status:'pending'};
 const fixtureCompletedRides=7; // deliberate nonzero synthetic count, never operational data
@@ -72,6 +81,27 @@ function fixtureResponse(request){
   if(typeof args._from!=='string'||typeof args._to!=='string'||!Number.isFinite(Date.parse(args._from))||!Number.isFinite(Date.parse(args._to))||Date.parse(args._from)>Date.parse(args._to))return null;
   return {status:200,body:{ok:true,driver_id:fixtureDriverId,period:{from:args._from,to:args._to,settled_earnings_cents:0,settled_rides:0},kpis:{today_cents:0,last_7_days_cents:0,month_cents:0},wallet:{balance_cents:0,available_balance_cents:0,pending_balance_cents:0,debt_balance_cents:0,updated_at:fixtureDate},payout:{enabled:false,provider:null,reason:'not_homologated',min_withdrawal_cents:1,destination_confirmed:false,payout_available_at:null},settlements:[],withdrawals:[]}};
  }
+ if(path==='/rest/v1/notifications'&&kind==='passenger'){
+  const q=u.searchParams;
+  if(q.get('user_id')!=='eq.'+fixtureDomainId)return null;
+  if(method==='GET'&&q.get('select')==='id,user_id,title,body,data,read_at,created_at'&&q.get('order')==='created_at.desc'&&q.get('limit')==='100'&&[...q.keys()].length===4){
+   if(notificationMode==='outage')return {status:503,body:{message:'synthetic notification read outage'}};
+   // Deliberately inject a duplicate and a foreign record to exercise UI
+   // defense in depth. Real RLS is not simulated or bypassed in production.
+   return {status:200,body:notificationMode==='empty'?[]:[notificationRows[0],notificationRows[0],notificationRows[1],foreignNotice]};
+  }
+  if(method==='PATCH'&&notificationMode==='populated'&&q.get('read_at')==='is.null'){
+   const id=q.get('id');
+   if((id!==null&&![noticeA,noticeB].some(v=>id==='eq.'+v))||[...q.keys()].length!==(id===null?2:3))return null;
+   let body;try{body=JSON.parse(request.postData??'{}')}catch{return null}
+   if(!body||Object.keys(body).length!==1||typeof body.read_at!=='string'||!Number.isFinite(Date.parse(body.read_at)))return null;
+   notificationWrites++;
+   if(notificationWriteFail)return {status:503,body:{message:'synthetic notification update outage'}};
+   for(const notice of notificationRows)if(notice.read_at===null&&(id===null||id==='eq.'+notice.id))notice.read_at=body.read_at;
+   return {status:204,body:null};
+  }
+  return null;
+ }
  if(method!=='GET'&&method!=='HEAD')return null;
  const idEq=(field,value)=>u.searchParams.get(field)==='eq.'+value;
  if(path==='/rest/v1/users'&&(idEq('auth_user_id',fixtureId)||idEq('id',fixtureDomainId)))return {status:200,body:row(fixtureProfile)};
@@ -87,7 +117,7 @@ function fixtureResponse(request){
  if(path==='/rest/v1/driver_wallets'&&idEq('driver_id',fixtureDriverId))return {status:200,body:row({driver_id:fixtureDriverId,balance:0,available_balance:0,updated_at:fixtureDate})};
  if(path==='/rest/v1/ride_categories')return {status:200,body:[{id:fixtureDriverId,code:'carros',name:'Carro',is_active:true,sort_order:1}]};
  if(path==='/rest/v1/payment_methods')return {status:200,body:[{id:fixtureDriverId,code:'cash',name:'Dinheiro',is_active:true,sort_order:1,requires_balance:false}]};
- if(['/rest/v1/rides','/rest/v1/notifications','/rest/v1/cancellation_fees','/rest/v1/driver_wallet_transactions','/rest/v1/driver_payout_destinations','/rest/v1/driver_withdrawals','/rest/v1/app_settings'].includes(path)){
+ if(['/rest/v1/rides','/rest/v1/cancellation_fees','/rest/v1/driver_wallet_transactions','/rest/v1/driver_payout_destinations','/rest/v1/driver_withdrawals','/rest/v1/app_settings'].includes(path)){
   // Empty fixture data are intentional, not a claim of official record absence.
   return String(accept).includes('vnd.pgrst.object')?{status:406,body:{code:'PGRST116',message:'No fixture rows',details:'The result contains 0 rows'}}:{status:200,body:[]};
  }
@@ -139,7 +169,7 @@ try{
     if(fixture){
      const key=request.method+' '+new URL(request.url).pathname;countFixture(key);
      const requested=Object.entries(request.headers??{}).find(([k])=>k.toLowerCase()==='access-control-request-headers')?.[1]??'authorization,apikey,content-type,x-client-info,prefer,range,range-unit,accept-profile';
-     const responseHeaders=[{name:'Access-Control-Allow-Origin',value:origin},{name:'Access-Control-Allow-Methods',value:'GET,HEAD,POST,OPTIONS'},{name:'Access-Control-Allow-Headers',value:String(requested)},{name:'Access-Control-Expose-Headers',value:'content-range'},{name:'Content-Type',value:'application/json'},{name:'Cache-Control',value:'no-store'}];
+     const responseHeaders=[{name:'Access-Control-Allow-Origin',value:origin},{name:'Access-Control-Allow-Methods',value:new URL(request.url).pathname==='/rest/v1/notifications'&&kind==='passenger'?'GET,HEAD,PATCH,OPTIONS':'GET,HEAD,POST,OPTIONS'},{name:'Access-Control-Allow-Headers',value:String(requested)},{name:'Access-Control-Expose-Headers',value:'content-range'},{name:'Content-Type',value:'application/json'},{name:'Cache-Control',value:'no-store'}];
      void call('Fetch.fulfillRequest',{requestId,responseCode:fixture.status,responseHeaders,body:fixture.body===null||request.method==='HEAD'?'':Buffer.from(JSON.stringify(fixture.body)).toString('base64')}).catch(()=>{});
     }else{
      blocked++;
@@ -349,6 +379,59 @@ try{
   }
   assert.equal(touched.length,45,'45 real synthetic browser touch cases required');
   console.log('HML_VISUAL_BOTTOM_NAV_TOUCH_SUMMARY '+JSON.stringify({checked:touched.length,failed:0,mode:'ISOLATED_CDP_TOUCH',device:'NOT_TESTED'}));
+  // Isolated notification state machine: no actual account, push or writes.
+  const endpoint=fixtureHost+'/rest/v1/notifications?select=id,user_id,title,body,data,read_at,created_at&order=created_at.desc&limit=100&user_id=eq.';
+  assert.equal(fixtureResponse({url:endpoint+fixtureId,method:'GET'}),null);
+  assert.equal(fixtureResponse({url:endpoint+fixtureDomainId+'&extra=1',method:'GET'}),null);
+  assert.equal(fixtureResponse({url:fixtureHost+'/rest/v1/notifications?user_id=eq.'+fixtureId+'&read_at=is.null',method:'PATCH',postData:JSON.stringify({read_at:fixtureDate})}),null);
+  notificationMode='populated';
+  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true,screenWidth:390,screenHeight:844});
+  await evaluate('location.hash="/notificacoes"');
+  const getNotices=()=>evaluate('('+String(function(){
+   const body=document.body.innerText;
+   const cards=[...document.querySelectorAll('[data-apois-cv11="APOIS_CV11_PASSENGER_NOTIFICATION_READ_V1"]')].map(e=>({status:e.textContent.trim(),text:e.closest('button')?.innerText??''}));
+   return {route:location.hash.slice(1),body,cards,overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth)};
+  })+')()');
+  const waitNotices=async(check,label)=>{
+   let last;
+   for(let i=0;i<80;i++){
+    await sleep(150);
+    try{last=await getNotices();if(last.route==='/notificacoes'&&last.overflow<=2&&check(last))return last;}catch{}
+   }
+   throw Error('Notification synthetic state failed '+label+' '+JSON.stringify(last));
+  };
+  const firstState=await waitNotices(v=>v.cards.length===2&&v.body.includes('2 não lidas')&&!v.body.includes(foreignNotice.title)&&v.cards.every(c=>c.text.includes('Aviso de pagamento de taxa')&&c.text.includes('Não é comprovante de pagamento.')),'deduplication and foreign identity');
+  assert.equal(firstState.cards.filter(c=>c.text.includes('12345678')).length,1);
+  assert.equal(firstState.cards.filter(c=>c.text.includes('87654321')).length,1);
+  const touchText=async(marker)=>{
+   const target=await evaluate('('+String(function(marker){
+    const e=[...document.querySelectorAll('button')].find(e=>e.innerText.includes(marker));
+    if(!e)return null;
+    e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+    const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,p=document.elementFromPoint(x,y);
+    return {x,y,reachable:!!p&&(p===e||e.contains(p))};
+   })+')('+JSON.stringify(marker)+')');
+   assert.ok(target?.reachable,'Notification control not reachable: '+marker);
+   await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:target.x,y:target.y}]});
+   await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  };
+  const statusOf=(v,ref)=>v.cards.find(c=>c.text.includes(ref))?.status;
+  await touchText('12345678');
+  await waitNotices(v=>notificationWrites===1&&notificationRows[0].read_at!==null&&v.body.includes('1 não lida')&&statusOf(v,'12345678')==='Lida.'&&statusOf(v,'87654321')==='Não lida.','single read confirmation');
+  notificationWriteFail=true;
+  await touchText('87654321');
+  await waitNotices(v=>notificationWrites===2&&notificationRows[1].read_at===null&&v.body.includes('1 não lida')&&statusOf(v,'87654321')==='Não lida.','failed read rollback');
+  notificationWriteFail=false;
+  await touchText('Marcar todas como lidas');
+  await waitNotices(v=>notificationWrites===3&&notificationRows.every(n=>n.read_at!==null)&&v.body.includes('Tudo em dia')&&v.cards.every(c=>c.status==='Lida.'),'mark remaining read');
+  notificationMode='outage';
+  await evaluate('window.dispatchEvent(new Event("online"))');
+  await waitNotices(v=>v.body.includes('Não foi possível carregar')&&v.cards.length===0,'read outage');
+  notificationMode='populated';
+  await evaluate('window.dispatchEvent(new Event("online"))');
+  await waitNotices(v=>v.body.includes('Tudo em dia')&&v.cards.length===2&&v.cards.every(c=>c.status==='Lida.'),'online recovery');
+  assert.equal(notificationWrites,3);
+  console.log('HML_VISUAL_PASSENGER_NOTIFICATION_CONTRACT '+JSON.stringify({distinctOwned:2,duplicateDiscarded:true,foreignDiscarded:true,readConfirmed:true,failedReadRestored:true,markAllConfirmed:true,readOutageRecovery:true,syntheticWriteAttempts:notificationWrites,realWrites:0,pushDelivery:'NOT_TESTED'}));
  }
  if(kind==='driver'){
   const profiles=privateReports.filter(v=>v.requested==='/motorista/perfil');

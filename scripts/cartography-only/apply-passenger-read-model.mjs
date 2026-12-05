@@ -25,6 +25,12 @@ edit("src/routes/_authenticated.notificacoes.tsx",s=>{
  s=once(s,"  const requestSequence = useRef(0);","  const requestSequence = useRef(0);\n  const ownerRef = useRef(userId);\n  ownerRef.current = userId;");
  s=once(s,"    if (requestId !== requestSequence.current) return;","    if (requestId !== requestSequence.current || ownerRef.current !== userId) return;");
  s=once(s,"    setNotifications(data ?? []);","    setNotifications(uniqueOwnedNotifications(data ?? [],userId));");
+ // Render only the current domain owner, even before the owner-change effect
+ // clears old state. This closes the transient old-account render window.
+ s=once(s,'  const unreadCount = useMemo(\\n    () => notifications.filter((notification) => notification.read_at === null).length,\\n    [notifications],\\n  );','  const visibleNotifications = useMemo(() => userId ? uniqueOwnedNotifications(notifications,userId) : [], [notifications,userId]);\\n  const unreadCount = useMemo(\\n    () => visibleNotifications.filter((notification) => notification.read_at === null).length,\\n    [visibleNotifications],\\n  );');
+ s=once(s,'state === "ready" && notifications.length === 0','state === "ready" && visibleNotifications.length === 0');
+ s=once(s,'state === "ready" && notifications.length > 0','state === "ready" && visibleNotifications.length > 0');
+ s=once(s,'{notifications.map((notification) => {','{visibleNotifications.map((notification) => {');
  // Keep server rows and read-state authoritative; old account mutation may never refresh new account.
  s=once(s,"    if (error) {\n      console.error(\"[Notifications] Failed to mark notification as read\",","    if (ownerRef.current !== userId) return;\n    if (error) {\n      console.error(\"[Notifications] Failed to mark notification as read\",");
  s=once(s,"    if (error) {\n      console.error(\"[Notifications] Failed to mark all notifications as read\",","    if (ownerRef.current !== userId) return;\n    if (error) {\n      console.error(\"[Notifications] Failed to mark all notifications as read\",");
