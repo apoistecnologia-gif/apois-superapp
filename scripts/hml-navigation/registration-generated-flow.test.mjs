@@ -17,7 +17,7 @@ replace('"@/lib/cpf"','"./mock.mjs"');
 for(const f of ["national-municipalities.mjs","profile-municipality.mjs","registration-journal.mjs"]){
  replace('"@/lib/profile-municipality/'+f+'"',JSON.stringify(pathToFileURL(join(root,"src/lib/profile-municipality",f)).href));
 }
-replace('import.meta.env["VITE_APOIS_PROFILE_MUNICIPALITY_HML"]','"true"');
+replace('import.meta.env["VITE_APOIS_PROFILE_MUNICIPALITY_HML"]','globalThis.__apoisRegistrationStructuredFixture ? "true" : "false"');
 writeFileSync(join(temp,"registration.mjs"),stripTypeScriptTypes(source,{mode:"strip"}));
 writeFileSync(join(temp,"mock.mjs"),[
  'export const state={};',
@@ -32,12 +32,16 @@ writeFileSync(join(temp,"mock.mjs"),[
  ' rpc:async(name,args)=>{',
  '  if(name==="mobility_user_id")return {data:state.owner,error:null};',
  '  if(name==="driver_get_profile")return {data:state.driver,error:null};',
- '  if(name==="driver_complete_registration_v4"){',
- '   state.submits++;',
+ '  if(name==="driver_complete_registration_v4"||name==="driver_complete_registration_v3"){',
+ '   state.submits++;state.rpcNames.push(name);',
  '   if(state.mode==="known-rejection")return {data:null,error:{code:"22023",message:"invalid_cpf"}};',
  '   if(state.mode==="lost-before-commit")throw Error("network_lost");',
  '   state.driver={id:"synthetic-driver",user_id:state.owner,approval_status:"em_analise",city:args._city,state:args._state,city_ibge_code:args._city_ibge_code,selfie_url:args._selfie_path,cnh_url:args._cnh_path,cnh_back_url:args._cnh_back_path,vehicle_document_url:args._vehicle_document_path,vehicle_photo_url:args._vehicle_photo_path,photo_url:args._photo_path??args._selfie_path};',
  '   if(state.mode==="lost-after-commit")throw Error("network_lost");',
+ '   if(state.mode==="session-changed-after-commit")state.session=state.other;' ,
+ '   if(state.mode==="wrong-document-response")return {data:{...state.driver,selfie_url:"wrong/path"},error:null};' ,
+ '   if(state.mode==="wrong-municipality-response")return {data:{...state.driver,city_ibge_code:"0000000"},error:null};' ,
+ '   if(state.mode==="empty-success-response")return {data:null,error:null};' ,
  '   return {data:state.driver,error:null};',
  '  }',
  '  if(name==="apois_submit_driver_vehicle_inspection"){state.inspections++;return {data:{ok:true},error:null}}',
@@ -50,8 +54,9 @@ const actor="00000000-0000-4000-8000-000000000011",other="00000000-0000-4000-800
 let generation=0;
 const load=async()=>(await import(pathToFileURL(join(temp,"registration.mjs")).href+"?run="+(++generation))).cadastrarMotoristaMobile;
 let local;
-function reset(mode){
- Object.assign(state,{actor,session:actor,owner,mode,driver:null,uploads:[],submits:0,removals:0,inspections:0,onUpload:null});
+function reset(mode,structured=true){
+ globalThis.__apoisRegistrationStructuredFixture=structured;
+ Object.assign(state,{actor,session:actor,other,owner,mode,driver:null,uploads:[],submits:0,rpcNames:[],removals:0,inspections:0,onUpload:null});
  local=new Map();
  globalThis.window={atob:globalThis.atob,localStorage:{getItem:k=>local.get(k)??null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k)}};
 }
@@ -89,4 +94,18 @@ test("double submit in same runtime does not duplicate uploads",async()=>{
 test("invalid municipal combination stops before authentication and upload",async()=>{
  reset("success");const submit=await load();await assert.rejects(()=>submit({...input,state:"PI"}),/Selecione um município válido/);assert.equal(state.uploads.length,0);assert.equal(state.submits,0);
 });
-test.after(()=>{rmSync(temp,{recursive:true,force:true});delete globalThis.window;});
+test("flag disabled uses only the existing v3 contract",async()=>{
+ reset("success",false);const submit=await load();const result=await submit(input);
+ assert.equal(result.ok,true);assert.deepEqual(state.rpcNames,["driver_complete_registration_v3"]);assert.equal(local.size,0);assert.equal(state.removals,0);
+});
+for(const mode of ["wrong-document-response","wrong-municipality-response","empty-success-response","session-changed-after-commit"]){
+ test("unconfirmed success response: "+mode,async()=>{
+  reset(mode);const submit=await load();await assert.rejects(()=>submit(input),/Não foi possível confirmar o resultado/);
+  assert.ok(state.driver);assert.equal(state.submits,1);assert.equal(state.inspections,0);assert.equal(state.removals,0);assert.equal(local.size,1);
+ });
+}
+test("legacy v3 lost response retains the journal without fallback to v4",async()=>{
+ reset("lost-after-commit",false);const submit=await load();await assert.rejects(()=>submit(input),/Não foi possível confirmar o resultado/);
+ assert.deepEqual(state.rpcNames,["driver_complete_registration_v3"]);assert.equal(local.size,1);assert.equal(state.removals,0);
+});
+test.after(()=>{rmSync(temp,{recursive:true,force:true});delete globalThis.window;delete globalThis.__apoisRegistrationStructuredFixture;});
