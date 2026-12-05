@@ -15,6 +15,8 @@ const cases=[
   [400,fcm("INVALID_ARGUMENT"),false,"400 token not proven"],
   [404,fcm("UNREGISTERED"),true,"404 UNREGISTERED"],
   [404,{error:{status:"NOT_FOUND"}},false,"404 without FCM detail"],
+  [404,{error:{details:{errorCode:"UNREGISTERED"}}},false,"404 malformed details object"],
+  [404,{error:{details:[null,1,"bad"]}},false,"404 malformed details entries"],
   [403,fcm("SENDER_ID_MISMATCH"),false,"403 sender mismatch"],
   [429,{error:{status:"RESOURCE_EXHAUSTED"}},false,"quota"],
   [500,{error:{status:"UNAVAILABLE"}},false,"temporary failure"],
@@ -29,16 +31,17 @@ assert(!source.includes("finalUserIds = [...new Set(input.user_ids.filter(Boolea
 // Evaluate the actual reconciliation expressions, including authority failures.
 const noTokenExpr=source.match(/const noTokenIds = ([^;]+);/);
 assert(noTokenExpr,"No token reconciliation absent");
-const reconcile=new Function("allowedUsers","outcomes","unavailableOwners","return "+noTokenExpr[1]);
-assert.deepEqual(reconcile(["empty","failed","sent","authority"],new Map([["failed",{sent:0,failed:1}],["sent",{sent:1,failed:0}]]),new Set(["authority"])),["empty"],"Unavailable authority cannot masquerade as no-token");
+const reconcile=new Function("allowedUsers","outcomes","unavailableOwners","transportOwners","return "+noTokenExpr[1]);
+assert.deepEqual(reconcile(["empty","failed","sent","authority","transport"],new Map([["failed",{sent:0,failed:1}],["sent",{sent:1,failed:0}]]),new Set(["authority"]),new Set(["transport"])),["empty"],"Unavailable authority cannot masquerade as no-token");
 const logExpr=source.match(/const status = (suppressedIds\.includes\(userId\)[\s\S]*?);/);
 assert(logExpr,"Log status reconciliation absent");
-const status=new Function("suppressedIds","userId","outcome","unavailableOwners","return "+logExpr[1]);
+const status=new Function("suppressedIds","userId","outcome","unavailableOwners","transportOwners","return "+logExpr[1]);
 for(const [suppressed,outcome,unavailable,expected] of [
  [true,undefined,false,"suppressed"],[false,undefined,false,"no_token"],[false,undefined,true,"failed"],
  [false,{sent:0,failed:1},false,"failed"],[false,{sent:1,failed:0},false,"sent"]
-])assert.equal(status(suppressed?["u"]:[],"u",outcome,new Set(unavailable?["u"]:[])),expected);
+])assert.equal(status(suppressed?["u"]:[],"u",outcome,new Set(unavailable?["u"]:[]),new Set()),expected);
 assert(generator.includes("normalizeRecipientDomainIds"),"Domain normalizer absent");
 assert(!generator.includes("normalizeRecipientAuthIds"),"Legacy AUTH conversion survived");
-checked+=10;
+assert.equal(status([],"u",undefined,new Set(),new Set(["u"])),"failed");
+checked+=11;
 console.log("[OK] INV-035/036/039/043 "+checked+" pure assertions using versioned source; no real push");

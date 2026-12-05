@@ -3,7 +3,7 @@ type ScopeResult = { kind: "missing_ride" } | { kind: "unavailable" } | { kind: 
 type ScopeLookup = (ride: string, event: string, users: string[]) =>
   PromiseLike<{ data: unknown; error: unknown }>;
 export async function scopePushRecipients(event: string, ride: string | undefined, users: string[], lookup: ScopeLookup): Promise<ScopeResult> {
-  if (event === "driver.new_ride_request" && !ride) return { kind: "missing_ride" };
+  if ((event === "driver.new_ride_request" || event.startsWith("ride.")) && !ride) return { kind: "missing_ride" };
   if (!ride) return { kind: "allowed", users: [...users] };
   try {
     const { data, error } = await lookup(ride, event, [...users]);

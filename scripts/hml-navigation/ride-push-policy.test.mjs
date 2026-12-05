@@ -7,6 +7,11 @@ test("ride offer without ride ID is rejected without lookup", async () => {
   assert.deepEqual(await scopePushRecipients("driver.new_ride_request",undefined,["a"],async()=>{calls++;return {data:[],error:null}}),{kind:"missing_ride"});
   assert.equal(calls,0);
 });
+test("all ride events require a ride ID even for explicit privileged audience",async()=>{
+ for(const event of ["ride.accepted","ride.completed","ride.cancelled","ride.future_event"]){
+  assert.deepEqual(await scopePushRecipients(event,undefined,["a"],async()=>{throw Error("unexpected lookup")}),{kind:"missing_ride"});
+ }
+});
 test("ride scope narrows recipients and never adds outsiders",async()=>{
   const scoped=await scopePushRecipients("ride.accepted","ride-1",["a","b"],async(ride,event,users)=>{
     assert.deepEqual([ride,event,users],["ride-1","ride.accepted",["a","b"]]);
@@ -85,5 +90,6 @@ test("delivery candidate preflights all token snapshots and checks again before 
  assert.ok(s.includes('if(current==="unavailable"){deliveryAuthorityUnavailable=true;unavailableOwners.add(row.user_id);unattemptedDueToAuthority++;continue;}'));
  assert.ok(s.includes("if(deliveryAuthorityUnavailable){unavailableOwners.add(row.user_id);unattemptedDueToAuthority++;continue;}"));
  assert.ok(s.includes("!outcomes.has(id) && !unavailableOwners.has(id)"));
- assert.ok(s.includes("attempted: sent + failedDevices"));
+ assert.ok(s.includes("attempted: sent + failedDevices + unknownDevices"));
+ assert.ok(s.includes("unknownDevices++;outcome.unknown++;transportUnavailable=true"));
 });

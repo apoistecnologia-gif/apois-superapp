@@ -1,0 +1,30 @@
+name: Corridas push Edge candidate offline contract QA
+on:
+  push:
+    branches: [hml/vps-cartography-apps-20261201]
+    paths:
+      - 'supabase/functions/send-ride-push/**'
+      - 'scripts/hml-navigation/ride-push-policy.test.mjs'
+      - 'scripts/test-report03-push-contract-v1.mjs'
+      - 'scripts/qa/ride-push-edge-offline.test.mjs'
+      - '.github/workflows/corridas-push-edge-offline-qa.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          submodules: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test pure candidate policies and actual Edge handler with mock transports
+        run: |
+          node --experimental-strip-types --test scripts/hml-navigation/ride-push-policy.test.mjs scripts/qa/ride-push-edge-offline.test.mjs
+          node scripts/test-report03-push-contract-v1.mjs
+          echo APOIS_CORRIDAS_PUSH_EDGE_OFFLINE_QA_OK

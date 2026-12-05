@@ -299,24 +299,32 @@ Deno.serve(async (req) => {
     const bearer = account ? await accessToken(account) : null;
     let sent = 0;
     let failedDevices = 0;
+    let unknownDevices = 0;
+    let transportUnavailable = false;
+    let unattemptedDueToTransport = 0;
+    const transportOwners = new Set<string>();
     let deliveryAuthorityUnavailable=false;
     const unavailableOwners=new Set<string>();
     let unattemptedDueToAuthority=0;
-    const outcomes = new Map<string, { sent: number; failed: number }>();
+    const outcomes = new Map<string, { sent: number; failed: number; unknown: number }>();
 
     for (const row of tokenRows ?? []) {
       if (!account || !bearer) throw new Error("firebase_credentials_unavailable");
       // Recheck just before the network request; this narrows but cannot eliminate the external-send race.
+      if(transportUnavailable){transportOwners.add(row.user_id);unattemptedDueToTransport++;continue;}
       if(deliveryAuthorityUnavailable){unavailableOwners.add(row.user_id);unattemptedDueToAuthority++;continue;}
       const current=await checkPushDeliveryEligibility(row,deliveryLookup);
       if(current==="unavailable"){deliveryAuthorityUnavailable=true;unavailableOwners.add(row.user_id);unattemptedDueToAuthority++;continue;}
       if(current==="stale"){staleTokens++;staleOwners.add(row.user_id);continue;}
-      const outcome = outcomes.get(row.user_id) ?? { sent: 0, failed: 0 };
+      const outcome = outcomes.get(row.user_id) ?? { sent: 0, failed: 0, unknown: 0 };
       outcomes.set(row.user_id, outcome);
-      const response = await fetch(
+      let response: Response;
+      try {
+        response = await fetch(
         `https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,
         {
           method: "POST",
+          signal: AbortSignal.timeout(15000),
           headers: {
             authorization: `Bearer ${bearer}`,
             "content-type": "application/json",
@@ -334,6 +342,11 @@ Deno.serve(async (req) => {
           }),
         },
       );
+      } catch {
+        // The provider may have accepted before the response was lost. Never retry automatically.
+        unknownDevices++;outcome.unknown++;transportUnavailable=true;transportOwners.add(row.user_id);
+        continue;
+      }
       if (response.ok) {
         sent += 1;
         outcome.sent += 1;
@@ -345,8 +358,8 @@ Deno.serve(async (req) => {
         let failureBody: { error?: { details?: Array<Record<string, unknown>> } } | null = null;
         try { failureBody = await response.json(); } catch { /* corpo não estruturado */ }
         const unregistered = response.status === 404 &&
-          (failureBody?.error?.details ?? []).some((detail) =>
-            detail["@type"] === "type.googleapis.com/google.firebase.fcm.v1.FcmError" &&
+          Array.isArray(failureBody?.error?.details) && failureBody.error.details.some((detail) =>
+            detail !== null && typeof detail === "object" && detail["@type"] === "type.googleapis.com/google.firebase.fcm.v1.FcmError" &&
             detail.errorCode === "UNREGISTERED");
         if (unregistered) {
           const { error: deactivateError } = await admin.from("user_notification_tokens")
@@ -361,24 +374,25 @@ Deno.serve(async (req) => {
     }
 
     const suppressedIds = finalUserIds.filter((id) => !allowedUsers.includes(id));
-    const noTokenIds = allowedUsers.filter((id) => !outcomes.has(id) && !unavailableOwners.has(id));
+    const noTokenIds = allowedUsers.filter((id) => !outcomes.has(id) && !unavailableOwners.has(id) && !transportOwners.has(id));
     const failedUsers = allowedUsers.filter((id) => {
       const outcome = outcomes.get(id);
-      return (outcome?.sent ?? 0) === 0 && ((outcome?.failed ?? 0)>0 || unavailableOwners.has(id));
+      return (outcome?.sent ?? 0) === 0 && ((outcome?.failed ?? 0)>0 || (outcome?.unknown ?? 0)>0 || unavailableOwners.has(id) || transportOwners.has(id));
     });
     const partialUsers = allowedUsers.filter((id) => {
       const outcome = outcomes.get(id);
-      return !!outcome && outcome.sent > 0 && (outcome.failed > 0 || unavailableOwners.has(id));
+      return !!outcome && outcome.sent > 0 && (outcome.failed > 0 || outcome.unknown > 0 || unavailableOwners.has(id) || transportOwners.has(id));
     });
     const { error: logError } = await admin.from("notification_logs").insert(
       finalUserIds.map((userId) => {
         const outcome = outcomes.get(userId);
         const status = suppressedIds.includes(userId) ? "suppressed"
-          : !outcome ? (unavailableOwners.has(userId) ? "failed" : "no_token") : outcome.sent > 0 ? "sent" : "failed";
+          : !outcome ? (unavailableOwners.has(userId) || transportOwners.has(userId) ? "failed" : "no_token") : outcome.sent > 0 ? "sent" : "failed";
         return {
           user_id: userId, event: input.event, channel: "fcm", title: finalTitle,
           body: finalBody || null, ride_id: input.ride_id ?? null, status,
-          data: { url: finalUrl || null, attempted: (outcome?.sent ?? 0) + (outcome?.failed ?? 0),
+          data: { url: finalUrl || null, attempted: (outcome?.sent ?? 0) + (outcome?.failed ?? 0) + (outcome?.unknown ?? 0),
+            unknown_delivery: outcome?.unknown ?? 0, transport_unavailable: transportOwners.has(userId),
             accepted: outcome?.sent ?? 0, failed: outcome?.failed ?? 0,
             partial: partialUsers.includes(userId), stale_snapshot: staleOwners.has(userId),
             delivery_authority_unavailable: unavailableOwners.has(userId) },
@@ -387,8 +401,10 @@ Deno.serve(async (req) => {
     );
     if (logError) console.error("[APOIS FCM] notification_log_failed", logError.message);
     return json(req, {
-      ok: failedDevices === 0 && !deliveryAuthorityUnavailable, selected: finalUserIds.length, processed: finalUserIds.length,
-      attempted: sent + failedDevices, sent, failed: failedDevices,
+      ok: failedDevices === 0 && unknownDevices === 0 && !deliveryAuthorityUnavailable && !transportUnavailable, selected: finalUserIds.length, processed: finalUserIds.length,
+      attempted: sent + failedDevices + unknownDevices, sent, failed: failedDevices,
+      unknown_delivery: unknownDevices, transport_unavailable: transportUnavailable,
+      unattempted_due_to_transport: unattemptedDueToTransport,
       stale_tokens: staleTokens, delivery_authority_unavailable: deliveryAuthorityUnavailable,
       unattempted_due_to_authority: unattemptedDueToAuthority,
       failed_users: failedUsers.length, partial_users: partialUsers.length,
