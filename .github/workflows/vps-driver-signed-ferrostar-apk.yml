@@ -3,7 +3,7 @@ name: APOIS signed Partner Ferrostar private envelope HML
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['.github/workflows/vps-driver-signed-ferrostar-apk.yml','scripts/hml-navigation/reuse-private-partner-shell.py']
+    paths: ['.github/workflows/cartography-original-passenger-android.yml','.github/workflows/vps-driver-signed-ferrostar-apk.yml','scripts/hml-navigation/reuse-private-partner-shell.py']
 permissions:
   contents: read
   actions: read
@@ -184,8 +184,8 @@ jobs:
           [[ "$old" =~ ^[0-9]+$ ]]
           code=$((14000 + GITHUB_RUN_NUMBER))
           test "$code" -gt "$old"
-          # Last verified privately distributed version: 14007 (run 47016290873).
-          test "$code" -gt 14007 || { echo "::error::Non-increasing partner versionCode"; exit 1; }
+          # Last verified privately distributed version: 14008 (run 47427010904).
+          test "$code" -gt 14008 || { echo "::error::Non-increasing partner versionCode"; exit 1; }
           version="1.0.28-vps-ferrostar.$GITHUB_RUN_NUMBER"
           gradlefile=superapp/partner-shell/android/app/build.gradle
           sed -i -E "s/(versionCode[[:space:]]+)[0-9]+/\1$code/;s/(versionName[[:space:]]+)\"[^\"]*\"/\1\"$version\"/" "$gradlefile"
