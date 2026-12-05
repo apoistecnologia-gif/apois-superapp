@@ -28,6 +28,7 @@ const actor=async(a,expr)=>JSON.parse((await sql("SET ROLE authenticated; SELECT
 const readRide=a=>actor(a,"(SELECT row_to_json(r) FROM public.rides r WHERE id="+lit(rideId)+")");
 const writes=[],attempts=[],reads={passenger:0,driver:0},blocked=new Map();
 let cancelCalls=0,lostCancelReply=false;const offline=new Set();
+const driverActions=[];
 const creation=process.argv[4]==='creation';
 const maps='https://cartografia-hml.apoisbrasil.com.br';
 const pickup={lat:-9.4,lng:-40.5},destination={lat:-9.42,lng:-40.51};
@@ -127,6 +128,19 @@ async function fixture(kind,req){
   if(r.ok)writes.push('cancel_own_ride');
   if(lostCancelReply){lostCancelReply=false;return {status:503,body:{message:'synthetic lost reply after cancellation'}};}
   return {status:r.ok?200:409,body:r};
+ }
+ if(method==='POST'&&kind==='driver'&&['/functions/v1/driver-reject-redispatch','/functions/v1/driver-cancel-redispatch'].includes(path)){
+  const b=bodyOf(req);assert.equal(b?.ride_id,rideId);
+  const reject=path.endsWith('driver-reject-redispatch');
+  assert.deepEqual(Object.keys(b).sort(),reject?['ride_id']:['reason','ride_id']);
+  if(!reject)assert.equal(b.reason,'Não consigo atender esta corrida');
+  driverActions.push({action:reject?'reject':'cancel',rideId,reason:b.reason??null});
+  try{
+   const result=reject?await rpc(a,'driver_reject_ride',{_ride_id:rideId}):await actor(a,'public.driver_cancel_ride('+lit(rideId)+','+lit(b.reason)+')');
+   writes.push(reject?'driver_reject_ride':'driver_cancel_ride');
+   // UI contract only: actual SQL authority, synthetic deferred redispatch.
+   return ok({ok:true,ride:result,redispatch:'deferred'});
+  }catch(e){return {status:409,body:{ok:false,error:(e.stderr??'fixture failure').split('\n')[0]}}}
  }
  if(method==='POST'&&path==='/functions/v1/driver-finish-redispatch'&&kind==='driver'&&bodyOf(req)?.ride_id===rideId){
   const r=await rpc(a,'driver_finish_ride',{_ride_id:rideId});writes.push('driver_finish_ride');return ok({ok:true,ride:r,redispatch:'not_required'});
@@ -405,6 +419,66 @@ try{
  assert.deepEqual(writes,['driver_accept_ride','cancel_own_ride']);
  assert.equal(cancelCalls,1);
  console.log('SHARED_CANCEL_LOST_REPLY_RECOVERY_QA_OK '+JSON.stringify({cancelCalls,driverRecovered:true,passengerRecovered:true,pinRevoked:true,syntheticFee:0,realWrites:0}));
+
+ // New independent trips after terminal cancellation; keep each original row.
+ const seedOffer=async n=>{
+  rideId=fid(n);writes.length=0;attempts.length=0;
+  await sql("UPDATE public.drivers SET current_lat=-9.4,current_lng=-40.5,last_location_at=clock_timestamp() WHERE id=fid(32)");
+  await sql("INSERT INTO public.rides(id,passenger_id,status,category,origin,destination,origin_lat,origin_lng,destination_lat,destination_lng,origin_name,destination_name,intermediates,estimated_price,fare_amount_cents,payment_method,offered_driver_ids,candidate_driver_ids,request_expires_at,search_expires_at) VALUES("+lit(rideId)+",fid(21),'procurar_motorista','carros','{\"lat\":-9.4,\"lng\":-40.5}','{\"lat\":-9.42,\"lng\":-40.51}',-9.4,-40.5,-9.42,-40.51,'EMBARQUE MOTORISTA QA','DESTINO MOTORISTA QA','[]',10,1000,'cash',ARRAY[fid(22)],ARRAY[fid(22)],clock_timestamp()+interval '2 minutes',clock_timestamp()+interval '3 minutes')");
+  await Promise.all([p.go('/corrida/'+rideId),d.go('/motorista/app')]);
+  await d.evalJS('window.dispatchEvent(new Event("online"));window.dispatchEvent(new Event("focus"))');
+  await d.wait(v=>v.buttons.some(t=>/aceitar corrida/i.test(t))&&v.buttons.some(t=>/^recusar$/i.test(t)),'driver action offer');
+  await p.wait(v=>v.route.includes(rideId)&&/buscando motoristas|procurando/i.test(v.body),'passenger searching new offer');
+ };
+ await seedOffer(73);
+ await d.act('^recusar
+
+ }
+}catch(e){console.error('SHARED_COMPILED_APPS_FAILURE',String(e));throw e}
+finally{for(const a of resources){a.ws?.close();a.chrome?.kill();await new Promise(ok=>a.server.close(ok));await sleep(300);rmSync(a.profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});}}
+);
+ for(let i=0;i<80&&!writes.includes('driver_reject_ride');i++)await sleep(150);
+ assert.deepEqual(writes,['driver_reject_ride']);assert.equal(await state(),'procurar_motorista');
+ assert.equal(await sql("SELECT fid(22)=ANY(rejected_driver_ids) AND NOT(fid(22)=ANY(offered_driver_ids)) AND driver_id IS NULL FROM public.rides WHERE id="+lit(rideId)),'t');
+ await d.evalJS('window.dispatchEvent(new Event("online"));window.dispatchEvent(new Event("focus"))');
+ await d.wait(v=>!v.buttons.some(t=>/aceitar corrida/i.test(t)),'rejected offer removed');
+ await p.evalJS('window.dispatchEvent(new Event("online"))');
+ await p.wait(v=>v.route.includes(rideId)&&/buscando motoristas|procurando/i.test(v.body),'passenger remains searching after rejection');
+ assert.equal(driverActions.length,1);
+ console.log('SHARED_DRIVER_REJECT_UI_QA_OK');
+ // Passenger closes the rejected trip through the same actual cancellation CTA.
+ await p.act('cancelar corrida|cancelar viagem');
+ await p.wait(v=>v.buttons.some(t=>/confirmar cancelamento/i.test(t)),'cancel rejected ride');
+ await p.act('confirmar cancelamento');
+ for(let i=0;i<80&&await state()!=='cancelada_passageiro';i++)await sleep(150);
+ assert.equal(await state(),'cancelada_passageiro');
+ await p.evalJS('window.dispatchEvent(new Event("online"))');
+ await p.wait(v=>/cancelad|encerrad/i.test(v.body),'rejected ride ended');
+ await seedOffer(74);
+ await d.act('aceitar corrida');
+ await d.wait(v=>/indo ao passageiro/i.test(v.body),'driver accepted fourth ride');
+ await p.evalJS('window.dispatchEvent(new Event("online"))');
+ await p.wait(v=>/CONDUTOR/i.test(v.body)&&/pin de segurança/i.test(v.body),'passenger sees accepted driver and PIN');
+ assert.equal(await state(),'motorista_a_caminho');assert.equal(await sql("SELECT count(*) FROM public.ride_security_secrets WHERE ride_id="+lit(rideId)),'1');
+ await d.act('^cancelar corrida
+
+ }
+}catch(e){console.error('SHARED_COMPILED_APPS_FAILURE',String(e));throw e}
+finally{for(const a of resources){a.ws?.close();a.chrome?.kill();await new Promise(ok=>a.server.close(ok));await sleep(300);rmSync(a.profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});}}
+);
+ await d.wait(v=>v.buttons.some(t=>/confirmar cancelamento/i.test(t)),'driver cancel reason dialog');
+ await d.act('não consigo atender esta corrida');
+ await d.act('confirmar cancelamento');
+ for(let i=0;i<80&&await state()!=='procurar_motorista';i++)await sleep(150);
+ assert.equal(await state(),'procurar_motorista');
+ assert.deepEqual(writes,['driver_accept_ride','driver_cancel_ride']);
+ assert.equal(await sql("SELECT driver_id IS NULL AND accepted_driver_id IS NULL AND fid(22)=ANY(rejected_driver_ids) AND estimated_price=10 AND fare_amount_cents=1000 FROM public.rides WHERE id="+lit(rideId)),'t');
+ assert.equal(await sql("SELECT count(*) FROM public.ride_security_secrets WHERE ride_id="+lit(rideId)),'0');
+ await p.evalJS('window.dispatchEvent(new Event("online"))');
+ await p.wait(v=>v.route.includes(rideId)&&/buscando motoristas|procurando/i.test(v.body)&&!/pin de segurança/i.test(v.body),'passenger resumes search and hides old PIN');
+ await d.wait(v=>!/indo ao passageiro/i.test(v.body)&&!v.buttons.some(t=>/digitar PIN e iniciar corrida|aceitar corrida/i.test(t)),'driver released after cancellation');
+ assert.deepEqual(driverActions,[{action:'reject',rideId:fid(73),reason:null},{action:'cancel',rideId:fid(74),reason:'Não consigo atender esta corrida'}]);
+ console.log('SHARED_DRIVER_CANCEL_UI_QA_OK '+JSON.stringify({driverActions,passengerSearching:true,oldPinRevoked:true,pricePreserved:true,actualSql:true,redispatch:'SYNTHETIC_DEFERRED',realWrites:0}));
 
  }
 }catch(e){console.error('SHARED_COMPILED_APPS_FAILURE',String(e));throw e}
