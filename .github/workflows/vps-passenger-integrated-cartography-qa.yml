@@ -119,7 +119,7 @@ jobs:
           def read(n):return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
           a=read('pix-direct-after.sha256');b=read('passenger-read-model-after.sha256')
           assert not a.keys()-b.keys()
-          assert {k.removeprefix('.work/corridas/') for k in a if a[k]!=b[k]}=={'src/hooks/use-auth.tsx','src/routes/_authenticated.perfil.tsx','src/routes/_authenticated.notificacoes.tsx','src/components/notifications/PushStatusCard.tsx','src/components/auth/AuthGuard.tsx','src/services/rides/active-ride-service.ts','src/hooks/rides/use-active-ride.tsx','src/routes/_authenticated.corrida.$rideId.tsx'}
+          assert {k.removeprefix('.work/corridas/') for k in a if a[k]!=b[k]}=={'src/hooks/use-auth.tsx','src/routes/_authenticated.perfil.tsx','src/routes/_authenticated.notificacoes.tsx','src/components/notifications/PushStatusCard.tsx','src/components/auth/AuthGuard.tsx','src/services/rides/active-ride-service.ts','src/hooks/rides/use-active-ride.tsx','src/routes/_authenticated.corrida.$rideId.tsx','src/components/rides/active/PassengerDriverRating.tsx'}
           assert b.keys()-a.keys()=={'.work/corridas/src/lib/passengerReadModel.ts'}
           print('PASSENGER_READ_MODEL_ONLY_SOURCE_BOUNDARY_VERIFIED')
           PY

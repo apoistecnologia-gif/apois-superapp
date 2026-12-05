@@ -37,3 +37,14 @@ export function legacyFeePaymentNotice(row:{title:unknown;body:unknown;data:unkn
 export function ownedPassengerRide<T extends {id:string;passenger_id:string}>(row:T|null,owner:string|null,rideId?:string):T|null{
  return row&&owner&&row.passenger_id===owner&&(!rideId||row.id===rideId)?row:null;
 }
+
+// Local UI scope only. The authenticated server RPC still owns authorization.
+export function ratingSessionScope(session:{user?:{id?:string};access_token?:string}|null|undefined):string|null{
+ try{
+  const payload=session?.access_token?.split(".")[1];
+  if(!payload||!session?.user?.id)return null;
+  const claims=JSON.parse(atob(payload.replace(/-/g,"+").replace(/_/g,"/")));
+  if(claims.sub!==session.user.id||typeof claims.session_id!=="string"||!claims.session_id)return null;
+  return claims.sub+":"+claims.session_id;
+ }catch{return null;}
+}

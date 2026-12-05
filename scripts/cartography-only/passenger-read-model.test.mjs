@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {uniqueOwnedNotifications,passengerRating,pushAvailability,isCurrentScope,historicalFeeNoticeReference,legacyFeePaymentNotice,ownedPassengerRide} from "./passenger-read-model.template.ts";
+import {uniqueOwnedNotifications,passengerRating,pushAvailability,isCurrentScope,historicalFeeNoticeReference,legacyFeePaymentNotice,ownedPassengerRide,ratingSessionScope} from "./passenger-read-model.template.ts";
 test("same row once, distinct fees and accounts not conflated",()=>{
  const a={id:"a",user_id:"u",title:"Taxa",data:{fee_id:"1"}},b={...a,id:"b",data:{fee_id:"2"}};
  assert.deepEqual(uniqueOwnedNotifications([a,a,b,{...a,id:"c",user_id:"other"}],"u"),[a,b]);
@@ -45,4 +45,14 @@ test("active ride projection hides foreign owner and different route immediately
  assert.equal(ownedPassengerRide(row,"owner-B","ride-A"),null);
  assert.equal(ownedPassengerRide(row,null,"ride-A"),null);
  assert.equal(ownedPassengerRide(null,"owner-A"),null);
+});
+
+test("rating scope distinguishes another account or session but accepts refreshed JWT",()=>{
+ const make=(sub,sid,iat=1)=>({user:{id:sub},access_token:"a."+Buffer.from(JSON.stringify({sub,session_id:sid,iat})).toString("base64url")+".b"});
+ assert.equal(ratingSessionScope(make("a","s",1)),ratingSessionScope(make("a","s",2)));
+ assert.notEqual(ratingSessionScope(make("a","s")),ratingSessionScope(make("a","t")));
+ assert.notEqual(ratingSessionScope(make("a","s")),ratingSessionScope(make("b","s")));
+ assert.equal(ratingSessionScope({...make("a","s"),user:{id:"b"}}),null);
+ assert.equal(ratingSessionScope(make("a","")),null);
+ assert.equal(ratingSessionScope(null),null);
 });

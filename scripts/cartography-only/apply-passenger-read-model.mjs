@@ -121,7 +121,20 @@ edit("src/routes/_authenticated.corrida.$rideId.tsx",s=>{
  // A previous route may retain a valid same-account snapshot during navigation.
  // Do not show its PIN, driver, controls or map on a different URL.
  s=once(s,'  if (screenState === "loading" || screenState === "idle") {','  if (screenState === "loading" || screenState === "idle" || (ride && ride.id !== rideId && !["not_found","unauthorized","failed"].includes(screenState))) {');
- return once(s,'  if (!ride || !status) return null;','  if (!ride || ride.id !== rideId || !status) return null;');
+ s=once(s,'  if (!ride || !status) return null;','  if (!ride || ride.id !== rideId || !status) return null;');
+ // Keep all per-ride local controls (rating, skip, dialogs) out of the next ride/session.
+ s='import {useAuth as useRideScopeAuth} from "@/hooks/use-auth";\nimport {ratingSessionScope} from "@/lib/passengerReadModel";\n'+s;
+ s=once(s,'function ActiveRidePage() {','function ActiveRidePage() {\n  const {rideId}=Route.useParams();\n  const {session}=useRideScopeAuth();\n  return <ScopedActiveRidePage key={(ratingSessionScope(session)??"unconfirmed")+":"+rideId}/>;\n}\n\nfunction ScopedActiveRidePage() {');
+ return s;
+});
+edit("src/components/rides/active/PassengerDriverRating.tsx",s=>{
+ s=once(s,'import {useState} from "react";','import {useState,useEffect,useRef} from "react";\nimport {useAuth} from "@/hooks/use-auth";\nimport {ratingSessionScope} from "@/lib/passengerReadModel";');
+ s=once(s,'  const [stars,setStars]=useState(0);','  const {session}=useAuth();\n  const scope=ratingSessionScope(session);\n  const scopeRef=useRef(scope);scopeRef.current=scope;\n  const mounted=useRef(false),pending=useRef(false);\n  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);\n  const [stars,setStars]=useState(0);');
+ s=once(s,'    if(busy||stars<1||stars>5)return;\n    setBusy(true);setError(null);\n    try {','    if(pending.current||busy||!scope||!canRate||alreadyRated||stars<1||stars>5)return;\n    pending.current=true;setBusy(true);setError(null);\n    const live=()=>mounted.current&&scopeRef.current===scope;\n    const verify=async()=>{\n      const first=await supabase.auth.getSession();\n      if(!live()||first.error||!first.data.session||ratingSessionScope(first.data.session)!==scope)return false;\n      const user=await supabase.auth.getUser(first.data.session.access_token);\n      const current=await supabase.auth.getSession();\n      return live()&&!user.error&&user.data.user?.id===first.data.session.user.id&&!current.error&&ratingSessionScope(current.data.session)===scope;\n    };\n    try {\n      if(!await verify())throw Error("Sessão não confirmada. Entre novamente para avaliar.");');
+ s=once(s,'      if(rpcError)throw Error(rpcError.message);','      if(!live())return;\n      if(rpcError)throw Error(rpcError.message);');
+ s=once(s,'      setDone(true);\n      await onRated();','      if(!await verify())return;\n      setDone(true);\n      await onRated();');
+ s=once(s,'      setError(err instanceof Error?err.message:"Não foi possível enviar a avaliação.");\n    }finally{setBusy(false);}','      if(live())setError(err instanceof Error?err.message:"Não foi possível enviar a avaliação.");\n    }finally{pending.current=false;if(live())setBusy(false);}');
+ return s;
 });
 writeFileSync(join(root,"src/lib/passengerReadModel.ts"),readFileSync(join(here,"passenger-read-model.template.ts")));
 console.log("PASSENGER_READ_MODEL_RECOVERY_PATCHED");
