@@ -2,7 +2,7 @@ name: Shared Passenger Motorista disposable browser QA
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
-    paths: ['.github/workflows/hml-shared-ride-browser.yml','qa-visual/shared-ride-browser.mjs']
+    paths: ['.github/workflows/hml-shared-ride-browser.yml','qa-visual/shared-ride-browser.mjs','qa-visual/shared-db/**']
 permissions:
   contents: read
 jobs:
@@ -172,13 +172,6 @@ jobs:
           ref: 064419827a87c19991dab47d424b02a6c24a577d
           path: driver-transport
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: apoistecnologia-gif/apois-openshift-hml
-          ref: 613742b6c12c1a8d0099cbf6894eb63bb24cc10d
-          token: ${{ secrets.APOIS_REPO_TOKEN }}
-          persist-credentials: false
-          path: infra-fixture
       - name: Rebuild official Motorista without touching Entregas or live services
         shell: bash
         env:
@@ -205,9 +198,10 @@ jobs:
       - name: Shared isolated PostgreSQL and both compiled browser interfaces
         run: |
           set -euo pipefail
+          (cd migration/qa-visual/shared-db; while read -r hash file; do test "$(git hash-object "$file")" = "$hash"; done < GIT-BLOBS.txt)
           sudo systemctl start postgresql
           sudo -u postgres createdb apois_ride_lifecycle_qa
           trap 'sudo -u postgres dropdb --if-exists apois_ride_lifecycle_qa' EXIT
-          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d apois_ride_lifecycle_qa -f infra-fixture/dispatch-lab/official-ride-authority/ride-active-cycle.setup.sql
-          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d apois_ride_lifecycle_qa -f infra-fixture/dispatch-lab/official-ride-authority/dispatch-v16.setup.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d apois_ride_lifecycle_qa -f migration/qa-visual/shared-db/ride-active-cycle.setup.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d apois_ride_lifecycle_qa -f migration/qa-visual/shared-db/dispatch-v16.setup.sql
           node --unhandled-rejections=strict migration/qa-visual/shared-ride-browser.mjs baseline/superapp/shell/dist "$RUNNER_TEMP/apois-qa307-official/.work/partner-motorista/dist/client"
