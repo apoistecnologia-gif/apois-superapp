@@ -177,7 +177,7 @@ try{
   const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&s.opacity!=='0';};
   const rgb=s=>{const m=s.match(/^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*(\d+(?:\.\d+)?))?\s*\)$/);return m?[+m[1],+m[2],+m[3],m[4]===undefined?1:+m[4]]:null};
   const luminance=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
-  const contrast=[];
+  const contrast=[],versionContrast=[];
   for(const e of document.querySelectorAll('button,a,label,h1,h2,h3,p,span')){
    const str=[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join(' ').trim();
    if(!str||!visible(e))continue;
@@ -188,9 +188,10 @@ try{
    if(!bg)continue;
    const a=luminance(fg),b=luminance(bg),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
    const font=parseFloat(style.fontSize),weight=parseInt(style.fontWeight),threshold=font>=24||font>=18.66&&weight>=700?3:4.5;
+   if(e.matches('[data-apois-version-contrast-v1]'))versionContrast.push({text:e.textContent.trim(),ratio:Math.round(ratio*100)/100,passes:ratio>=4.5});
    if(ratio<threshold)contrast.push({tag:e.tagName,text:str.slice(0,60),ratio:Math.round(ratio*100)/100,threshold});
   }
-  return {body:document.body.innerText,contrast:contrast.slice(0,20)};
+  return {body:document.body.innerText,contrast:contrast.slice(0,20),versionContrast};
  });
  for(const [width,height] of [[320,640],[390,844],[430,932]]){
   await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true,screenWidth:width,screenHeight:height});
@@ -216,7 +217,7 @@ try{
     const photoInputs=[...document.querySelectorAll('input[type=file]')].map(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return {name:e.getAttribute('aria-label'),tabIndex:e.tabIndex,clip:s.clip,clipPath:s.clipPath,position:s.position,w:Math.round(r.width),h:Math.round(r.height)};});
     return {controls:out,photoInputs};
    })+')()');
-   const result={...v,privateTouch,requested:route,widthRequested:width,expectedMarker:marker,markerPresent:details.body.includes(marker),exceptions:exceptions-before,contrastCandidates:details.contrast,screenshotSha256:createHash('sha256').update(bytes).digest('hex')};
+   const result={...v,privateTouch,requested:route,widthRequested:width,expectedMarker:marker,markerPresent:details.body.includes(marker),exceptions:exceptions-before,contrastCandidates:details.contrast,versionContrast:details.versionContrast,screenshotSha256:createHash('sha256').update(bytes).digest('hex')};
    privateReports.push(result);console.log('HML_VISUAL_AUTH_ROUTE '+JSON.stringify(result));
   }
  }
@@ -227,10 +228,21 @@ try{
  console.log('HML_VISUAL_PRIVATE_TOUCH '+JSON.stringify({kind,checked:privateTouchCount,expected:expectedTouch,failures:privateTouchFailures}));
  assert.equal(privateTouchCount,expectedTouch,'Expected private touch controls absent');
  assert.equal(privateTouchFailures.length,0,'Private touch control not reachable');
- const targets=kind==='driver'?/Mensalidade APOIS|Confira o crédito|Consultando recebimentos|O resumo cobre|^Hoje$|^7 dias$|^Personalizado$|Complete sua primeira viagem/:/Você pode alterar|O saldo e as pendências/;
+ const targets=kind==='driver'?/Mensalidade APOIS|Confira o crédito|Consultando recebimentos|O resumo cobre|^Hoje$|^7 dias$|^Personalizado$|Complete sua primeira viagem/:/Você pode alterar|O saldo e as pendências|^Versão web$/;
  const targetContrastFailures=privateReports.flatMap(v=>v.contrastCandidates.filter(c=>targets.test(c.text)).map(c=>({...c,route:v.route,width:v.width})));
  console.log('HML_VISUAL_TARGET_CONTRAST '+JSON.stringify({kind,failures:targetContrastFailures}));
  assert.equal(targetContrastFailures.length,0,'Targeted contrast correction still below threshold');
+ if(kind==='passenger'){
+  const versions=privateReports.filter(v=>v.requested==='/perfil');
+  assert.equal(versions.length,3,'Passenger version must be measured at three widths');
+  const measurements=versions.map(v=>({width:v.width,labels:v.versionContrast}));
+  console.log('HML_VISUAL_VERSION_CONTRAST '+JSON.stringify(measurements));
+  for(const v of versions){
+   assert.equal(v.versionContrast.length,1,'Version footer must be visible and measurable');
+   assert.equal(v.versionContrast[0].text,'Versão web','Expected web version label');
+   assert.ok(v.versionContrast[0].passes,'Version footer must meet 4.5:1');
+  }
+ }
  const fixtureTraffic=Object.fromEntries(fixtureCounts);
  console.log('HML_VISUAL_AUTHENTICATED_SUMMARY '+JSON.stringify({kind,scenarios:privateReports.length,failed:privateFailed.length,smallTargets:privateReports.reduce((n,v)=>n+v.small.length,0),unnamedControls:privateReports.reduce((n,v)=>n+v.unnamed.length,0),clippedText:privateReports.reduce((n,v)=>n+v.clipped.length,0),contrastCandidates:privateReports.reduce((n,v)=>n+v.contrastCandidates.length,0),fixtureTraffic,mode:'SYNTHETIC_SESSION_READ_ONLY_MOCK',device:'NOT_TESTED'}));
  writeFileSync(join(out,'private-report.json'),JSON.stringify(privateReports,null,2));

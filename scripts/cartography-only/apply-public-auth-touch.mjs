@@ -39,6 +39,15 @@ function privateEdit(file,changes){
  console.log('APOIS_PRIVATE_VISUAL_V1 '+file);
 }
 if(kind==='passenger'){
+ // The official profile overlay uses #8A9098 for the version footer.
+ // Restrict the edit to this exact paragraph; preserve the version expression.
+ const profile=join(root,'src/routes/_authenticated.perfil.tsx');
+ const profileSource=readFileSync(profile,'utf8');
+ const versionAnchor=/<p className="([^"]*text-\[#8A9098\][^"]*)">(\s*Versão\b)/g;
+ assert.equal([...profileSource.matchAll(versionAnchor)].length,1,'Passenger version footer visual anchor');
+ const profileNext=profileSource.replace(versionAnchor,(_all,classes,label)=>'<p className="'+classes.replace('text-[#8A9098]','text-[#4B5563]')+'" data-apois-version-contrast-v1="true">'+label);
+ writeFileSync(profile,profileNext);
+ console.log('APOIS_PASSENGER_VERSION_CONTRAST_V1');
  privateEdit('_authenticated.corridas.tsx',[
   ['aria-pressed={filter===option.id}','aria-pressed={filter===option.id} data-apois-private-touch-v1="history-filter" style={{minHeight:44,minWidth:44}}']
  ]);
