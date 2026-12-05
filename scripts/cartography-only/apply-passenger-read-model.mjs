@@ -74,16 +74,19 @@ edit("src/components/auth/AuthGuard.tsx",s=>{
 `+a);
 });
 edit("src/services/rides/active-ride-service.ts",s=>{
+ s='import { ownedPassengerRide } from "@/lib/passengerReadModel";\n'+s;
  s=once(s,"  private channel: RealtimeChannel | null = null;","  private channel: RealtimeChannel | null = null;\n  private channelGeneration = 0;");
  s=once(s,"    void this.unsubscribe();\n    this.lastUpdateTimestamp = 0;","    void this.unsubscribe();\n    const generation = ++this.channelGeneration;\n    this.lastUpdateTimestamp = 0;");
  s=once(s,"        (payload) => {\n          try {","        (payload) => {\n          if (generation !== this.channelGeneration) return;\n          try {");
  s=once(s,"      .subscribe((status) => {\n        const connected","      .subscribe((status) => {\n        if (generation !== this.channelGeneration) return;\n        const connected");
  s=once(s,"    if (!this.channel) return;\n\n    const channel = this.channel;","    ++this.channelGeneration;\n    if (!this.channel) return;\n\n    const channel = this.channel;");
+ s=once(s,'    return data ? this.normalizeRide(data) : null;', '    if (!data) return null;\n    const row = this.normalizeRide(data);\n    if (!ownedPassengerRide(row,userId)) throw new Error("unauthorized");\n    return row;');
+ s=once(s,'    if (data.passenger_id !== userId) throw new Error("unauthorized");','    if (data.passenger_id !== userId || data.id !== rideId) throw new Error("unauthorized");');
  return s;
 });
 edit("src/hooks/rides/use-active-ride.tsx",s=>{
  assert.ok(s.includes("APOIS_REPORT08_PASSENGER_REDISPATCH_V1"),"existing redispatch hardener missing");
- s='import { isCurrentScope } from "@/lib/passengerReadModel";\n'+s;
+ s='import { isCurrentScope, ownedPassengerRide } from "@/lib/passengerReadModel";\n'+s;
  s=once(s,"  const currentRideIdRef = useRef<string | null>(null);","  const currentRideIdRef = useRef<string | null>(null);\n  const ownerRef = useRef(userId);\n  ownerRef.current = userId;\n  const previousOwnerRef = useRef(userId);\n  const lifecycleRef = useRef(0);");
  s=once(s,"  const clearRide = useCallback(() => {\n    requestSequenceRef.current += 1;","  const clearRide = useCallback(() => {\n    lifecycleRef.current += 1;\n    requestSequenceRef.current += 1;");
  s=once(s,"    if (!activeId || updatedRide.id !== activeId) return;","    if (!activeId || updatedRide.id !== activeId || !userId || ownerRef.current !== userId || updatedRide.passenger_id !== userId) return;");
@@ -108,8 +111,17 @@ edit("src/hooks/rides/use-active-ride.tsx",s=>{
  s=once(s,"    return recovery;","    try { return await recovery; } finally { if (recoveryPromiseRef.current === recovery) recoveryPromiseRef.current = null; }");
  s=once(s,"  useEffect(() => {\n    if (!userId) {\n      clearRide();","  useEffect(() => {\n    if (previousOwnerRef.current !== userId) {\n      previousOwnerRef.current = userId;\n      clearRide();\n    }\n    if (!userId) {\n      clearRide();");
  s=once(s,"      requestSequenceRef.current += 1;\n      void activeRideService.unsubscribe();","      lifecycleRef.current += 1;\n      requestSequenceRef.current += 1;\n      recoveryPromiseRef.current = null;\n      pollingPromiseRef.current = null;\n      reconcilePromiseRef.current = null;\n      void activeRideService.unsubscribe();");
+ // Suppress old account data in render, not only after the owner-change effect.
+ s=once(s,'  const actionAvailability = ride\n    ? activeRideService.getActionAvailability(ride.status, ride)\n    : null;', '  const scopeChanged = previousOwnerRef.current !== userId;\n  const visibleRide = scopeChanged ? null : ownedPassengerRide(ride,userId);\n  const hideOldScope = scopeChanged || Boolean(ride && !visibleRide);\n  const visibleScreenState: RideScreenState = hideOldScope ? (userId ? "loading" : "idle") : screenState;\n  const actionAvailability = visibleRide ? activeRideService.getActionAvailability(visibleRide.status, visibleRide) : null;');
+ s=once(s,'        ride,\n        status: ride?.status || null,\n        screenState,\n        isInitialLoading: screenState === "loading",\n        isRefreshing,\n        isRecovering,\n        isRealtimeConnected,\n        lastUpdateAt,\n        error,','        ride: visibleRide,\n        status: visibleRide?.status || null,\n        screenState: visibleScreenState,\n        isInitialLoading: visibleScreenState === "loading",\n        isRefreshing: !hideOldScope && isRefreshing,\n        isRecovering: !hideOldScope && isRecovering,\n        isRealtimeConnected: !hideOldScope && isRealtimeConnected,\n        lastUpdateAt: hideOldScope ? null : lastUpdateAt,\n        error: hideOldScope ? null : error,');
  for(const marker of ["report08RideDecision(lastAcceptedRideRef.current, updatedRide, authoritative)","report08RideDecision(lastAcceptedRideRef.current, snapshot, true)","handleUpdate(data, true)","handleUpdate(latestRide, true)","handleUpdate(activeRide, true)","await loadRide(currentRideId)","APOIS_CLIENT_STATUS_FAST_POLL_V1"])assert.ok(s.includes(marker),"lost existing lifecycle: "+marker);
  return s;
+});
+edit("src/routes/_authenticated.corrida.$rideId.tsx",s=>{
+ // A previous route may retain a valid same-account snapshot during navigation.
+ // Do not show its PIN, driver, controls or map on a different URL.
+ s=once(s,'  if (screenState === "loading" || screenState === "idle") {','  if (screenState === "loading" || screenState === "idle" || (ride && ride.id !== rideId && !["not_found","unauthorized","failed"].includes(screenState))) {');
+ return once(s,'  if (!ride || !status) return null;','  if (!ride || ride.id !== rideId || !status) return null;');
 });
 writeFileSync(join(root,"src/lib/passengerReadModel.ts"),readFileSync(join(here,"passenger-read-model.template.ts")));
 console.log("PASSENGER_READ_MODEL_RECOVERY_PATCHED");

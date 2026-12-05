@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {uniqueOwnedNotifications,passengerRating,pushAvailability,isCurrentScope,historicalFeeNoticeReference,legacyFeePaymentNotice} from "./passenger-read-model.template.ts";
+import {uniqueOwnedNotifications,passengerRating,pushAvailability,isCurrentScope,historicalFeeNoticeReference,legacyFeePaymentNotice,ownedPassengerRide} from "./passenger-read-model.template.ts";
 test("same row once, distinct fees and accounts not conflated",()=>{
  const a={id:"a",user_id:"u",title:"Taxa",data:{fee_id:"1"}},b={...a,id:"b",data:{fee_id:"2"}};
  assert.deepEqual(uniqueOwnedNotifications([a,a,b,{...a,id:"c",user_id:"other"}],"u"),[a,b]);
@@ -36,4 +36,13 @@ test("legacy warning never replaces unrelated payment or reversal notices",()=>{
  const row={title:"Pagamento confirmado",body:"A multa foi paga e sua carteira foi atualizada.",data};
  assert.equal(legacyFeePaymentNotice(row),"12345678");
  for(const change of [{title:"Estorno confirmado"},{body:"Pagamento Pix recebido"},{data:null}])assert.equal(legacyFeePaymentNotice({...row,...change}),null);
+});
+
+test("active ride projection hides foreign owner and different route immediately",()=>{
+ const row={id:"ride-A",passenger_id:"owner-A",security_code:"synthetic"};
+ assert.equal(ownedPassengerRide(row,"owner-A","ride-A"),row);
+ assert.equal(ownedPassengerRide(row,"owner-A","ride-B"),null);
+ assert.equal(ownedPassengerRide(row,"owner-B","ride-A"),null);
+ assert.equal(ownedPassengerRide(row,null,"ride-A"),null);
+ assert.equal(ownedPassengerRide(null,"owner-A"),null);
 });

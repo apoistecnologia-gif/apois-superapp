@@ -32,3 +32,8 @@ export function historicalFeeNoticeReference(data:unknown):string|null{
 export function legacyFeePaymentNotice(row:{title:unknown;body:unknown;data:unknown}):string|null{
  return row.title==="Pagamento confirmado"&&row.body==="A multa foi paga e sua carteira foi atualizada."?historicalFeeNoticeReference(row.data):null;
 }
+
+/** Render and recovery fences are independent from server authorization. */
+export function ownedPassengerRide<T extends {id:string;passenger_id:string}>(row:T|null,owner:string|null,rideId?:string):T|null{
+ return row&&owner&&row.passenger_id===owner&&(!rideId||row.id===rideId)?row:null;
+}
