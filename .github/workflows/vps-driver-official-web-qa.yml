@@ -18,6 +18,7 @@ jobs:
       VITE_APOIS_PARTNER_VECTOR_MAP_ID: 1af3628136c58ef870ba9d1a
       VITE_APOIS_PARTNER_CLOUD_STYLE_VERIFIED: 'true'
       VITE_APOIS_DRIVER_NAVIGATION_PILOT: '1'
+      VITE_APOIS_PROFILE_MUNICIPALITY_HML: 'true'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

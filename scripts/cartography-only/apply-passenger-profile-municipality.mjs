@@ -13,7 +13,7 @@ auth=once(auth,'    city: readNullableString("city"),','    city: readNullableSt
 const editorPath=join(root,"src/components/profile/PassengerProfileEditor.tsx");
 let editor=readFileSync(editorPath,"utf8");
 editor='import {profileMunicipality,municipalityWrite,municipalityConfirmed} from "@/services/places/profile-municipality.mjs";\n'+editor;
-editor=once(editor,'export type PassengerProfileField =','// Disabled by default until the exact schema candidate is authorized and confirmed.\nconst STRUCTURED_PROFILE_MUNICIPALITY=import.meta.env.VITE_APOIS_PROFILE_MUNICIPALITY_HML==="true";\nexport type PassengerProfileField =');
+editor=once(editor,'export type PassengerProfileField =','// Disabled by default until the exact schema candidate is authorized and confirmed.\nconst STRUCTURED_PROFILE_MUNICIPALITY=import.meta.env["VITE_APOIS_PROFILE_MUNICIPALITY_HML"]==="true";\nexport type PassengerProfileField =');
 editor=once(editor,'  const isEmail = field === "email";','  const currentMunicipality=profileMunicipality(profile);\n  const isEmail = field === "email";');
 editor=once(editor,'? { name: cleanName, ...(selectedCity ? { city: selectedCity.name } : {}) }','? { name: cleanName, ...municipalityWrite(cityUf,cityCode,STRUCTURED_PROFILE_MUNICIPALITY) }');
 editor=once(editor,'.select("id")\n          .maybeSingle();','.select(STRUCTURED_PROFILE_MUNICIPALITY&&field==="name"&&selectedCity?"id,city,state,city_ibge_code":"id")\n          .maybeSingle();');
