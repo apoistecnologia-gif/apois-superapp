@@ -131,6 +131,38 @@ sync=one(sync,'      active = false;\n      if (pendingTimer','      active = fa
 writeFileSync(nativePath,bridge);
 writeFileSync(syncPath,sync);
 console.log("APOIS_DRIVER_NATIVE_PUSH_INTENT_AND_RECONNECT_GUARD_PATCHED");
+
+// HML: enumerate all owned active tokens before global revocation; preserve local-only logout.
+s=one(s,'deniedOwnedToken,nativePushEpoch,type NativePushIntent','deniedOwnedToken,nativePushEpoch,collectActiveTokens,type NativePushIntent');
+s=one(s,'  const { data, error } = await supabase\n    .from("user_notification_tokens")\n    .select("token")\n    .eq("is_active", true)\n    .limit(100);\n  if (error) throw new Error("notification_tokens_lookup_failed");\n\n  const tokens = Array.from(\n    new Set(\n      (data ?? [])\n        .map((row) => validToken(row.token))\n        .filter((token): token is string => Boolean(token)),\n    ),\n  );','  const tokens=await collectActiveTokens(async(from,to)=>{\n    if(!samePushScope(owner,await readScope()))throw Error("notification_session_changed");\n    const {data,error,count}=await supabase.from("user_notification_tokens").select("id,token",{count:"exact"}).eq("is_active",true).order("id",{ascending:true}).range(from,to);\n    if(error||!data)throw Error("notification_tokens_lookup_failed");\n    return {rows:data.map(row=>({id:row.id,token:validToken(row.token)})),count};\n  });');
+const signoutPath=resolve(root,"src/lib/driverLocalSignOut.ts");
+let signout=readFileSync(signoutPath,"utf8");
+signout=one(signout,'import { supabase } from "@/integrations/supabase/client";','import { supabase } from "@/integrations/supabase/client";\nimport {unregisterCurrentDevice} from "@/lib/notifications/deviceTokenService";\nimport {nativePushEpoch,boundedRevocation} from "@/lib/notifications/driver-push-scope";');
+signout=one(signout,'  let signOutError: unknown = null;','  // Disarm callbacks before attempting remote revocation; do not trap offline logout.\n  nativePushEpoch.suspend();\n  try {\n  const revocation=await boundedRevocation(()=>unregisterCurrentDevice());\n  if(revocation==="unconfirmed"&&import.meta.env.DEV)console.warn("[APOIS] revogação push não confirmada no logout local");\n  let signOutError: unknown = null;');
+signout=one(signout,'  window.location.replace(destination);\n}','  window.location.replace(destination);\n  } catch(error){nativePushEpoch.resume();throw error;}\n}');
+writeFileSync(signoutPath,signout);
+// Persist only the push toggle immediately; unrelated preferences retain their existing Save behavior.
+const prefsPath=resolve(root,"src/lib/driverPrefs.ts");
+let prefsSource=readFileSync(prefsPath,"utf8");
+prefsSource=one(prefsSource,'export function openNavigationApp(','export async function saveDriverPushPreference(userId:string,push:boolean):Promise<void>{\n  const stored=await loadDriverPrefs(userId);\n  await saveDriverPrefs(userId,{...stored,push});\n}\n\nexport function openNavigationApp(');
+writeFileSync(prefsPath,prefsSource);
+const settingsPath=resolve(root,"src/routes/motorista.configuracoes.tsx");
+let settings=readFileSync(settingsPath,"utf8");
+settings=one(settings,'DEFAULT_DRIVER_PREFS, loadDriverPrefs, saveDriverPrefs, type DriverPrefs,','DEFAULT_DRIVER_PREFS, loadDriverPrefs, saveDriverPrefs, saveDriverPushPreference, type DriverPrefs,');
+settings=one(settings,'import { unregisterAllDevices, unregisterCurrentDevice } from "@/lib/notifications/deviceTokenService";','import { unregisterAllDevices, unregisterCurrentDevice,readScope } from "@/lib/notifications/deviceTokenService";\nimport {nativePushEpoch,samePushScope} from "@/lib/notifications/driver-push-scope";');
+settings=one(settings,'requestPostAuthPermissions({ pushEnabled: loadedPrefs.push })','requestPostAuthPermissions({ pushEnabled: loadedPrefs.push,expectedUserId:data.user.id })');
+settings=one(settings,'  async function handleEnablePush() {\n    if (requestingPush) return;','  async function handleEnablePush() {\n    if (requestingPush||!userId) return;');
+settings=one(settings,'      if (isNative()) {\n        const result = await requestPostAuthPermissions({ pushEnabled: true });\n        if (result.push === "granted") {','      const scope=await readScope();\n      if(scope?.userId!==userId)throw Error("Sessão alterada.");\n      if (isNative()) {\n        const result = await requestPostAuthPermissions({ pushEnabled: true,expectedUserId:userId });\n        if(!samePushScope(scope,await readScope()))throw Error("Sessão alterada.");\n        if (result.push === "granted") {\n          await saveDriverPushPreference(userId,true);');
+settings=one(settings,'          toast.success("Notificações ativadas.");','          toast.success("Permissão concedida. A entrega depende do registro do aparelho.");');
+settings=one(settings,'      if (result === "granted") {\n        update("push", true);\n        toast.success("Notificações ativadas.");','      if(!samePushScope(scope,await readScope()))throw Error("Sessão alterada.");\n      if (result === "granted") {\n        await saveDriverPushPreference(userId,true);\n        update("push", true);\n        toast.success("Permissão de notificações concedida.");');
+settings=one(settings,'  async function handleDisablePush() {\n    if (requestingPush) return;','  async function handleDisablePush() {\n    if (requestingPush||!userId) return;\n    nativePushEpoch.invalidate();');
+settings=one(settings,'      await unregisterCurrentDevice();\n      toast.success("Notificações push desativadas neste dispositivo. Salve para manter esta preferência.");','      const scope=await readScope();\n      if(scope?.userId!==userId)throw Error("Sessão alterada.");\n      await saveDriverPushPreference(userId,false);\n      if(!samePushScope(scope,await readScope()))throw Error("Sessão alterada.");\n      await unregisterCurrentDevice();\n      toast.success("Preferência de push desativada e revogação solicitada.");');
+settings=one(settings,'      toast.error("Não foi possível desativar as notificações push agora.");','      toast.error("Não foi possível confirmar a revogação do push. Verifique a conexão e tente novamente.");');
+settings=one(settings,'          const result = await requestPostAuthPermissions({ pushEnabled: true });','          const result = await requestPostAuthPermissions({ pushEnabled: true,expectedUserId:userId });');
+settings=one(settings,'      let nextPrefs = prefs;','      const scope=await readScope();\n      if(scope?.userId!==userId)throw Error("Sessão alterada.");\n      let nextPrefs = prefs;');
+settings=one(settings,'        await unregisterCurrentDevice();\n      }\n      await saveDriverPrefs(userId, nextPrefs);','        nativePushEpoch.invalidate();\n        await saveDriverPushPreference(userId,false);\n        if(!samePushScope(scope,await readScope()))throw Error("Sessão alterada.");\n        await unregisterCurrentDevice();\n      }\n      if(!samePushScope(scope,await readScope()))throw Error("Sessão alterada.");\n      await saveDriverPrefs(userId, nextPrefs);');
+writeFileSync(settingsPath,settings);
+console.log("APOIS_DRIVER_LOCAL_LOGOUT_AND_PERSISTED_PUSH_PREFERENCE_PATCHED");
 const target=resolve(root,"src/lib/notifications/driver-push-scope.ts");
 assert.ok(!existsSync(target));
 writeFileSync(path,s);writeFileSync(target,readFileSync(resolve(here,"driver-push-scope.ts"),"utf8"));

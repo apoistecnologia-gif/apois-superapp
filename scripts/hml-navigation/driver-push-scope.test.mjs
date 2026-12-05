@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {pushScope,samePushScope,mayTouchToken,sameRememberedToken,deniedOwnedToken,createNativePushEpoch,nativePushIntentMatches} from "./driver-push-scope.ts";
+import {pushScope,samePushScope,mayTouchToken,sameRememberedToken,deniedOwnedToken,createNativePushEpoch,nativePushIntentMatches,collectActiveTokens,boundedRevocation} from "./driver-push-scope.ts";
 test("legacy cache, logout and different account cannot silently touch old token",()=>{
  const a=pushScope({user:{id:"a"},access_token:"one"}),b=pushScope({user:{id:"b"},access_token:"two"});
  assert.equal(mayTouchToken(null,a),false);assert.equal(mayTouchToken("a",null),false);
@@ -42,4 +42,27 @@ test("native push intent is invalid after logout, preference change or account/t
  assert.equal(gate.isCurrent(intent.epoch),false);
  assert.equal(nativePushIntentMatches(intent,a,gate.capture()),false);
  assert.equal(nativePushIntentMatches({...intent,epoch:gate.capture()},a,gate.capture()),true);
+});
+
+test("global token revocation reads beyond 100 and validates complete snapshot before writing",async()=>{
+ const rows=Array.from({length:205},(_,i)=>({id:String(i),token:"token-"+i}));let calls=[];
+ const got=await collectActiveTokens(async(from,to)=>{calls.push([from,to]);return {rows:rows.slice(from,to+1),count:rows.length}});
+ assert.equal(got.length,205);assert.deepEqual(calls,[[0,99],[100,199],[200,299]]);
+ assert.deepEqual(await collectActiveTokens(async()=>({rows:[],count:0})),[]);
+});
+test("truncated, changing or repeated token pages fail closed",async()=>{
+ await assert.rejects(collectActiveTokens(async()=>({rows:[],count:1})),/incomplete/);
+ await assert.rejects(collectActiveTokens(async(from)=>({rows:[{id:String(from),token:String(from)}],count:from?3:2}),1),/incomplete/);
+ await assert.rejects(collectActiveTokens(async()=>({rows:[{id:"a",token:"a"}],count:2}),1),/incomplete/);
+ await assert.rejects(collectActiveTokens(async()=>({rows:[],count:10001})),/incomplete/);
+});
+test("logout suspension blocks old and newly captured epochs until explicitly resumed",()=>{
+ const gate=createNativePushEpoch();const old=gate.capture();gate.suspend();
+ assert.equal(gate.isCurrent(old),false);assert.equal(gate.isCurrent(gate.capture()),false);
+ gate.resume();assert.equal(gate.isCurrent(gate.capture()),true);assert.equal(gate.isCurrent(old),false);
+});
+test("local logout can proceed after failed or stalled revocation, without claiming confirmation",async()=>{
+ assert.equal(await boundedRevocation(async()=>{}),"confirmed");
+ assert.equal(await boundedRevocation(async()=>{throw Error("offline")}),"unconfirmed");
+ assert.equal(await boundedRevocation(()=>new Promise(()=>{}),5),"unconfirmed");
 });

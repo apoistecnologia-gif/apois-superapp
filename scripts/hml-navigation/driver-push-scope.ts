@@ -22,9 +22,40 @@ export function deniedOwnedToken(cached:RememberedPushToken|null,scope:PushSessi
 export type NativePushIntent={scope:PushSessionScope;epoch:number};
 export function createNativePushEpoch(){
  let epoch=0;
- return {capture:()=>epoch,isCurrent:(value:number)=>value===epoch,invalidate:()=>{epoch+=1;}};
+ let suspended=false;
+ return {capture:()=>epoch,isCurrent:(value:number)=>!suspended&&value===epoch,invalidate:()=>{epoch+=1;},suspend:()=>{suspended=true;epoch+=1;},resume:()=>{suspended=false;epoch+=1;}};
+
 }
 export const nativePushEpoch=createNativePushEpoch();
 export function nativePushIntentMatches(intent:NativePushIntent|null,current:PushSessionScope|null,epoch:number):boolean{
  return Boolean(intent&&intent.epoch===epoch&&samePushScope(intent.scope,current));
+}
+
+type ActiveTokenRow={id:string;token:string};
+type ActiveTokenPage={rows:ActiveTokenRow[];count:number|null};
+// Collect a complete, stable-count snapshot before making any revocation RPC.
+export async function collectActiveTokens(read:(from:number,to:number)=>Promise<ActiveTokenPage>,pageSize=100,maxRows=10000):Promise<string[]>{
+ if(!Number.isInteger(pageSize)||pageSize<=0||pageSize>1000||!Number.isInteger(maxRows)||maxRows<0)throw Error("notification_tokens_invalid_limit");
+ const ids=new Set<string>(),tokens=new Set<string>();let expected:number|null=null;
+ for(let offset=0;;offset+=pageSize){
+  const {rows,count}=await read(offset,offset+pageSize-1);
+  if(count===null||!Number.isInteger(count)||count<0||count>maxRows||(expected!==null&&count!==expected))throw Error("notification_tokens_incomplete");
+  expected=count;
+  const wanted=Math.min(pageSize,count-offset);
+  if(wanted<0||rows.length!==wanted)throw Error("notification_tokens_incomplete");
+  for(const row of rows){
+   if(!row.id||!row.token||ids.has(row.id)||tokens.has(row.token))throw Error("notification_tokens_incomplete");
+   ids.add(row.id);tokens.add(row.token);
+  }
+  if(ids.size===count)return [...tokens];
+ }
+}
+export async function boundedRevocation(revoke:()=>Promise<void>,ms=3000):Promise<"confirmed"|"unconfirmed">{
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ try{
+  return await Promise.race([
+   Promise.resolve().then(revoke).then(()=>"confirmed" as const,()=>"unconfirmed" as const),
+   new Promise<"unconfirmed">(resolve=>{timer=setTimeout(()=>resolve("unconfirmed"),ms);})
+  ]);
+ }finally{if(timer!==undefined)clearTimeout(timer);}
 }
