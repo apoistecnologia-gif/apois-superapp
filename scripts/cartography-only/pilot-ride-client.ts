@@ -10,9 +10,11 @@ export type PilotPrepared={quote:PilotQuote;receipt:string;polyline:string;signa
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v);
 const positive=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>0;
-const point=(v:Point)=>v&&Number.isFinite(v.lat)&&Number.isFinite(v.lng)&&v.lat>=-9.65&&v.lat<=-9.10&&v.lng>=-40.8&&v.lng<=-40.2;
+// Match the server-side temporary HML test zones; not municipal limits or commercial coverage.
+const area=(v:Point)=>v&&Number.isFinite(v.lat)&&Number.isFinite(v.lng)?(v.lat>=-9.65&&v.lat<=-9.10&&v.lng>=-40.8&&v.lng<=-40.2?'petrolina_juazeiro':v.lat>=-7.50&&v.lat<=-7.40&&v.lng>=-41.53&&v.lng<=-41.43?'itainopolis_urban_qa':null):null;
+const point=(v:Point)=>area(v)!==null;
 export function pilotScope(enabled:boolean,category:string|null|undefined,method:string|null|undefined,stops:number,origin:Point|null|undefined,destination:Point|null|undefined):boolean{
- return enabled&&category==='carros'&&method==='cash'&&stops===0&&!!origin&&!!destination&&point(origin)&&point(destination);
+ return enabled&&category==='carros'&&method==='cash'&&stops===0&&!!origin&&!!destination&&point(origin)&&area(origin)===area(destination);
 }
 export const eligible=(enabled:boolean,p:Payload)=>Array.isArray(p.intermediates)&&pilotScope(enabled,p.category,p.payment_method,p.intermediates.length,p.origin,p.destination);
 function sessionClaims(s:Session|null):{sessionId:string;expiresAt:number}|null{

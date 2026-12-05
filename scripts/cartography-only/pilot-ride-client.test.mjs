@@ -65,3 +65,16 @@ test('same authenticated session can refresh JWT and retry the exact committed r
  active={access_token:makeToken(id(8),id(2),30),user:{id:id(8)}};
  await assert.rejects(client.submit(payload,q,()=>true),/pilot_review_changed/);assert.equal(calls.length,4);
 });
+
+test('Itainopolis local test uses signed receipt flow; inter-zone rides and unsupported variants remain ineligible',async()=>{
+ const p={...payload,origin:{lat:-7.447,lng:-41.478},destination:{lat:-7.449,lng:-41.480}};
+ assert.equal(eligible(true,p),true);
+ for(const v of [{...p,destination:payload.destination},{...p,destination:{lat:-7.39,lng:-41.48}},{...p,payment_method:'pix'},{...p,category:'motos'},{...p,intermediates:[p.origin]}])assert.equal(eligible(true,v),false);
+ const calls=[];
+ const client=createPilotRideClient({key:'sb_publishable_FIXTURE',session:async()=>({access_token:token,user:{id:id(1)}}),send:async(url,opts)=>{
+  const b=JSON.parse(opts.body);calls.push({url,body:b});
+  if(url===RECEIPT_URL)return Response.json({ok:true,navigation_receipt:'abc.def',navigation_polyline:'abcd',distanceMeters:500,durationSeconds:120});
+  return Response.json({ok:true,quote:true,request_key:p.request_key,fare_amount_cents:800,estimated_price:8,distance_km:0.5,duration_min:2});
+ }});
+ assert.equal((await client.prepare(p,()=>true)).quote.cents,800);assert.equal(calls.length,2);assert.equal(calls[0].url,RECEIPT_URL);assert.equal(calls[1].url,EDGE_URL);
+});
