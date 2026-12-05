@@ -1,0 +1,159 @@
+// Two real compiled UIs, two synthetic authenticated identities, one disposable
+// PostgreSQL database with exact catalog lifecycle functions. CDP intercepts
+// all API traffic; no actual JWT, PostgREST, FCM or operational service access.
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFileSync,existsSync,statSync,mkdtempSync,rmSync} from 'node:fs';
+import {resolve,join,extname,sep} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawn,execFileSync,execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {setTimeout as sleep} from 'node:timers/promises';
+const exec=promisify(execFile),db='apois_ride_lifecycle_qa';
+const sql=async(s)=>(await exec('sudo',['-u','postgres','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-d',db,'-c',s],{timeout:15000})).stdout.trim();
+assert.equal(await sql('SELECT current_database()'),db);
+const fid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const rideId=fid(71),pax={auth:fid(1),domain:fid(21),name:'PASSAGEIRO QA COMPARTILHADO'},driver={auth:fid(2),domain:fid(22),driver:fid(32),name:'CONDUTOR QA COMPARTILHADO'};
+const lit=s=>"'"+String(s).replaceAll("'","''")+"'";
+const host='https://tbbzkrfupmqdywnzgnms.supabase.co';
+const now=Math.floor(Date.now()/1000),enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+for(const a of [pax,driver]){
+ a.user={id:a.auth,aud:'authenticated',role:'authenticated',email:a.auth+'@example.invalid',app_metadata:{provider:'email',providers:['email']},user_metadata:{name:a.name,full_name:a.name},created_at:new Date().toISOString()};
+ a.token=enc({alg:'HS256',typ:'JWT'})+'.'+enc({iss:host+'/auth/v1',sub:a.auth,aud:'authenticated',role:'authenticated',iat:now,exp:now+3600,session_id:a.domain})+'.synthetic-not-valid';
+ a.session={access_token:a.token,refresh_token:'synthetic-not-valid',token_type:'bearer',expires_in:3600,expires_at:now+3600,user:a.user};
+}
+const driverRow={id:driver.driver,user_id:driver.domain,name:driver.name,category:'carros',approval_status:'aprovado',documents_status:'approved',subscription_status:'teste',is_online:true,vehicle_model:'Veículo QA',vehicle_color:'Branco',vehicle_plate:'QAA1B23',phone:null,photo_url:'https://fixture.invalid/photo',selfie_url:'https://fixture.invalid/selfie',cnh_url:'https://fixture.invalid/cnh',cnh_back_url:'https://fixture.invalid/cnhback',vehicle_document_url:'https://fixture.invalid/crlv',vehicle_photo_url:'https://fixture.invalid/car',current_lat:-9.4,current_lng:-40.5,last_location_at:new Date().toISOString()};
+const profile=a=>({id:a.domain,auth_user_id:a.auth,name:a.name,full_name:a.name,email:a.user.email,phone:null,avatar_url:null,city:'Petrolina',average_rating:null,total_ratings:0,completed_rides:0,is_blocked:false,created_at:a.user.created_at});
+const actor=async(a,expr)=>JSON.parse((await sql("SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub',"+lit(a.auth)+",false); SELECT COALESCE(to_jsonb("+expr+"),'null'::jsonb)")).split('\n').at(-1));
+const readRide=a=>actor(a,"(SELECT row_to_json(r) FROM public.rides r WHERE id="+lit(rideId)+")");
+const writes=[],reads={passenger:0,driver:0},blocked=new Map();
+const state=()=>sql('SELECT status FROM public.rides WHERE id='+lit(rideId));
+const rpc=(a,name,args)=>{
+ assert.equal(args._ride_id,rideId);
+ if(name==='driver_start_ride')return actor(a,'public.driver_start_ride('+lit(rideId)+','+lit(args._security_code)+')');
+ return actor(a,'public.'+name+'('+lit(rideId)+')');
+};
+const bodyOf=req=>{try{return JSON.parse(req.postData??'{}')}catch{return null}};
+async function fixture(kind,req){
+ const u=new URL(req.url);if(u.origin!==host)return null;
+ const a=kind==='passenger'?pax:driver;
+ if(req.method==='OPTIONS')return {status:204,body:null};
+ const hdr=k=>Object.entries(req.headers??{}).find(([n])=>n.toLowerCase()===k)?.[1];
+ if(hdr('authorization')!=='Bearer '+a.token)return {status:401,body:{message:'synthetic auth mismatch'}};
+ const method=req.method,path=u.pathname,q=u.searchParams,eq=(k,v)=>q.get(k)==='eq.'+v;
+ const one=String(hdr('accept')).includes('vnd.pgrst.object');
+ const row=v=>v?one?v:[v]:one?null:[];
+ const ok=body=>({status:200,body});
+ const missing=()=>one?{status:406,body:{code:'PGRST116',message:'No fixture rows',details:'The result contains 0 rows'}}:ok([]);
+ if(method==='GET'&&path==='/auth/v1/user')return ok(a.user);
+ if(method==='GET'&&path==='/rest/v1/users'){
+  if(eq('id',a.domain)||eq('auth_user_id',a.auth))return ok(row(profile(a)));
+  if(kind==='driver'&&eq('id',pax.domain)&&q.get('select')?.includes('name'))return ok(row(profile(pax)));
+  return missing();
+ }
+ if(kind==='driver'&&method==='POST'&&path==='/rest/v1/rpc/driver_get_profile')return ok(driverRow);
+ if(kind==='driver'&&method==='GET'&&path==='/rest/v1/drivers'&&eq('user_id',driver.domain))return ok(row(driverRow));
+ if(kind==='passenger'&&method==='GET'&&path==='/rest/v1/drivers'&&eq('id',driver.driver))return ok(row(driverRow));
+ if(method==='GET'&&path==='/rest/v1/rides'){
+  const r=await readRide(a);reads[kind]++;
+  if(!r)return missing();
+  if(q.has('id')&&!eq('id',rideId))return missing();
+  if(q.has('passenger_id')&&!eq('passenger_id',pax.domain))return missing();
+  if(q.has('driver_id')&&q.get('driver_id')!=='eq.'+driver.driver&&q.get('driver_id')!=='is.null')return missing();
+  if(q.get('driver_id')==='is.null'&&r.driver_id!==null)return missing();
+  if(q.get('driver_id')==='eq.'+driver.driver&&r.driver_id!==driver.driver)return missing();
+  if(q.get('queued_after_ride_id')==='not.is.null'&&!r.queued_after_ride_id)return missing();
+  if(q.has('offered_driver_ids')&&(!q.get('offered_driver_ids').includes(driver.domain)||!r.offered_driver_ids.includes(driver.domain)))return missing();
+  if(q.has('status')){const v=q.get('status');if(v.startsWith('eq.')&&v.slice(3)!==r.status)return missing();if(v.startsWith('in.(')&&!v.slice(4,-1).replaceAll('"','').split(',').includes(r.status))return missing();}
+  // Never serve a ride to a broad, unscoped query.
+  if(!['id','passenger_id','driver_id','offered_driver_ids'].some(k=>q.has(k)))return missing();
+  return ok(row({...r,security_code:null,driver_name:r.driver_id?driver.name:null,driver_vehicle_model:driverRow.vehicle_model,driver_vehicle_color:driverRow.vehicle_color,driver_vehicle_plate:driverRow.vehicle_plate,driver_latitude:-9.4,driver_longitude:-40.5,passenger_rating:null}));
+ }
+ if(method==='POST'&&path.startsWith('/rest/v1/rpc/')){
+  const name=path.split('/').at(-1),args=bodyOf(req);
+  if(kind==='passenger'&&name==='get_passenger_ride_security_code'&&args?._ride_id===rideId)return ok(await rpc(a,name,args));
+  if(kind==='driver'&&['driver_accept_ride','driver_mark_arrived','driver_start_ride'].includes(name)&&args?._ride_id===rideId){
+   if(name==='driver_start_ride'&&!/^\d{4}$/.test(args._security_code??''))return {status:422,body:{message:'bad synthetic PIN'}};
+   try{const result=await rpc(a,name,args);writes.push(name);return ok(result)}catch(e){return {status:409,body:{message:(e.stderr??'fixture failure').split('\n')[0]}}}
+  }
+  if(name==='get_passenger_payment_methods'&&kind==='passenger')return ok([{id:fid(81),code:'cash',is_active:true,enabled:true,requires_balance:false}]);
+ }
+ if(method==='POST'&&path==='/functions/v1/driver-finish-redispatch'&&kind==='driver'&&bodyOf(req)?.ride_id===rideId){
+  const r=await rpc(a,'driver_finish_ride',{_ride_id:rideId});writes.push('driver_finish_ride');return ok({ok:true,ride:r,redispatch:'not_required'});
+ }
+ if(method==='POST'&&path==='/functions/v1/send-ride-push'&&kind==='driver'&&bodyOf(req)?.ride_id===rideId)return ok({ok:true,synthetic:true});
+ if(method==='GET'&&path==='/rest/v1/passenger_wallets'&&eq('passenger_id',pax.domain))return ok(row({passenger_id:pax.domain,balance:0,is_blocked:false}));
+ if(method==='GET'&&path==='/rest/v1/ride_categories')return ok([{id:fid(81),code:'carros',name:'Carro',is_active:true,sort_order:1}]);
+ if(method==='GET'&&path==='/rest/v1/payment_methods')return ok([{id:fid(81),code:'cash',name:'Dinheiro',is_active:true,sort_order:1}]);
+ if(method==='GET'&&['/rest/v1/app_settings','/rest/v1/notifications','/rest/v1/cancellation_fees','/rest/v1/driver_wallets','/rest/v1/tariff_rules'].includes(path))return missing();
+ return null;
+}
+const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.wasm':'application/wasm'};
+const browser=execFileSync('sh',['-c','command -v google-chrome || command -v chromium || command -v chromium-browser'],{encoding:'utf8'}).trim();
+const resources=[];
+async function open(kind,path,entry,route,a){
+ const root=resolve(path);assert.ok(existsSync(join(root,entry)));
+ const server=createServer((req,res)=>{
+  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405).end();return;}
+  const p=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+  if(p==='/__health'){res.writeHead(200,{'content-type':'text/html'}).end('<html><body>local QA</body></html>');return;}
+  const target=resolve(root,'.'+p);if(!target.startsWith(root+sep)||!existsSync(target)||!statSync(target).isFile()){res.writeHead(404).end();return;}
+  res.writeHead(200,{'content-type':types[extname(target)]??'application/octet-stream','cache-control':'no-store'});res.end(req.method==='HEAD'?undefined:readFileSync(target));
+ });
+ await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ const origin='http://127.0.0.1:'+server.address().port;
+ const profile=mkdtempSync(join(tmpdir(),'apois-shared-'+kind+'-'));
+ const chrome=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--no-first-run','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+ const item={server,chrome,profile};resources.push(item);
+ const f=join(profile,'DevToolsActivePort');for(let i=0;i<150&&!existsSync(f);i++)await sleep(100);
+ assert.ok(existsSync(f));
+ const port=readFileSync(f,'utf8').split('\n')[0],target=await(await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT'})).json();
+ const ws=new WebSocket(target.webSocketDebuggerUrl);item.ws=ws;
+ await new Promise((ok,no)=>{ws.addEventListener('open',ok,{once:true});ws.addEventListener('error',no,{once:true})});
+ let serial=0,exceptions=[];const pending=new Map();
+ const call=(method,params={})=>new Promise((ok,no)=>{const id=++serial;const timeout=setTimeout(()=>{pending.delete(id);no(Error('CDP timeout '+kind+' '+method))},15000);pending.set(id,m=>{clearTimeout(timeout);m.error?no(Error(method+' '+JSON.stringify(m.error))):ok(m.result)});ws.send(JSON.stringify({id,method,params}));});
+ ws.addEventListener('message',e=>{
+  const m=JSON.parse(e.data);if(m.id){const cb=pending.get(m.id);if(cb){pending.delete(m.id);cb(m)}return}
+  if(m.method==='Runtime.exceptionThrown')exceptions.push(m.params.exceptionDetails.text);
+  if(m.method!=='Fetch.requestPaused')return;
+  const {requestId,request}=m.params;
+  void(async()=>{
+   const u=new URL(request.url);
+   if(u.origin===origin&&['GET','HEAD'].includes(request.method)){await call('Fetch.continueRequest',{requestId});return;}
+   let result;try{result=await fixture(kind,request)}catch(e){console.log('SHARED_FIXTURE_ERROR',kind,u.pathname,String(e));result={status:500,body:{message:'fixture failure'}};}
+   if(!result){const k=kind+' '+request.method+' '+u.pathname;blocked.set(k,(blocked.get(k)??0)+1);await call('Fetch.failRequest',{requestId,errorReason:'BlockedByClient'});return;}
+   const requested=Object.entries(request.headers??{}).find(([k])=>k.toLowerCase()==='access-control-request-headers')?.[1]??'authorization,apikey,content-type,x-client-info,prefer';
+   await call('Fetch.fulfillRequest',{requestId,responseCode:result.status,responseHeaders:[{name:'Access-Control-Allow-Origin',value:origin},{name:'Access-Control-Allow-Methods',value:'GET,HEAD,POST,OPTIONS'},{name:'Access-Control-Allow-Headers',value:String(requested)},{name:'content-type',value:'application/json'},{name:'cache-control',value:'no-store'}],body:result.body===null?'':Buffer.from(JSON.stringify(result.body)).toString('base64')});
+  })().catch(e=>console.log('SHARED_CDP_ERROR',String(e)));
+ });
+ for(const method of ['Page.enable','Runtime.enable','Network.enable'])await call(method);
+ await call('Network.setBypassServiceWorker',{bypass:true});await call('Network.setBlockedURLs',{urls:['ws://*','wss://*']});
+ await call('Fetch.enable',{patterns:[{urlPattern:'http*',requestStage:'Request'}]});
+ await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true,screenWidth:390,screenHeight:844});
+ await call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+ const key=kind==='passenger'?'apois-superapp-corridas-auth-v1':'sb-tbbzkrfupmqdywnzgnms-auth-token';
+ await call('Page.addScriptToEvaluateOnNewDocument',{source:'if(location.origin==='+JSON.stringify(origin)+'){localStorage.setItem('+JSON.stringify(key)+','+JSON.stringify(JSON.stringify(a.session))+');localStorage.setItem("apois:driver:online","1");}'});
+ const evalJS=async expression=>(await call('Runtime.evaluate',{expression,returnByValue:true})).result.value;
+ await call('Page.navigate',{url:origin+'/'+entry+'#'+route});
+ const view=()=>evalJS('({route:location.hash,body:document.body?.innerText??"",buttons:[...document.querySelectorAll("button")].filter(e=>e.getClientRects().length).map(e=>e.innerText.trim())})');
+ const wait=async(check,label)=>{let v;for(let i=0;i<140;i++){await sleep(150);try{v=await view();if(check(v))return v}catch{}}throw Error(kind+' '+label+' '+JSON.stringify({v,reads,writes,blocked:Object.fromEntries(blocked),exceptions}));};
+ const click=async re=>{const found=await evalJS('(()=>{const re=new RegExp('+JSON.stringify(re)+',"i");const e=[...document.querySelectorAll("button")].find(e=>!e.disabled&&e.getClientRects().length&&re.test(e.innerText.trim()));if(!e)return false;e.scrollIntoView({block:"center"});e.click();return true})()');assert.ok(found,kind+' click '+re+' '+JSON.stringify(await view()));};
+ return {view,wait,click,evalJS,call,exceptions};
+}
+try{
+ await sql("INSERT INTO public.rides(id,passenger_id,status,category,origin, destination,origin_lat,origin_lng,destination_lat,destination_lng,origin_name,destination_name,intermediates,estimated_price,fare_amount_cents,payment_method,offered_driver_ids,candidate_driver_ids,request_expires_at,search_expires_at) VALUES("+lit(rideId)+",fid(21),'procurar_motorista','carros','{\"lat\":-9.4,\"lng\":-40.5}','{\"lat\":-9.42,\"lng\":-40.51}',-9.4,-40.5,-9.42,-40.51,'EMBARQUE COMPARTILHADO QA','DESTINO COMPARTILHADO QA','[]',10,1000,'cash',ARRAY[fid(22)],ARRAY[fid(22)],clock_timestamp()+interval '2 minutes',clock_timestamp()+interval '3 minutes')");
+ const [p,d]=await Promise.all([open('passenger',process.argv[2],'modules/corridas/index.html','/corrida/'+rideId,pax),open('driver',process.argv[3],'index.html','/motorista/app',driver)]);
+ await p.wait(v=>/procurando|buscando|motorista/i.test(v.body)&&v.route.includes(rideId),'search screen');
+ // Deliberately lose realtime; focus/online and foreground read fallback must recover the offer.
+ await d.evalJS('window.dispatchEvent(new Event("online"))');
+ await d.wait(v=>v.buttons.some(t=>/aceitar corrida/i.test(t)),'offer screen');
+ assert.equal(await state(),'procurar_motorista');
+ await d.click('aceitar corrida');
+ await d.wait(v=>v.buttons.some(t=>/cheguei/i.test(t)),'accepted controls');
+ await p.evalJS('window.dispatchEvent(new Event("online"))');
+ await p.wait(v=>v.body.includes(driver.name),'passenger observes acceptance');
+ assert.equal(await state(),'motorista_a_caminho');
+ assert.deepEqual(writes,['driver_accept_ride']);
+ console.log('SHARED_COMPILED_APPS_ACCEPT_QA_OK '+JSON.stringify({rideId,reads,writes,actualPostgres:true,syntheticAuth:true,device:'NOT_TESTED',realtime:false,creation:'NOT_TESTED'}));
+}catch(e){console.error('SHARED_COMPILED_APPS_FAILURE',String(e));throw e}
+finally{for(const a of resources){a.ws?.close();a.chrome?.kill();await new Promise(ok=>a.server.close(ok));await sleep(300);rmSync(a.profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});}}

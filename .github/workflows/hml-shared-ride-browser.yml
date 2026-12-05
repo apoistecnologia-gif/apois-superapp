@@ -1,0 +1,213 @@
+name: Shared Passenger Motorista disposable browser QA
+on:
+  push:
+    branches: [hml/vps-cartography-apps-20261201]
+    paths: ['.github/workflows/hml-shared-ride-browser.yml','qa-visual/shared-ride-browser.mjs']
+permissions:
+  contents: read
+jobs:
+  integrated:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      APOIS_LAUNCH_MODE: corridas_only
+      VITE_APOIS_PARTNER_VECTOR_MAP_ID: 1af3628136c58ef870ba9d1a
+      VITE_APOIS_PARTNER_CLOUD_STYLE_VERIFIED: 'true'
+      VITE_APOIS_DRIVER_NAVIGATION_PILOT: '1'
+      VITE_APOIS_PROFILE_MUNICIPALITY_HML: 'true'
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+      CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
+      APOIS_SUPERAPP_RIDES_PUSH_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: migration
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: c96395de164e78109c0153d33b1276560a506771
+          persist-credentials: false
+          path: baseline
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/say-hello-buddy-23-84b5dcbf
+          ref: 81ba01c1fc82f40b7129cd22c4c66c2ab725655b
+          persist-credentials: false
+          path: transport
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d1d0b75258c3b3a39ab73af2f11b475a95d6508c
+          path: cnefe-verified
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Test exact signed client and original address contracts
+        run: |
+          node --experimental-strip-types --test migration/scripts/cartography-only/pilot-ride-client.test.mjs migration/scripts/cartography-only/legacy-fare-guard.test.mjs migration/scripts/hml-map-migration/premium-map-source.test.mjs migration/scripts/cartography-only/automatic-places.test.mjs migration/scripts/cartography-only/osm-v2-search-client.test.mjs migration/scripts/hml-map-migration/cnefe-search-client.test.mjs migration/scripts/cartography-only/passenger-native-lifecycle.test.mjs migration/scripts/hml-map-migration/regional-places-core.test.mjs migration/scripts/hml-map-migration/hml-regional-route-client.test.mjs migration/scripts/hml-map-migration/hml-regional-reverse-client.test.mjs migration/scripts/hml-map-migration/hml-regional-reverse-v3.test.mjs
+      - name: Rebuild actual Passenger baseline without access to operational services
+        working-directory: baseline
+        run: |
+          set -euo pipefail
+          for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          git submodule update --init --depth 1 -- sources/apois-corridas-passageiro
+          test "$(git -C sources/apois-corridas-passageiro rev-parse HEAD)" = 7b047f75a1a919a5336c0df6e0d60b14b02f2618
+          node scripts/build-isolated-module.mjs corridas
+      - name: Apply all previously approved cartography overlays and signed review in one official workspace
+        working-directory: baseline
+        run: |
+          set -euo pipefail
+          M=../migration/scripts/cartography-only
+          W=.work/corridas
+          node "$M/apply-renderer-only.mjs" passenger "$W" ../transport
+          node "$M/apply-route-only.mjs" passenger "$W"
+          node "$M/apply-search-only.mjs" "$W"
+          node "$M/apply-reverse-only.mjs" "$W"
+          node ../cnefe-verified/scripts/hml-map-migration/apply-cnefe-original-ui.mjs "$W"
+          node "$M/apply-passenger-search-ux.mjs" "$W"
+          node "$M/apply-passenger-native-lifecycle.mjs" "$W"
+          find "$W/src" -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/before-receipt.sha256"
+          node "$M/apply-signed-pilot-review.mjs" "$W"
+          find "$W/src" -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/after-receipt.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(n):
+              return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
+          a=read('before-receipt.sha256');b=read('after-receipt.sha256')
+          assert {k.removeprefix('.work/corridas/') for k in a if a[k]!=b.get(k)}=={'src/hooks/rides/use-ride-request.tsx','src/routes/_authenticated.revisar-solicitacao.tsx'}
+          assert b.keys()-a.keys()=={'.work/corridas/src/lib/pilot-ride-client.ts','.work/corridas/src/lib/legacy-fare-guard.mjs','.work/corridas/src/lib/legacy-fare-guard.d.mts'}
+          assert not a.keys()-b.keys()
+          PY
+          node --experimental-strip-types --test "$M/pickup-intent.test.mjs"
+          node "$M/apply-passenger-pickup-intent.mjs" "$W"
+          node --test ../migration/scripts/cartography-only/pickup-intent-workspace.test.mjs
+          find .work/corridas/src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/pickup-intent-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(n):
+              return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
+          a=read('after-receipt.sha256');b=read('pickup-intent-after.sha256')
+          assert not a.keys()-b.keys()
+          assert {k for k in a if a[k]!=b[k]}=={'.work/corridas/src/hooks/use-pickup-address.tsx','.work/corridas/src/hooks/use-route.tsx','.work/corridas/src/routes/_authenticated.buscar-destino.tsx','.work/corridas/src/routes/_authenticated.inicio.tsx','.work/corridas/src/components/map/PassengerMap.tsx','.work/corridas/src/hooks/rides/use-ride-request.tsx','.work/corridas/src/routes/_authenticated.corrida.$rideId.tsx','.work/corridas/src/components/rides/RideStopsInput.tsx'}
+          assert b.keys()-a.keys()=={'.work/corridas/src/lib/pickup-intent.ts'}
+          print('GPS_FIRST_MANUAL_PICKUP_ONLY_SOURCE_BOUNDARY_VERIFIED')
+          PY
+          node --test $M/pix-direct-methods.test.mjs
+          node $M/apply-pix-direct-passenger.mjs "$W"
+          find .work/corridas/src -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/pix-direct-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(n):return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
+          a=read('pickup-intent-after.sha256');b=read('pix-direct-after.sha256')
+          assert not a.keys()-b.keys()
+          assert {k for k in a if a[k]!=b[k]}=={'.work/corridas/src/types/payments.ts','.work/corridas/src/services/payments/payment-config.ts','.work/corridas/src/services/payments/payment-service.ts','.work/corridas/src/hooks/use-payment-methods.tsx','.work/corridas/src/routes/_authenticated.revisar-solicitacao.tsx'}
+          assert b.keys()-a.keys()=={'.work/corridas/src/services/payments/pix-direct-methods.mjs','.work/corridas/src/services/payments/pix-direct-methods.d.mts'}
+          print('PIX_DIRECT_PASSENGER_ONLY_SOURCE_BOUNDARY_VERIFIED')
+          PY
+          node --experimental-strip-types --test ../migration/scripts/cartography-only/passenger-read-model.test.mjs
+          node ../migration/scripts/cartography-only/apply-passenger-read-model.mjs .work/corridas
+          find '.work/corridas/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/passenger-read-model-after.sha256"
+          python3 - <<'PY'
+          import os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def read(n):return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
+          a=read('pix-direct-after.sha256');b=read('passenger-read-model-after.sha256')
+          assert not a.keys()-b.keys()
+          assert {k.removeprefix('.work/corridas/') for k in a if a[k]!=b[k]}=={'src/hooks/use-auth.tsx','src/routes/_authenticated.perfil.tsx','src/routes/_authenticated.notificacoes.tsx','src/components/notifications/PushStatusCard.tsx','src/components/auth/AuthGuard.tsx','src/services/rides/active-ride-service.ts','src/hooks/rides/use-active-ride.tsx','src/routes/_authenticated.corrida.$rideId.tsx','src/components/rides/active/PassengerDriverRating.tsx'}
+          assert b.keys()-a.keys()=={'.work/corridas/src/lib/passengerReadModel.ts'}
+          print('PASSENGER_READ_MODEL_ONLY_SOURCE_BOUNDARY_VERIFIED')
+          PY
+          node --experimental-strip-types --test ../migration/scripts/cartography-only/passenger-recovery-proof.test.mjs
+          node ../migration/scripts/cartography-only/apply-passenger-recovery-proof.mjs .work/corridas
+          node --experimental-strip-types --test ../migration/scripts/cartography-only/passenger-email-return.test.mjs
+          node ../migration/scripts/cartography-only/apply-passenger-email-return.mjs .work/corridas
+          node --test "$M/profile-municipality.test.mjs"
+          node "$M/apply-passenger-profile-municipality.mjs" "$W"
+          node "$M/apply-public-auth-touch.mjs" passenger "$W"
+          cp "$W/dist/index.html" "$RUNNER_TEMP/official-client-entry.html"
+          cd "$W"
+          bun install --lockfile-only --ignore-scripts
+          bun install --frozen-lockfile
+          bun run typecheck
+          VITE_APOIS_PROFILE_MUNICIPALITY_HML=true VITE_APOIS_CNEFE_HML=true VITE_APOIS_OSM_SEARCH_V2=true VITE_APOIS_NAVIGATION_PILOT=1 VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY=OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
+          for marker in 'data-apois-regional-provider' '/maps/v1/route' '/maps/v2/search' '/maps/v3/reverse' '/maps/v2/street-search' '/navigation/v1/receipt' 'request-ride-navigation-hml' 'Confirmar pontos e consultar preço' 'Continuar com Google' 'Rua sem nome oficial'; do
+            grep -R -Fq "$marker" dist/assets
+          done
+          grep -Fq 'origin:MAPS_ORIGIN,transport:"regional",session:cnefeSession' src/services/places/places-service.ts
+          node ../../../migration/scripts/cartography-only/restore-official-entry-bridges.mjs "$RUNNER_TEMP/official-client-entry.html" dist/index.html
+          cd ../..
+          node superapp/shell/build.mjs
+          node --experimental-strip-types ../migration/scripts/cartography-only/install-passenger-email-return-bridge.mjs superapp/shell/dist
+          node scripts/qa/verify-client-corridas-loading-v1.mjs superapp/shell/dist/modules/corridas/index.html
+          grep -R -Fq 'request-ride-navigation-hml' superapp/shell/dist/modules/corridas
+          grep -R -Fq 'Sem avaliação' superapp/shell/dist/modules/corridas
+          grep -R -Fq 'Município residencial (opcional)' superapp/shell/dist/modules/corridas
+          echo PASSENGER_STRUCTURED_MUNICIPALITY_ISOLATED_QA_ONLY
+          echo COMPLETE_OFFICIAL_PASSENGER_SHELL_CARTOGRAPHY_AND_RECEIPT_QA_NO_APK_NO_DEPLOY
+          echo PASSENGER_READ_MODEL_INCLUDED_IN_EXACT_RELEASE_CHAIN_QA
+
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3a5b96747a233103ac6d352fc802d051e4236ef2
+          path: pinned-navigation-lab
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 328172f7a14101300de6adba8159436899c2ddd9
+          path: official-qa307
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/movvi-go-connect
+          ref: 064419827a87c19991dab47d424b02a6c24a577d
+          path: driver-transport
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/apois-openshift-hml
+          ref: 613742b6c12c1a8d0099cbf6894eb63bb24cc10d
+          token: ${{ secrets.APOIS_REPO_TOKEN }}
+          persist-credentials: false
+          path: infra-fixture
+      - name: Rebuild official Motorista without touching Entregas or live services
+        shell: bash
+        env:
+          APOIS_REPO_TOKEN: ${{ secrets.APOIS_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$APOIS_REPO_TOKEN"
+          stage="$RUNNER_TEMP/apois-qa307-official"
+          mv official-qa307 "$stage"
+          for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          git -C "$stage" -c url."https://x-access-token:${APOIS_REPO_TOKEN}@github.com/".insteadOf=https://github.com/ submodule update --init --recursive
+          unset APOIS_REPO_TOKEN
+          node migration/scripts/hml-navigation/prepare-qa307-official-web.mjs "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/driver-transport"
+          cd "$stage"
+          bash .apois-qa307-vps-web.sh
+          test ! -d .work/partner-entregador/dist
+          test ! -d .work/partner-entregador/.output
+          grep -R -Fq 'Navegação APOIS' .work/partner-motorista/dist/client
+          grep -R -Fq 'ApoisConfirmedNavigation' .work/partner-motorista/dist/client
+          echo QA307_OFFICIAL_DRIVER_WEB_BRIDGE_COMPILED_NO_APK_NO_DEPLOY
+
+      - name: Shared isolated PostgreSQL and both compiled browser interfaces
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql
+          sudo -u postgres createdb apois_ride_lifecycle_qa
+          trap 'sudo -u postgres dropdb --if-exists apois_ride_lifecycle_qa' EXIT
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d apois_ride_lifecycle_qa -f infra-fixture/dispatch-lab/official-ride-authority/ride-active-cycle.setup.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d apois_ride_lifecycle_qa -f infra-fixture/dispatch-lab/official-ride-authority/dispatch-v16.setup.sql
+          node --unhandled-rejections=strict migration/qa-visual/shared-ride-browser.mjs baseline/superapp/shell/dist "$RUNNER_TEMP/apois-qa307-official/.work/partner-motorista/dist/client"
