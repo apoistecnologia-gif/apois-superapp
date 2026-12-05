@@ -230,7 +230,7 @@ async function open(kind,path,entry,route,a){
    previous=t;
    await sleep(100);
   }
-  assert.ok(stable>=3,kind+' touch target did not settle '+re+' '+JSON.stringify(t));
+  assert.ok(stable>=3,kind+' touch target did not settle '+re+' '+JSON.stringify({t,view:await view(),exceptions}));
   assert.ok(t?.hit,kind+' actionable '+re+' '+JSON.stringify({t,view:await view()}));
   // Record trusted browser events, without invoking the target's handler directly.
   if(creation&&kind==='passenger'){
@@ -441,14 +441,30 @@ try{
  await p.wait(v=>v.route.includes(rideId)&&/buscando motoristas|procurando/i.test(v.body),'passenger remains searching after rejection');
  assert.equal(driverActions.length,1);
  console.log('SHARED_DRIVER_REJECT_UI_QA_OK');
- // Passenger closes the rejected trip through the same actual cancellation CTA.
- await p.act('cancelar corrida|cancelar viagem');
- await p.wait(v=>v.buttons.some(t=>/confirmar cancelamento/i.test(t)),'cancel rejected ride');
- await p.act('confirmar cancelamento');
- for(let i=0;i<80&&await state()!=='cancelada_passageiro';i++)await sleep(150);
- assert.equal(await state(),'cancelada_passageiro');
+ // Independently verify the searching-state cancellation action, but do not
+ // let failure of this separate scenario prevent diagnosis of driver cancellation.
+ let searchCancelFailure=null;
+ try{
+  await p.act('cancelar corrida|cancelar viagem|cancelar busca|cancelar solicitaç|^cancelar$');
+  await p.wait(v=>v.buttons.some(t=>/confirmar cancelamento/i.test(t)),'cancel rejected ride');
+  await p.act('confirmar cancelamento');
+  for(let i=0;i<80&&await state()!=='cancelada_passageiro';i++)await sleep(150);
+  assert.equal(await state(),'cancelada_passageiro');
+  console.log('SHARED_PASSENGER_SEARCH_CANCEL_UI_QA_OK');
+ }catch(e){
+  searchCancelFailure=String(e);
+  console.log('SHARED_PASSENGER_SEARCH_CANCEL_UI_FAILURE '+JSON.stringify({error:searchCancelFailure,view:await p.view(),state:await state()}));
+  // Explicit laboratory cleanup only, not claimed as a UI success. Use the
+  // authenticated owner RPC to close the fixture, preserve the failed gate.
+  if(await state()==='procurar_motorista'){
+   const cleanup=await actor(pax,"(SELECT row_to_json(c) FROM public.cancel_own_ride("+lit(rideId)+") c)");
+   assert.equal(cleanup.ok,true);
+  }
+  assert.equal(await state(),'cancelada_passageiro');
+  console.log('SHARED_SEARCH_CANCEL_FIXTURE_CLEANUP_ONLY');
+ }
  await p.evalJS('window.dispatchEvent(new Event("online"))');
- await p.wait(v=>/cancelad|encerrad/i.test(v.body),'rejected ride ended');
+ await p.wait(v=>/cancelad|encerrad/i.test(v.body)||v.route.includes('/inicio'),'rejected ride ended');
  await seedOffer(74);
  await d.act('aceitar corrida');
  await d.wait(v=>/indo ao passageiro/i.test(v.body),'driver accepted fourth ride');
@@ -469,6 +485,7 @@ try{
  await d.wait(v=>!/indo ao passageiro/i.test(v.body)&&!v.buttons.some(t=>/digitar PIN e iniciar corrida|aceitar corrida/i.test(t)),'driver released after cancellation');
  assert.deepEqual(driverActions,[{action:'reject',rideId:fid(73),reason:null},{action:'cancel',rideId:fid(74),reason:'Não consigo atender esta corrida'}]);
  console.log('SHARED_DRIVER_CANCEL_UI_QA_OK '+JSON.stringify({driverActions,passengerSearching:true,oldPinRevoked:true,pricePreserved:true,actualSql:true,redispatch:'SYNTHETIC_DEFERRED',realWrites:0}));
+ assert.equal(searchCancelFailure,null,'Independent searching cancellation UI remains unresolved');
 
  }
 }catch(e){console.error('SHARED_COMPILED_APPS_FAILURE',String(e));throw e}
