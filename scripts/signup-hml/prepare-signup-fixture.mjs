@@ -18,7 +18,7 @@ const once=(a,b)=>{assert.equal(s.split(a).length,2,'signup fixture anchor '+a);
 assert.ok(s.includes('if (!acceptTerms)')&&s.includes('...municipalityFields,'));
 for(const k of ['terms_accepted','privacy_accepted','terms_version','privacy_version','legal_acceptance_source'])assert.ok(!s.includes(k));
 s='import {signupLegalMetadata} from "@/lib/signupLegalMetadata";\n'+s;
-once('    setLoading(true);\n    try {\n      const { data, error } = await supabase.auth.signUp({','    // HML UI FIXTURE ONLY: never submit outside the local QA browser.\n    if(location.hostname!=="127.0.0.1"||import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY!=="sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE"){toast.error("Simulação indisponível.");return;}\n    const legalFields=signupLegalMetadata(acceptTerms,{terms:"synthetic-terms-hml",privacy:"synthetic-privacy-hml"});\n    setLoading(true);\n    try {\n      const { data, error } = await supabase.auth.signUp({');
+once('    setLoading(true);\n    try {\n      const { data, error } = await supabase.auth.signUp({','    // HML UI FIXTURE ONLY: never submit outside the local QA browser.\n    if(location.hostname!=="127.0.0.1"||import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"]!=="sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE"){toast.error("Simulação indisponível.");return;}\n    const legalFields=signupLegalMetadata(acceptTerms,{terms:"synthetic-terms-hml",privacy:"synthetic-privacy-hml"});\n    setLoading(true);\n    try {\n      const { data, error } = await supabase.auth.signUp({');
 once('            ...municipalityFields,','            ...municipalityFields,\n            ...legalFields,');
 const forms=[...s.matchAll(/<form\b[^>]*\bonSubmit=\{handleRegister\}[^>]*>/g)];
 assert.equal(forms.length,1);
