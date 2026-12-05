@@ -127,12 +127,14 @@ jobs:
           node ../migration/scripts/cartography-only/apply-passenger-recovery-proof.mjs .work/corridas
           node --experimental-strip-types --test ../migration/scripts/cartography-only/passenger-email-return.test.mjs
           node ../migration/scripts/cartography-only/apply-passenger-email-return.mjs .work/corridas
+          node --test "$M/profile-municipality.test.mjs"
+          node "$M/apply-passenger-profile-municipality.mjs" "$W"
           cp "$W/dist/index.html" "$RUNNER_TEMP/official-client-entry.html"
           cd "$W"
           bun install --lockfile-only --ignore-scripts
           bun install --frozen-lockfile
           bun run typecheck
-          VITE_APOIS_CNEFE_HML=true VITE_APOIS_OSM_SEARCH_V2=true VITE_APOIS_NAVIGATION_PILOT=1 VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY=OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
+          VITE_APOIS_PROFILE_MUNICIPALITY_HML=true VITE_APOIS_CNEFE_HML=true VITE_APOIS_OSM_SEARCH_V2=true VITE_APOIS_NAVIGATION_PILOT=1 VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE VITE_GOOGLE_MAPS_API_KEY=OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY VITE_GOOGLE_MAPS_NATIVE_API_KEY= VITE_ENABLE_NATIVE_PUSH=false bun run build:capacitor
           for marker in 'data-apois-regional-provider' '/maps/v1/route' '/maps/v2/search' '/maps/v3/reverse' '/maps/v2/street-search' '/navigation/v1/receipt' 'request-ride-navigation-hml' 'Confirmar pontos e consultar preço' 'Continuar com Google' 'Rua sem nome oficial'; do
             grep -R -Fq "$marker" dist/assets
           done
