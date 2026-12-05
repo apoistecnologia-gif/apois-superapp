@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {pushScope,samePushScope,mayTouchToken,sameRememberedToken,deniedOwnedToken,createNativePushEpoch,nativePushIntentMatches,collectActiveTokens,boundedRevocation} from "./driver-push-scope.ts";
+import {pushScope,samePushScope,mayTouchToken,sameRememberedToken,deniedOwnedToken,createNativePushEpoch,nativePushIntentMatches,collectActiveTokens,boundedRevocation,ownedDeviceRevocationPlan} from "./driver-push-scope.ts";
 test("legacy cache, logout and different account cannot silently touch old token",()=>{
  const a=pushScope({user:{id:"a"},access_token:"one"}),b=pushScope({user:{id:"b"},access_token:"two"});
  assert.equal(mayTouchToken(null,a),false);assert.equal(mayTouchToken("a",null),false);
@@ -65,4 +65,13 @@ test("local logout can proceed after failed or stalled revocation, without claim
  assert.equal(await boundedRevocation(async()=>{}),"confirmed");
  assert.equal(await boundedRevocation(async()=>{throw Error("offline")}),"unconfirmed");
  assert.equal(await boundedRevocation(()=>new Promise(()=>{}),5),"unconfirmed");
+});
+
+test("device revocation can recover via stable device ID but never trusts another account's cache",()=>{
+ const a={userId:"a",accessToken:"one"},b={userId:"b",accessToken:"two"},cached={token:"old",owner:"a",platform:"android"};
+ assert.deepEqual(ownedDeviceRevocationPlan(null,a,"android","device-1"),{deviceId:"device-1",cachedToken:null});
+ assert.deepEqual(ownedDeviceRevocationPlan(cached,b,"android","device-1"),{deviceId:"device-1",cachedToken:null});
+ assert.deepEqual(ownedDeviceRevocationPlan(cached,a,"web",""),{deviceId:null,cachedToken:null});
+ assert.deepEqual(ownedDeviceRevocationPlan(cached,a,"android",""),{deviceId:null,cachedToken:"old"});
+ assert.deepEqual(ownedDeviceRevocationPlan(cached,null,"android","device-1"),{deviceId:null,cachedToken:null});
 });

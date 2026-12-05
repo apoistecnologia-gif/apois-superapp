@@ -59,3 +59,7 @@ export async function boundedRevocation(revoke:()=>Promise<void>,ms=3000):Promis
   ]);
  }finally{if(timer!==undefined)clearTimeout(timer);}
 }
+
+export function ownedDeviceRevocationPlan(cached:RememberedPushToken|null,scope:PushSessionScope|null,platform:string,deviceId:string){
+ return {deviceId:scope&&deviceId?deviceId:null,cachedToken:cached&&cached.platform===platform&&mayTouchToken(cached.owner,scope)?cached.token:null};
+}

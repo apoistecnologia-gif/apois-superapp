@@ -163,6 +163,59 @@ settings=one(settings,'      let nextPrefs = prefs;','      const scope=await re
 settings=one(settings,'        await unregisterCurrentDevice();\n      }\n      await saveDriverPrefs(userId, nextPrefs);','        nativePushEpoch.invalidate();\n        await saveDriverPushPreference(userId,false);\n        if(!samePushScope(scope,await readScope()))throw Error("Sessão alterada.");\n        await unregisterCurrentDevice();\n      }\n      if(!samePushScope(scope,await readScope()))throw Error("Sessão alterada.");\n      await saveDriverPrefs(userId, nextPrefs);');
 writeFileSync(settingsPath,settings);
 console.log("APOIS_DRIVER_LOCAL_LOGOUT_AND_PERSISTED_PUSH_PREFERENCE_PATCHED");
+
+// Do not silently treat missing cache as proof that this device has no active token.
+s=one(s,'nativePushEpoch,collectActiveTokens,type NativePushIntent','nativePushEpoch,collectActiveTokens,ownedDeviceRevocationPlan,type NativePushIntent');
+const revokeStart=s.indexOf('export async function unregisterCurrentDevice(): Promise<void> {');
+const revokeEnd=s.indexOf('\n/**',revokeStart);
+assert.ok(revokeStart>0&&revokeEnd>revokeStart);
+s=s.slice(0,revokeStart)+`export async function unregisterCurrentDevice(expected?:PushSessionScope): Promise<void> {
+  const owner=await readScope();
+  if(expected&&!samePushScope(expected,owner))throw Error("notification_session_changed");
+  nativePushEpoch.invalidate();
+  const remembered=readRememberedToken();
+  if(!owner)return;
+  const platform=detectPlatform();
+  let existingId="";
+  try{existingId=clean(localStorage.getItem(DEVICE_ID_KEY),MAX_DEVICE_ID_LENGTH);}catch{}
+  const plan=ownedDeviceRevocationPlan(remembered,owner,platform,existingId);
+  const targets=new Set<string>();
+  if(plan.cachedToken)targets.add(plan.cachedToken);
+  if(plan.deviceId){
+    const deviceId=plan.deviceId;
+    const found=await collectActiveTokens(async(from,to)=>{
+      if(!samePushScope(owner,await readScope()))throw Error("notification_session_changed");
+      const {data,error,count}=await supabase.from("user_notification_tokens").select("id,token",{count:"exact"}).eq("is_active",true).eq("platform",platform).eq("device_id",deviceId).order("id",{ascending:true}).range(from,to);
+      if(error||!data)throw Error("notification_tokens_lookup_failed");
+      return {rows:data.map(row=>({id:row.id,token:validToken(row.token)})),count};
+    });
+    for(const token of found)targets.add(token);
+  }
+  for(const token of targets){
+    if(!samePushScope(owner,await readScope()))throw Error("notification_session_changed");
+    await deactivateToken(token);
+  }
+  if(!samePushScope(owner,await readScope()))throw Error("notification_session_changed");
+  if(mayTouchToken(remembered?.owner,owner)&&sameRememberedToken(remembered,readRememberedToken()))forgetRememberedToken();
+}
+`+s.slice(revokeEnd);
+s=one(s,'    if(!(await loadDriverPrefs(owner.userId)).push)return;','    if(!(await loadDriverPrefs(owner.userId)).push){await unregisterCurrentDevice(owner);return;}');
+s=one(s,'    if(!denied||!(await stillOwnsRegistration()))return;\n    if(!sameRememberedToken(remembered,readRememberedToken()))return;','    if(!(await stillOwnsRegistration()))return;\n    if(!denied){await unregisterCurrentDevice(owner);return;}\n    if(!sameRememberedToken(remembered,readRememberedToken()))return;');
+// Reload the embedded document after hash-only navigation; a hash change alone preserves JS/Auth memory.
+signout=one(signout,'  window.location.replace(destination);','  window.location.replace(destination);\n  if(embedded)window.location.reload();');
+writeFileSync(signoutPath,signout);
+bridge=one(bridge,'import { registerDeviceToken,readScope } from "@/lib/notifications/deviceTokenService";','import { registerDeviceToken,readScope,unregisterCurrentDevice } from "@/lib/notifications/deviceTokenService";\nimport {loadDriverPrefs} from "@/lib/driverPrefs";');
+bridge=one(bridge,'  const intent:NativePushIntent={scope,epoch};\n  const current=','  if(!(await loadDriverPrefs(scope.userId)).push){await unregisterCurrentDevice(scope);return "disabled";}\n  const intent:NativePushIntent={scope,epoch};\n  const current=');
+bridge=one(bridge,'      await registerDeviceToken({token:value,permission_status:"granted"},intent);','      if(!(await loadDriverPrefs(intent.scope.userId)).push)return;\n      if(registrationIntent!==intent||!nativePushIntentMatches(intent,await readScope(),nativePushEpoch.capture()))return;\n      await registerDeviceToken({token:value,permission_status:"granted"},intent);');
+writeFileSync(nativePath,bridge);
+sync=one(sync,'import {nativePushEpoch} from "@/lib/notifications/driver-push-scope";','import {nativePushEpoch,pushScope} from "@/lib/notifications/driver-push-scope";\nimport {unregisterCurrentDevice} from "@/lib/notifications/deviceTokenService";');
+sync=one(sync,'            await requestPostAuthPermissions({pushEnabled:prefs.push,expectedUserId:normalizedUserId});','            const scope=pushScope(data.session);\n            if(!scope)return;\n            if(!prefs.push)void unregisterCurrentDevice(scope).catch(error=>{if(import.meta.env.DEV)console.warn("[APOIS] revogação push pendente",error);});\n            await requestPostAuthPermissions({pushEnabled:prefs.push,expectedUserId:normalizedUserId});');
+writeFileSync(syncPath,sync);
+settings=one(settings,'      if (isNative()) {\n        const result = await requestPostAuthPermissions({ pushEnabled: true,expectedUserId:userId });\n        if(!samePushScope(scope,await readScope()))throw Error("Sessão alterada.");\n        if (result.push === "granted") {\n          await saveDriverPushPreference(userId,true);','      if (isNative()) {\n        await saveDriverPushPreference(userId,true);\n        const result = await requestPostAuthPermissions({ pushEnabled: true,expectedUserId:userId });\n        if(!samePushScope(scope,await readScope()))throw Error("Sessão alterada.");\n        if(result.push!=="granted"){\n          nativePushEpoch.invalidate();\n          await saveDriverPushPreference(userId,false);\n          await unregisterCurrentDevice(scope);\n        }\n        if (result.push === "granted") {');
+settings=one(settings,'      await unregisterCurrentDevice();\n      toast.success("Preferência de push desativada e revogação solicitada.");','      await unregisterCurrentDevice(scope);\n      toast.success("Preferência de push desativada e revogação solicitada.");');
+settings=one(settings,'        await unregisterCurrentDevice();\n      }\n      if(!samePushScope(scope,await readScope()))','        await unregisterCurrentDevice(scope);\n      }\n      if(!samePushScope(scope,await readScope()))');
+writeFileSync(settingsPath,settings);
+console.log("APOIS_DRIVER_PUSH_DEVICE_RECOVERY_AND_DURABLE_OPT_OUT_PATCHED");
 const target=resolve(root,"src/lib/notifications/driver-push-scope.ts");
 assert.ok(!existsSync(target));
 writeFileSync(path,s);writeFileSync(target,readFileSync(resolve(here,"driver-push-scope.ts"),"utf8"));
