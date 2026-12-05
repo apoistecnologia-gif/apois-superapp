@@ -12,3 +12,5 @@ test("storage write failure blocks submission",()=>{const s=storage();s.setItem=
 test("silent storage write failure blocks submission",()=>{const s=storage();s.setItem=()=>{};assert.throws(()=>registrationJournal(s,id).begin(a),{message:storageMessage})});
 test("corrupt existing marker fails closed",()=>{const s=storage();const j=registrationJournal(s,id);j.begin(a);s.map.set([...s.map.keys()][0],"bad");assert.throws(j.assertClear,{message:pendingMessage})});
 test("invalid account and attempt rejected",()=>{assert.throws(()=>registrationJournal(storage(),"bad"),{message:storageMessage});assert.throws(()=>registrationJournal(storage(),id).begin("bad"),{message:storageMessage})});
+
+test("dispatch requires the exact pending marker",()=>{const s=storage();const j=registrationJournal(s,id);j.begin(a);j.assertOwned(a);assert.throws(()=>j.assertOwned(b),{message:pendingMessage});s.map.clear();assert.throws(()=>j.assertOwned(a),{message:pendingMessage});});

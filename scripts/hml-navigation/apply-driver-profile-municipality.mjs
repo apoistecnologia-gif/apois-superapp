@@ -69,7 +69,12 @@ console.log("APOIS_DRIVER_REGISTRATION_PRESERVE_DOCUMENTS_SESSION_GUARD_PATCHED"
  registration=one(registration,'&& error.message) registrationAttempted=false;','&& error.message) { if(journal.finish(attempt)) registrationAttempted=false; }');
  registration=one(registration,'      unresolvedRegistration.add(authUser.id);','      // The persisted pending marker is deliberately retained until authoritative reconciliation.');
  registration=one(registration,'    return {\n      ok: true as const,','    try{if(!journal.finish(attempt))throw Error("journal_not_cleared");}catch{throw Error("Cadastro recebido, mas a confirmação local não foi concluída. Confira o status no Perfil antes de reenviar.");}\n    return {\n      ok: true as const,');
- assert.ok(!registration.includes("unresolvedRegistration")&&registration.includes("journal.begin(attempt)")&&registration.includes("journal.finish(attempt)"));
+ // Reserve the account before the first upload, not only before RPC dispatch.
+ registration=one(registration,'  journal.assertClear();','  journal.assertClear();\n  let journalOwned=false;');
+ registration=one(registration,'    for (const doc of [...input.documents,...(input.inspection_photos??[])]) {','    journal.begin(attempt);\n    journalOwned=true;\n    for (const doc of [...input.documents,...(input.inspection_photos??[])]) {');
+ registration=one(registration,'    journal.begin(attempt);\n    registrationAttempted=true;','    journal.assertOwned(attempt);\n    registrationAttempted=true;');
+ registration=one(registration,'    if (registrationAttempted && !committed) {','    if (!registrationAttempted && !committed && journalOwned) {\n      try{journal.finish(attempt);}catch{throw Error("Não foi possível encerrar a tentativa local. Confira o cadastro antes de reenviar.");}\n    }\n    if (registrationAttempted && !committed) {');
+ assert.ok(!registration.includes("unresolvedRegistration")&&registration.includes("journal.begin(attempt)")&&registration.includes("journal.assertOwned(attempt)")&&registration.includes("journal.finish(attempt)"));
  writeFileSync(registrationPath,registration);
  console.log("APOIS_DRIVER_REGISTRATION_DURABLE_JOURNAL_PATCHED");
  execFileSync(process.execPath,["--test",join(here,"registration-generated-flow.test.mjs")],{stdio:"inherit",env:{...process.env,APOIS_QA_REGISTRATION_WORKSPACE:root}});

@@ -108,4 +108,20 @@ test("legacy v3 lost response retains the journal without fallback to v4",async(
  reset("lost-after-commit",false);const submit=await load();await assert.rejects(()=>submit(input),/Não foi possível confirmar o resultado/);
  assert.deepEqual(state.rpcNames,["driver_complete_registration_v3"]);assert.equal(local.size,1);assert.equal(state.removals,0);
 });
+test("a second runtime cannot upload while an earlier attempt is uploading",async()=>{
+ reset("success");let release,entered;const waiting=new Promise(r=>release=r);const started=new Promise(r=>entered=r);
+ state.onUpload=async()=>{entered();await waiting};const firstSubmit=await load(),secondSubmit=await load();const first=firstSubmit(input);await started;
+ try{await assert.rejects(()=>secondSubmit(input),/envio de cadastro sem confirmação/);assert.equal(state.uploads.length,1);}
+ finally{release();}
+ assert.equal((await first).ok,true);assert.equal(state.submits,1);assert.equal(state.uploads.length,6);
+});
+test("pre-dispatch upload failure clears only its own reservation without deleting documents",async()=>{
+ reset("success");state.onUpload=async()=>{throw Error("upload interrupted")};const submit=await load();
+ await assert.rejects(()=>submit(input),/upload interrupted/);assert.equal(state.submits,0);assert.equal(state.removals,0);assert.equal(local.size,0);
+ state.onUpload=null;assert.equal((await submit(input)).ok,true);
+});
+test("lost reservation during upload prevents RPC dispatch",async()=>{
+ reset("success");state.onUpload=async()=>{local.clear()};const submit=await load();
+ await assert.rejects(()=>submit(input),/envio de cadastro sem confirmação/);assert.equal(state.submits,0);assert.equal(state.removals,0);
+});
 test.after(()=>{rmSync(temp,{recursive:true,force:true});delete globalThis.window;delete globalThis.__apoisRegistrationStructuredFixture;});

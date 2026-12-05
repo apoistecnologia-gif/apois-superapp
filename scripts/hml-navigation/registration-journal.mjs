@@ -15,6 +15,9 @@ export function registrationJournal(storage,accountId){
   try{storage.setItem(key,attempt)}catch{throw Error(storageMessage)}
   if(read()!==attempt)throw Error(storageMessage);
  };
+ const assertOwned=attempt=>{
+  if(!validAttempt(attempt)||read()!==attempt)throw Error(pendingMessage);
+ };
  const finish=attempt=>{
   if(!validAttempt(attempt))throw Error(storageMessage);
   const current=read();
@@ -22,5 +25,5 @@ export function registrationJournal(storage,accountId){
   try{storage.removeItem(key)}catch{throw Error(storageMessage)}
   return read()===null;
  };
- return {assertClear,begin,finish};
+ return {assertClear,begin,assertOwned,finish};
 }
