@@ -27,7 +27,7 @@ edit("src/routes/_authenticated.notificacoes.tsx",s=>{
  s=once(s,"    setNotifications(data ?? []);","    setNotifications(uniqueOwnedNotifications(data ?? [],userId));");
  // Render only the current domain owner, even before the owner-change effect
  // clears old state. This closes the transient old-account render window.
- s=once(s,'  const unreadCount = useMemo(\\n    () => notifications.filter((notification) => notification.read_at === null).length,\\n    [notifications],\\n  );','  const visibleNotifications = useMemo(() => userId ? uniqueOwnedNotifications(notifications,userId) : [], [notifications,userId]);\\n  const unreadCount = useMemo(\\n    () => visibleNotifications.filter((notification) => notification.read_at === null).length,\\n    [visibleNotifications],\\n  );');
+ s=once(s,'  const unreadCount = useMemo(\n    () => notifications.filter((notification) => notification.read_at === null).length,\n    [notifications],\n  );','  const visibleNotifications = useMemo(() => userId ? uniqueOwnedNotifications(notifications,userId) : [], [notifications,userId]);\n  const unreadCount = useMemo(\n    () => visibleNotifications.filter((notification) => notification.read_at === null).length,\n    [visibleNotifications],\n  );');
  s=once(s,'state === "ready" && notifications.length === 0','state === "ready" && visibleNotifications.length === 0');
  s=once(s,'state === "ready" && notifications.length > 0','state === "ready" && visibleNotifications.length > 0');
  s=once(s,'{notifications.map((notification) => {','{visibleNotifications.map((notification) => {');
