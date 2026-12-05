@@ -129,6 +129,7 @@ jobs:
           node ../migration/scripts/cartography-only/apply-passenger-email-return.mjs .work/corridas
           node --test "$M/profile-municipality.test.mjs"
           node "$M/apply-passenger-profile-municipality.mjs" "$W"
+          node "$M/apply-public-auth-touch.mjs" passenger "$W"
           cp "$W/dist/index.html" "$RUNNER_TEMP/official-client-entry.html"
           cd "$W"
           bun install --lockfile-only --ignore-scripts

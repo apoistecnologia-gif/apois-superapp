@@ -373,6 +373,7 @@ jobs:
           node --test ../migration/scripts/cartography-only/profile-municipality.test.mjs
           signup_hash=$(sha256sum .work/corridas/src/routes/_public.cadastro.tsx)
           node ../migration/scripts/cartography-only/apply-passenger-profile-municipality.mjs .work/corridas --legacy-only
+          node ../migration/scripts/cartography-only/apply-public-auth-touch.mjs passenger .work/corridas
           printf "%s\n" "$signup_hash" | sha256sum -c -
           grep -Fq 'STRUCTURED_PROFILE_MUNICIPALITY:boolean=false;' .work/corridas/src/components/profile/PassengerProfileEditor.tsx
           cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
