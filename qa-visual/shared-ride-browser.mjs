@@ -153,10 +153,14 @@ async function open(kind,path,entry,route,a){
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  const origin='http://127.0.0.1:'+server.address().port;
  const profile=mkdtempSync(join(tmpdir(),'apois-shared-'+kind+'-'));
- const chrome=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--no-first-run','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+ const chrome=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--no-first-run','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
  const item={server,chrome,profile};resources.push(item);
- const f=join(profile,'DevToolsActivePort');for(let i=0;i<150&&!existsSync(f);i++)await sleep(100);
- assert.ok(existsSync(f));
+ let chromeError='',launchError=null;
+ chrome.stderr.on('data',chunk=>{chromeError=(chromeError+String(chunk)).slice(-6000)});
+ chrome.once('error',e=>{launchError=String(e)});
+ const f=join(profile,'DevToolsActivePort');
+ for(let i=0;i<300&&!existsSync(f)&&chrome.exitCode===null&&chrome.signalCode===null&&!launchError;i++)await sleep(100);
+ assert.ok(existsSync(f),kind+' Chrome DevTools startup failed '+JSON.stringify({exitCode:chrome.exitCode,signal:chrome.signalCode,launchError,stderr:chromeError}));
  const port=readFileSync(f,'utf8').split('\n')[0],target=await(await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT'})).json();
  const ws=new WebSocket(target.webSocketDebuggerUrl);item.ws=ws;
  await new Promise((ok,no)=>{ws.addEventListener('open',ok,{once:true});ws.addEventListener('error',no,{once:true})});
@@ -194,16 +198,22 @@ async function open(kind,path,entry,route,a){
  const view=()=>evalJS('({route:location.hash,body:document.body?.innerText??"",buttons:[...document.querySelectorAll("button")].filter(e=>e.getClientRects().length).map(e=>e.getAttribute("aria-label")||e.innerText.trim())})');
  const wait=async(check,label)=>{let v;for(let i=0;i<140;i++){await sleep(150);try{v=await view();if(check(v))return v}catch{}}throw Error(kind+' '+label+' '+JSON.stringify({v,reads,writes,blocked:Object.fromEntries(blocked),exceptions}));};
  const act=async(re,fraction=1)=>{
-  const code=String(function(re){
+  const code=String(function(re,scroll){
    const rx=new RegExp(re,'i');
    const e=[...document.querySelectorAll('button')].find(e=>!e.disabled&&e.getClientRects().length&&rx.test((e.getAttribute('aria-label')||'')+' '+e.innerText.trim()));
    if(!e)return null;
-   e.scrollIntoView({block:'center',inline:'nearest'});
+   if(scroll)e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
    const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,at=document.elementFromPoint(x,y);
    const track=e.closest('[data-apois-slide-action]')?.firstElementChild;
-   return {x,y,hit:!!at&&(e===at||e.contains(at)),travel:track?Math.max(1,track.getBoundingClientRect().width-54):0};
+   return {x,y,hit:!!at&&(e===at||e.contains(at)),travel:track?Math.max(1,track.getBoundingClientRect().width-54):0,viewport:{width:innerWidth,height:innerHeight},cover:at?{tag:at.tagName,role:at.getAttribute('role'),label:at.getAttribute('aria-label')}:null};
   });
-  const t=await evalJS('('+code+')('+JSON.stringify(re)+')');
+  let t;
+  // Await layout/scroll settlement, but never bypass the real touch hit target.
+  for(let i=0;i<30;i++){
+   t=await evalJS('('+code+')('+JSON.stringify(re)+','+(i%10===0)+')');
+   if(t?.hit)break;
+   await sleep(100);
+  }
   assert.ok(t?.hit,kind+' actionable '+re+' '+JSON.stringify({t,view:await view()}));
   await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:t.x,y:t.y}]});
   if(t.travel){for(let i=1;i<=8;i++){await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:t.x+t.travel*fraction*i/8,y:t.y}]});await sleep(25);}}
@@ -257,7 +267,9 @@ try{
  }else{
  await sql("UPDATE public.drivers SET name='CONDUTOR',vehicle_model='Veículo QA',vehicle_color='Branco',vehicle_plate='QAA1B23',last_location_at=clock_timestamp() WHERE id=fid(32)");
  await sql("INSERT INTO public.rides(id,passenger_id,status,category,origin, destination,origin_lat,origin_lng,destination_lat,destination_lng,origin_name,destination_name,intermediates,estimated_price,fare_amount_cents,payment_method,offered_driver_ids,candidate_driver_ids,request_expires_at,search_expires_at) VALUES("+lit(rideId)+",fid(21),'procurar_motorista','carros','{\"lat\":-9.4,\"lng\":-40.5}','{\"lat\":-9.42,\"lng\":-40.51}',-9.4,-40.5,-9.42,-40.51,'EMBARQUE COMPARTILHADO QA','DESTINO COMPARTILHADO QA','[]',10,1000,'cash',ARRAY[fid(22)],ARRAY[fid(22)],clock_timestamp()+interval '2 minutes',clock_timestamp()+interval '3 minutes')");
- const [p,d]=await Promise.all([open('passenger',process.argv[2],'modules/corridas/index.html','/corrida/'+rideId,pax),open('driver',process.argv[3],'index.html','/motorista/app',driver)]);
+ // Serialize Chrome startup; the two sessions remain independent and active together.
+ const p=await open('passenger',process.argv[2],'modules/corridas/index.html','/corrida/'+rideId,pax);
+ const d=await open('driver',process.argv[3],'index.html','/motorista/app',driver);
  await p.wait(v=>/procurando|buscando|motorista/i.test(v.body)&&v.route.includes(rideId),'search screen');
  // Deliberately lose realtime; focus/online and foreground read fallback must recover the offer.
  await d.evalJS('window.dispatchEvent(new Event("online"))');
