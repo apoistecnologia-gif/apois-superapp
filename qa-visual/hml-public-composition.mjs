@@ -222,7 +222,7 @@ try{
  }
  const privateFailed=privateReports.filter(v=>v.route!==v.requested||!v.markerPresent||v.fatal||v.overflow>2||v.exceptions>0);
  const privateTouchFailures=privateReports.flatMap(v=>v.privateTouch.controls.filter(c=>c.w<44||c.h<44||!c.reachable||c.disabled).map(c=>({...c,route:v.route,width:v.width})));
- const expectedTouch=kind==='driver'?3:9;
+ const expectedTouch=kind==='driver'?3:12; // passenger: nine history filters + three profile-photo buttons
  const privateTouchCount=privateReports.reduce((n,v)=>n+v.privateTouch.controls.length,0);
  console.log('HML_VISUAL_PRIVATE_TOUCH '+JSON.stringify({kind,checked:privateTouchCount,expected:expectedTouch,failures:privateTouchFailures}));
  assert.equal(privateTouchCount,expectedTouch,'Expected private touch controls absent');
