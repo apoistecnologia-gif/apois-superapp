@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { importPKCS8, SignJWT } from "npm:jose@5.9.6";
 import { getCorsHeaders } from "./cors.ts";
-import { scopePushRecipients, canonicalPushData, firebaseConfigurationStatus, requireFirebaseConfiguration, GOOGLE_FCM_TOKEN_URI, checkPushDeliveryEligibility, type FirebaseAccount as ServiceAccount } from "./scope-policy.ts";
+import { scopePushRecipients, canonicalPushData, firebaseConfigurationStatus, requireFirebaseConfiguration, GOOGLE_FCM_TOKEN_URI, checkPushDeliveryEligibility, completePushPreferences, completePushTokens, type FirebaseAccount as ServiceAccount } from "./scope-policy.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -170,8 +170,9 @@ Deno.serve(async (req) => {
 
       const {data:leaseReadiness,error:leaseReadinessError}=await admin.rpc("apois_push_delivery_eligible_v1",{_token_id:null,_owner_id:null,_token_updated_at:null});
       const leaseReady=!leaseReadinessError&&leaseReadiness===false;
+      const tokenCountKnown=!readinessTokenError&&typeof activeTokens==="number"&&Number.isSafeInteger(activeTokens)&&activeTokens>=0;
       return json(req, {
-        ok: !readinessTokenError && config.ready && leaseReady,
+        ok: tokenCountKnown && config.ready && leaseReady,
         mode: "readiness",
         sent: 0,
         firebase_secret_present: FIREBASE_B64.length > 0,
@@ -188,7 +189,7 @@ Deno.serve(async (req) => {
         },
         fcm_api: "https://fcm.googleapis.com/v1/projects/{project_id}/messages:send",
         android_channel_id: "apois_rides",
-        active_device_tokens: readinessTokenError ? null : activeTokens ?? 0,
+        active_device_tokens: tokenCountKnown ? activeTokens : null,
       }, 200);
     }
 
@@ -258,12 +259,13 @@ Deno.serve(async (req) => {
     finalUserIds = scoped.users;
     if (!finalUserIds.length) return json(req, { ok: true, sent: 0, reason: "scope_suppressed" }, 200);
 
-    const { data: preferences, error: preferencesError } = await admin
+    const preferencePage = await admin
       .from("user_notification_preferences")
-      .select("user_id,ride_updates,ride_requests")
+      .select("user_id,ride_updates,ride_requests",{count:"exact"})
       .in("user_id", finalUserIds);
-    if (preferencesError) throw new Error("notification_preferences_lookup_failed");
-    const prefMap = new Map((preferences ?? []).map((preference) => [preference.user_id, preference]));
+    const preferences=completePushPreferences(preferencePage,finalUserIds);
+    if(!preferences)return json(req,{error:"notification_preferences_lookup_incomplete",sent:0},503);
+    const prefMap = new Map(preferences.map((preference) => [preference.user_id, preference]));
     const requestEvent = input.event === "driver.new_ride_request";
     const allowedUsers = finalUserIds.filter((userId) => {
       const preference = prefMap.get(userId);
@@ -274,14 +276,15 @@ Deno.serve(async (req) => {
     // O AUTH ID autenticado e o ID do motorista não substituem DOMAIN USER ID.
     let tokenRows: { id: string; user_id: string; token: string; updated_at: string }[] = [];
     if (allowedUsers.length) {
-      const { data, error: tokenError } = await admin
+      const tokenPage = await admin
         .from("user_notification_tokens")
-        .select("id,user_id,token,updated_at")
+        .select("id,user_id,token,updated_at",{count:"exact"})
         .in("user_id", allowedUsers)
         .eq("is_active", true)
         .eq("permission_status", "granted");
-      if (tokenError) throw new Error(`notification_token_lookup_failed:${tokenError.message}`);
-      tokenRows = data ?? [];
+      const complete=completePushTokens(tokenPage,allowedUsers);
+      if(!complete)return json(req,{error:"notification_token_lookup_incomplete",sent:0},503);
+      tokenRows = complete;
     }
     // Require server-only live session eligibility; never use an unbound historical token.
     const deliveryLookup=async(id:string,owner:string,updatedAt:string)=>await admin.rpc("apois_push_delivery_eligible_v1",{_token_id:id,_owner_id:owner,_token_updated_at:updatedAt});

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { scopePushRecipients, canonicalPushData, firebaseConfigurationStatus, requireFirebaseConfiguration, GOOGLE_FCM_TOKEN_URI, checkPushDeliveryEligibility } from "../../supabase/functions/send-ride-push/scope-policy.ts";
+import { scopePushRecipients, canonicalPushData, firebaseConfigurationStatus, requireFirebaseConfiguration, GOOGLE_FCM_TOKEN_URI, checkPushDeliveryEligibility, completePushPreferences, completePushTokens } from "../../supabase/functions/send-ride-push/scope-policy.ts";
 test("ride offer without ride ID is rejected without lookup", async () => {
   let calls=0;
   assert.deepEqual(await scopePushRecipients("driver.new_ride_request",undefined,["a"],async()=>{calls++;return {data:[],error:null}}),{kind:"missing_ride"});
@@ -36,8 +36,8 @@ test("extra data cannot override canonical event URL or ride ID",()=>{
 test("exact candidate wires scope before token lookup and avoids stale deactivation",()=>{
   const source=readFileSync(new URL("../../supabase/functions/send-ride-push/index.ts",import.meta.url),"utf8");
   const scope=source.indexOf("const scoped = await scopePushRecipients(");
-  const preferences=source.indexOf("const { data: preferences, error: preferencesError }");
-  const lookup=source.indexOf('.select("id,user_id,token,updated_at")');
+  const preferences=source.indexOf("const preferencePage = await admin");
+  const lookup=source.indexOf('.select("id,user_id,token,updated_at",{count:"exact"})');
   assert.ok(scope>0&&scope<preferences&&preferences<lookup);
   assert.ok(source.includes('admin.rpc("apois_hml_push_recipients"'));
   assert.ok(source.includes('if (scoped.kind === "unavailable") return json(req, { error: "push_scope_unavailable" }, 503)'));
@@ -68,7 +68,7 @@ test("Firebase transport uses verified project, fixed endpoint and diagnostics n
  assert.ok(s.includes("fetch(GOOGLE_FCM_TOKEN_URI,"));
  assert.ok(!s.includes("fetch(account.token_uri"));
  assert.ok(s.includes("delivery_verified: false"));
- assert.ok(s.includes("active_device_tokens: readinessTokenError ? null"));
+ assert.ok(s.includes("active_device_tokens: tokenCountKnown ? activeTokens : null"));
  assert.ok(s.indexOf("const account = tokenRows")<s.indexOf("const bearer = account ? await accessToken"));
 });
 
@@ -92,4 +92,18 @@ test("delivery candidate preflights all token snapshots and checks again before 
  assert.ok(s.includes("!outcomes.has(id) && !unavailableOwners.has(id)"));
  assert.ok(s.includes("attempted: sent + failedDevices + unknownDevices"));
  assert.ok(s.includes("unknownDevices++;outcome.unknown++;transportUnavailable=true"));
+});
+
+test("preference snapshot cannot turn truncated or malformed results into opt-in",()=>{
+ const row={user_id:"u",ride_updates:false,ride_requests:true};
+ const page=data=>({data,count:data.length,error:null});
+ assert.deepEqual(completePushPreferences(page([]),["u"]),[]);
+ assert.deepEqual(completePushPreferences(page([row]),["u"]),[row]);
+ for(const bad of [{data:[],count:1,error:null},{data:[],count:null,error:null},{data:[row],count:1,error:"failed"},page([row,row]),page([{...row,user_id:"outside"}]),page([{...row,ride_updates:null}])])assert.equal(completePushPreferences(bad,["u"]),null);
+});
+test("token snapshot rejects incomplete rows and duplicated or foreign recipients",()=>{
+ const row={id:"a",user_id:"u",token:"synthetic",updated_at:"revision"};
+ const page=data=>({data,count:data.length,error:null});
+ assert.deepEqual(completePushTokens(page([row]),["u"]),[row]);
+ for(const bad of [{data:[row],count:2,error:null},{data:[],count:null,error:null},page([row,{...row,id:"b"}]),page([row,{...row,token:"other"}]),page([{...row,user_id:"outside"}]),page([{...row,token:" "}])])assert.equal(completePushTokens(bad,["u"]),null);
 });

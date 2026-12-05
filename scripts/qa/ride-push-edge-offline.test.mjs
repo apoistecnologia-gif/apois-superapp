@@ -41,8 +41,8 @@ export function createClient(){return {
   let op="select",payload;
   const q={select(){return q},in(){return q},eq(){return q},insert(value){op="insert";payload=value;return q},update(value){op="update";payload=value;return q},
    then(resolve,reject){try{let result;
-    if(table==="user_notification_preferences")result={data:[],error:null};
-    else if(table==="user_notification_tokens"&&op==="select")result={data:state.rows,error:null};
+    if(table==="user_notification_preferences")result={data:state.preferences,count:state.preferenceCount,error:null};
+    else if(table==="user_notification_tokens"&&op==="select")result={data:state.rows,count:state.tokenCount,error:null};
     else if(table==="user_notification_tokens"&&op==="update"){state.deactivations++;result={error:null}}
     else if(table==="notification_logs"&&op==="insert"){state.logs.push(...payload);result={error:null}}
     else throw Error("unexpected table "+table+" "+op);
@@ -53,7 +53,7 @@ export function createClient(){return {
 `);
 const {state}=await import(pathToFileURL(join(dir,"mock.mjs")).href);
 await import(pathToFileURL(join(dir,"edge.mjs")).href);
-function reset(responses=[],leases=[]){Object.assign(state,{oauth:0,sends:0,deactivations:0,logs:[],rpc:[],responses,leases,rows:[{id:"a",user_id:"u",token:"synthetic-a",updated_at:"revision"},{id:"b",user_id:"v",token:"synthetic-b",updated_at:"revision"}]})}
+function reset(responses=[],leases=[]){Object.assign(state,{oauth:0,sends:0,deactivations:0,logs:[],rpc:[],responses,leases,preferences:[],preferenceCount:0,tokenCount:2,rows:[{id:"a",user_id:"u",token:"synthetic-a",updated_at:"revision"},{id:"b",user_id:"v",token:"synthetic-b",updated_at:"revision"}]})}
 async function call(extra={}){const response=await state.handler(new Request("https://fixture.invalid",{method:"POST",headers:{Authorization:"Bearer fixture-only","Content-Type":"application/json"},body:JSON.stringify({event:"ride.accepted",ride_id:"r",title:"fixture",user_ids:["u","v"],...extra})}));return {status:response.status,body:await response.json()}}
 test("missing ride ID denies service audience before token or OAuth",async()=>{reset();const r=await call({ride_id:undefined});assert.equal(r.status,422);assert.equal(r.body.error,"ride_id_required");assert.equal(state.oauth,0);assert.equal(state.sends,0)});
 test("preflight unavailable prevents every provider request",async()=>{reset([], [true,"unavailable"]);const r=await call();assert.equal(r.status,503);assert.equal(state.oauth,0);assert.equal(state.sends,0)});
@@ -61,4 +61,8 @@ test("second lease check failure stops remaining devices without no-token miscla
 test("lost provider response is unknown, remaining device not attempted and no automatic retry",async()=>{reset(["lost","ok"]);const r=await call();assert.equal(r.status,200);assert.equal(r.body.ok,false);assert.equal(r.body.attempted,1);assert.equal(r.body.unknown_delivery,1);assert.equal(r.body.failed,0);assert.equal(r.body.unattempted_due_to_transport,1);assert.equal(r.body.no_tokens,0);assert.equal(state.sends,1);assert.equal(state.logs[0].data.unknown_delivery,1);assert.equal(state.logs[1].data.transport_unavailable,true);assert.equal(state.deactivations,0)});
 test("malformed provider error cannot abort the remainder or deactivate token",async()=>{reset(["malformed","ok"]);const r=await call();assert.equal(r.body.attempted,2);assert.equal(r.body.failed,1);assert.equal(r.body.sent,1);assert.equal(state.deactivations,0);assert.equal(state.logs.length,2)});
 test("typed unregistered failure alone triggers revision-scoped deactivation",async()=>{reset(["unregistered","ok"]);const r=await call();assert.equal(r.body.failed,1);assert.equal(r.body.sent,1);assert.equal(state.deactivations,1)});
+test("truncated preference results prevent OAuth and delivery",async()=>{reset();state.preferenceCount=1;const r=await call();assert.equal(r.status,503);assert.equal(r.body.error,"notification_preferences_lookup_incomplete");assert.equal(state.oauth,0);assert.equal(state.sends,0)});
+test("truncated token results prevent OAuth and delivery",async()=>{reset();state.tokenCount=3;const r=await call();assert.equal(r.status,503);assert.equal(r.body.error,"notification_token_lookup_incomplete");assert.equal(state.oauth,0);assert.equal(state.sends,0)});
+test("a complete opt-out is respected",async()=>{reset();state.preferences=[{user_id:"u",ride_updates:false,ride_requests:true}];state.preferenceCount=1;state.rows=state.rows.filter(x=>x.user_id==="v");state.tokenCount=1;const r=await call();assert.equal(r.body.sent,1);assert.equal(r.body.suppressed,1);assert.equal(state.sends,1);assert.equal(state.logs.find(x=>x.user_id==="u").status,"suppressed")});
+test("unknown token count is not reported as zero by readiness",async()=>{reset();state.tokenCount=null;const r=await call({event:"diagnostics.readiness"});assert.equal(r.body.ok,false);assert.equal(r.body.active_device_tokens,null);assert.equal(state.oauth,0);assert.equal(state.sends,0)});
 test.after(()=>rmSync(dir,{recursive:true,force:true}));

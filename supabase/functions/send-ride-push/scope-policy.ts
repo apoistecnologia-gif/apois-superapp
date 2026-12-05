@@ -48,3 +48,35 @@ export async function checkPushDeliveryEligibility(row:PushTokenSnapshot,lookup:
   return data?"eligible":"stale";
  }catch{return "unavailable";}
 }
+
+type LookupPage={data:unknown;count:unknown;error:unknown};
+export type PushPreference={user_id:string;ride_updates:boolean;ride_requests:boolean};
+export type PushTokenRow=PushTokenSnapshot&{token:string};
+function completePage(page:LookupPage):unknown[]|null{
+ if(page.error||!Array.isArray(page.data)||typeof page.count!=="number"||!Number.isSafeInteger(page.count)||page.count!==page.data.length)return null;
+ return page.data;
+}
+function record(value:unknown):Record<string,unknown>|null{
+ return value!==null&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:null;
+}
+function nonempty(value:unknown):value is string{return typeof value==="string"&&value.trim().length>0;}
+export function completePushPreferences(page:LookupPage,owners:string[]):PushPreference[]|null{
+ const rows=completePage(page);if(!rows)return null;
+ const allowed=new Set(owners),seen=new Set<string>(),result:PushPreference[]=[];
+ for(const value of rows){
+  const row=record(value);
+  if(!row||!nonempty(row.user_id)||!allowed.has(row.user_id)||seen.has(row.user_id)||typeof row.ride_updates!=="boolean"||typeof row.ride_requests!=="boolean")return null;
+  seen.add(row.user_id);result.push({user_id:row.user_id,ride_updates:row.ride_updates,ride_requests:row.ride_requests});
+ }
+ return result;
+}
+export function completePushTokens(page:LookupPage,owners:string[]):PushTokenRow[]|null{
+ const rows=completePage(page);if(!rows)return null;
+ const allowed=new Set(owners),ids=new Set<string>(),tokens=new Set<string>(),result:PushTokenRow[]=[];
+ for(const value of rows){
+  const row=record(value);
+  if(!row||!nonempty(row.id)||!nonempty(row.user_id)||!allowed.has(row.user_id)||!nonempty(row.token)||!nonempty(row.updated_at)||ids.has(row.id)||tokens.has(row.token))return null;
+  ids.add(row.id);tokens.add(row.token);result.push({id:row.id,user_id:row.user_id,token:row.token,updated_at:row.updated_at});
+ }
+ return result;
+}
