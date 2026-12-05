@@ -260,6 +260,10 @@ try{
  assert.equal(await sql("SELECT estimated_price=10 AND final_price=10 AND fare_amount_cents=1000 FROM public.rides WHERE id="+lit(rideId)),'t');
  assert.deepEqual(writes,['driver_accept_ride','driver_mark_arrived','driver_start_ride','driver_finish_ride']);
  console.log('SHARED_COMPILED_APPS_PIN_FINISH_QA_OK '+JSON.stringify({reads,writes,wrongPinRejected:true,pricePreserved:true,actualPostgres:true,syntheticGps:true,syntheticAuth:true,device:'NOT_TESTED',realtime:false,creation:'NOT_TESTED'}));
+ // Close the actual post-ride evaluation before requesting another offer.
+ await d.wait(v=>v.buttons.some(t=>/pular avaliação/i.test(t)),'first ride rating screen');
+ await d.act('pular avaliação');
+ await d.wait(v=>!/como foi o passageiro/i.test(v.body),'rating dismissed');
  // Second independent ride; no terminal row is rewritten.
  rideId=fid(72);writes.length=0;attempts.length=0;
  await sql("UPDATE public.drivers SET current_lat=-9.4,current_lng=-40.5,last_location_at=clock_timestamp() WHERE id=fid(32)");
