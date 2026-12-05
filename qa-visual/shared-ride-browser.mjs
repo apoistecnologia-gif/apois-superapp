@@ -431,12 +431,7 @@ try{
   await p.wait(v=>v.route.includes(rideId)&&/buscando motoristas|procurando/i.test(v.body),'passenger searching new offer');
  };
  await seedOffer(73);
- await d.act('^recusar
-
- }
-}catch(e){console.error('SHARED_COMPILED_APPS_FAILURE',String(e));throw e}
-finally{for(const a of resources){a.ws?.close();a.chrome?.kill();await new Promise(ok=>a.server.close(ok));await sleep(300);rmSync(a.profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});}}
-);
+ await d.act('^recusar$');
  for(let i=0;i<80&&!writes.includes('driver_reject_ride');i++)await sleep(150);
  assert.deepEqual(writes,['driver_reject_ride']);assert.equal(await state(),'procurar_motorista');
  assert.equal(await sql("SELECT fid(22)=ANY(rejected_driver_ids) AND NOT(fid(22)=ANY(offered_driver_ids)) AND driver_id IS NULL FROM public.rides WHERE id="+lit(rideId)),'t');
@@ -460,12 +455,7 @@ finally{for(const a of resources){a.ws?.close();a.chrome?.kill();await new Promi
  await p.evalJS('window.dispatchEvent(new Event("online"))');
  await p.wait(v=>/CONDUTOR/i.test(v.body)&&/pin de segurança/i.test(v.body),'passenger sees accepted driver and PIN');
  assert.equal(await state(),'motorista_a_caminho');assert.equal(await sql("SELECT count(*) FROM public.ride_security_secrets WHERE ride_id="+lit(rideId)),'1');
- await d.act('^cancelar corrida
-
- }
-}catch(e){console.error('SHARED_COMPILED_APPS_FAILURE',String(e));throw e}
-finally{for(const a of resources){a.ws?.close();a.chrome?.kill();await new Promise(ok=>a.server.close(ok));await sleep(300);rmSync(a.profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});}}
-);
+ await d.act('^cancelar corrida$');
  await d.wait(v=>v.buttons.some(t=>/confirmar cancelamento/i.test(t)),'driver cancel reason dialog');
  await d.act('não consigo atender esta corrida');
  await d.act('confirmar cancelamento');
