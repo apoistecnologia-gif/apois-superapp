@@ -13,3 +13,11 @@ await assert.rejects(setup({...fixture,payment_method:'cash'})({actorId:'hml-pas
 await assert.rejects(setup({...fixture,provider_payment_id:'hml-provider'})({actorId:'hml-passenger',rideId:'hml-ride'}));
 assert.throws(()=>createRideHmlBackend({mode:'production',loadRide:async()=>fixture,client:{submit:async x=>x}}));
 });
+
+test('consulta vinculada ao snapshot autorizado e sem ID arbitrário',async()=>{
+ const fixture={id:'hml-ride',passenger_id:'hml-passenger',driver_id:'hml-driver',status:'finalizada',payment_method:'pix',fare_amount_cents:1500,payment_provider:null,provider_payment_id:null};
+ let calls=0;const client={submit:async()=>({operation:{id:'hml-operation',reference:'hml-ref'}}),inspect:async id=>{calls++;assert.equal(id,'hml-operation');return {reference:'hml-ref',custody:false};}};
+ const submit=createRideHmlBackend({mode:'simulation_only',loadRide:async()=>fixture,client});
+ const input={actorId:'hml-passenger',rideId:'hml-ride',operationId:'hml-other'};
+ assert.equal((await submit.inspect(input)).custody,false);await assert.rejects(submit.inspect({...input,actorId:'hml-other'}));assert.equal(calls,1);
+});
