@@ -26,7 +26,7 @@ const driverRow={id:driver.driver,user_id:driver.domain,name:driver.name,categor
 const profile=a=>({id:a.domain,auth_user_id:a.auth,name:a.name,full_name:a.name,email:a.user.email,phone:null,avatar_url:null,city:'Petrolina',average_rating:null,total_ratings:0,completed_rides:0,is_blocked:false,created_at:a.user.created_at});
 const actor=async(a,expr)=>JSON.parse((await sql("SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub',"+lit(a.auth)+",false); SELECT COALESCE(to_jsonb("+expr+"),'null'::jsonb)")).split('\n').at(-1));
 const readRide=a=>actor(a,"(SELECT row_to_json(r) FROM public.rides r WHERE id="+lit(rideId)+")");
-const writes=[],reads={passenger:0,driver:0},blocked=new Map();
+const writes=[],attempts=[],reads={passenger:0,driver:0},blocked=new Map();
 const state=()=>sql('SELECT status FROM public.rides WHERE id='+lit(rideId));
 const rpc=(a,name,args)=>{
  assert.equal(args._ride_id,rideId);
@@ -74,7 +74,7 @@ async function fixture(kind,req){
   if(kind==='passenger'&&name==='get_passenger_ride_security_code'&&args?._ride_id===rideId)return ok(await rpc(a,name,args));
   if(kind==='driver'&&['driver_accept_ride','driver_mark_arrived','driver_start_ride'].includes(name)&&args?._ride_id===rideId){
    if(name==='driver_start_ride'&&!/^\d{4}$/.test(args._security_code??''))return {status:422,body:{message:'bad synthetic PIN'}};
-   try{const result=await rpc(a,name,args);writes.push(name);return ok(result)}catch(e){return {status:409,body:{message:(e.stderr??'fixture failure').split('\n')[0]}}}
+   try{const result=await rpc(a,name,args);attempts.push({name,ok:result?.ok!==false});if(result?.ok!==false)writes.push(name);return ok(result)}catch(e){return {status:409,body:{message:(e.stderr??'fixture failure').split('\n')[0]}}}
   }
   if(name==='get_passenger_payment_methods'&&kind==='passenger')return ok([{id:fid(81),code:'cash',is_active:true,enabled:true,requires_balance:false}]);
  }
@@ -153,7 +153,21 @@ async function open(kind,path,entry,route,a){
   if(t.travel){for(let i=1;i<=8;i++){await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:t.x+t.travel*fraction*i/8,y:t.y}]});await sleep(25);}}
   await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  };
- return {view,wait,act,evalJS,call,exceptions};
+ const setGps=async(lat,lng)=>{
+  await call('Browser.grantPermissions',{origin,permissions:['geolocation']});
+  await call('Emulation.setGeolocationOverride',{latitude:lat,longitude:lng,accuracy:8});
+ };
+ const fillPin=async(code)=>{
+  assert.match(code,/^\d{4}$/);
+  const script=String(function(code){
+   const e=document.querySelector('input[data-apois-qa236-pin],input[aria-label="PIN de 4 dígitos"]');
+   if(!e||!e.getClientRects().length)return false;
+   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,code);
+   e.dispatchEvent(new Event('input',{bubbles:true}));return true;
+  });
+  assert.equal(await evalJS('('+script+')('+JSON.stringify(code)+')'),true,'PIN field available');
+ };
+ return {view,wait,act,evalJS,call,exceptions,setGps,fillPin};
 }
 try{
  await sql("UPDATE public.drivers SET name='CONDUTOR',vehicle_model='Veículo QA',vehicle_color='Branco',vehicle_plate='QAA1B23',last_location_at=clock_timestamp() WHERE id=fid(32)");
@@ -176,5 +190,65 @@ try{
  assert.equal(await state(),'motorista_a_caminho');
  assert.deepEqual(writes,['driver_accept_ride']);
  console.log('SHARED_COMPILED_APPS_ACCEPT_QA_OK '+JSON.stringify({rideId,reads,writes,actualPostgres:true,syntheticAuth:true,device:'NOT_TESTED',realtime:false,creation:'NOT_TESTED'}));
+ // Only extract the displayed four-digit PIN from the passenger's DOM.
+ const readPin=async()=>{
+  const probe=String(function(){
+   const heading=[...document.querySelectorAll('p,span,h2,h3,h4')].find(e=>/^pin de segurança$/i.test(e.innerText.trim())&&e.getClientRects().length);
+   if(!heading)return null;
+   let parent=heading.parentElement;
+   for(let i=0;i<4&&parent;i++,parent=parent.parentElement){
+    const digits=[...parent.querySelectorAll('span,div')].filter(e=>e.childElementCount===0&&e.getClientRects().length&&/^\d$/.test(e.innerText.trim())).map(e=>e.innerText.trim());
+    if(digits.length===4)return digits.join('');
+   }
+   return null;
+  });
+  for(let i=0;i<80;i++){const pin=await p.evalJS('('+probe+')()');if(/^\d{4}$/.test(pin??''))return pin;await sleep(150);}
+  throw Error('Passenger protected PIN not rendered');
+ };
+ const pin=await readPin();
+ assert.equal(await sql("SELECT security_code FROM public.ride_security_secrets WHERE ride_id="+lit(rideId)),pin);
+ assert.equal(await sql("SELECT security_code IS NULL FROM public.rides WHERE id="+lit(rideId)),'t');
+ assert.equal(await actor(driver,"(SELECT count(*) FROM public.ride_security_secrets WHERE ride_id="+lit(rideId)+")"),0);
+ assert.equal((await rpc(driver,'get_passenger_ride_security_code',{_ride_id:rideId})).ok,false);
+ console.log('SHARED_PASSENGER_PIN_ONLY_QA_OK');
+ await d.setGps(-9.4,-40.5);
+ // Fresh synthetic location at the pickup in disposable DB. Presence transport
+ // is deliberately not claimed or exercised by this isolated test.
+ await sql("UPDATE public.drivers SET current_lat=-9.4,current_lng=-40.5,last_location_at=clock_timestamp() WHERE id=fid(32)");
+ await d.act('digitar PIN e iniciar corrida');
+ await d.wait(v=>v.body.includes('PIN do passageiro')||v.buttons.some(t=>/confirmar PIN e iniciar corrida/i.test(t)),'PIN dialog');
+ const wrong=pin==='0000'?'0001':'0000';
+ await d.fillPin(wrong);
+ await d.act('confirmar PIN e iniciar corrida');
+ await d.wait(v=>/código incorreto|tentativa/i.test(v.body),'incorrect PIN visible error');
+ assert.equal(await state(),'motorista_chegou');
+ assert.equal(await sql("SELECT security_code_failed_attempts FROM public.rides WHERE id="+lit(rideId)),'1');
+ assert.equal(attempts.filter(x=>x.name==='driver_start_ride'&&!x.ok).length,1);
+ await p.evalJS('window.dispatchEvent(new Event("online"))');
+ await p.wait(v=>/chegou|embarque/i.test(v.body),'passenger arrived phase');
+ assert.equal(await readPin(),pin);
+ console.log('SHARED_WRONG_PIN_STAYS_ARRIVED_QA_OK');
+ await d.fillPin(pin);
+ await d.act('confirmar PIN e iniciar corrida');
+ await d.wait(v=>v.buttons.some(t=>/finalizar corrida/i.test(t)),'started trip controls');
+ assert.equal(await state(),'em_viagem');
+ assert.equal(await sql("SELECT count(*) FROM public.ride_security_secrets WHERE ride_id="+lit(rideId)),'0');
+ await p.evalJS('window.dispatchEvent(new Event("online"))');
+ await p.wait(v=>/a caminho do destino|em viagem/i.test(v.body)&&!/pin de segurança/i.test(v.body),'passenger in trip hides PIN');
+ console.log('SHARED_CORRECT_PIN_START_BOTH_APPS_QA_OK');
+ await d.act('finalizar corrida');
+ // Some versions expose a second confirmation. Only use the rendered CTA.
+ for(let i=0;i<30&&await state()==='em_viagem';i++){
+  const v=await d.view();
+  if(v.buttons.some(t=>/confirmar finalização|confirmar encerramento/i.test(t))){await d.act('confirmar finalização|confirmar encerramento');break;}
+  await sleep(150);
+ }
+ await d.wait(v=>/avali|finalizada|concluída/i.test(v.body),'driver finished');
+ assert.equal(await state(),'finalizada');
+ await p.evalJS('window.dispatchEvent(new Event("online"))');
+ await p.wait(v=>/avali|finalizada|concluída/i.test(v.body)&&!/pin de segurança/i.test(v.body),'passenger finished');
+ assert.equal(await sql("SELECT estimated_price=10 AND final_price=10 AND fare_amount_cents=1000 FROM public.rides WHERE id="+lit(rideId)),'t');
+ assert.deepEqual(writes,['driver_accept_ride','driver_mark_arrived','driver_start_ride','driver_finish_ride']);
+ console.log('SHARED_COMPILED_APPS_PIN_FINISH_QA_OK '+JSON.stringify({reads,writes,wrongPinRejected:true,pricePreserved:true,actualPostgres:true,syntheticGps:true,syntheticAuth:true,device:'NOT_TESTED',realtime:false,creation:'NOT_TESTED'}));
 }catch(e){console.error('SHARED_COMPILED_APPS_FAILURE',String(e));throw e}
 finally{for(const a of resources){a.ws?.close();a.chrome?.kill();await new Promise(ok=>a.server.close(ok));await sleep(300);rmSync(a.profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});}}
