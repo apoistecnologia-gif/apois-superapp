@@ -336,17 +336,22 @@ try{
   driverPublicCountAvailable=false;
   const blockedBefore=fixtureCounts.get('BLOCKED POST /rest/v1/rpc/get_driver_public_profile')??0;
   await call('Emulation.setDeviceMetricsOverride',{width:320,height:640,deviceScaleFactor:1,mobile:true,screenWidth:320,screenHeight:640});
-  await call('Page.navigate',{url:origin+'/__apois_visual_health'});
-  await call('Page.navigate',{url:origin+'/'+entry+'#/motorista/perfil'});
+  // Last private screen is earnings. Re-enter profile within the same SPA,
+  // avoiding a full-document navigation while background queries are active.
+  assert.equal(await evaluate('location.hash.slice(1)'),'/motorista/ganhos');
+  const unavailableBefore=exceptions;
+  await evaluate('location.hash="/motorista/perfil"');
   let unavailable=false;
   for(let i=0;i<60;i++){
    await sleep(200);
    try{
     const detail=await evaluate('('+privateProbe+')()');
-    if((fixtureCounts.get('BLOCKED POST /rest/v1/rpc/get_driver_public_profile')??0)>blockedBefore&&detail.body.includes(fixtureName)&&detail.body.includes('— corridas')&&!detail.body.includes('0 corridas')&&!detail.body.includes(fixtureCompletedRides+' corridas')){unavailable=true;break;}
+    const current=await evaluate('('+probe+')()');
+    if(current?.route==='/motorista/perfil'&&!current.fatal&&current.overflow<=2&&(fixtureCounts.get('BLOCKED POST /rest/v1/rpc/get_driver_public_profile')??0)>blockedBefore&&detail.body.includes(fixtureName)&&detail.body.includes('— corridas')&&!detail.body.includes('0 corridas')&&!detail.body.includes(fixtureCompletedRides+' corridas')){unavailable=true;break;}
    }catch{}
   }
   assert.ok(unavailable,'Unavailable completed rides RPC must show unknown, not fake zero or stale count');
+  assert.equal(exceptions-unavailableBefore,0,'Unavailable RPC fallback caused an uncaught browser exception');
   console.log('HML_VISUAL_DRIVER_COUNT_CONTRACT '+JSON.stringify({verifiedWidths:profiles.map(v=>v.width),syntheticCount:fixtureCompletedRides,unavailableShowsUnknown:unavailable,foreignIdentityMocked:false,blockedDriverReads:[...blockedDriverReads].map(([query,count])=>({query:JSON.parse(query),count}))}));
  }
  const fixtureTraffic=Object.fromEntries(fixtureCounts);
