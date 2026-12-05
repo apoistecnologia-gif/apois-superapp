@@ -264,6 +264,53 @@ try{
    assert.ok(v.versionContrast[0].passes,'Version footer must meet 4.5:1');
   }
  }
+ // Exercise actual touch events in the isolated web shell, in addition to the
+ // 45 geometry checks above. No live network or account mutations are allowed.
+ if(kind==='passenger'){
+  const destinations=[['/inicio','Local de partida'],['/corridas','Nenhuma corrida encontrada'],['/carteira','Minha Carteira'],['/notificacoes','Nenhuma notificação'],['/perfil',fixtureName]];
+  const waitRoute=async(route,marker)=>{
+   let last;
+   for(let i=0;i<60;i++){
+    await sleep(150);
+    try{
+     const view=await evaluate('('+probe+')()');
+     const detail=await evaluate('('+privateProbe+')()');
+     const home=route!=='/inicio'||await evaluate('Boolean(document.querySelector("[data-apois-reference-home-v2]"))');
+     last={route:view?.route,markerPresent:detail?.body?.includes(marker),fatal:view?.fatal,overflow:view?.overflow,home};
+     if(last.route===route&&last.markerPresent&&!last.fatal&&last.overflow<=2&&home)return last;
+    }catch{}
+   }
+   throw Error('Passenger navigation render failed '+JSON.stringify({route,marker,last}));
+  };
+  const touched=[];
+  for(const [width,height] of [[320,640],[390,844],[430,932]]){
+   await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true,screenWidth:width,screenHeight:height});
+   for(const [source,sourceMarker] of privateRoutes){
+    for(const [destination,marker] of destinations){
+     const before=exceptions;
+     const nav=await call('Page.navigate',{url:origin+'/'+entry+'#'+source});
+     assert.ok(!nav.errorText,'Passenger navigation source failed: '+nav.errorText);
+     await waitRoute(source,sourceMarker);
+     const target=await evaluate('('+String(function(path){
+      const e=[...document.querySelectorAll('[data-apois-bottom-nav-v1]')].find(a=>a.getAttribute('href')?.split('#')[1]===path);
+      if(!e)return null;
+      const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,p=document.elementFromPoint(x,y);
+      return {x,y,reachable:!!p&&(p===e||e.contains(p))};
+     })+')('+JSON.stringify(destination)+')');
+     assert.ok(target?.reachable,'Passenger navigation target not reachable '+JSON.stringify({width,source,destination,target}));
+     await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:target.x,y:target.y}]});
+     await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     const view=await waitRoute(destination,marker);
+     assert.equal(exceptions-before,0,'Passenger touch navigation JS exception '+JSON.stringify({width,source,destination}));
+     const evidence={width,source,destination,route:view.route,markerPresent:view.markerPresent,overflow:view.overflow};
+     touched.push(evidence);
+     console.log('HML_VISUAL_BOTTOM_NAV_TOUCHED '+JSON.stringify(evidence));
+    }
+   }
+  }
+  assert.equal(touched.length,45,'45 real synthetic browser touch cases required');
+  console.log('HML_VISUAL_BOTTOM_NAV_TOUCH_SUMMARY '+JSON.stringify({checked:touched.length,failed:0,mode:'ISOLATED_CDP_TOUCH',device:'NOT_TESTED'}));
+ }
  const fixtureTraffic=Object.fromEntries(fixtureCounts);
  console.log('HML_VISUAL_AUTHENTICATED_SUMMARY '+JSON.stringify({kind,scenarios:privateReports.length,failed:privateFailed.length,smallTargets:privateReports.reduce((n,v)=>n+v.small.length,0),unnamedControls:privateReports.reduce((n,v)=>n+v.unnamed.length,0),clippedText:privateReports.reduce((n,v)=>n+v.clipped.length,0),contrastCandidates:privateReports.reduce((n,v)=>n+v.contrastCandidates.length,0),fixtureTraffic,mode:'SYNTHETIC_SESSION_READ_ONLY_MOCK',device:'NOT_TESTED'}));
  writeFileSync(join(out,'private-report.json'),JSON.stringify(privateReports,null,2));
