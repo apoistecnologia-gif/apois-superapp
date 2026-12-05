@@ -469,8 +469,8 @@ jobs:
           test -s "$GRADLE_FILE"
           # Keep installable QA above historical 1.0.11-qa.1001 test builds.
           QA_VERSION_CODE="$((12000 + GITHUB_RUN_NUMBER))"
-          # Last verified privately distributed version: 12049 (run 47016506596).
-          test "$QA_VERSION_CODE" -gt 12049 || { echo "::error::Non-increasing passenger versionCode"; exit 1; }
+          # Last verified privately distributed version: 12119 (run 47427010830).
+          test "$QA_VERSION_CODE" -gt 12119 || { echo "::error::Non-increasing passenger versionCode"; exit 1; }
           sed -i -E "s/(versionCode[[:space:]]+)[0-9]+/\\1${QA_VERSION_CODE}/" "$GRADLE_FILE"
           sed -i -E "s/(versionName[[:space:]]+)\"[^\"]*\"/\\1\"1.0.11-corridas.${GITHUB_RUN_NUMBER}\"/" "$GRADLE_FILE"
           grep -Fq "versionCode ${QA_VERSION_CODE}" "$GRADLE_FILE"
