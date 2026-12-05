@@ -59,6 +59,11 @@ if(kind==='passenger'){
  const navAnchor='rounded-xl px-1 transition-all active:scale-90';
  assert.equal(nav.split(navAnchor).length,2,'Passenger footer link spacing anchor');
  nav=nav.replace(navAnchor,'rounded-xl px-0 transition-all active:scale-90');
+ // At 320px the equal tracks measured 61px; keep the 10px font and give
+ // Notifications a wider track only below 360px, without changing safe area.
+ const gridAnchor='grid-cols-5';
+ assert.equal(nav.split(gridAnchor).length,2,'Passenger footer grid anchor');
+ nav=nav.replace(gridAnchor,'grid-cols-5 max-[359px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1fr)]');
  const labelAnchor='"text-[10px] font-black leading-none"';
  assert.equal(nav.split(labelAnchor).length,2,'Passenger footer label anchor');
  nav=nav.replace(labelAnchor,'"text-[10px] font-black leading-none tracking-normal text-center"');
