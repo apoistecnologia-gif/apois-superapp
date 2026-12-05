@@ -152,4 +152,4 @@ jobs:
           echo PASSENGER_READ_MODEL_INCLUDED_IN_EXACT_RELEASE_CHAIN_QA
 
       - name: Render actual assembled Passenger public routes in isolated Chromium
-        run: node migration/qa-visual/hml-public-composition.mjs passenger baseline/superapp/shell/dist modules/corridas/index.html
+        run: node --unhandled-rejections=strict migration/qa-visual/hml-public-composition.mjs passenger baseline/superapp/shell/dist modules/corridas/index.html

@@ -20,6 +20,7 @@ const server=createServer((req,res)=>{
  try{
   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405).end();return;}
   const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+  if(pathname==='/__apois_visual_health'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end('<html><body>APOIS_LOCAL_VISUAL_HEALTH</body></html>');return;}
   let target=resolve(root,'.'+pathname);
   if(target!==root&&!target.startsWith(root+sep)){res.writeHead(403).end();return;}
   if(!existsSync(target)||!statSync(target).isFile()){res.writeHead(404).end();return;}
@@ -33,7 +34,7 @@ let chrome,ws;
 const reports=[];
 try{
  const browser=execFileSync('sh',['-c','command -v google-chrome || command -v chromium || command -v chromium-browser'],{encoding:'utf8'}).trim();
- chrome=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+ chrome=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
  const devtools=join(profile,'DevToolsActivePort');
  for(let i=0;i<200&&!existsSync(devtools);i++)await sleep(100);
  assert.ok(existsSync(devtools),'Chromium unavailable');
@@ -57,6 +58,12 @@ try{
  await call('Page.enable');await call('Runtime.enable');await call('Network.enable');await call('Network.setBypassServiceWorker',{bypass:true});
  await call('Fetch.enable',{patterns:[{urlPattern:'http*',requestStage:'Request'}]});
  const evaluate=async expression=>(await call('Runtime.evaluate',{expression,returnByValue:true})).result.value;
+ const health=await call('Page.navigate',{url:origin+'/__apois_visual_health'});
+ assert.ok(!health.errorText,'local Chromium navigation failed: '+health.errorText);
+ let localHealthy=false;
+ for(let i=0;i<30;i++){await sleep(100);try{if(await evaluate('document.body.innerText')==='APOIS_LOCAL_VISUAL_HEALTH'){localHealthy=true;break;}}catch{}}
+ assert.ok(localHealthy,'local Chromium health endpoint did not render');
+ console.log('HML_VISUAL_LOCAL_HEALTH_OK');
  const routes=kind==='passenger'?['/login','/cadastro','/recuperar-senha']:['/motorista/login','/motorista/cadastro','/motorista/recuperar-senha'];
  const probe=String(function(){
   const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&s.opacity!=='0';};
@@ -70,7 +77,8 @@ try{
   await call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
   for(const route of routes){
    const before=exceptions;
-   await call('Page.navigate',{url:origin+'/'+entry+'#'+route});
+   const nav=await call('Page.navigate',{url:origin+'/'+entry+'#'+route});
+   assert.ok(!nav.errorText,'local route navigation failed: '+nav.errorText);
    let v;
    for(let i=0;i<60;i++){await sleep(200);try{v=await evaluate('('+probe+')()');if(v?.route===route&&v.textLength>=40&&v.fields>0)break;}catch{}}
    await sleep(500);
