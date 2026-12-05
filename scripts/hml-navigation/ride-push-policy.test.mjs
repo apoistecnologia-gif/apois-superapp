@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { scopePushRecipients, canonicalPushData, firebaseConfigurationStatus, requireFirebaseConfiguration, GOOGLE_FCM_TOKEN_URI } from "../../supabase/functions/send-ride-push/scope-policy.ts";
+import { scopePushRecipients, canonicalPushData, firebaseConfigurationStatus, requireFirebaseConfiguration, GOOGLE_FCM_TOKEN_URI, checkPushDeliveryEligibility } from "../../supabase/functions/send-ride-push/scope-policy.ts";
 test("ride offer without ride ID is rejected without lookup", async () => {
   let calls=0;
   assert.deepEqual(await scopePushRecipients("driver.new_ride_request",undefined,["a"],async()=>{calls++;return {data:[],error:null}}),{kind:"missing_ride"});
@@ -65,4 +65,23 @@ test("Firebase transport uses verified project, fixed endpoint and diagnostics n
  assert.ok(s.includes("delivery_verified: false"));
  assert.ok(s.includes("active_device_tokens: readinessTokenError ? null"));
  assert.ok(s.indexOf("const account = tokenRows")<s.indexOf("const bearer = account ? await accessToken"));
+});
+
+test("delivery lease check requires exact token ID, owner and revision without passing raw token",async()=>{
+ const row={id:"token-id",user_id:"owner-id",updated_at:"revision"};
+ assert.equal(await checkPushDeliveryEligibility(row,async(...args)=>{assert.deepEqual(args,["token-id","owner-id","revision"]);return {data:true,error:null}}),"eligible");
+ assert.equal(await checkPushDeliveryEligibility(row,async()=>({data:false,error:null})),"stale");
+ for(const lookup of [async()=>({data:null,error:null}),async()=>({data:"true",error:null}),async()=>({data:true,error:"failed"}),async()=>{throw Error("offline")}])assert.equal(await checkPushDeliveryEligibility(row,lookup),"unavailable");
+ assert.equal(await checkPushDeliveryEligibility({...row,updated_at:""},async()=>{throw Error("must not call")}),"unavailable");
+});
+test("delivery candidate preflights all token snapshots and checks again before sending",()=>{
+ const s=readFileSync(new URL("../../supabase/functions/send-ride-push/index.ts",import.meta.url),"utf8");
+ const first=s.indexOf("const state=await checkPushDeliveryEligibility(row,deliveryLookup)");
+ const oauth=s.indexOf("const bearer = account ? await accessToken");
+ const second=s.indexOf("const current=await checkPushDeliveryEligibility(row,deliveryLookup)");
+ const send=s.indexOf("https://fcm.googleapis.com/v1/projects/");
+ assert.ok(first>0&&first<oauth&&oauth<second&&second<send);
+ assert.ok(s.includes('if(state==="unavailable")return json(req,{error:"push_delivery_authority_unavailable",sent:0},503)'));
+ assert.ok(s.includes('if(current==="unavailable"){deliveryAuthorityUnavailable=true;break;}'));
+ assert.ok(s.includes("attempted: sent + failedDevices"));
 });
