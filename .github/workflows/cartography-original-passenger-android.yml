@@ -1,6 +1,7 @@
 name: APOIS original passenger cartography Android QA — VPS pilot
 # Device QA only: verified source and shell run 46576982445; external map gateway and ride creation not homologated.
 # Explicit private device QA build: managed Edge VPS installation confirmed; roster remains inactive.
+# Consolidated private Phase A release: both signed workflows share this path trigger; no SQL/pilot/push activation.
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
