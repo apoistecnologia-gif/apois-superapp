@@ -39,3 +39,13 @@ export function currentPickupRoute(routeIntent:string,pickupIntent:string,manual
   return !savingFavorite&&error instanceof Error&&error.message==="geocode_empty_result";
  }
  export function unmappedReference(){return {label:UNMAPPED_LABEL,address:UNMAPPED_LABEL,subLabel:"",components:{}};}
+
+// Keep the ride reference tied to the selected route, never a stale GPS address.
+export function ridePickupName(origin:{lat:number;lng:number}|null,point:PickupPoint|null,label:string|null|undefined):string{
+ const fallback="Ponto de embarque no mapa — endereço não identificado";
+ if(!origin||!point||![origin.lat,origin.lng,point.latitude,point.longitude].every(Number.isFinite))return fallback;
+ const distance=Math.hypot((origin.lat-point.latitude)*111320,(origin.lng-point.longitude)*111320*Math.cos(origin.lat*Math.PI/180));
+ if(distance>40)return fallback;
+ const value=label?.trim();
+ return value&&!/^(origem|carregando\.{0,3}|buscando sua localização\.{0,3})$/i.test(value)?value:fallback;
+}

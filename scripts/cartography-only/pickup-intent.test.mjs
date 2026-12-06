@@ -59,3 +59,11 @@ test("second confirmation binds exact visible pin, original session, consecutive
  assert.equal(acceptsUnmappedPoint(null,p,s,11,1001),false);
  assert.throws(()=>offerUnmappedPoint({lat:-7.4,lng:-48},s,10,1000));
 });
+
+import {ridePickupName} from './pickup-intent.ts';
+test('ride pickup reference is honest and tied to actual route origin',()=>{
+ const point={latitude:-7.447,longitude:-41.478},origin={lat:point.latitude,lng:point.longitude};
+ assert.equal(ridePickupName(origin,point,'Rua identificada'),'Rua identificada');
+ for(const label of [null,'','Origem','Carregando...'])assert.match(ridePickupName(origin,point,label),/endereço não identificado/);
+ assert.match(ridePickupName({lat:-9.39,lng:-40.5},point,'Rua antiga'),/endereço não identificado/);
+});

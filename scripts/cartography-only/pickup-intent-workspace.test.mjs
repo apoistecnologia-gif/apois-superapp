@@ -158,3 +158,10 @@ test('composed national directory keeps readable touch targets without changing 
  for(const token of ['aria-label="Estado"','aria-label="Município"','selectedSearchCity.current','clearQuery()','setDirectoryCode'])assert.ok(section.includes(token),token);
  assert.doesNotMatch(section,/bg-\[#2a2a2a\]|text-white\/70/);
 });
+
+test('review and request distinguish unknown address from pending lookup',()=>{
+ const review=src('routes/_authenticated.revisar-solicitacao.tsx'),hook=src('hooks/rides/use-ride-request.tsx');
+ assert.ok(review.includes('Ponto de embarque no mapa — endereço não identificado'));
+ assert.ok(!review.includes('pickupAddress || "Carregando..."'));
+ assert.ok(hook.includes('ridePickupName(route.origin,effectivePickup,manualPickup?.formattedAddress'));
+});

@@ -69,6 +69,15 @@ h=one(h,'    activeSubmissionRef.current = null;\n    setRequest({','    activeS
 h=one(h,'const message = error instanceof Error && error.message === "request_timeout"','const message = error instanceof PilotError ? (scopeDenialMessage(error.code)??(error.code==="price_changed"?"O preço mudou. Confira a nova cotação antes de confirmar.":error.code==="pilot_review_changed"?"Os dados mudaram. Revise a solicitação.":"Não foi possível confirmar a cotação ou corrida. Confira a conexão e tente novamente sem alterar os pontos.")) : error instanceof Error && error.message === "request_timeout"');
 v='import {pilotScope} from "@/lib/pilot-ride-client";\nimport {reviewedCents} from "@/lib/legacy-fare-guard.mjs";\n'+v;
 v=one(v,'  const { error, isSubmitting } = request;','  const { error, isSubmitting } = request;\n  const pilotQuote=request.navigationQuote?.requestKey===request.requestKey?request.navigationQuote:null;\n  const legacyQuote=request.legacyQuote?.requestKey===request.requestKey?request.legacyQuote:null;');
+v=one(v,'  const { address: pickupAddress } = usePickupAddress();','  const {address:pickupAddress,isLoading:pickupAddressLoading,status:pickupAddressStatus}=usePickupAddress();');
+v=one(v,'{pickupAddress || "Carregando..."}','{pickupAddress || (pickupAddressLoading&&pickupAddressStatus!=="error" ? "Identificando endereço…" : "Ponto de embarque no mapa — endereço não identificado")}');
+// Preserve readable multi-line pickup, stops and destination rather than clipping.
+const addressRows=v.indexOf('{pickupAddress || (pickupAddressLoading');assert.ok(addressRows>0);
+const addressStart=v.lastIndexOf('className="',addressRows);assert.ok(addressStart>0&&addressRows-addressStart<350);
+const addressEnd=v.indexOf('className="',v.indexOf('{destination?.formattedAddress || destination?.label}',addressRows));
+assert.ok(addressEnd>addressRows,'review address section drift');
+const addressBlock=v.slice(addressStart,addressEnd);
+v=v.slice(0,addressStart)+addressBlock.replaceAll(/\b(?:line-clamp-1|truncate)\b/g,'whitespace-normal break-words')+v.slice(addressEnd);
 v=one(v,'  const { orderedStops } = useRideStops();','  const { orderedStops } = useRideStops();\n  const inPilot=pilotScope(import.meta.env["VITE_APOIS_NAVIGATION_PILOT"]==="1",selectedCategory?.code,selectedMethod,orderedStops.length,route?.origin,route?.destination);');
 // The final official visual transforms wrap the original currency expression.
 const priceAt=v.indexOf('checkout.finalTotal');assert.ok(priceAt>v.indexOf('return ('));

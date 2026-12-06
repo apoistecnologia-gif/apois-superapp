@@ -175,12 +175,13 @@ edit('src/components/map/PassengerMap.tsx',s=>{
 edit('src/hooks/rides/use-ride-request.tsx',s=>{
  assert.ok(s.includes('APOIS_REPORT09_SUBMIT_GUARD_V1')&&s.includes('APOIS_PILOT_SIGNED_RECEIPT'));
  assert.match(s,/import\s*\{\s*usePickupAddress\s*\}\s*from\s*"@\/hooks\/use-pickup-address";/);
- s=one(s,'  const { route } = useRoute();','  const { route } = useRoute();\n  const {manualPickup,pickupIntent}=usePickupAddress();\n  const pickupReviewIntentRef=useRef("");\n  const currentPickupIntentRef=useRef(pickupIntent);currentPickupIntentRef.current=pickupIntent;');
+ s='import {ridePickupName} from "@/lib/pickup-intent";\n'+s;
+ s=one(s,'  const { route } = useRoute();','  const { route } = useRoute();\n  const {manualPickup,pickupIntent,effectivePickup}=usePickupAddress();\n  const pickupReviewIntentRef=useRef("");\n  const currentPickupIntentRef=useRef(pickupIntent);currentPickupIntentRef.current=pickupIntent;');
  s=one(s,'    const hasChanged =','    const hasChanged =\n      pickupReviewIntentRef.current!==pickupIntent ||');
  s=one(s,'      pilotRef.current=null;\n      legacyQuoteRef.current=null;','      pickupReviewIntentRef.current=pickupIntent;\n      pilotRef.current=null;\n      legacyQuoteRef.current=null;');
  s=one(s,'const matchesReview = latest.checkout.readiness','const matchesReview = pickupReviewIntentRef.current===pickupIntent&&currentPickupIntentRef.current===pickupIntent&&latest.checkout.readiness');
  s=one(s,'return live.checkout.readiness&&live.route===route','return pickupReviewIntentRef.current===pickupIntent&&currentPickupIntentRef.current===pickupIntent&&live.checkout.readiness&&live.route===route');
- s=re(s,/^(\s*origin_name:\s*)([^,\r\n]+),$/gm,m=>m[1]+'manualPickup?.formattedAddress??('+m[2]+'),');
+ s=re(s,/^(\s*origin_name:\s*)([^,\r\n]+),$/gm,m=>m[1]+'ridePickupName(route.origin,effectivePickup,manualPickup?.formattedAddress??pickupAddress??pickupLabel??pickupShortLabel),');
  // Locate each callback's outer dependency list, independently of approved earlier ordering.
  function callbackDeps(source,startAnchor,endAnchor,extras){
   const start=source.indexOf(startAnchor),end=source.indexOf(endAnchor,start);
@@ -192,7 +193,7 @@ edit('src/hooks/rides/use-ride-request.tsx',s=>{
   return source.slice(0,start)+next+source.slice(end);
  }
  s=callbackDeps(s,'  const initiateReview = useCallback','  const confirmRide = useCallback','pickupIntent');
- s=callbackDeps(s,'  const confirmRide = useCallback','  const cancelRide =','pickupIntent,manualPickup');
+ s=callbackDeps(s,'  const confirmRide = useCallback','  const cancelRide =','pickupIntent,manualPickup,effectivePickup');
  return s;
 });
 edit('src/routes/_authenticated.corrida.$rideId.tsx',s=>{
