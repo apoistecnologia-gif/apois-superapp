@@ -63,7 +63,7 @@ replace('  const phase = active?.status;\n  const hasRideUI = !!active || !!inco
 '    return points;',
 '  },[position,online,showDemandZones,demandZones,active]);'].join('\n'));
 section('        <MovviMap navigationMode={inNavigationMode}','        </DriverMapErrorBoundary>',[
-'        <RegionalMapSurface recoverOnReconnect center={initialMapCenter??stableMapCenter} zoom={stableMapZoom}',
+'        <RegionalMapSurface recoverOnReconnect awaitLocation center={isRegionalPoint(position)?position:initialMapCenter} zoom={stableMapZoom}',
 '          markers={regionalDriverMarkers} route={active?polyline:EMPTY_ROUTE} allowPerspective={!active&&!incoming&&!ratingRide}',
 '          onMapChange={(m)=>{',
 '            if(mapRef.current===m)return;',
@@ -71,6 +71,7 @@ section('        <MovviMap navigationMode={inNavigationMode}','        </DriverM
 '            if(!m)return;',
 '            setMapReadyNonce(n=>n+1);',
 '            if(isRegionalPoint(position)){',
+'              if(!active&&!incoming){smoothPanZoom(m,position,16,350);idleCameraMapRef.current=m;}',
 '              if(inNavigationMode){',
 '                autoFollowRef.current=true;',
 '                navigationModeKeyRef.current=String(active?.id??"ride")+"-"+String(active?.status??"status");',
@@ -87,18 +88,31 @@ replace('  }, [initialMapCenter,mapReadyNonce]);','  }, [initialMapCenter,mapRea
 '  // APOIS_DRIVER_IDLE_GPS_CAMERA_V2 — first current GPS and subsequent idle movement.',
 '  useEffect(()=>{',
 '    const map=mapRef.current;',
-'    if(!map||!isRegionalPoint(position)||active||incoming||!autoFollowRef.current)return;',
+'    if(!map||!isRegionalPoint(position)||active||incoming)return;',
 '    if(idleCameraMapRef.current!==map){',
 '      smoothPanZoom(map,position,16,450);',
 '      idleCameraMapRef.current=map;',
 '      return;',
 '    }',
+'    if(!autoFollowRef.current)return;',
 '    const center=map.getCenter();',
 '    if(haversineKm({lat:center.lat,lng:center.lng},position)>0.025){',
 '      map.easeTo({center:lngLat(position),duration:450});',
 '    }',
 '  },[position,mapReadyNonce,active,incoming]);',
 ''].join('\n'));
+// Map-first polish: scope the style change to the exact existing home header.
+// Do not rewrite state, event callbacks or shared courier styles.
+const headerStart=s.indexOf('<div data-apois-premium-driver-header'),headerEnd=s.indexOf('<DriverSideMenu',headerStart);
+assert.ok(headerStart>=0&&headerEnd>headerStart,'driver home header anchors');
+let header=s.slice(headerStart,headerEnd);
+const compact=(a,b)=>{assert.equal(header.split(a).length,2,'driver compact header '+a);header=header.replace(a,b);};
+compact('rounded-b-[24px]','rounded-[18px]');
+compact('min-h-[52px]','min-h-[44px]');
+compact('h-12 w-12 shrink-0 rounded-full object-contain','h-9 w-9 shrink-0 rounded-full object-contain');
+compact('text-[19px] font-black leading-6','text-[15px] font-extrabold leading-5');
+compact('min-h-[50px]','min-h-[44px]');
+s=s.slice(0,headerStart)+header+s.slice(headerEnd);
 assert.doesNotMatch(s,/google\.maps|<MovviMap\s|<Polyline\s|<OverlayView\s|driverRouteOverlayRefs|@react-google-maps\/api/);
 for(const marker of ['APOIS_PARTNER_QA290_COMPACT_INCOMING_OFFER_V1','APOIS_DRIVER_PREMIUM_HOME_V1','ApoisSlideAction','ApoisPickupPin','ApoisExternalNavigation','callComplete','clearDriverRouteVisuals','data-apois-driver-main-map-owner'])assert.ok(s.includes(marker),marker);
 const pkg=JSON.parse(readFileSync(resolve(root,pkgPath),'utf8'));assert.ok(!pkg.dependencies['maplibre-gl']&&!pkg.dependencies.pmtiles);

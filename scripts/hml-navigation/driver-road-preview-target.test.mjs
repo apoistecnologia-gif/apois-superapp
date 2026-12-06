@@ -18,3 +18,9 @@ test('late response rechecks live fix and the timer expires retained preview',()
  assert.ok(source.includes('at:p.timestamp,accuracy:p.coords.accuracy'));
  assert.ok(source.includes('recordRoadFix(null)'));
 });
+
+test('ordinary authenticated road previews no longer depend on native navigation pilot flag',()=>{
+ assert.ok(!source.includes('VITE_APOIS_DRIVER_NAVIGATION_PILOT'));
+ assert.ok(source.includes('isOriginalSession(data.session)'));
+ assert.ok(source.includes('roadFixIsCurrent(position,roadFix,Date.now())'));
+});

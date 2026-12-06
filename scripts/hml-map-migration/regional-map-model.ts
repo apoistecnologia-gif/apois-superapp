@@ -3,7 +3,7 @@ export type RegionalPoint = {lat:number;lng:number};
 export type RegionalMarkerKind = "pickup" | "destination" | "stop" | "driver" | "nearby" | "demand";
 export type RegionalMarker = RegionalPoint & {kind:RegionalMarkerKind;heading?:number;level?:string;order?:number;online?:boolean};
 export const REGION = {west:-46.8,south:-18.6,east:-34.5,north:-1} as const;
-export const REGIONAL_DEFAULT_CENTER:RegionalPoint = {lat:-9.3891,lng:-40.5031};
+export const REGIONAL_DEFAULT_CENTER:RegionalPoint = {lat:(REGION.south+REGION.north)/2,lng:(REGION.west+REGION.east)/2};
 export const isRegionalPoint=(p:RegionalPoint|null|undefined):p is RegionalPoint=>!!p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=REGION.south&&p.lat<=REGION.north&&p.lng>=REGION.west&&p.lng<=REGION.east;
 export const lngLat=(p:RegionalPoint):[number,number]=>[p.lng,p.lat];
 const kinds=new Set<RegionalMarkerKind>(["pickup","destination","stop","driver","nearby","demand"]);

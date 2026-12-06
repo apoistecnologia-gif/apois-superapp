@@ -45,3 +45,13 @@ test('passenger endpoint emphasis does not change driver/default styling or coor
  assert.ok(!driver.includes('emphasizeEndpoints'));
  assert.match(pass,/result\.push\(\{\.\.\.origin,kind:"pickup"\}\)/);
 });
+
+test('map-first presentation uses neutral overview and actual GPS on driver load',()=>{
+ assert.ok(driver.includes('awaitLocation center={isRegionalPoint(position)?position:initialMapCenter}'));
+ assert.ok(driver.includes('if(!active&&!incoming){smoothPanZoom(m,position,16,350);'));
+ assert.match(map,/props.awaitLocation&&!isRegionalPoint\(props.center\)/);
+ assert.match(map,/minzoom:12.5,filter:\["has","name"\]/);
+ assert.match(map,/"line-color":"#244C83"/);
+ assert.ok(map.includes('map.setFilter("apois-map-points",["!=",["get","kind"],"driver"])'));
+ assert.match(read('./regional-map-model.ts'),/lat:\(REGION.south\+REGION.north\)\/2/);
+});
