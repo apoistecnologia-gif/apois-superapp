@@ -65,7 +65,9 @@ function streetMatch(query,label){
  const q=nameParts(query),l=nameParts(label);
  if(!q.name||!l.name||q.kind&&l.kind&&q.kind!==l.kind)return 3;
  const qc=q.name.replaceAll(' ',''),lc=l.name.replaceAll(' ','');
- if(qc===lc)return 0;
+ // Adjacent tokens may share a boundary letter: Raul Lins -> Raulins.
+ const joined=name=>name.split(' ').reduce((a,w)=>a&&a.at(-1)===w[0]?a+w.slice(1):a+w,'');
+ if(qc===lc||qc===joined(l.name)||lc===joined(q.name))return 0;
  if(qc.length>=5&&lc.startsWith(qc))return 1;
  const qw=q.name.split(' '),lw=l.name.split(' ');
  if(qw.length>=2&&qc.length>=5&&qw.every((w,i)=>lw[i]===w||i===qw.length-1&&lw[i]?.startsWith(w)))return 1;
