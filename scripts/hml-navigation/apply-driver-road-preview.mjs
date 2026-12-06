@@ -168,6 +168,25 @@ export function patchDriverRoadPreview(s){
  ].join('\n'));
  assert.ok(!s.includes('qa242StraightKm(position,')&&!s.includes('data-apois-qa242-direct-distance'));
  for(const marker of ['onConfirm={submitPin}','onConfirm={handleComplete}','clearDriverRouteVisuals','useDriverBroadcast','ApoisExternalNavigation'])assert.ok(s.includes(marker),marker);
+ // BHO7 physical QA: keep the active ride on the internal map. The historical
+ // external component opens Android intents even when the native pilot is off.
+ // Remove only those two visible controls, not arrival, PIN or finish handlers.
+ for(const [target,stage] of [['origin','até o passageiro'],['destination','até o destino']]){
+  const external='<ApoisExternalNavigation latitude={ride.'+target+'_lat} longitude={ride.'+target+'_lng} stage="'+stage+'" />';
+  s=once(s,external,'');
+ }
+ s=once(s,'ApoisExternalNavigation, useApoisOperationalNotification,','useApoisOperationalNotification,');
+ // The old native Activity still owns no ride operations. Keep it disabled in
+ // this build; the web host's actual authenticated actions stay over the map.
+ const externalLaunch=/launchConfirmedApoisNavigation\((accepted|ride)\.id, "(PICKUP|TRIP)", \(\) => launchApoisNavigationAfterRideStart\(\1\.(origin|destination)_lat, \1\.\3_lng\)\)/g;
+ const launches=[...s.matchAll(externalLaunch)];
+ assert.ok(launches.length>=2&&launches.length<=3,'automatic external launch anchors');
+ assert.ok(launches.some(m=>m[2]==='PICKUP')&&launches.some(m=>m[2]==='TRIP'));
+ s=s.replace(externalLaunch,(_,row,phase)=>'launchConfirmedApoisNavigation('+row+'.id, "'+phase+'", async () => { throw Error("External navigation disabled during APOIS ride"); })');
+ // The helper is no longer referenced by the Motorista screen.
+ s=once(s,'launchApoisNavigationAfterRideStart, ','');
+ assert.doesNotMatch(s,/<ApoisExternalNavigation\b|launchApoisNavigationAfterRideStart\(|<ApoisQuickMapButton\b/);
+ for(const marker of ['onConfirm={submitPin}','onConfirm={handleComplete}','data-apois-qa221-trip-hud','data-apois-qa221-pickup-hud','data-apois-driver-guidance'])assert.ok(s.includes(marker),marker);
  return s;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
