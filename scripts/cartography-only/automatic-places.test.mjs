@@ -317,3 +317,8 @@ test('public locality source only for eligible reference queries, never a POI or
  assert.equal((await c.selectPrediction(reference)).requiresConfirmation,true);
  calls.length=0;await c.searchPredictions('Rua Raul Lins',bias);await c.searchPredictions('Hospital',bias);assert.equal(calls.length,0);
 });
+
+test('hydrographic names with municipal homonyms retain the full name; explicit city still scopes',()=>{
+ for(const q of ['Riacho da Gameleira','Rio Picos','Lagoa de Petrolina']){const c=resolveMunicipalityQuery(q);assert.equal(c.city,null,q);assert.equal(c.streetQuery,q);assert.equal(c.blockLocal,false);}
+ const c=resolveMunicipalityQuery('Riacho da Gameleira, Itainópolis - PI');assert.equal(c.city?.code,'2205003');assert.equal(c.streetQuery,'Riacho da Gameleira');
+});

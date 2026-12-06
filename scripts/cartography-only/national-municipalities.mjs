@@ -44,6 +44,8 @@ export function resolveMunicipalityQuery(query){
   const separated=/[,;–—-]\s*$/u.test(prefix);
   // "Rua Picos" is a street name, not an explicit destination city.
   if(streetPrefix.test(normalizeMunicipality(street))&&!separated&&!uf)return {city:null,streetQuery:raw,blockLocal:false};
+  // An unqualified hydrographic name is not a city suffix: Riacho da Gameleira.
+  if(!separated&&!uf&&/^(?:riacho|rio|lago|lagoa|nascente|reservatorio|acude)(?:\\s+(?:de|da|do|das|dos))?$/u.test(normalizeMunicipality(street)))return {city:null,streetQuery:raw,blockLocal:false};
   const scoped=uf?matches.filter(c=>c.uf===uf):matches;
   // An unqualified bare name can also be an unfinished regional name: "Itai"
   // is the exact SP municipality Itaí and the prefix of Itainópolis/PI.
