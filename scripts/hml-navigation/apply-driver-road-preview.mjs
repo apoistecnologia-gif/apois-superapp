@@ -185,7 +185,30 @@ export function patchDriverRoadPreview(s){
  s=s.replace(externalLaunch,(_,row,phase)=>'launchConfirmedApoisNavigation('+row+'.id, "'+phase+'", async () => { throw Error("External navigation disabled during APOIS ride"); })');
  // The helper is no longer referenced by the Motorista screen.
  s=once(s,'launchApoisNavigationAfterRideStart, ','');
- assert.doesNotMatch(s,/<ApoisExternalNavigation\b|launchApoisNavigationAfterRideStart\(|<ApoisQuickMapButton\b/);
+ // Older fallback panels may still contain the same external CTA.
+ s=s.replace(/<ApoisExternalNavigation\b[^<>]*\/>/g,'');
+ // Remove the remaining legacy direct coordinate callback, if present. Its
+ // enclosing authenticated ride transition is untouched and remains on map.
+ s=s.replace(/launchApoisNavigationAfterRideStart\(\s*(?:accepted|ride|active)\.(?:origin|destination)_lat,\s*(?:accepted|ride|active)\.(?:origin|destination)_lng\s*\)/g,'Promise.resolve()');
+ const forbidden=/<ApoisExternalNavigation\b|launchApoisNavigationAfterRideStart\s*\(|<ApoisQuickMapButton\b/g;
+ const leftovers=[...s.matchAll(forbidden)].map(m=>s.slice(Math.max(0,m.index-60),m.index+180));
+ assert.equal(leftovers.length,0,'BHO7 remaining external navigation anchors: '+JSON.stringify(leftovers));
+ // Explicit full viewport for active ride only; other screens keep their existing sizing.
+ const owner='data-apois-driver-main-map-owner="true"';
+ assert.equal(s.split(owner).length,2,'BHO7 single map owner');
+ s=s.replace(owner,owner+' data-apois-fullscreen-navigation={active?"true":undefined}');
+ const top='style={{ top: "max(56px, calc(env(safe-area-inset-top) + 6px))" }}>';
+ assert.equal(s.split(top).length,3,'BHO7 two compact navigation HUDs');
+ s=s.replaceAll(top,'style={{ top: "max(8px, calc(env(safe-area-inset-top) + 8px))" }}>');
+ // Keep existing map canvas and authenticated footer controls in the same
+ // full-height route. Use dynamic viewport and explicit fixed layout.
+ const rootMark='data-apois-fullscreen-navigation={active?"true":undefined}';
+ const rootAt=s.indexOf(rootMark),rootEnd=s.indexOf('>',rootAt);
+ assert.ok(rootAt>=0&&rootEnd>rootAt);
+ const rootTag=s.slice(rootAt,rootEnd);
+ assert.match(rootTag,/className="[^"]*h-\[100dvh\][^"]*"/);
+ s=s.slice(0,rootAt)+rootTag.replace(/className="([^"]+)"/,(_,classes)=>'className={active?'+JSON.stringify(classes.replace(/\brelative\b/,'fixed inset-0 z-30').replace(/\bw-screen\b/,'w-full'))+':'+JSON.stringify(classes)+'}')+s.slice(rootEnd);
+
  for(const marker of ['onConfirm={submitPin}','onConfirm={handleComplete}','data-apois-qa221-trip-hud','data-apois-qa221-pickup-hud','data-apois-driver-guidance'])assert.ok(s.includes(marker),marker);
  return s;
 }
