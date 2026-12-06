@@ -39,3 +39,15 @@ test('only exact HTTP 403 scope denial produces the account restriction message'
  for(const code of ['price_changed','origin_denied','passenger_blocked','pilot_connection_uncertain'])assert.equal(scopeDenialMessage(code),null);
  assert.equal(await readLegacyCounterquote(null,err(403,body)),null);
 });
+
+// BHO7 observed display vs persisted price; must never auto-accept a lower counterquote either.
+test('06 Dec BHO7: R$ 947.95 to R$ 793.21 requires explicit renewed consent',async()=>{
+ const initial={confirmedCents:94795,previewTotal:947.95,requestKey:'bho7-fixture',signature:'same-intent',quote:null};
+ assert.deepEqual(decideLegacyFare(initial),{ok:true,cents:94795});
+ const counter=await readLegacyCounterquote(null,{context:{status:409,clone:()=>({json:async()=>({ok:false,error_code:'price_changed',fare_amount_cents:79321,estimated_price:793.21})})}});
+ assert.equal(counter,79321);
+ const updated={...initial,quote:{requestKey:initial.requestKey,signature:initial.signature,cents:counter}};
+ assert.equal(decideLegacyFare(updated).ok,false);
+ assert.deepEqual(decideLegacyFare({...updated,confirmedCents:79321}),{ok:true,cents:79321});
+ assert.equal(decideLegacyFare({...updated,confirmedCents:79321,signature:'changed-destination'}).ok,false);
+});
