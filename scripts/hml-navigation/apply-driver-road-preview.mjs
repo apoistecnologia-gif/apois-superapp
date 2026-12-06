@@ -206,6 +206,36 @@ export function patchDriverRoadPreview(s){
  const forbidden=/<ApoisExternalNavigation\b|launchApoisNavigationAfterRideStart\b|launchConfirmedApoisNavigation\b|ConfirmedNavigationRetryButton\b|<ApoisQuickMapButton\b/g;
  const leftovers=[...s.matchAll(forbidden)].map(m=>s.slice(Math.max(0,m.index-60),m.index+180));
  assert.equal(leftovers.length,0,'BHO7 remaining external navigation anchors: '+JSON.stringify(leftovers));
+ // BHO7 recovery: make the existing map's waiting/retry state explicit.
+ // Never relax real GPS freshness, accuracy, route geometry or session checks.
+ s=once(s,'  const roadPreviewKey=useRef<string|null>(null);',
+ '  const roadPreviewKey=useRef<string|null>(null);\n  const [roadRetryNonce,setRoadRetryNonce]=useState(0);\n  const roadRetrySeen=useRef(0);\n  const [roadRequestBusy,setRoadRequestBusy]=useState(false);');
+ s=once(s,'    const refreshDue = !samePhase || deviationDue || (elapsedMs >= 30000 && movedKm >= 0.12) || (prior?.failed===true && elapsedMs >= 60000);',
+ '    const manualRetry=roadRetrySeen.current!==roadRetryNonce;\n    roadRetrySeen.current=roadRetryNonce;\n    const refreshDue = !samePhase || deviationDue || (elapsedMs >= 30000 && movedKm >= 0.12) || (prior?.failed===true && elapsedMs >= 60000) || (manualRetry&&elapsedMs>=12000);');
+ s=once(s,'    const requestEpoch = ++routeRequestEpochRef.current;','    const requestEpoch = ++routeRequestEpochRef.current;\n    setRoadRequestBusy(true);');
+ // Tie busy state to current epoch and clear it on invalidation; no second route engine.
+ const routeStart=s.indexOf('  // Rota da corrida ativa.'),routeEnd=s.indexOf('  // Read-only foreground speech.',routeStart);
+ assert.ok(routeStart>=0&&routeEnd>routeStart);
+ let route=s.slice(routeStart,routeEnd);
+ const promiseEnd='      });\n    // Deliberately no per-GPS-cell cleanup.';
+ route=once(route,promiseEnd,'      }).finally(()=>{if(routeRequestEpochRef.current===requestEpoch)setRoadRequestBusy(false);});\n    // Deliberately no per-GPS-cell cleanup.');
+ route=route.replace(/routeRequestEpochRef\.current\s*\+=\s*1;/g,m=>m+'setRoadRequestBusy(false);');
+ route=once(route,'mapReadyNonce,roadPreviewTick,roadFix,','mapReadyNonce,roadPreviewTick,roadRetryNonce,roadFix,');
+ s=s.slice(0,routeStart)+route+s.slice(routeEnd);
+ // Keep the status compact and on the active map, not in a second screen.
+ for(const component of ['PickupNavOverlay','ActiveTripNavOverlay']){
+  const mount='<'+component+'\n          guidance={roadGuidance}\n';
+  s=once(s,mount,mount+'          routeStatus={!navigator.onLine?"Sem conexão":!roadFixIsCurrent(position,roadFix,Date.now())?"Aguardando GPS preciso":roadRequestBusy?"Calculando rota…":previewTargetKey&&roadPreviewKey.current===previewTargetKey?null:"Rota indisponível"}\n          onRetryRoute={()=>setRoadRetryNonce(n=>n+1)}\n');
+  const begin=s.indexOf('function '+component+'('),close=s.indexOf('}) {',begin);
+  assert.ok(begin>=0&&close>begin);
+  let signature=s.slice(begin,close);
+  signature=once(signature,'  guidance,','  guidance,\n  routeStatus,\n  onRetryRoute,');
+  signature=once(signature,'  guidance: DriverGuidance|null;','  guidance: DriverGuidance|null;\n  routeStatus:string|null;\n  onRetryRoute:()=>void;');
+  s=s.slice(0,begin)+signature+s.slice(close);
+ }
+ const banner='<DriverGuidanceBanner guidance={guidance}/>';
+ assert.equal(s.split(banner).length,3);
+ s=s.replaceAll(banner,banner+'{routeStatus&&<div role="status" className="mb-1 flex items-center justify-between gap-2 rounded-lg bg-[#F1F5F9] px-2 py-1.5 text-xs font-semibold text-[#334155]"><span>{routeStatus}</span>{routeStatus==="Rota indisponível"&&<button type="button" onClick={onRetryRoute} className="min-h-10 shrink-0 rounded-lg bg-white px-3 font-bold text-[#B91C1C]">Tentar rota</button>}</div>}');
  // Explicit full viewport for active ride only; other screens keep their existing sizing.
  const owner='data-apois-driver-main-map-owner="true"';
  assert.equal(s.split(owner).length,2,'BHO7 single map owner');
