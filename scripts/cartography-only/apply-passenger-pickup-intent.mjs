@@ -121,11 +121,11 @@ edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
  s=s.slice(0,tagAt)+wrapped+s.slice(tagEnd+1);
  // Directory was inserted using dark-theme classes on the official light sheet.
  s=one(s,'<details className="mb-1 rounded-lg border border-white/15 px-3 py-2 text-sm text-white">','<details className="mb-2 rounded-xl border border-[#D7DBE0] bg-white px-3 py-2 text-sm text-[#171B23]">');
- s=one(s,'className="cursor-pointer font-medium">Pesquisar por estado e cidade','className="cursor-pointer rounded-md py-3 font-bold text-[#171B23] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B91C1C]">Pesquisar por estado e cidade');
+ s=one(s,'className="cursor-pointer font-semibold">Cidade da busca · alterar','className="cursor-pointer rounded-md py-3 font-bold text-[#171B23] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B91C1C]">Cidade da busca · alterar');
  assert.equal(s.split('bg-[#2a2a2a] p-2 text-white').length,3,'directory select style drift');
  s=s.replaceAll('bg-[#2a2a2a] p-2 text-white','min-h-11 border border-[#D7DBE0] bg-white p-2 text-base text-[#171B23] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B91C1C]');
  s=one(s,'text-xs text-amber-200','text-xs text-[#92400E]');
- s=one(s,'text-xs text-white/70">Seleção opcional. Você também pode digitar uma rua, local ou cidade diretamente.','text-xs text-[#586272]">Para buscar em outra cidade, digite o endereço ou estabelecimento seguido da cidade e da UF.');
+ s=one(s,'text-xs text-white/70">Escolha outra cidade ou digite a rua junto com o município. Sem seleção, a busca prioriza sua região.','text-xs text-[#586272]">Para buscar em outra cidade, digite o endereço ou estabelecimento seguido da cidade e da UF.');
  // Normal informational state, not a failure; keep explicit confirmation.
  s=one(s,'role="alert" data-apois-map-selection-feedback="true"','role={unmappedOffered?"status":"alert"} data-apois-map-selection-feedback="true"');
  s=one(s,'className="pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-red-200 bg-white p-3 text-sm font-medium text-[#8B1C1C] shadow-lg"','className={unmappedOffered?"pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-[#D7DBE0] bg-white p-3 text-sm font-medium text-[#171B23] shadow-lg":"pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-red-200 bg-white p-3 text-sm font-medium text-[#8B1C1C] shadow-lg"}');

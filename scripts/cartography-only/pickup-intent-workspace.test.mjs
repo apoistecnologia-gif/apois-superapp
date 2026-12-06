@@ -150,7 +150,7 @@ test("generated pickup reverse rejects stale account and permission epochs; lege
 
 test('composed national directory keeps readable touch targets without changing municipality scope',()=>{
  const search=src('routes/_authenticated.buscar-destino.tsx');
- const start=search.indexOf('Pesquisar por estado e cidade');
+ const start=search.indexOf('Cidade da busca · alterar');
  assert.ok(start>=0);
  const section=search.slice(search.lastIndexOf('<summary',start),search.indexOf('</details>',start));
  assert.match(section,/rounded-md py-3 font-bold text-\[#171B23\]/);
