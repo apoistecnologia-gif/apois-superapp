@@ -55,3 +55,5 @@ test('map-first presentation uses neutral overview and actual GPS on driver load
  assert.ok(map.includes('map.setFilter("apois-map-points",["!=",["get","kind"],"driver"])'));
  assert.match(read('./regional-map-model.ts'),/lat:\(REGION.south\+REGION.north\)\/2/);
 });
+
+test('approved warm map palette preserves road hierarchy and route contrast',()=>{for(const color of ['#E5E2D8','#0D2843','#EBC5B6','#F0D9CA','#FFFFFF','#244C83'])assert.ok(map.includes(color),color);});

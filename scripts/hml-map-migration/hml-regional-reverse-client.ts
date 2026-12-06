@@ -31,9 +31,9 @@ export function parseReverseV3(v:unknown,request:Point){
   return fail();
  }
  const r=v["reference"];
- if(!exact(r,["id","label","city","uf","distance_m","source","kind"])||!text(r["id"])||!text(r["label"])||!text(r["city"])||typeof r["uf"]!=="string"||!northeasternUF.has(r["uf"])||!number(r["distance_m"])||r["distance_m"]<0||r["distance_m"]>50)return fail();
+ if(!exact(r,["id","label","city","uf","distance_m","source","kind"])||!text(r["id"])||!text(r["label"])||!text(r["city"])||typeof r["uf"]!=="string"||!northeasternUF.has(r["uf"])||!number(r["distance_m"])||r["distance_m"]<0||r["distance_m"]>1500)return fail();
  const kind=r["kind"],source=r["source"];
- if(!(v["status"]==="nearby_address"&&kind==="numbered_address"&&source==="OSM_PBF_V2"&&/^node:[1-9][0-9]{0,23}$/.test(r["id"])&&r["distance_m"]<=40||v["status"]==="nearby_road_reference"&&kind==="road_geometry"&&source==="OSM_VALHALLA"&&/^way:[1-9][0-9]{0,23}$/.test(r["id"])||v["status"]==="nearby_street_cluster"&&kind==="street_cluster"&&source==="IBGE_CNEFE_2022"&&r["distance_m"]<=40))return fail();
+ if(!(v["status"]==="nearby_address"&&kind==="numbered_address"&&source==="OSM_PBF_V2"&&/^node:[1-9][0-9]{0,23}$/.test(r["id"])&&r["distance_m"]<=40||v["status"]==="nearby_road_reference"&&kind==="road_geometry"&&source==="OSM_VALHALLA"&&/^way:[1-9][0-9]{0,23}$/.test(r["id"])&&r["distance_m"]<=50||v["status"]==="nearby_street_cluster"&&kind==="street_cluster"&&source==="IBGE_CNEFE_2022"&&r["distance_m"]<=40||v["status"]==="nearby_rural_locality"&&kind==="rural_locality"&&source==="OSM_PBF_V2"&&/^(?:node|way|relation):[1-9][0-9]{0,23}$/.test(r["id"])&&r["distance_m"]<=1500))return fail();
  if(/^(?:rua|estrada|logradouro|via) sem (?:nome|denomina[cç][aã]o)(?:\b|$)|^(?:sem nome|unknown|unnamed)$/i.test(r["label"].trim()))return fail();
  return {nodeId:r["id"],label:r["label"],city:r["city"],neighborhood:null,point:null,distance:r["distance_m"],approximate:true as const,requiresConfirmation:true as const,eligibleForRide:false as const,referenceSource:source,referenceKind:kind,uf:r["uf"]};
 }

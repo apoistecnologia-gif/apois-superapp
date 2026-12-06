@@ -6,9 +6,10 @@ const client=()=>createReverseClient({origin:import.meta.env["VITE_SUPABASE_URL"
 export const geocodingService={
  async resolvePickupAddress(coords:GeocodeCoordinates,signal?:AbortSignal,owner?:string):Promise<PickupAddress>{
   const result=await client()(coords,signal,owner);
-  const context=[result.neighborhood,result.city].filter(Boolean).join(" · ");
+  const context=[result.neighborhood,result.city,"uf" in result?result.uf:null].filter(Boolean).join(" · ");
   const provenance="referenceSource" in result?(result.referenceSource==="IBGE_CNEFE_2022"?"IBGE/CNEFE · referência":result.referenceSource==="OSM_VALHALLA"?"APOIS · via próxima":"APOIS · endereço próximo"):"APOIS · referência OSM";
-  const label=result.label+" ("+provenance+"; aproximado)";
+  const rural="referenceKind" in result&&result.referenceKind==="rural_locality";
+  const label=rural?"Próximo à localidade "+result.label+" (referência aproximada)":result.label+" ("+provenance+"; aproximado)";
   return {latitude:coords.lat,longitude:coords.lng,label,shortLabel:label,address:context?label+" · "+context:label,subLabel:context||"Município não identificado",precision:"approximate",confidence:"low",isApproximate:true,source:"gps",timestamp:Date.now(),geocodedPosition:result.point,components:{...(result.city?{cidade:result.city}:{}),...(result.neighborhood?{bairro:result.neighborhood}:{})}};
  },
  clearCache(){},

@@ -47,18 +47,18 @@ function makeStyle(id:string,emphasizeEndpoints=false):StyleSpecification{
   regional:{type:"vector",tiles:[protocol+"://"+id+"/{z}/{x}/{y}"],bounds:[REGION.west,REGION.south,REGION.east,REGION.north],minzoom:6,maxzoom:15,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'},
   [routeSource]:{type:"geojson",data:routeGeometry([])},[markerSource]:{type:"geojson",data:markerGeometry([])}
  },layers:[
-  {id:"background",type:"background",paint:{"background-color":"#E7EAED"}},
-  {id:"green",type:"fill",source:"regional","source-layer":"green",paint:{"fill-color":"#CADFD0"}},
-  {id:"water",type:"fill",source:"regional","source-layer":"water",paint:{"fill-color":"#AACFE2"}},
-  {id:"waterway",type:"line",source:"regional","source-layer":"waterway",paint:{"line-color":"#80B4CB","line-width":1.4}},
-  {id:"buildings",type:"fill",source:"regional","source-layer":"buildings",minzoom:15,paint:{"fill-color":"#D8DDE0","fill-opacity":0.55}},
-  {id:"roads-outline",type:"line",source:"regional","source-layer":"roads",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#B1B9C2","line-width":["interpolate",["linear"],["zoom"],8,1.1,12,2.4,15,6.5,18,16]}},
-  {id:"roads",type:"line",source:"regional","source-layer":"roads",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":["match",["get","class"],["motorway","trunk","primary","motorway_link","trunk_link","primary_link"],"#EAC693",["secondary","secondary_link","tertiary","tertiary_link"],"#FAE9CC","track","#DEE1E4","#FFFFFF"],"line-width":["interpolate",["linear"],["zoom"],8,0.7,12,1.6,15,4.8,18,13]}},
+  {id:"background",type:"background",paint:{"background-color":"#E5E2D8"}},
+  {id:"green",type:"fill",source:"regional","source-layer":"green",paint:{"fill-color":"#D5DFCB"}},
+  {id:"water",type:"fill",source:"regional","source-layer":"water",paint:{"fill-color":"#0D2843"}},
+  {id:"waterway",type:"line",source:"regional","source-layer":"waterway",paint:{"line-color":"#52738B","line-width":1.4}},
+  {id:"buildings",type:"fill",source:"regional","source-layer":"buildings",minzoom:15,paint:{"fill-color":"#D4CEC2","fill-opacity":0.55}},
+  {id:"roads-outline",type:"line",source:"regional","source-layer":"roads",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#B8B3A9","line-width":["interpolate",["linear"],["zoom"],8,1.1,12,2.4,15,6.5,18,16]}},
+  {id:"roads",type:"line",source:"regional","source-layer":"roads",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":["match",["get","class"],["motorway","trunk","primary","motorway_link","trunk_link","primary_link"],"#EBC5B6",["secondary","secondary_link","tertiary","tertiary_link"],"#F0D9CA","track","#DDD7CB","#FFFFFF"],"line-width":["interpolate",["linear"],["zoom"],8,0.7,12,1.6,15,4.8,18,13]}},
   // Existing tiles contain footprints but no verified heights. Symbolic relief
   // is deliberately small, opt-in, and identified as illustrative in the UI.
   {id:"apois-buildings-relief",type:"fill-extrusion",source:"regional","source-layer":"buildings",minzoom:15,layout:{visibility:"none"},paint:{"fill-extrusion-color":"#D9D4CB","fill-extrusion-height":5,"fill-extrusion-base":0,"fill-extrusion-opacity":0.85}},
   // No glyph URL: MapLibre 5.13 rasterizes local glyphs with TinySDF.
-  {id:"place-label",type:"symbol",source:"regional","source-layer":"places",minzoom:9,filter:["has","name"],layout:{"text-field":["get","name"],"text-font":["sans-serif"],"text-size":["interpolate",["linear"],["zoom"],9,11,15,15],"text-max-width":10},paint:{"text-color":"#303B49","text-halo-color":"#E7EAED","text-halo-width":1.4}},
+  {id:"place-label",type:"symbol",source:"regional","source-layer":"places",minzoom:9,filter:["has","name"],layout:{"text-field":["get","name"],"text-font":["sans-serif"],"text-size":["interpolate",["linear"],["zoom"],9,11,15,15],"text-max-width":10},paint:{"text-color":"#303B49","text-halo-color":"#E5E2D8","text-halo-width":1.4}},
   {id:"road-label",type:"symbol",source:"regional","source-layer":"roads",minzoom:12.5,filter:["has","name"],layout:{"symbol-placement":"line","text-field":["get","name"],"text-font":["sans-serif"],"text-size":["interpolate",["linear"],["zoom"],12.5,10,15,12,17,14],"text-keep-upright":true,"symbol-spacing":250},paint:{"text-color":"#43505D","text-halo-color":"#FFFFFF","text-halo-width":1.3}},
   {id:"apois-route-halo",type:"line",source:routeSource,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#FFFFFF","line-width":["interpolate",["linear"],["zoom"],7,5,12,7,17,10]}},
   {id:"apois-route-line",type:"line",source:routeSource,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#244C83","line-width":["interpolate",["linear"],["zoom"],7,3,12,4.5,17,6.5]}},
@@ -245,9 +245,9 @@ export function RegionalMapSurface(props:Props){
   }
   if(!props.allowPerspective&&perspective)setPerspective(false);
  },[loaded,perspective,props.allowPerspective,props.selectionMode,props.isStatic]);
- return <div className="relative h-full min-h-0 w-full overflow-hidden bg-[#E7EAED]" style={{position:"relative",width:"100%",height:"100%",minHeight:0,overflow:"hidden"}} data-apois-regional-provider="maplibre-pmtiles">
+ return <div className="relative h-full min-h-0 w-full overflow-hidden bg-[#E5E2D8]" style={{position:"relative",width:"100%",height:"100%",minHeight:0,overflow:"hidden"}} data-apois-regional-provider="maplibre-pmtiles">
   <div ref={hostRef} className="absolute inset-0" style={{position:"absolute",inset:0,width:"100%",height:"100%"}} aria-label="Mapa APOIS"/>
-  {props.awaitLocation&&!isRegionalPoint(props.center)&&<div role="status" className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-[#E7EAED]/95"><span className="rounded-xl bg-white px-4 py-3 text-center text-sm font-semibold text-[#303B49] shadow-sm">{props.center?"Mapa ainda sem cobertura para esta localização.":"Buscando sua localização…"}</span></div>}
+  {props.awaitLocation&&!isRegionalPoint(props.center)&&<div role="status" className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-[#E5E2D8]/95"><span className="rounded-xl bg-white px-4 py-3 text-center text-sm font-semibold text-[#303B49] shadow-sm">{props.center?"Mapa ainda sem cobertura para esta localização.":"Buscando sua localização…"}</span></div>}
   {state==="ready"&&(!props.awaitLocation||isRegionalPoint(props.center))&&props.allowPerspective&&!props.selectionMode&&!props.isStatic&&<button type="button" aria-label={perspective?"Voltar ao mapa 2D":"Ativar perspectiva 3D ilustrativa"} aria-pressed={perspective} onClick={()=>setPerspective(v=>!v)}
     className="absolute left-3 top-[34%] z-10 rounded-full border border-[#E2E4E8] bg-white px-3 py-2 text-xs font-bold text-[#30343B] shadow-md">{perspective?"2D":"3D"}</button>}
   {state!=="ready"&&(!props.awaitLocation||isRegionalPoint(props.center))&&<div role={state==="error"?"alert":"status"} data-apois-map-state={state}
