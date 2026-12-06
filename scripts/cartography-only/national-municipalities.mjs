@@ -54,6 +54,9 @@ export function resolveMunicipalityQuery(query){
    return {city:null,streetQuery:raw,blockLocal:true};
   }
   if(scoped.length!==1)return {city:null,streetQuery:raw,blockLocal:true};
+  // An unqualified remote suffix can be part of a street/person name (Raul Lins).
+  // A comma or UF disambiguates cities outside installed regional cartography.
+  if(street&&!separated&&!uf&&!isRegionalCartographyUf(scoped[0].uf))return {city:null,streetQuery:raw,blockLocal:false};
   // Do not choose a city from two unqualified bare municipality names.
   if(street&&!separated&&!uf&&byName.has(normalizeMunicipality(street)))return {city:null,streetQuery:raw,blockLocal:true};
   return {city:scoped[0],streetQuery:street,blockLocal:true};

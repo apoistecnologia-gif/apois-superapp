@@ -261,3 +261,40 @@ test('empty local street search finds a remote installed city with independent s
  calls.length=0;assert.deepEqual(await c.searchPredictions('Rua Raul Lins, Itainópolis - PI',bias),[]);assert.deepEqual(calls,['2205003']);
  await assert.rejects(c.selectPrediction(rows[0]),/details_unavailable/);
 });
+
+test('street suffix Lins is not silently consumed as a remote municipality',()=>{
+ for(const q of ['Rua Raul Lins','Raul Lins','Raulins','Rua Raul L','Rua Raul Lnis']){
+  const result=resolveMunicipalityQuery(q);
+  assert.equal(result.city,null,q);assert.equal(result.streetQuery,q);assert.equal(result.blockLocal,false,q);
+ }
+ assert.equal(resolveMunicipalityQuery('Rua Raul, Lins - SP').city?.uf,'SP');
+ assert.equal(resolveMunicipalityQuery('Rua Raul Lins Petrolina').city?.uf,'PE');
+});
+test('irrelevant local results cannot hide remote Raul Lins variants; confirmation and scope preserved',async()=>{
+ const far={...ibge,placeId:'cnefe2022:street:'+'f'.repeat(32),primaryText:'RUA RAUL LINS',secondaryText:'Petrolina – PE · Rua aproximada · IBGE 2022',distanceMeters:350000};
+ const near={...osm,primaryText:'Mercado Central',distanceMeters:20};
+ const calls=[];
+ const c=make({regional:provider([near],'osm_regional'),cnefeForScope:code=>({
+  ...provider([],'ibge_cnefe_street'),
+  async searchPredictions(q){calls.push(code);return code==='2611101'?[{...far,secondaryText:far.secondaryText+(q.includes('Lnis')?' · Nome sugerido':'')}]:[]},
+  async selectPrediction(p,selected){assert.equal(selected,code);return {placeId:p.placeId,label:p.primaryText,subLabel:p.secondaryText,source:'ibge_cnefe_street',eligibleForRide:false,requiresConfirmation:true}}
+ })});
+ for(const q of ['Rua Raul Lins','Raul Lins','Rua Raulins','Raulins','Rua Raul L','Rua Raul Lnis']){
+  calls.length=0;const rows=await c.searchPredictions(q,bias);
+  assert.equal(rows[0].placeId,far.placeId,q);assert.equal(calls.length,3);
+  const d=await c.selectPrediction(rows[0]);assert.equal(d.requiresConfirmation,true);assert.equal(d.eligibleForRide,false);
+ }
+ calls.length=0;await c.searchPredictions('Rua Raul Lins, Itainópolis PI',bias);assert.equal(calls.length,0);
+ calls.length=0;await c.searchPredictions('Hospital',bias);assert.equal(calls.length,0);
+ calls.length=0;await c.searchPredictions('Rua Raul Lins 12',bias);assert.equal(calls.length,0);
+});
+test('matching local name avoids fan-out',async()=>{
+ const near={...ibge,primaryText:'RUA RAUL LINS'};
+ let calls=0;
+ const c=make({regional:provider([],'osm_regional'),cnefe:provider([near],'ibge_cnefe_street'),cnefeForScope:()=>{calls++;throw Error('unexpected_scope')}});
+ assert.equal((await c.searchPredictions('Raulins',bias))[0].placeId,near.placeId);assert.equal(calls,0);
+});
+test('remote fallback authorization failure cannot be masked by local noise',async()=>{
+ const c=make({cnefeForScope:()=>({...provider([],'ibge_cnefe_street'),async searchPredictions(){throw Error('places_auth_required')}})});
+ await assert.rejects(c.searchPredictions('Rua Raul Lins',bias),/auth_required/);
+});

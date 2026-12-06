@@ -55,6 +55,23 @@ const isIdentity=s=>s&&typeof s.account==='string'&&typeof s.token==='string'&&s
 const same=(a,b)=>isIdentity(a)&&isIdentity(b)&&a.account===b.account&&a.token===b.token;
 const validId=(r,provider)=>typeof r?.placeId==='string'&&(provider==='osm'?/^(?:osm:node:[1-9][0-9]{0,23}|osm:v2:(?:node|way|relation):[1-9][0-9]{0,23}:(?:place|address|street|poi))$/:/^cnefe2022:street:[a-f0-9]{32}$/).test(r.placeId);
 const errorCode=e=>e?.message??'';
+const roadPrefix=/^(rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|rod|praca|ladeira)(?: |$)/u;
+const roadKind=t=>({r:'rua',av:'avenida',trav:'travessa',tv:'travessa',al:'alameda',rod:'rodovia'})[t]??t;
+function nameParts(value){
+ const normalized=norm(value),prefix=normalized.match(roadPrefix);
+ return {kind:prefix?roadKind(prefix[1]):null,name:prefix?normalized.slice(prefix[0].length).trim():normalized};
+}
+function streetMatch(query,label){
+ const q=nameParts(query),l=nameParts(label);
+ if(!q.name||!l.name||q.kind&&l.kind&&q.kind!==l.kind)return 3;
+ const qc=q.name.replaceAll(' ',''),lc=l.name.replaceAll(' ','');
+ if(qc===lc)return 0;
+ if(qc.length>=5&&lc.startsWith(qc))return 1;
+ const qw=q.name.split(' '),lw=l.name.split(' ');
+ if(qw.length>=2&&qc.length>=5&&qw.every((w,i)=>lw[i]===w||i===qw.length-1&&lw[i]?.startsWith(w)))return 1;
+ return 3;
+}
+const recoveredStreet=r=>String(r.secondaryText??'').split('·').some(part=>norm(part)==='nome sugerido');
 export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,enabled=false,session}){
  if(typeof session!=='function')throw Error('places_configuration_missing');
  let epoch=0,owner=null,allowed=new Map(),fallbackCores=new Map();
@@ -86,28 +103,34 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,e
    rows.push(...res.value.map(r=>({r,provider,scope:provider==='ibge'?scope:null,core:provider==='ibge'?cnefe:regional})));
   }
   if(!rows.length&&errors.length)throw errors[0];
-  // Only a failed unscoped named street lookup may search the other installed
-  // municipal indexes. Never silently broaden an explicitly chosen municipality,
-  // a generic POI, CEP or number. Each scope owns its own selection cache.
+  // Bounded transitional fan-out over the four installed indexes only.
+  // Never broaden explicit municipalities, POIs or numbered addresses.
+  // A nonempty list is insufficient: it needs a matching name.
   const explicit=resolveMunicipalityQuery(q);
   const street=norm(context.streetQuery);
-  const namedStreet=/^(?:rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|rod|praca|ladeira)\s+\p{L}/u.test(street)&&street.replace(/^[^ ]+ /,'').replaceAll(' ','').length>=7&&!/\p{N}/u.test(street);
-  if(!rows.length&&!errors.length&&enabled&&cnefeForScope&&!explicit.city&&!explicit.blockLocal&&namedStreet){
-   const candidates=cities.filter(c=>c.code!==scope).sort((a,b)=>bias&&Number.isFinite(bias.lat)&&Number.isFinite(bias.lng)?dist(a,bias)-dist(b,bias):0);
-   for(const city of candidates){
-    if(current!==epoch||!same(initial,await session()))throw Error('places_cancelled');
+  const namedStreet=nameParts(street).name.replaceAll(' ','').length>=5&&!/\p{N}/u.test(street)&&!isExplicitPoiQuery(street);
+  const relevance=x=>streetMatch(street,x.r.primaryText);
+  const broaden=Boolean(!errors.length&&enabled&&cnefeForScope&&!explicit.city&&!explicit.blockLocal&&namedStreet&&!rows.some(x=>relevance(x)<3));
+  if(broaden){
+   const candidates=cities.filter(c=>c.code!==scope);
+   const requests=candidates.map(city=>{
     const core=cnefeForScope(city.code);fallbackCores.set(city.code,core);
-    const found=await core.searchPredictions(context.streetQuery,city.code,bias);
-    if(current!==epoch||!same(initial,await session()))throw Error('places_cancelled');
-    if(!Array.isArray(found)||found.length>20||!found.every(r=>validId(r,'ibge')))throw Error('places_invalid_response');
-    // A name returned solely through a different locality/context is not a street match.
-    const words=street.split(' ').slice(1);
-    for(const r of found){
-     const label=norm(r.primaryText);
-     const recovered=String(r.secondaryText??'').split('·').some(part=>norm(part)==='nome sugerido');
-     if(words.every((w,i)=>label.split(' ').some(x=>x===w||i===words.length-1&&w.length>=3&&x.startsWith(w)))||recovered)rows.push({r,provider:'ibge',scope:city.code,core});
+    return {city,core,promise:Promise.resolve().then(()=>core.searchPredictions(context.streetQuery,city.code,bias))};
+   });
+   const found=await Promise.allSettled(requests.map(x=>x.promise));
+   if(current!==epoch||!same(initial,await session()))throw Error('places_cancelled');
+   for(const [i,res] of found.entries()){
+    const {city,core}=requests[i];
+    if(res.status==='rejected'){
+     if(/cancelled|auth_required|session_changed|configuration_missing|invalid_response/.test(errorCode(res.reason)))throw res.reason;
+     errors.push(res.reason);continue;
+    }
+    if(!Array.isArray(res.value)||res.value.length>20||!res.value.every(r=>validId(r,'ibge')))throw Error('places_invalid_response');
+    for(const r of res.value){
+     if(streetMatch(street,r.primaryText)<3||recoveredStreet(r))rows.push({r,provider:'ibge',scope:city.code,core});
     }
    }
+   if(!rows.length&&errors.length)throw errors[0];
   }
   const query=norm(q);
   const city=context.city?norm(context.city.name):'';
@@ -140,7 +163,9 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,e
    const locality=city?(knownCity?0:namedCity&&!otherCity?1:2):meters<=50000?0:1;
    // For explicitly named cities, relevance wins over distance to the user.
    // Never synthesize a POI or discard regional candidates.
-   return [locality,exact,missing,meters];
+   // When broadening, lexical evidence outranks proximity; equal names remain local-first.
+   const evidence=relevance(x)<3?relevance(x):recovered?2:3;
+   return broaden?[evidence,locality,exact,missing,meters]:[locality,exact,missing,meters];
   };
   rows.sort((a,b)=>{const x=rank(a),y=rank(b);for(let i=0;i<x.length;i++){if(x[i]!==y[i])return x[i]<y[i]?-1:1;}return a.provider==='osm'&&b.provider!=='osm'?-1:a.provider===b.provider?0:1});
   const selected=[];
