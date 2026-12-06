@@ -176,21 +176,34 @@ export function patchDriverRoadPreview(s){
   s=once(s,external,'');
  }
  s=once(s,'ApoisExternalNavigation, useApoisOperationalNotification,','useApoisOperationalNotification,');
- // The old native Activity still owns no ride operations. Keep it disabled in
- // this build; the web host's actual authenticated actions stay over the map.
- const externalLaunch=/launchConfirmedApoisNavigation\((accepted|ride)\.id, "(PICKUP|TRIP)", \(\) => launchApoisNavigationAfterRideStart\(\1\.(origin|destination)_lat, \1\.\3_lng\)\)/g;
- const launches=[...s.matchAll(externalLaunch)];
- assert.ok(launches.length>=2&&launches.length<=3,'automatic external launch anchors');
- assert.ok(launches.some(m=>m[2]==='PICKUP')&&launches.some(m=>m[2]==='TRIP'));
- s=s.replace(externalLaunch,(_,row,phase)=>'launchConfirmedApoisNavigation('+row+'.id, "'+phase+'", async () => { throw Error("External navigation disabled during APOIS ride"); })');
- // The helper is no longer referenced by the Motorista screen.
+ // Remove the obsolete launch path itself, rather than replacing it with
+ // a no-op callback. Preserve the native GPS notification after acceptance.
+ const acceptStart=s.indexOf('        void (async()=>{\n          // Arm the existing GPS service before Google/Waze sends the WebView to background.');
+ const acceptEnd=s.indexOf('        sheetRef.current?.snapTo(34);',acceptStart);
+ assert.ok(acceptStart>=0&&acceptEnd>acceptStart&&acceptEnd-acceptStart<1400,'BHO7 accepted navigation boundary');
+ const acceptBlock=s.slice(acceptStart,acceptEnd);
+ assert.match(acceptBlock,/launchConfirmedApoisNavigation\(accepted\.id, "PICKUP"/);
+ assert.match(acceptBlock,/await setApoisOperationalNotification\("motorista", true, accepted\.id, accepted\.origin_lat, accepted\.origin_lng\);/);
+ s=s.slice(0,acceptStart)+'        void setApoisOperationalNotification("motorista", true, accepted.id, accepted.origin_lat, accepted.origin_lng);\n'+s.slice(acceptEnd);
+ // Both server-confirmed PIN entry points used to open another Android app.
+ const tripBlocks=[
+  /[ \t]*\/\/ QA234: the ride is already active on the backend at this point\.\n[ \t]*\/\/ Opening Waze\/Google is auxiliary: it may fail without changing ride status\.\n[ \t]*void launchConfirmedApoisNavigation\(ride\.id, "TRIP", \(\) => launchApoisNavigationAfterRideStart\(ride\.destination_lat, ride\.destination_lng\)\)\n[ \t]*\.catch\(\(error\) => \{\n[ \t]*console\.warn\('[^'\n]*',error\);\n[ \t]*toast\.info\("[^"\n]*"\);\n[ \t]*\}\);\n/g,
+  /[ \t]*\/\/ External navigation may fail without rolling back the started ride\.\n[ \t]*void launchConfirmedApoisNavigation\(ride\.id, "TRIP", \(\) => launchApoisNavigationAfterRideStart\(ride\.destination_lat,ride\.destination_lng\)\)\n[ \t]*\.catch\(error=>\{console\.warn\("[^"\n]*",error\);\n[ \t]*toast\.info\("[^"\n]*"\);\}\);\n/g
+ ];
+ // The pinned host transform only matches a comma followed by a space.
+ // QA236's compact call may still be a direct legacy launch.
+ const directTrip=/[ \t]*\/\/ External navigation may fail without rolling back the started ride\.\n[ \t]*void launchApoisNavigationAfterRideStart\(ride\.destination_lat,ride\.destination_lng\)\n[ \t]*\.catch\(error=>\{console\.warn\("[^"\n]*",error\);\n[ \t]*toast\.info\("[^"\n]*"\);\}\);\n/g;
+ let removed=0;
+ for(const pattern of [...tripBlocks,directTrip])s=s.replace(pattern,()=>{removed++;return '';});
+ assert.ok(removed>=1&&removed<=2,'BHO7 obsolete PIN navigation blocks removed: '+removed);
  s=once(s,'launchApoisNavigationAfterRideStart, ','');
- // Older fallback panels may still contain the same external CTA.
+ s=once(s,'import {ConfirmedNavigationRetryButton} from "@/lib/apois-navigation-lab/internal-retry";\n','');
+ s=s.replace(/<ConfirmedNavigationRetryButton\b[^<>]*\/>/g,'');
+ s=once(s,'import {launchConfirmedApoisNavigation,bindConfirmedNavigationLifecycle,observeConfirmedNavigationRide} from "@/lib/apois-navigation-lab/host";\n','');
+ s=once(s,'  useEffect(() => bindConfirmedNavigationLifecycle(), []);\n','');
+ s=once(s,'  useEffect(() => { observeConfirmedNavigationRide(active?.id ?? null,active?.status ?? null); }, [active?.id,active?.status]);\n','');
  s=s.replace(/<ApoisExternalNavigation\b[^<>]*\/>/g,'');
- // Remove the remaining legacy direct coordinate callback, if present. Its
- // enclosing authenticated ride transition is untouched and remains on map.
- s=s.replace(/launchApoisNavigationAfterRideStart\(\s*(?:accepted|ride|active)\.(?:origin|destination)_lat,\s*(?:accepted|ride|active)\.(?:origin|destination)_lng\s*\)/g,'Promise.resolve()');
- const forbidden=/<ApoisExternalNavigation\b|launchApoisNavigationAfterRideStart\s*\(|<ApoisQuickMapButton\b/g;
+ const forbidden=/<ApoisExternalNavigation\b|launchApoisNavigationAfterRideStart\b|launchConfirmedApoisNavigation\b|ConfirmedNavigationRetryButton\b|<ApoisQuickMapButton\b/g;
  const leftovers=[...s.matchAll(forbidden)].map(m=>s.slice(Math.max(0,m.index-60),m.index+180));
  assert.equal(leftovers.length,0,'BHO7 remaining external navigation anchors: '+JSON.stringify(leftovers));
  // Explicit full viewport for active ride only; other screens keep their existing sizing.
