@@ -1,8 +1,8 @@
 // Read-only visual guidance from real, validated Valhalla geometry. No ride authority.
 type Point={lat:number;lng:number};
 type Step=Point&{instruction:string};
-export type DriverGuidance={instruction:string;distanceMeters:number};
-export type GuidanceRoute={points:readonly Point[];progress:readonly number[];steps:readonly {along:number;instruction:string}[]};
+export type DriverGuidance={instruction:string;distanceMeters:number;stepKey:string};
+export type GuidanceRoute={points:readonly Point[];progress:readonly number[];steps:readonly {along:number;instruction:string;stepKey:string}[]};
 const rad=Math.PI/180, earth=6371000;
 const valid=(p:Point)=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
 function delta(a:Point,b:Point){return {x:(b.lng-a.lng)*rad*earth*Math.cos((a.lat+b.lat)*rad/2),y:(b.lat-a.lat)*rad*earth};}
@@ -12,7 +12,7 @@ export function buildGuidanceRoute(points:readonly Point[],steps:readonly Step[]
  const progress=[0];
  for(let i=1;i<points.length;i++)progress.push(progress[i-1]!+distance(points[i-1]!,points[i]!));
  if(progress.at(-1)!<1)return null;
- let cursor=0;const result:{along:number;instruction:string}[]=[];
+ let cursor=0;const result:{along:number;instruction:string;stepKey:string}[]=[];
  for(const step of steps){
   if(!valid(step)||typeof step.instruction!=="string"||!step.instruction.trim()||step.instruction.length>1000)return null;
   // Valhalla gives maneuver begin_shape_index coordinates; the web polyline is
@@ -21,7 +21,7 @@ export function buildGuidanceRoute(points:readonly Point[],steps:readonly Step[]
   if(cursor>=points.length)return null;
   const along=progress[cursor]!;
   if(result.length&&along<=result.at(-1)!.along&&step.instruction!==result.at(-1)!.instruction)return null;
-  if(!result.length||along>result.at(-1)!.along)result.push({along,instruction:step.instruction.trim()});
+  if(!result.length||along>result.at(-1)!.along)result.push({along,instruction:step.instruction.trim(),stepKey:JSON.stringify([step.lat.toFixed(4),step.lng.toFixed(4),step.instruction.trim()])});
  }
  return {points,progress,steps:result};
 }
@@ -44,5 +44,14 @@ export function guidanceAtPosition(route:GuidanceRoute|null,p:Point|null,accurac
  // Withhold instructions rather than choosing an unrelated maneuver.
  if(hits.some(h=>h.offset<=best+Math.max(6,accuracy*.5)&&Math.abs(h.along-along)>60))return null;
  const next=route.steps.find(s=>s.along>=along-7);
- return next?{instruction:next.instruction,distanceMeters:Math.max(0,next.along-along)}:null;
+ return next?{instruction:next.instruction,distanceMeters:Math.max(0,next.along-along),stepKey:next.stepKey}:null;
+}
+
+// Spoken prompts use the real current maneuver only, never a fabricated distance.
+// Dedup by provider maneuver/location, not by render or route refresh.
+export function guidanceVoiceCue(guidance:DriverGuidance|null,ridePhase:string|null,visible:boolean):{text:string;key:string}|null{
+ if(!visible||!ridePhase||!guidance||!Number.isFinite(guidance.distanceMeters)||guidance.distanceMeters<0||guidance.distanceMeters>180)return null;
+ const now=guidance.distanceMeters<=30;
+ const meters=Math.floor(guidance.distanceMeters/25)*25;
+ return {text:now?guidance.instruction:"Em aproximadamente "+meters+" metros. "+guidance.instruction,key:JSON.stringify([ridePhase,guidance.stepKey,now?"now":"approach"])};
 }

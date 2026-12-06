@@ -11,7 +11,7 @@ export const roadFixIsCurrent=(position,fix,now)=>!!position&&!!fix&&Number.isFi
 export function patchDriverRoadPreview(s){
  assert.ok(s.includes('APOIS_QA239_EXTERNAL_ROUTES_ONLY_V1')&&s.includes('APOIS_PARTNER_QA242_GPS_DISTANCE_HUD_V1'));
  assert.ok(!s.includes('APOIS_DRIVER_REGIONAL_ROAD_PREVIEW_V1'));
- s=once(s,'import { computeDriverRoute } from "@/lib/driverRoutes.mobile";','import {computeRegionalDriverPreview as computeDriverRoute,roadDeviation,type RoadDeviation} from "@/lib/driver-road-preview";\nimport {buildGuidanceRoute,guidanceAtPosition,type DriverGuidance,type GuidanceRoute} from "@/lib/driver-road-guidance";');
+ s=once(s,'import { computeDriverRoute } from "@/lib/driverRoutes.mobile";','import {computeRegionalDriverPreview as computeDriverRoute,roadDeviation,type RoadDeviation} from "@/lib/driver-road-preview";\nimport {buildGuidanceRoute,guidanceAtPosition,guidanceVoiceCue,type DriverGuidance,type GuidanceRoute} from "@/lib/driver-road-guidance";');
 
  // Navigation preview uses actual browser GPS acquisition metadata, not the presence state.
  const positionAnchor="  const [position, setPosition] = useState<(LatLng & { heading?: number | null; speed?: number | null }) | null>(null);";
@@ -124,6 +124,23 @@ export function patchDriverRoadPreview(s){
   assert.ok(a>=0&&b>a&&b-a<12000,component);
   s=s.slice(0,b)+'etaSeconds={previewTargetKey&&roadPreviewKey.current===previewTargetKey?etaSeconds:null}'+s.slice(b+'etaSeconds={etaSeconds}'.length);
  }
+ // Reuse the existing guarded voice engine. Keep native experimental and web guidance mutually exclusive.
+ s=once(s,'setApoisExternalNavigationOwnsVoice(current);','setApoisExternalNavigationOwnsVoice(current && import.meta.env["VITE_APOIS_DRIVER_NAVIGATION_PILOT"]==="1" || document.visibilityState!=="visible");');
+ s=once(s,'setApoisExternalNavigationOwnsVoice(true);','setApoisExternalNavigationOwnsVoice(import.meta.env["VITE_APOIS_DRIVER_NAVIGATION_PILOT"]==="1" || document.visibilityState!=="visible");');
+ s=once(s,'  // Voz de navegação',[
+ '  // Read-only foreground speech. The existing voice preference and native handoff remain authoritative.',
+ '  const spokenGuidanceRef=useRef<{phase:string;keys:Set<string>}|null>(null);',
+ '  useEffect(()=>{',
+ '    if(import.meta.env["VITE_APOIS_DRIVER_NAVIGATION_PILOT"]==="1"||!active||!["motorista_a_caminho","em_viagem"].includes(active.status)||!activeRouteKey){spokenGuidanceRef.current=null;return;}',
+ '    const cue=guidanceVoiceCue(roadGuidance,activeRouteKey,document.visibilityState==="visible"&&navigator.onLine);',
+ '    if(!cue)return;',
+ '    if(spokenGuidanceRef.current?.phase!==activeRouteKey)spokenGuidanceRef.current={phase:activeRouteKey,keys:new Set<string>()};',
+ '    const keys=spokenGuidanceRef.current.keys;',
+ '    if(keys.has(cue.key)||keys.size>=2000)return;',
+ '    keys.add(cue.key);void speak(cue.text,{dedupKey:cue.key,guidance:true});',
+ '  },[activeRouteKey,active?.status,roadGuidance]);',
+ '  // Voz de navegação'
+ ].join('\n'));
  // One visual navigation instruction on the existing full-screen map HUD. No new map or ride callback.
  for(const [component,marker] of [['PickupNavOverlay','data-apois-qa221-pickup-hud'],['ActiveTripNavOverlay','data-apois-qa221-trip-hud']]){
   s=once(s,'<'+component+'\n','<'+component+'\n          guidance={roadGuidance}\n');

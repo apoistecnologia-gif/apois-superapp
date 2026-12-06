@@ -17,3 +17,14 @@ test('invalid fix, off-route, inconsistent step geometry and ambiguous crossing 
  const loop=buildGuidanceRoute([a,b,a,c],[steps[0],steps[1],steps[2]]);
  assert.equal(guidanceAtPosition(loop,{lat:-7.4465,lng:a.lng},5),null);
 });
+
+import {guidanceVoiceCue} from './driver-road-guidance.ts';
+test('spoken guidance has bounded distances and stable per-maneuver keys, no hidden or invalid cue',()=>{
+ const g={instruction:'Vire à direita',distanceMeters:120,stepKey:'maneuver'};
+ const a=guidanceVoiceCue(g,'ride-pickup',true);assert.match(a.text,/100 metros/);
+ assert.equal(guidanceVoiceCue({...g,distanceMeters:80},'ride-pickup',true).key,a.key);
+ const b=guidanceVoiceCue({...g,distanceMeters:20},'ride-pickup',true);assert.equal(b.text,g.instruction);assert.notEqual(a.key,b.key);
+ assert.equal(guidanceVoiceCue(g,'ride-pickup',false),null);
+ assert.equal(guidanceVoiceCue({...g,distanceMeters:181},'ride-pickup',true),null);
+ assert.equal(guidanceVoiceCue(null,'ride-pickup',true),null);
+});
