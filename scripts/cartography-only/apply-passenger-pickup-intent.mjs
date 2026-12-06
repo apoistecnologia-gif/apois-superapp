@@ -132,10 +132,10 @@ edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
 
  // BHO7: an optional residence number is an explicit passenger reference,
  // not evidence that the provider resolved a building. Keep confirmed GPS.
- s=one(s,'  const [unmappedOffered,setUnmappedOffered]=useState(false);',
-   '  const [unmappedOffered,setUnmappedOffered]=useState(false);\n  const [destinationHouseNumber,setDestinationHouseNumber]=useState("");\n  useEffect(()=>{if(!isPickingOnMap)setDestinationHouseNumber("");},[isPickingOnMap]);');
+ s=one(s,'  const [isPickingOnMap, setIsPickingOnMap] = useState(false);',
+   '  const [isPickingOnMap, setIsPickingOnMap] = useState(false);\n  const [destinationHouseNumber,setDestinationHouseNumber]=useState("");\n  useEffect(()=>{if(!isPickingOnMap)setDestinationHouseNumber("");},[isPickingOnMap]);');
  s=one(s,'    if(confirmedOnMap&&details.source==="map_selection"&&details.formattedAddress===UNMAPPED_LABEL){handleFinalSelection(details);return true;}',
-   '    if(confirmedOnMap&&!isStopSelection&&destinationHouseNumber.trim()){\n      const number=destinationHouseNumber.trim();\n      if(!/^[0-9]{1,8}[A-Za-z]?$|^s\\/n$/i.test(number))return false;\n      details={...details,formattedAddress:details.formattedAddress+" · Nº informado: "+number};\n      if(details.source==="map_selection"&&details.formattedAddress.startsWith(UNMAPPED_LABEL+" · ")){handleFinalSelection(details);return true;}\n    }\n    if(confirmedOnMap&&details.source==="map_selection"&&details.formattedAddress===UNMAPPED_LABEL){handleFinalSelection(details);return true;}');
+   '    if(confirmedOnMap&&!isPickupSelection&&!isStopSelection&&destinationHouseNumber.trim()){\n      const number=destinationHouseNumber.trim();\n      if(!/^[0-9]{1,8}[A-Za-z]?$|^s\\/n$/i.test(number))return false;\n      details={...details,formattedAddress:details.formattedAddress+" · Nº informado: "+number};\n      if(details.source==="map_selection"&&details.formattedAddress.startsWith(UNMAPPED_LABEL+" · ")){handleFinalSelection(details);return true;}\n    }\n    if(confirmedOnMap&&details.source==="map_selection"&&details.formattedAddress===UNMAPPED_LABEL){handleFinalSelection(details);return true;}');
  const confirmAt=s.indexOf('onClick={() => void handleConfirmMapSelection()}');
  const pinAt=s.indexOf('{/* PIN central fixo quando escolhendo no mapa */}');
  assert.ok(pinAt>=0&&confirmAt>pinAt);
