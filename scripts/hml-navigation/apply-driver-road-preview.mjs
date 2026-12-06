@@ -236,12 +236,13 @@ export function patchDriverRoadPreview(s){
  const banner='<DriverGuidanceBanner guidance={guidance}/>';
  assert.equal(s.split(banner).length,3);
  s=s.replaceAll(banner,banner+'{routeStatus&&<div role="status" className="mb-1 flex items-center justify-between gap-2 rounded-lg bg-[#F1F5F9] px-2 py-1.5 text-xs font-semibold text-[#334155]"><span>{routeStatus}</span>{routeStatus==="Rota indisponível"&&<button type="button" onClick={onRetryRoute} className="min-h-10 shrink-0 rounded-lg bg-white px-3 font-bold text-[#B91C1C]">Tentar rota</button>}</div>}');
- // The authenticated finish RPC accepts only the ride ID. Remove the two
- // obsolete client-supplied price fields; the server remains the price authority.
- const legacyFinishPrice=/^[ \t]*final_price: active\.estimated_price \? Number\(active\.estimated_price\) : undefined,\n/gm;
- assert.equal([...s.matchAll(legacyFinishPrice)].length,2,'BHO7 old client finish price anchors');
- s=s.replace(legacyFinishPrice,'');
- assert.doesNotMatch(s,/final_price:\s*active\.estimated_price/);
+ // Earlier canonical finish hardening already removed the legacy price
+ // fields. Verify the assembled route rather than requiring dead code.
+ const finishCalls=[...s.matchAll(/await\s+callComplete\s*\(\s*\{\s*data\s*:\s*\{([^{}]*)\}\s*\}\s*\)/g)];
+ assert.ok(finishCalls.length>=1,'BHO7 canonical finish calls present');
+ for(const [,body] of finishCalls){
+  assert.match(body,/^\s*rideId\s*:\s*active\.id\s*,?\s*$/,'BHO7 server-only finish price');
+ }
  // Explicit full viewport for active ride only; other screens keep their existing sizing.
  const owner='data-apois-driver-main-map-owner="true"';
  assert.equal(s.split(owner).length,2,'BHO7 single map owner');
