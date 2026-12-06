@@ -20,7 +20,7 @@ service=once(service,'search:(account,query,limit,signal)=>createHmlRegionalAsse
     :createHmlRegionalAssets({origin:MAPS_ORIGIN,account,session}).search(query,limit,signal),`);
 service=once(service,'origin:import.meta.env["VITE_SUPABASE_URL"],transport:"supabase-edge",publishableKey:import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],session:cnefeSession,geographic:import.meta.env["VITE_APOIS_CNEFE_GEOGRAPHIC_HML"] === "true"','origin:MAPS_ORIGIN,transport:"regional",session:cnefeSession');
 service=once(service,'import { createScopedPlacesCoordinator } from "./scoped-places-coordinator.mjs";','import { createAutomaticPlacesCoordinator } from "./automatic-places.mjs";');
-service=once(service,'const core=createScopedPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),enabled:cnefeEnabled});','const core=createAutomaticPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),enabled:cnefeEnabled,session:cnefeSession});');
+service=once(service,'const core=createScopedPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),enabled:cnefeEnabled});','const core=createAutomaticPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),cnefeForScope:()=>createCnefePlacesCore({session:cnefeSession,search:createCnefeSearchClient({origin:MAPS_ORIGIN,transport:"regional",session:cnefeSession})}),enabled:cnefeEnabled,session:cnefeSession});');
 service=once(service,'  public setSearchMunicipality(code:string|null):void{core.setMunicipality(code);}','');
 ui=once(ui,'import {cnefeEnabled} from "@/services/places/places-service";\nimport {CNEFE_MUNICIPALITIES} from "@/services/places/scoped-places-coordinator.mjs";\n','');
 ui=once(ui,'  const [searchMunicipality,setSearchMunicipality]=useState("");\n  useEffect(()=>{placesService.setSearchMunicipality(null);return ()=>placesService.setSearchMunicipality(null);},[]);','');
@@ -59,7 +59,7 @@ const inputRow=/<div className="relative flex items-center">(?=\s*<div className
 assert.equal([...ui.matchAll(inputRow)].length,1,'national directory input anchor drift');
 assert.ok(ui.includes('setQuery')&&ui.includes('isSelecting'),'national directory search callback drift');
 ui=ui.replace(inputRow,()=>`<details className="mb-1 rounded-lg border border-white/15 px-3 py-2 text-sm text-white">
-  <summary className="cursor-pointer font-medium">Pesquisar por estado e cidade{directoryCode&&municipalityByCode(directoryCode)?<span className="mt-1 block text-xs font-medium text-[#586272]">{municipalityByCode(directoryCode)?.name} · {directoryUf}</span>:null}</summary>
+  <summary className="cursor-pointer font-semibold">Cidade da busca · alterar{directoryCode&&municipalityByCode(directoryCode)?<span className="mt-1 block text-xs font-medium text-[#586272]">{municipalityByCode(directoryCode)?.name} · {directoryUf}</span>:null}</summary>
   <div className="mt-2 grid grid-cols-2 gap-2">
     <label className="min-w-0 text-xs">Estado
       <select aria-label="Estado" className="mt-1 w-full rounded-md bg-[#2a2a2a] p-2 text-white" value={directoryUf} disabled={isSelecting} onChange={e=>{selectedSearchCity.current=null;clearQuery();setDirectoryUf(e.target.value);setDirectoryCode("");}}>
@@ -78,7 +78,7 @@ ui=ui.replace(inputRow,()=>`<details className="mb-1 rounded-lg border border-wh
       </select>
     </label>
   </div>
-  {directoryCode&&!isRegionalCartographyUf(directoryUf)?<p role="status" className="mt-2 text-xs text-amber-200">Município disponível no cadastro nacional. A cartografia detalhada desta região ainda não está disponível.</p>:<p className="mt-2 text-xs text-white/70">Seleção opcional. Você também pode digitar uma rua, local ou cidade diretamente.</p>}
+  {directoryCode&&!isRegionalCartographyUf(directoryUf)?<p role="status" className="mt-2 text-xs text-amber-200">Município disponível no cadastro nacional. A cartografia detalhada desta região ainda não está disponível.</p>:<p className="mt-2 text-xs text-white/70">Escolha outra cidade ou digite a rua junto com o município. Sem seleção, a busca prioriza sua região.</p>}
 </details>
 <div className="relative flex items-center">`);
 // Android fires onInput and onChange for the same edit. Avoid invalidating

@@ -55,10 +55,10 @@ const isIdentity=s=>s&&typeof s.account==='string'&&typeof s.token==='string'&&s
 const same=(a,b)=>isIdentity(a)&&isIdentity(b)&&a.account===b.account&&a.token===b.token;
 const validId=(r,provider)=>typeof r?.placeId==='string'&&(provider==='osm'?/^(?:osm:node:[1-9][0-9]{0,23}|osm:v2:(?:node|way|relation):[1-9][0-9]{0,23}:(?:place|address|street|poi))$/:/^cnefe2022:street:[a-f0-9]{32}$/).test(r.placeId);
 const errorCode=e=>e?.message??'';
-export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,session}){
+export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,enabled=false,session}){
  if(typeof session!=='function')throw Error('places_configuration_missing');
- let epoch=0,owner=null,allowed=new Map();
- function cancel(){epoch++;owner=null;allowed.clear();regional.cancel();cnefe?.cancel();}
+ let epoch=0,owner=null,allowed=new Map(),fallbackCores=new Map();
+ function cancel(){epoch++;owner=null;allowed.clear();regional.cancel();cnefe?.cancel();for(const core of fallbackCores.values())core.cancel();fallbackCores.clear();}
  async function searchPredictions(q,bias){
   cancel();const current=epoch;
   if(typeof q!=='string'||q.trim().length<3)return [];
@@ -83,9 +83,32 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
     errors.push(res.reason);continue;
    }
    if(!Array.isArray(res.value)||res.value.length>20||!res.value.every(r=>validId(r,provider)))throw Error('places_invalid_response');
-   rows.push(...res.value.map(r=>({r,provider})));
+   rows.push(...res.value.map(r=>({r,provider,scope:provider==='ibge'?scope:null,core:provider==='ibge'?cnefe:regional})));
   }
   if(!rows.length&&errors.length)throw errors[0];
+  // Only a failed unscoped named street lookup may search the other installed
+  // municipal indexes. Never silently broaden an explicitly chosen municipality,
+  // a generic POI, CEP or number. Each scope owns its own selection cache.
+  const explicit=resolveMunicipalityQuery(q);
+  const street=norm(context.streetQuery);
+  const namedStreet=/^(?:rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|rod|praca|ladeira)\s+\p{L}/u.test(street)&&street.replace(/^[^ ]+ /,'').replaceAll(' ','').length>=7&&!/\p{N}/u.test(street);
+  if(!rows.length&&!errors.length&&enabled&&cnefeForScope&&!explicit.city&&!explicit.blockLocal&&namedStreet){
+   const candidates=cities.filter(c=>c.code!==scope).sort((a,b)=>bias&&Number.isFinite(bias.lat)&&Number.isFinite(bias.lng)?dist(a,bias)-dist(b,bias):0);
+   for(const city of candidates){
+    if(current!==epoch||!same(initial,await session()))throw Error('places_cancelled');
+    const core=cnefeForScope(city.code);fallbackCores.set(city.code,core);
+    const found=await core.searchPredictions(context.streetQuery,city.code,bias);
+    if(current!==epoch||!same(initial,await session()))throw Error('places_cancelled');
+    if(!Array.isArray(found)||found.length>20||!found.every(r=>validId(r,'ibge')))throw Error('places_invalid_response');
+    // A name returned solely through a different locality/context is not a street match.
+    const words=street.split(' ').slice(1);
+    for(const r of found){
+     const label=norm(r.primaryText);
+     const recovered=String(r.secondaryText??'').split('·').some(part=>norm(part)==='nome sugerido');
+     if(words.every((w,i)=>label.split(' ').some(x=>x===w||i===words.length-1&&w.length>=3&&x.startsWith(w)))||recovered)rows.push({r,provider:'ibge',scope:city.code,core});
+    }
+   }
+  }
   const query=norm(q);
   const city=context.city?norm(context.city.name):'';
   const withoutCity=city?norm(context.streetQuery):query;
@@ -97,7 +120,7 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
    // V2 returns structured municipal names, so Juazeiro must not match
    // Juazeiro do Norte. CNEFE already validates its explicit municipal scope.
    const structured=x.provider==='osm'&&typeof x.r.regionalMunicipality==='string';
-   const actualCity=structured?norm(x.r.regionalMunicipality):x.provider==='ibge'&&scope?norm(cities.find(c=>c.code===scope)?.name):'';
+   const actualCity=structured?norm(x.r.regionalMunicipality):x.provider==='ibge'&&x.scope?norm(cities.find(c=>c.code===x.scope)?.name):'';
    const knownCity=city&&(actualCity?actualCity===city:String(x.r.secondaryText??'').split('·').some(part=>norm(part)===city||norm(part).replace(/ (?:al|ba|ce|ma|pb|pe|pi|rn|se)$/,'')===city));
    const otherCity=Boolean(city&&actualCity&&actualCity!==city);
    const namedCity=city&&(' '+label+' ').includes(' '+city+' ');
@@ -112,7 +135,7 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
    const contextMatches=wanted.length>0&&wanted.every((t,i)=>matchesToken(contextWords,t,i));
    // The validated CNEFE core emits this standalone marker only for recovered names.
    // Keep exact lexical matches first; never promote numeric or unscoped guesses.
-   const recovered=x.provider==='ibge'&&scope!==null&&wanted.length>0&&!/\p{N}/u.test(withoutCity)&&String(x.r.secondaryText??'').split('·').some(part=>norm(part)==='nome sugerido');
+   const recovered=x.provider==='ibge'&&x.scope!==null&&wanted.length>0&&!/\p{N}/u.test(withoutCity)&&String(x.r.secondaryText??'').split('·').some(part=>norm(part)==='nome sugerido');
    const exact=label===withoutCity||label===query?0:missing===0?1:recovered?1.5:missing<wanted.length||contextMatches?2:3;
    const locality=city?(knownCity?0:namedCity&&!otherCity?1:2):meters<=50000?0:1;
    // For explicitly named cities, relevance wins over distance to the user.
@@ -121,13 +144,13 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
   };
   rows.sort((a,b)=>{const x=rank(a),y=rank(b);for(let i=0;i<x.length;i++){if(x[i]!==y[i])return x[i]<y[i]?-1:1;}return a.provider==='osm'&&b.provider!=='osm'?-1:a.provider===b.provider?0:1});
   const selected=[];
-  for(const {r,provider} of rows){
+  for(const {r,provider,scope:rowScope,core} of rows){
    // Explicit municipality is a hard guard for structured V2 candidates.
    // Keep legacy/unknown context visible with its existing confirmation warning.
    if(context.city&&provider==='osm'&&typeof r.regionalMunicipality==='string'&&r.regionalMunicipality.trim()&&norm(r.regionalMunicipality)!==city)continue;
    if(context.city&&provider==='osm'&&r.regionalUf&&r.regionalUf!==context.city.uf)continue;
    if(allowed.has(r.placeId))continue;
-   allowed.set(r.placeId,{provider,scope});
+   allowed.set(r.placeId,{provider,scope:rowScope,core});
    const primaryText=friendlyPlaceLabel(r.primaryText),secondaryText=friendlyContext(r.secondaryText);
    selected.push({...r,primaryText,secondaryText,fullText:[primaryText,secondaryText].filter(Boolean).join(' · ')});
    if(selected.length>=20)break;
@@ -138,7 +161,7 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,enabled=false,s
   const item=allowed.get(prediction?.placeId),current=epoch,initial=owner;
   if(!item||!isIdentity(initial))throw Error('places_details_unavailable');
   if(!same(initial,await session())||current!==epoch)throw Error('places_cancelled');
-  const d=await (item.provider==='osm'?regional.selectPrediction(prediction):cnefe.selectPrediction(prediction,item.scope));
+  const d=await (item.provider==='osm'?regional.selectPrediction(prediction):item.core.selectPrediction(prediction,item.scope));
   if(!same(initial,await session())||current!==epoch)throw Error('places_cancelled');
   if(d?.placeId!==prediction.placeId||d.eligibleForRide!==false||d.source!==(item.provider==='osm'?'osm_regional':'ibge_cnefe_street')||((item.provider==='ibge'||prediction.placeId.startsWith('osm:v2:'))&&d.requiresConfirmation!==true))throw Error('places_invalid_location');
   const label=friendlyPlaceLabel(d.label),subLabel=friendlyContext(d.subLabel);

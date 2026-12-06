@@ -252,3 +252,12 @@ test('combined display does not introduce a dangling separator for empty seconda
  const c=make({regional:provider([{...osm,secondaryText:''}],'osm_regional'),enabled:false});
  assert.equal((await c.searchPredictions('Vila Barbosa',bias))[0].fullText,'Vila Barbosa');
 });
+
+test('empty local street search finds a remote installed city with independent selection cache',async()=>{
+ const calls=[];const far={...ibge,placeId:'cnefe2022:street:'+'f'.repeat(32),primaryText:'RUA RAUL LINS',secondaryText:'Petrolina – PE · Rua aproximada · IBGE 2022',distanceMeters:350000};
+ const local={...provider([],'ibge_cnefe_street'),async searchPredictions(q,code){calls.push(code);return []}};
+ const c=make({regional:provider([],'osm_regional'),cnefe:local,cnefeForScope:code=>({...provider(code==='2611101'?[far]:[],'ibge_cnefe_street'),async searchPredictions(){calls.push(code);return code==='2611101'?[far]:[]},async selectPrediction(p,selected){assert.equal(selected,code);return {...p,placeId:p.placeId,label:p.primaryText,subLabel:p.secondaryText,source:'ibge_cnefe_street',eligibleForRide:false,requiresConfirmation:true}}})});
+ const rows=await c.searchPredictions('Rua Raul Lins',bias);assert.equal(rows.length,1);assert.equal(rows[0].primaryText,'Rua Raul Lins');assert.equal((await c.selectPrediction(rows[0])).requiresConfirmation,true);assert.equal(new Set(calls).size,4);
+ calls.length=0;assert.deepEqual(await c.searchPredictions('Rua Raul Lins, Itainópolis - PI',bias),[]);assert.deepEqual(calls,['2205003']);
+ await assert.rejects(c.selectPrediction(rows[0]),/details_unavailable/);
+});
