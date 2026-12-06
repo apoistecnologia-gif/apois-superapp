@@ -130,6 +130,23 @@ edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
  s=one(s,'role="alert" data-apois-map-selection-feedback="true"','role={unmappedOffered?"status":"alert"} data-apois-map-selection-feedback="true"');
  s=one(s,'className="pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-red-200 bg-white p-3 text-sm font-medium text-[#8B1C1C] shadow-lg"','className={unmappedOffered?"pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-[#D7DBE0] bg-white p-3 text-sm font-medium text-[#171B23] shadow-lg":"pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-red-200 bg-white p-3 text-sm font-medium text-[#8B1C1C] shadow-lg"}');
 
+ // BHO7: an optional residence number is an explicit passenger reference,
+ // not evidence that the provider resolved a building. Keep confirmed GPS.
+ s=one(s,'  const [unmappedOffered,setUnmappedOffered]=useState(false);',
+   '  const [unmappedOffered,setUnmappedOffered]=useState(false);\n  const [destinationHouseNumber,setDestinationHouseNumber]=useState("");\n  useEffect(()=>{if(!isPickingOnMap)setDestinationHouseNumber("");},[isPickingOnMap]);');
+ s=one(s,'    if(confirmedOnMap&&details.source==="map_selection"&&details.formattedAddress===UNMAPPED_LABEL){handleFinalSelection(details);return true;}',
+   '    if(confirmedOnMap&&!isStopSelection&&destinationHouseNumber.trim()){\n      const number=destinationHouseNumber.trim();\n      if(!/^[0-9]{1,8}[A-Za-z]?$|^s\\/n$/i.test(number))return false;\n      details={...details,formattedAddress:details.formattedAddress+" · Nº informado: "+number};\n      if(details.source==="map_selection"&&details.formattedAddress.startsWith(UNMAPPED_LABEL+" · ")){handleFinalSelection(details);return true;}\n    }\n    if(confirmedOnMap&&details.source==="map_selection"&&details.formattedAddress===UNMAPPED_LABEL){handleFinalSelection(details);return true;}');
+ const confirmAt=s.indexOf('onClick={() => void handleConfirmMapSelection()}');
+ const pinAt=s.indexOf('{/* PIN central fixo quando escolhendo no mapa */}');
+ assert.ok(pinAt>=0&&confirmAt>pinAt);
+ const btn=[...s.slice(pinAt,confirmAt).matchAll(/<(?:button|Button)\b/g)].at(-1);
+ assert.ok(btn&&btn.index!==undefined,'BHO7 destination number confirmation button');
+ const insertAt=pinAt+btn.index;
+ const field='{!isPickupSelection&&!isStopSelection&&<label data-apois-destination-house-number="true" className="mb-2 block rounded-xl border border-[#D7DBE0] bg-white p-2 text-[#171B23]"><span className="block text-xs font-bold">Número da residência (opcional)</span><input aria-label="Número da residência" autoComplete="off" inputMode="text" maxLength={9} value={destinationHouseNumber} disabled={isResolvingMapSelection} onChange={e=>setDestinationHouseNumber(e.target.value.replace(/[^0-9a-zA-Z/]/g,"").slice(0,9))} placeholder="Ex.: 125, 125A ou s/n" className="mt-1 min-h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-base text-[#171B23]"/><span className="block text-xs text-[#586272]">Informe o número e ajuste o marcador até a entrada. O número será enviado como referência ao motorista.</span></label>}\n';
+ s=s.slice(0,insertAt)+field+s.slice(insertAt);
+ s=one(s,'  const handleConfirmMapSelection = async () => {\n    setMapSelectionFeedback(null);','  const handleConfirmMapSelection = async () => {\n    setMapSelectionFeedback(null);\n    if(!isPickupSelection&&!isStopSelection&&destinationHouseNumber.trim()&&!/^[0-9]{1,8}[A-Za-z]?$|^s\\/n$/i.test(destinationHouseNumber.trim())){setMapSelectionFeedback("Informe um número válido ou s/n.");return;}');
+ s=one(s,'placeholder={isPickupSelection?"Onde deseja embarcar?":isStopSelection ? "Onde parar?" : "Para onde vamos?"}','placeholder={isPickupSelection?"Onde deseja embarcar?":isStopSelection ? "Onde parar?" : "Rua, número ou estabelecimento"}');
+
  // Keep OSM attribution above the selection CTA and Android navigation bar.
  // Scope exclusively to the existing full-screen selection map.
  const selectionWrapper='<div data-apois-report12-selection-map="true" className="absolute inset-0 z-[1] min-h-0">';
