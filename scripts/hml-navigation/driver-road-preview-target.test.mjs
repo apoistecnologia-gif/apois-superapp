@@ -20,7 +20,15 @@ test('late response rechecks live fix and the timer expires retained preview',()
 });
 
 test('ordinary authenticated road previews no longer depend on native navigation pilot flag',()=>{
- assert.ok(!source.includes('VITE_APOIS_DRIVER_NAVIGATION_PILOT'));
+ const boundary=source.indexOf('// Reuse the existing guarded voice engine.');
+ assert.ok(boundary>source.indexOf('const previewTargetKey='));
+ const routeSection=source.slice(0,boundary);
+ assert.ok(!routeSection.includes('VITE_APOIS_DRIVER_NAVIGATION_PILOT'),'road geometry, GPS, ETA and refresh must remain independent of native pilot');
+ const speechSection=source.slice(boundary,source.indexOf('// One visual navigation instruction',boundary));
+ assert.ok(speechSection.includes('setApoisExternalNavigationOwnsVoice(current && import.meta.env'));
+ assert.ok(speechSection.includes('guidanceVoiceCue(roadGuidance,activeRouteKey'));
+ assert.ok(speechSection.includes('guidance:true'));
+ assert.equal((source.match(/VITE_APOIS_DRIVER_NAVIGATION_PILOT/g)||[]).length,3,'native pilot reference only in speech ownership and speech dispatch');
  assert.ok(source.includes('isOriginalSession(data.session)'));
  assert.ok(source.includes('roadFixIsCurrent(position,roadFix,Date.now())'));
 });
