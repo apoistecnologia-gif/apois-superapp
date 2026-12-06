@@ -53,7 +53,7 @@ export function visualVehiclePosition(key){
 }
 const isIdentity=s=>s&&typeof s.account==='string'&&typeof s.token==='string'&&s.account&&s.token;
 const same=(a,b)=>isIdentity(a)&&isIdentity(b)&&a.account===b.account&&a.token===b.token;
-const validId=(r,provider)=>typeof r?.placeId==='string'&&(provider==='osm'?/^(?:osm:node:[1-9][0-9]{0,23}|osm:v2:(?:node|way|relation):[1-9][0-9]{0,23}:(?:place|address|street|poi))$/:/^cnefe2022:street:[a-f0-9]{32}$/).test(r.placeId);
+const validId=(r,provider)=>typeof r?.placeId==='string'&&(provider==='osm'?/^(?:osm:node:[1-9][0-9]{0,23}|osm:v2:(?:node|way|relation):[1-9][0-9]{0,23}:(?:place|address|street|poi))$/:provider==='locality'?/^(?:ibge:[0-9]{7,20}|geonames:[1-9][0-9]{0,15})$/:/^cnefe2022:street:[a-f0-9]{32}$/).test(r.placeId);
 const errorCode=e=>e?.message??'';
 const roadPrefix=/^(rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|rod|praca|ladeira)(?: |$)/u;
 const roadKind=t=>({r:'rua',av:'avenida',trav:'travessa',tv:'travessa',al:'alameda',rod:'rodovia'})[t]??t;
@@ -74,10 +74,10 @@ function streetMatch(query,label){
  return 3;
 }
 const recoveredStreet=r=>String(r.secondaryText??'').split('·').some(part=>norm(part)==='nome sugerido');
-export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,globalCnefe=false,enabled=false,session}){
+export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,locality,globalCnefe=false,enabled=false,session}){
  if(typeof session!=='function')throw Error('places_configuration_missing');
  let epoch=0,owner=null,allowed=new Map(),fallbackCores=new Map();
- function cancel(){epoch++;owner=null;allowed.clear();regional.cancel();cnefe?.cancel();for(const core of fallbackCores.values())core.cancel();fallbackCores.clear();}
+ function cancel(){epoch++;owner=null;allowed.clear();regional.cancel();cnefe?.cancel();locality?.cancel();for(const core of fallbackCores.values())core.cancel();fallbackCores.clear();}
  async function searchPredictions(q,bias){
   cancel();const current=epoch;
   if(typeof q!=='string'||q.trim().length<3)return [];
@@ -105,7 +105,6 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,g
    if(!Array.isArray(res.value)||res.value.length>20||!res.value.every(r=>validId(r,provider)))throw Error('places_invalid_response');
    rows.push(...res.value.map(r=>({r,provider,scope:provider==='ibge'?scope:null,core:provider==='ibge'?cnefe:regional})));
   }
-  if(!rows.length&&errors.length)throw errors[0];
   // Bounded transitional fan-out over the four installed indexes only.
   // Never broaden explicit municipalities, POIs or numbered addresses.
   // A nonempty list is insufficient: it needs a matching name.
@@ -113,6 +112,18 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,g
   const street=norm(context.streetQuery);
   const namedStreet=nameParts(street).name.replaceAll(' ','').length>=5&&!/\p{N}/u.test(street)&&!isExplicitPoiQuery(street);
   const relevance=x=>streetMatch(street,x.r.primaryText);
+  // Independent locality provider: do not consume search quota for POIs or named roads.
+  const localityQuery=context.streetQuery.trim()||context.city?.name||'';
+  const localityNamed=/^(?:riacho|rio|lago|lagoa|nascente|reservatorio|acude|povoado|lugarejo|comunidade|quilombo|sitio|fazenda|aldeia|vila)\b/u.test(norm(localityQuery));
+  if(locality&&(context.city||!explicit.blockLocal)&&localityQuery.length>=3&&!/\p{N}/u.test(localityQuery)&&!roadPrefix.test(norm(localityQuery))&&!isExplicitPoiQuery(localityQuery)&&(localityNamed||!rows.some(x=>streetMatch(localityQuery,x.r.primaryText)<3))){
+   try{
+    const refs=await locality.searchPredictions(localityQuery,context.city?{code:context.city.code,uf:context.city.uf}:null,bias);
+    if(current!==epoch||!same(initial,await session()))throw Error('places_cancelled');
+    if(!Array.isArray(refs)||refs.length>20||!refs.every(r=>validId(r,'locality')))throw Error('places_invalid_response');
+    for(const r of refs)rows.push({r,provider:'locality',scope:null,core:locality});
+   }catch(e){if(/cancelled|auth_required|session_changed|configuration_missing|invalid_response/.test(errorCode(e)))throw e;errors.push(e)}
+  }
+  if(!rows.length&&errors.length)throw errors[0];
   const broaden=Boolean(!globalCnefe&&!errors.length&&enabled&&cnefeForScope&&!explicit.city&&!explicit.blockLocal&&namedStreet&&!rows.some(x=>relevance(x)<3));
   if(broaden){
    const candidates=cities.filter(c=>c.code!==scope);
@@ -189,9 +200,9 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,g
   const item=allowed.get(prediction?.placeId),current=epoch,initial=owner;
   if(!item||!isIdentity(initial))throw Error('places_details_unavailable');
   if(!same(initial,await session())||current!==epoch)throw Error('places_cancelled');
-  const d=await (item.provider==='osm'?regional.selectPrediction(prediction):item.core.selectPrediction(prediction,item.scope));
+  const d=await (item.provider==='osm'?regional.selectPrediction(prediction):item.provider==='locality'?locality.selectPrediction(prediction):item.core.selectPrediction(prediction,item.scope));
   if(!same(initial,await session())||current!==epoch)throw Error('places_cancelled');
-  if(d?.placeId!==prediction.placeId||d.eligibleForRide!==false||d.source!==(item.provider==='osm'?'osm_regional':'ibge_cnefe_street')||((item.provider==='ibge'||prediction.placeId.startsWith('osm:v2:'))&&d.requiresConfirmation!==true))throw Error('places_invalid_location');
+  if(d?.placeId!==prediction.placeId||d.eligibleForRide!==false||d.source!==(item.provider==='osm'?'osm_regional':item.provider==='locality'?'apois_locality_reference':'ibge_cnefe_street')||((item.provider!=='osm'||prediction.placeId.startsWith('osm:v2:'))&&d.requiresConfirmation!==true))throw Error('places_invalid_location');
   const label=friendlyPlaceLabel(d.label),subLabel=friendlyContext(d.subLabel);
   return {...d,label,subLabel,formattedAddress:[label,subLabel].filter(Boolean).join(' · '),name:label};
  }

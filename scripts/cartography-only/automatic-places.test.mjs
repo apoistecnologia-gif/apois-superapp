@@ -308,3 +308,12 @@ test('global coordinator sends one query, independent of GPS; explicit city rema
  calls.length=0;await c.searchPredictions('Rua Exemplo, Oeiras - PI',bias);assert.deepEqual(calls,[['Rua Exemplo','2207009']]);
  calls.length=0;await c.searchPredictions('Hospital',bias);assert.equal(calls.length,0);
 });
+
+test('public locality source only for eligible reference queries, never a POI or road',async()=>{
+ const calls=[],reference={placeId:'geonames:3399115',primaryText:'Riacho da Gameleira',secondaryText:'Município não identificado · PI · GeoNames',regionalMunicipality:'',regionalUf:'PI'};
+ const l={cancel(){},async searchPredictions(q,scope){calls.push([q,scope]);return [reference]},async selectPrediction(p){return {placeId:p.placeId,label:p.primaryText,subLabel:p.secondaryText,source:'apois_locality_reference',eligibleForRide:false,requiresConfirmation:true}}};
+ const c=make({regional:provider([],'osm_regional'),cnefe:provider([],'ibge_cnefe_street'),globalCnefe:true,locality:l});
+ const rows=await c.searchPredictions('Riacho da Gameleira',bias);assert.ok(rows.some(x=>x.placeId===reference.placeId));assert.deepEqual(calls,[['Riacho da Gameleira',null]]);
+ assert.equal((await c.selectPrediction(reference)).requiresConfirmation,true);
+ calls.length=0;await c.searchPredictions('Rua Raul Lins',bias);await c.searchPredictions('Hospital',bias);assert.equal(calls.length,0);
+});
