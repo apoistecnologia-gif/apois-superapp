@@ -11,7 +11,7 @@ export const roadFixIsCurrent=(position,fix,now)=>!!position&&!!fix&&Number.isFi
 export function patchDriverRoadPreview(s){
  assert.ok(s.includes('APOIS_QA239_EXTERNAL_ROUTES_ONLY_V1')&&s.includes('APOIS_PARTNER_QA242_GPS_DISTANCE_HUD_V1'));
  assert.ok(!s.includes('APOIS_DRIVER_REGIONAL_ROAD_PREVIEW_V1'));
- s=once(s,'import { computeDriverRoute } from "@/lib/driverRoutes.mobile";','import {computeRegionalDriverPreview as computeDriverRoute,roadDeviation,type RoadDeviation} from "@/lib/driver-road-preview";');
+ s=once(s,'import { computeDriverRoute } from "@/lib/driverRoutes.mobile";','import {computeRegionalDriverPreview as computeDriverRoute,roadDeviation,type RoadDeviation} from "@/lib/driver-road-preview";\nimport {buildGuidanceRoute,guidanceAtPosition,type DriverGuidance,type GuidanceRoute} from "@/lib/driver-road-guidance";');
 
  // Navigation preview uses actual browser GPS acquisition metadata, not the presence state.
  const positionAnchor="  const [position, setPosition] = useState<(LatLng & { heading?: number | null; speed?: number | null }) | null>(null);";
@@ -57,8 +57,8 @@ export function patchDriverRoadPreview(s){
  gps=once(gps,'      setPosition({lat:coords.latitude,lng:coords.longitude,','      recordRoadFix(fix);\n      setPosition({lat:coords.latitude,lng:coords.longitude,');
  s=s.slice(0,gpsStart)+gps+s.slice(gpsEnd);
  // Bind preview display and camera to the exact target, not merely ride/status.
- s=once(s,"  const activeRouteKey = active ? `${active.id}-${active.status}` : null;","  const roadPreviewKey=useRef<string|null>(null);\n  const activeRouteKey = active ? `${active.id}-${active.status}` : null;");
- s=once(s,"  const cameraPolyline = activeRouteKey && lastFitKeyRef.current === activeRouteKey ? polyline : EMPTY_ROUTE;","  const previewTargetKey=activeRouteKey&&active&&active.category===\"carros\"&&\n    (active.intermediates===null||Array.isArray(active.intermediates)&&active.intermediates.length===0)&&\n    [\"motorista_a_caminho\",\"motorista_chegou\",\"em_viagem\"].includes(active.status)&&\n    isRegionalPoint(activeNavigationDestination)&&roadFixIsCurrent(position,roadFix,Date.now())&&typeof navigator!==\"undefined\"&&navigator.onLine\n    ?activeRouteKey+\":\"+activeNavigationDestination.lat+\":\"+activeNavigationDestination.lng:null;\n  const cameraPolyline = previewTargetKey && roadPreviewKey.current===previewTargetKey && lastFitKeyRef.current===activeRouteKey ? polyline : EMPTY_ROUTE;");
+ s=once(s,"  const activeRouteKey = active ? `${active.id}-${active.status}` : null;","  const roadPreviewKey=useRef<string|null>(null);\n  const [guidanceRoute,setGuidanceRoute]=useState<{key:string;value:GuidanceRoute|null}|null>(null);\n  const activeRouteKey = active ? `${active.id}-${active.status}` : null;");
+ s=once(s,"  const cameraPolyline = activeRouteKey && lastFitKeyRef.current === activeRouteKey ? polyline : EMPTY_ROUTE;","  const previewTargetKey=activeRouteKey&&active&&active.category===\"carros\"&&\n    (active.intermediates===null||Array.isArray(active.intermediates)&&active.intermediates.length===0)&&\n    [\"motorista_a_caminho\",\"motorista_chegou\",\"em_viagem\"].includes(active.status)&&\n    isRegionalPoint(activeNavigationDestination)&&roadFixIsCurrent(position,roadFix,Date.now())&&typeof navigator!==\"undefined\"&&navigator.onLine\n    ?activeRouteKey+\":\"+activeNavigationDestination.lat+\":\"+activeNavigationDestination.lng:null;\n  const cameraPolyline = previewTargetKey && roadPreviewKey.current===previewTargetKey && lastFitKeyRef.current===activeRouteKey ? polyline : EMPTY_ROUTE;\n  const roadGuidance=previewTargetKey&&roadPreviewKey.current===previewTargetKey&&guidanceRoute?.key===previewTargetKey&&roadFixIsCurrent(position,roadFix,Date.now())?guidanceAtPosition(guidanceRoute.value,position,roadFix!.accuracy):null;");
  const start=s.indexOf('  // Rota da corrida ativa.'),end=s.indexOf('  // Voz de navegação',start);
  assert.ok(start>=0&&end>start);
  let effect=s.slice(start,end);
@@ -103,7 +103,7 @@ export function patchDriverRoadPreview(s){
  // Never retain a failed geometry/ETA as if it were current. Reconnect retries stay bounded.
  effect=once(effect,'        if (lastFitKeyRef.current !== fitKey) {\n          setPolyline([]);  setLegKm(null); setEtaSeconds(null);\n        }','        lastFitKeyRef.current=null;roadPreviewKey.current=null;roadDeviationRef.current=null;\n        setPolyline([]); setLegKm(null); setEtaSeconds(null);');
  // Preserve original epoch/phase checks, deviation confirmation, and user-owned camera after first fit.
- effect=once(effect,'        setPolyline(points);','        roadPreviewKey.current=routeRequestKey;roadDeviationRef.current=null;\n        setPolyline(points);');
+ effect=once(effect,'        setPolyline(points);','        roadPreviewKey.current=routeRequestKey;roadDeviationRef.current=null;\n        setGuidanceRoute({key:routeRequestKey,value:buildGuidanceRoute(points,res.steps??[])});\n        setPolyline(points);');
  effect=once(effect,'        focusRoute(points);','        if(lastFitKeyRef.current!==fitKey)focusRoute(points);');
  effect=once(effect,'mapReadyNonce]); // eslint-disable-line react-hooks/exhaustive-deps','mapReadyNonce,roadPreviewTick,roadFix,active?.category,active?.intermediates,active?.origin_lat,active?.origin_lng,active?.destination_lat,active?.destination_lng]); // eslint-disable-line react-hooks/exhaustive-deps');
  effect=once(effect,'Rota indisponível. Use a navegação externa.','Rota rodoviária indisponível. Confira a conexão.');
@@ -124,6 +124,31 @@ export function patchDriverRoadPreview(s){
   assert.ok(a>=0&&b>a&&b-a<12000,component);
   s=s.slice(0,b)+'etaSeconds={previewTargetKey&&roadPreviewKey.current===previewTargetKey?etaSeconds:null}'+s.slice(b+'etaSeconds={etaSeconds}'.length);
  }
+ // One visual navigation instruction on the existing full-screen map HUD. No new map or ride callback.
+ for(const [component,marker] of [['PickupNavOverlay','data-apois-qa221-pickup-hud'],['ActiveTripNavOverlay','data-apois-qa221-trip-hud']]){
+  s=once(s,'<'+component+'\n','<'+component+'\n          guidance={roadGuidance}\n');
+  const begin=s.indexOf('function '+component+'('),close=s.indexOf('}) {',begin);
+  assert.ok(begin>=0&&close>begin&&close-begin<2000,'guidance prop '+component);
+  let signature=s.slice(begin,close);
+  signature=once(signature,'  ride,','  guidance,\n  ride,');
+  signature=once(signature,'  ride: RideRow;','  guidance: DriverGuidance|null;\n  ride: RideRow;');
+  s=s.slice(0,begin)+signature+s.slice(close);
+  const hud=s.indexOf(marker,begin),slot=s.indexOf('<div className="flex min-h-10 items-center justify-between gap-2">',hud);
+  assert.ok(hud>begin&&slot>hud&&slot-hud<1800,'guidance HUD '+component);
+  s=s.slice(0,slot)+'<DriverGuidanceBanner guidance={guidance}/>\n          '+s.slice(slot);
+ }
+ s=once(s,'function PickupNavOverlay(',[
+ 'function DriverGuidanceBanner({guidance}:{guidance:DriverGuidance|null}){',
+ '  if(!guidance)return null;',
+ '  const d=guidance.distanceMeters;',
+ '  const label=d<10?"Agora":d<1000?Math.ceil(d/10)*10+" m":(d/1000).toFixed(1).replace(".",",")+" km";',
+ '  return <div data-apois-driver-guidance="true" className="mb-2 flex items-center gap-3 rounded-xl bg-[#244C83] px-3 py-2.5 text-white">',
+ '    <strong className="shrink-0 text-[18px] font-extrabold tabular-nums">{label}</strong>',
+ '    <span className="min-w-0 break-words text-[15px] font-semibold leading-tight">{guidance.instruction}</span>',
+ '  </div>;',
+ '}',
+ 'function PickupNavOverlay('
+ ].join('\n'));
  assert.ok(!s.includes('qa242StraightKm(position,')&&!s.includes('data-apois-qa242-direct-distance'));
  for(const marker of ['onConfirm={submitPin}','onConfirm={handleComplete}','clearDriverRouteVisuals','useDriverBroadcast','ApoisExternalNavigation'])assert.ok(s.includes(marker),marker);
  return s;
@@ -168,7 +193,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  ' const route=await client(data);',
  ' return {...route,steps:route.steps.map((s):DriverRouteStep=>({...s,maneuver:null}))};',
  '}',''].join('\n');
- for(const [name,content] of [['hml-regional-route-client.ts',client],['driver-road-preview.ts',adapter]]){
+ for(const [name,content] of [['hml-regional-route-client.ts',client],['driver-road-preview.ts',adapter],['driver-road-guidance.ts',readFileSync(resolve(here,'driver-road-guidance.ts'),'utf8')]]){
   const dest=resolve(root,'src/lib',name);assert.ok(!existsSync(dest),name);writeFileSync(dest,content,{flag:'wx'});
  }
  writeFileSync(path,changed);

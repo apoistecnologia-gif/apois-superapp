@@ -63,7 +63,7 @@ replace('  const phase = active?.status;\n  const hasRideUI = !!active || !!inco
 '    return points;',
 '  },[position,online,showDemandZones,demandZones,active]);'].join('\n'));
 section('        <MovviMap navigationMode={inNavigationMode}','        </DriverMapErrorBoundary>',[
-'        <RegionalMapSurface recoverOnReconnect awaitLocation center={isRegionalPoint(position)?position:initialMapCenter} zoom={stableMapZoom}',
+'        <RegionalMapSurface recoverOnReconnect awaitLocation center={position??(initialMapCenter?stableMapCenter:null)} zoom={stableMapZoom}',
 '          markers={regionalDriverMarkers} route={active?polyline:EMPTY_ROUTE} allowPerspective={!active&&!incoming&&!ratingRide}',
 '          onMapChange={(m)=>{',
 '            if(mapRef.current===m)return;',

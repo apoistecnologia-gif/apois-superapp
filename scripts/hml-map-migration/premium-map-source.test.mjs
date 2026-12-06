@@ -47,7 +47,7 @@ test('passenger endpoint emphasis does not change driver/default styling or coor
 });
 
 test('map-first presentation uses neutral overview and actual GPS on driver load',()=>{
- assert.ok(driver.includes('awaitLocation center={isRegionalPoint(position)?position:initialMapCenter}'));
+ assert.ok(driver.includes('awaitLocation center={position??(initialMapCenter?stableMapCenter:null)}'));
  assert.ok(driver.includes('if(!active&&!incoming){smoothPanZoom(m,position,16,350);'));
  assert.match(map,/props.awaitLocation&&!isRegionalPoint\(props.center\)/);
  assert.match(map,/minzoom:12.5,filter:\["has","name"\]/);

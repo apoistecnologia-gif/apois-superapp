@@ -17,8 +17,8 @@ jobs:
       CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
       VITE_APOIS_PARTNER_VECTOR_MAP_ID: 1af3628136c58ef870ba9d1a
       VITE_APOIS_PARTNER_CLOUD_STYLE_VERIFIED: 'true'
-      VITE_APOIS_DRIVER_NAVIGATION_PILOT: '1'
-      VITE_APOIS_PROFILE_MUNICIPALITY_HML: 'true'
+      VITE_APOIS_DRIVER_NAVIGATION_PILOT: '0'
+      VITE_APOIS_PROFILE_MUNICIPALITY_HML: 'false'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -62,8 +62,8 @@ jobs:
           bash .apois-qa307-vps-web.sh
           test ! -d .work/partner-entregador/dist
           test ! -d .work/partner-entregador/.output
-          grep -R -Fq 'Navegação APOIS' .work/partner-motorista/dist/client
-          grep -R -Fq 'ApoisConfirmedNavigation' .work/partner-motorista/dist/client
+          grep -R -Fq 'data-apois-driver-guidance' .work/partner-motorista/dist/client
+          grep -R -Fq 'data-apois-road-preview' .work/partner-motorista/dist/client
           echo QA307_OFFICIAL_DRIVER_WEB_BRIDGE_COMPILED_NO_APK_NO_DEPLOY
 
       - name: Identify exact owner-scoped drivers id consumers in generated source
