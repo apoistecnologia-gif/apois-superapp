@@ -52,3 +52,8 @@ test('VPS regional transport is pinned and sends only the original account beare
   const u=new URL(url);assert.equal(u.origin,origin);assert.equal(u.pathname,'/maps/v2/street-search');assert.deepEqual([...u.searchParams.keys()],['q','municipality','limit']);assert.equal(u.searchParams.get('municipality'),'2611101');assert.equal(init.headers.authorization,'Bearer '+identity.token);assert.equal(init.headers.apikey,undefined);assert.equal(init.redirect,'error');assert.equal(init.credentials,'omit');return response();
  }});assert.deepEqual(await query(c),[]);
 });
+
+test('global regional transport omits municipality rather than sending null',async()=>{
+ const client=createCnefeSearchClient({origin:'https://cartografia-hml.apoisbrasil.com.br',session:async()=>identity,send:async url=>{const u=new URL(url);assert.equal(u.searchParams.has('municipality'),false);assert.equal(u.searchParams.get('q'),'Raulins');return response()}});
+ assert.deepEqual(await client('a','Raulins',null,20),[]);
+});

@@ -42,3 +42,15 @@ test('malformed transport response and auth failure do not trigger fallback',asy
  const unauth=createCnefePlacesCore({session:async()=>null,search:async()=>{throw Error('unexpected');}});
  await assert.rejects(unauth.searchPredictions('Rua Exemplo',code),/configuration_missing/);
 });
+
+test('global search validates every municipal identity and binds selected candidate to original query',async()=>{
+ const registry=code=>({'2611101':['Petrolina','PE'],'2207009':['Oeiras','PI']})[code]??null;
+ const a1={...a,municipality_code:'2611101'},b1=row(2,{municipality_code:'2207009',municipality:'Oeiras',uf:'PI',lat:-7.02,lng:-42.13});
+ let output=[a1,b1];const calls=[];
+ const core=createCnefePlacesCore({global:true,registry,session:async()=>sessionA,search:async(...args)=>{calls.push(args);return output}});
+ const results=await core.searchPredictions('Rua Exemplo',null);assert.equal(results.length,2);assert.equal(calls[0][2],null);
+ const d=await core.selectPrediction(results.find(x=>x.placeId===b1.id),null);assert.equal(d.components.cidade,'Oeiras');assert.equal(d.eligibleForRide,false);assert.equal(d.requiresConfirmation,true);
+ await assert.rejects(core.selectPrediction(results[0],'2611101'),/details_unavailable/);
+ output=[b1];await assert.rejects(core.searchPredictions('Rua Exemplo','2611101'),/invalid_response/);
+ output=[{...b1,municipality:'Picos'}];await assert.rejects(core.searchPredictions('Rua Exemplo',null),/invalid_response/);
+});

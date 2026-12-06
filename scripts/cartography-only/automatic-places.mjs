@@ -74,7 +74,7 @@ function streetMatch(query,label){
  return 3;
 }
 const recoveredStreet=r=>String(r.secondaryText??'').split('·').some(part=>norm(part)==='nome sugerido');
-export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,enabled=false,session}){
+export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,globalCnefe=false,enabled=false,session}){
  if(typeof session!=='function')throw Error('places_configuration_missing');
  let epoch=0,owner=null,allowed=new Map(),fallbackCores=new Map();
  function cancel(){epoch++;owner=null;allowed.clear();regional.cancel();cnefe?.cancel();for(const core of fallbackCores.values())core.cancel();fallbackCores.clear();}
@@ -84,12 +84,13 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,e
   const initial=await session();
   if(current!==epoch)throw Error('places_cancelled');
   if(!isIdentity(initial))throw Error('places_configuration_missing');
-  const context=searchContext(q,bias),scope=enabled&&cnefe?context.scope:null;
+  const context=searchContext(q,bias),scope=enabled&&cnefe?(globalCnefe?context.city?.code??null:context.scope):null;
   // National identities outside the installed cartography are selectable in the
   // directory, but cannot fabricate regional coordinates or call local CNEFE.
   if(context.city&&!isRegionalCartographyUf(context.city.uf))return [];
   const jobs=[{provider:'osm',promise:regional.searchPredictions(q,bias)}];
-  if(scope&&!isExplicitPoiQuery(context.streetQuery)&&context.streetQuery.trim().length>=3)jobs.push({provider:'ibge',promise:cnefe.searchPredictions(context.streetQuery,scope,bias)});
+  const globalQuery=globalCnefe&&enabled&&cnefe&&(context.city||!resolveMunicipalityQuery(q).blockLocal);
+  if((scope||globalQuery)&&!isExplicitPoiQuery(context.streetQuery)&&context.streetQuery.trim().length>=3)jobs.push({provider:'ibge',promise:cnefe.searchPredictions(context.streetQuery,scope,bias)});
   const result=await Promise.allSettled(jobs.map(j=>j.promise));
   const after=await session();
   if(current!==epoch||!same(initial,after))throw Error('places_cancelled');
@@ -112,7 +113,7 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,e
   const street=norm(context.streetQuery);
   const namedStreet=nameParts(street).name.replaceAll(' ','').length>=5&&!/\p{N}/u.test(street)&&!isExplicitPoiQuery(street);
   const relevance=x=>streetMatch(street,x.r.primaryText);
-  const broaden=Boolean(!errors.length&&enabled&&cnefeForScope&&!explicit.city&&!explicit.blockLocal&&namedStreet&&!rows.some(x=>relevance(x)<3));
+  const broaden=Boolean(!globalCnefe&&!errors.length&&enabled&&cnefeForScope&&!explicit.city&&!explicit.blockLocal&&namedStreet&&!rows.some(x=>relevance(x)<3));
   if(broaden){
    const candidates=cities.filter(c=>c.code!==scope);
    const requests=candidates.map(city=>{
@@ -144,7 +145,7 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,e
    const label=norm(x.r.primaryText),context=norm(x.r.secondaryText),words=tokens(label);
    // V2 returns structured municipal names, so Juazeiro must not match
    // Juazeiro do Norte. CNEFE already validates its explicit municipal scope.
-   const structured=x.provider==='osm'&&typeof x.r.regionalMunicipality==='string';
+   const structured=typeof x.r.regionalMunicipality==='string';
    const actualCity=structured?norm(x.r.regionalMunicipality):x.provider==='ibge'&&x.scope?norm(cities.find(c=>c.code===x.scope)?.name):'';
    const knownCity=city&&(actualCity?actualCity===city:String(x.r.secondaryText??'').split('·').some(part=>norm(part)===city||norm(part).replace(/ (?:al|ba|ce|ma|pb|pe|pi|rn|se)$/,'')===city));
    const otherCity=Boolean(city&&actualCity&&actualCity!==city);
@@ -160,14 +161,14 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,e
    const contextMatches=wanted.length>0&&wanted.every((t,i)=>matchesToken(contextWords,t,i));
    // The validated CNEFE core emits this standalone marker only for recovered names.
    // Keep exact lexical matches first; never promote numeric or unscoped guesses.
-   const recovered=x.provider==='ibge'&&x.scope!==null&&wanted.length>0&&!/\p{N}/u.test(withoutCity)&&String(x.r.secondaryText??'').split('·').some(part=>norm(part)==='nome sugerido');
+   const recovered=x.provider==='ibge'&&(x.scope!==null||globalCnefe)&&wanted.length>0&&!/\p{N}/u.test(withoutCity)&&String(x.r.secondaryText??'').split('·').some(part=>norm(part)==='nome sugerido');
    const exact=label===withoutCity||label===query?0:missing===0?1:recovered?1.5:missing<wanted.length||contextMatches?2:3;
    const locality=city?(knownCity?0:namedCity&&!otherCity?1:2):meters<=50000?0:1;
    // For explicitly named cities, relevance wins over distance to the user.
    // Never synthesize a POI or discard regional candidates.
    // When broadening, lexical evidence outranks proximity; equal names remain local-first.
    const evidence=relevance(x)<3?relevance(x):recovered?2:3;
-   return broaden?[evidence,locality,exact,missing,meters]:[locality,exact,missing,meters];
+   return broaden||globalCnefe&&!city&&namedStreet?[evidence,locality,exact,missing,meters]:[locality,exact,missing,meters];
   };
   rows.sort((a,b)=>{const x=rank(a),y=rank(b);for(let i=0;i<x.length;i++){if(x[i]!==y[i])return x[i]<y[i]?-1:1;}return a.provider==='osm'&&b.provider!=='osm'?-1:a.provider===b.provider?0:1});
   const selected=[];

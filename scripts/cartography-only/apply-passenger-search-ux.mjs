@@ -14,13 +14,13 @@ const cnefeClientPath='src/services/places/cnefe-search-client.mjs';
 const cnefeClient=readFileSync(resolve(here,'../hml-map-migration/cnefe-search-client.mjs'),'utf8');
 // Reuse the authenticated original session and the existing trusted maps origin.
 assert.ok(service.includes('import { MAPS_ORIGIN, isOriginalSession }'));
-service='import {createOsmV2SearchClient} from "./osm-v2-search-client.mjs";\n'+service;
+service='import {createOsmV2SearchClient} from "./osm-v2-search-client.mjs";\nimport {municipalityByCode,isRegionalCartographyUf} from "./national-municipalities.mjs";\n'+service;
 service=once(service,'search:(account,query,limit,signal)=>createHmlRegionalAssets({origin:MAPS_ORIGIN,account,session}).search(query,limit,signal),',`search:(account,query,limit,signal,bias)=>import.meta.env["VITE_APOIS_OSM_SEARCH_V2"]==="true"
     ?createOsmV2SearchClient({origin:MAPS_ORIGIN,session:async()=>{const s=await session();return s?{account:s.user.id,token:s.access_token}:null;}})(account,query,limit,signal,bias)
     :createHmlRegionalAssets({origin:MAPS_ORIGIN,account,session}).search(query,limit,signal),`);
 service=once(service,'origin:import.meta.env["VITE_SUPABASE_URL"],transport:"supabase-edge",publishableKey:import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],session:cnefeSession,geographic:import.meta.env["VITE_APOIS_CNEFE_GEOGRAPHIC_HML"] === "true"','origin:MAPS_ORIGIN,transport:"regional",session:cnefeSession');
 service=once(service,'import { createScopedPlacesCoordinator } from "./scoped-places-coordinator.mjs";','import { createAutomaticPlacesCoordinator } from "./automatic-places.mjs";');
-service=once(service,'const core=createScopedPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),enabled:cnefeEnabled});','const core=createAutomaticPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),cnefeForScope:()=>createCnefePlacesCore({session:cnefeSession,search:createCnefeSearchClient({origin:MAPS_ORIGIN,transport:"regional",session:cnefeSession})}),enabled:cnefeEnabled,session:cnefeSession});');
+service=once(service,'const core=createScopedPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),enabled:cnefeEnabled});','const globalCnefe=cnefeEnabled?createCnefePlacesCore({session:cnefeSession,search:createCnefeSearchClient({origin:MAPS_ORIGIN,transport:"regional",session:cnefeSession}),global:true,registry:code=>{const city=code?municipalityByCode(code):null;return city&&isRegionalCartographyUf(city.uf)?[city.name,city.uf]:null;}}):undefined;\nconst core=createAutomaticPlacesCoordinator({regional,...(globalCnefe?{cnefe:globalCnefe}:{}),globalCnefe:true,enabled:cnefeEnabled,session:cnefeSession});');
 service=once(service,'  public setSearchMunicipality(code:string|null):void{core.setMunicipality(code);}','');
 ui=once(ui,'import {cnefeEnabled} from "@/services/places/places-service";\nimport {CNEFE_MUNICIPALITIES} from "@/services/places/scoped-places-coordinator.mjs";\n','');
 ui=once(ui,'  const [searchMunicipality,setSearchMunicipality]=useState("");\n  useEffect(()=>{placesService.setSearchMunicipality(null);return ()=>placesService.setSearchMunicipality(null);},[]);','');
@@ -296,7 +296,10 @@ home=once(home,'function InicioPage() {',`function InicioPage() {
   assert.ok(part.includes('shadow-md'));
   home=home.slice(0,idx)+part.replace('font-bold text-[#4B5563]','font-medium text-[#374151]').replace('rounded-full bg-white/95 px-3 py-2 shadow-md','rounded-lg bg-white/95 px-2.5 py-1.5 border border-[#E2E4E8]')+home.slice(end);
  }
-for(const [p,s] of [[sp,service],[up,ui],[cp,cat],[hp,home],[hookPath,hook],[cnefeClientPath,cnefeClient]])writeFileSync(resolve(root,p),s);
+// Validate approximate pin locality against the existing offline IBGE directory, not a four-city list.
+regional='import {municipalityMatches,isRegionalCartographyUf} from "./national-municipalities.mjs";\n'+regional;
+regional=once(regional,"['Petrolina|PE','Juazeiro|BA','Picos|PI','Itainópolis|PI'].includes(clean(details.components?.cidade)+'|'+clean(details.components?.estado))","isRegionalCartographyUf(clean(details.components?.estado))&&municipalityMatches(clean(details.components?.cidade),clean(details.components?.estado)).length===1");
+for(const [p,s] of [[sp,service],[rp,regional],[up,ui],[cp,cat],[hp,home],[hookPath,hook],[cnefeClientPath,cnefeClient]])writeFileSync(resolve(root,p),s);
 for(const name of ['automatic-places.mjs','automatic-places.d.mts','osm-v2-search-client.mjs','osm-v2-search-client.d.mts','national-municipalities.mjs','national-municipalities.d.mts','national-municipality-data.mjs']){
  const out=resolve(root,'src/services/places',name);assert.ok(!existsSync(out));writeFileSync(out,readFileSync(resolve(here,name)));
 }

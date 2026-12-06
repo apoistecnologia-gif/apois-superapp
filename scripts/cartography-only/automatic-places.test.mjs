@@ -298,3 +298,13 @@ test('remote fallback authorization failure cannot be masked by local noise',asy
  const c=make({cnefeForScope:()=>({...provider([],'ibge_cnefe_street'),async searchPredictions(){throw Error('places_auth_required')}})});
  await assert.rejects(c.searchPredictions('Rua Raul Lins',bias),/auth_required/);
 });
+
+test('global coordinator sends one query, independent of GPS; explicit city remains scoped',async()=>{
+ const calls=[];const far={...ibge,primaryText:'RUA RAUL LINS',secondaryText:'Petrolina – PE · Rua aproximada',regionalMunicipality:'Petrolina',regionalUf:'PE',distanceMeters:350000};
+ const local={...osm,primaryText:'Mercado Central',distanceMeters:20};
+ const c=make({globalCnefe:true,regional:provider([local],'osm_regional'),cnefe:{...provider([far],'ibge_cnefe_street'),async searchPredictions(q,code){calls.push([q,code]);return [far]}},cnefeForScope:()=>{throw Error('no fan-out')}});
+ assert.equal((await c.searchPredictions('Raulins',bias))[0].placeId,far.placeId);assert.deepEqual(calls,[['Raulins',null]]);
+ assert.equal((await c.selectPrediction(far)).requiresConfirmation,true);
+ calls.length=0;await c.searchPredictions('Rua Exemplo, Oeiras - PI',bias);assert.deepEqual(calls,[['Rua Exemplo','2207009']]);
+ calls.length=0;await c.searchPredictions('Hospital',bias);assert.equal(calls.length,0);
+});

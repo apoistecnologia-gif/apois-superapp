@@ -12,7 +12,8 @@ export function createCnefeSearchClient({origin,session,send=fetch,transport='re
   const initial=await session();
   if(!initial||initial.account!==account||typeof initial.token!=='string'||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(initial.token)||signal?.aborted)throw Error('places_cancelled');
   const u=new URL(route,base);
-  u.search=new URLSearchParams({q,municipality,limit:String(limit)});
+  if(municipality===null&&transport!=='regional')throw Error('places_municipality_required');
+  u.search=new URLSearchParams({q,...(municipality===null?{}:{municipality}),limit:String(limit)});
   if(geographic&&bias&&Number.isFinite(bias.lat)&&Number.isFinite(bias.lng)&&bias.lat>=-18.6&&bias.lat<=-1&&bias.lng>=-46.8&&bias.lng<=-34.5){
    u.searchParams.set('bias_lat',bias.lat.toFixed(2));u.searchParams.set('bias_lng',bias.lng.toFixed(2));
   }
