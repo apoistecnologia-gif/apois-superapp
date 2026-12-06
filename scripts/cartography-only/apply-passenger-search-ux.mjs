@@ -12,6 +12,8 @@ const sp='src/services/places/places-service.ts',up='src/routes/_authenticated.b
 let service=read(sp),ui=read(up),cat=read(cp),regional=read(rp),home=read(hp);
 const cnefeClientPath='src/services/places/cnefe-search-client.mjs';
 const cnefeClient=readFileSync(resolve(here,'../hml-map-migration/cnefe-search-client.mjs'),'utf8');
+const cnefeCoreFiles=['cnefe-places-core.mjs','cnefe-places-core.d.mts'];
+for(const name of cnefeCoreFiles){const p=resolve(root,'src/services/places',name);assert.ok(existsSync(p),'pinned CNEFE overlay missing '+name);writeFileSync(p,readFileSync(resolve(here,'../hml-map-migration',name)));}
 // Reuse the authenticated original session and the existing trusted maps origin.
 assert.ok(service.includes('import { MAPS_ORIGIN, isOriginalSession }'));
 service='import {createOsmV2SearchClient} from "./osm-v2-search-client.mjs";\nimport {municipalityByCode,isRegionalCartographyUf} from "./national-municipalities.mjs";\n'+service;
@@ -22,6 +24,8 @@ service=once(service,'origin:import.meta.env["VITE_SUPABASE_URL"],transport:"sup
 service=once(service,'import { createScopedPlacesCoordinator } from "./scoped-places-coordinator.mjs";','import { createAutomaticPlacesCoordinator } from "./automatic-places.mjs";');
 service=once(service,'const core=createScopedPlacesCoordinator({regional,...(cnefe?{cnefe}:{}),enabled:cnefeEnabled});','const globalCnefe=cnefeEnabled?createCnefePlacesCore({session:cnefeSession,search:createCnefeSearchClient({origin:MAPS_ORIGIN,transport:"regional",session:cnefeSession}),global:true,registry:code=>{const city=code?municipalityByCode(code):null;return city&&isRegionalCartographyUf(city.uf)?[city.name,city.uf]:null;}}):undefined;\nconst core=createAutomaticPlacesCoordinator({regional,...(globalCnefe?{cnefe:globalCnefe}:{}),globalCnefe:true,enabled:cnefeEnabled,session:cnefeSession});');
 service=once(service,'  public setSearchMunicipality(code:string|null):void{core.setMunicipality(code);}','');
+const legacyCnefe=/const cnefe=cnefeEnabled\?createCnefePlacesCore\(\{[\s\S]*?\}\):undefined;\n(?=const globalCnefe=)/g;
+assert.equal([...service.matchAll(legacyCnefe)].length,1,'legacy CNEFE coordinator drift');service=service.replace(legacyCnefe,'');
 ui=once(ui,'import {cnefeEnabled} from "@/services/places/places-service";\nimport {CNEFE_MUNICIPALITIES} from "@/services/places/scoped-places-coordinator.mjs";\n','');
 ui=once(ui,'  const [searchMunicipality,setSearchMunicipality]=useState("");\n  useEffect(()=>{placesService.setSearchMunicipality(null);return ()=>placesService.setSearchMunicipality(null);},[]);','');
 const a=ui.indexOf('{cnefeEnabled&&<label'),b=ui.indexOf('</label>}',a);
