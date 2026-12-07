@@ -153,7 +153,8 @@ export function patchDriverRoadPreview(s){
  // road preview. Keep the original visual phase key, but scope requests by target.
  const oldTarget='    const dest = toPickup\n      ? { lat: active.origin_lat, lng: active.origin_lng }\n      : isNavigationRideStatus(active.status)\n        ? { lat: active.destination_lat, lng: active.destination_lng }\n        : null;';
  effect=once(effect,oldTarget,'    const dest = activeNavigationDestination;');
- effect=once(effect,'    if (!dest) { setPolyline([]); return; }','    if(!dest||!previewTargetKey){routeRequestEpochRef.current+=1;roadPreviewKey.current=null;lastRouteRequestKeyRef.current=null;setPolyline([]);setLegKm(null);setEtaSeconds(null);return;}');
+ effect=once(effect,'    const toPickup = active.status === "motorista_a_caminho" || active.status === "motorista_chegou";\n','');
+ effect=once(effect,'    if (!dest) { routeRequestEpochRef.current += 1; routeRefreshRef.current = null; setPolyline([]); return; }','    if(!dest||!previewTargetKey){routeRequestEpochRef.current+=1;roadPreviewKey.current=null;lastRouteRequestKeyRef.current=null;routeRefreshRef.current=null;lastFitKeyRef.current=null;setPolyline(previous=>previous.length?[]:previous);setLegKm(null);setEtaSeconds(null);return;}');
  effect=once(effect,'    const routeRequestKey = fitKey;', '    const routeRequestKey = previewTargetKey;');
  effect=once(effect,'    const samePhase = prior?.phase === fitKey;','    const samePhase = prior?.phase === fitKey&&lastRouteRequestKeyRef.current===routeRequestKey;\n    if(!samePhase){lastFitKeyRef.current=null;roadPreviewKey.current=null;roadDeviationRef.current=null;setPolyline([]);setLegKm(null);setEtaSeconds(null);}');
  const oldEpoch='if (routeRequestEpochRef.current !== requestEpoch || activeRef.current?.id !== active.id || activeRef.current?.status !== active.status) return;';
