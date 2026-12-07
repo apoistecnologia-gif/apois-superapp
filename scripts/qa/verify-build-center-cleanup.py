@@ -17,7 +17,7 @@ for x in m['pinnedReferenceWorkflows']:
     req(expected[x['path']]==x['blob'],'pinned reference mismatch')
 # Compare entire tracked file tree against immutable HML baseline; only explicitly
 # authorized workflow removals and three candidate QA files may differ.
-changed=set(git('diff','--name-only',m['baseline'],'HEAD').splitlines())
+changed=set(git('diff','--no-renames','--name-only',m['baseline'],'HEAD').splitlines())
 allowed={x['path'] for x in m['retired']}|{'docs/build-center-workflow-inventory.json','scripts/qa/verify-build-center-cleanup.py','.github/workflows/build-center-cleanup-contract.yml'}
 allowed.update(m['migrationPaths'])
 req(changed==allowed,'unexpected source changes: '+repr(sorted(changed^allowed)))

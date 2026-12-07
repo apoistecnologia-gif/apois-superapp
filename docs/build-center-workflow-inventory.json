@@ -191,6 +191,7 @@
     "scripts/audit-android-host-installs-v18.mjs",
     "scripts/prepare-official-android-host.sh",
     "scripts/audit-final-integration-v22.mjs",
-    "package.json"
+    "package.json",
+    "scripts/qa/inventory-brand-assets.py"
   ]
 }
