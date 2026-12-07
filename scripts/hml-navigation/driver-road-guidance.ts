@@ -86,3 +86,28 @@ export function remainingRoadMetrics(g:DriverGuidance|null,km:number|null,second
  return {km:typeof km==="number"&&Number.isFinite(km)&&km>0?km*fraction:null,
  seconds:typeof seconds==="number"&&Number.isFinite(seconds)&&seconds>0?seconds*fraction:null};
 }
+
+export function orderedDriverStops(raw:unknown):Point[]|null{
+ if(raw==null)return [];
+ if(!Array.isArray(raw)||raw.length>3)return null;
+ const points:Point[]=[];
+ for(const p of raw){
+  if(!p||typeof p!=="object"||!valid(p)||p.lat< -34||p.lat>6||p.lng< -74||p.lng> -32)return null;
+  points.push({lat:p.lat,lng:p.lng});
+ }
+ return points;
+}
+export function parseDriverStopProgress(raw:unknown,rideId:string,expected:Point[]):number|null{
+ if(!raw||typeof raw!=="object")return null;
+ const v=raw as Record<string,unknown>,n=v.completed_count;
+ if(v.ride_id!==rideId||v.total_stops!==expected.length||typeof n!=="number"||!Number.isInteger(n)||n<0||n>expected.length||!Array.isArray(v.remaining_stops))return null;
+ const remaining=orderedDriverStops(v.remaining_stops);
+ if(!remaining||remaining.length!==expected.length-n||!remaining.every((p,i)=>p.lat===expected[n+i]!.lat&&p.lng===expected[n+i]!.lng))return null;
+ return n;
+}
+export function nextDriverStopTarget(stops:Point[]|null,completed:number|null,destination:Point):Point|null{
+ if(!stops||!valid(destination))return null;
+ if(!stops.length)return destination;
+ if(completed===null||!Number.isInteger(completed)||completed<0||completed>stops.length)return null;
+ return completed===stops.length?destination:stops[completed]!;
+}

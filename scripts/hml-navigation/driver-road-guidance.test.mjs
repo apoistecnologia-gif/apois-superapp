@@ -56,3 +56,17 @@ test('remaining road estimates decrease with a fresh matched position, never cha
  assert.deepEqual(remainingRoadMetrics({...middle,remainingFraction:NaN},4,600),{km:null,seconds:null});
  assert.deepEqual(remainingRoadMetrics(middle,-1,NaN),{km:null,seconds:null});
 });
+
+import {orderedDriverStops,parseDriverStopProgress,nextDriverStopTarget} from './driver-road-guidance.ts';
+test('driver stop target is server-confirmed, ordered and fails closed after reload',()=>{
+ const plan=orderedDriverStops([{...a,label:"A"},b]);assert.deepEqual(plan,[a,b]);
+ assert.equal(orderedDriverStops([{lat:"-7",lng:-41}]),null);
+ assert.equal(nextDriverStopTarget(plan,null,c),null);
+ const data={ride_id:"ride",completed_count:1,total_stops:2,remaining_stops:[b]};
+ assert.equal(parseDriverStopProgress(data,"ride",plan),1);
+ assert.equal(parseDriverStopProgress({...data,ride_id:"other"},"ride",plan),null);
+ assert.equal(parseDriverStopProgress({...data,remaining_stops:[a]},"ride",plan),null);
+ assert.equal(parseDriverStopProgress({...data,completed_count:2},"ride",plan),null);
+ assert.deepEqual(nextDriverStopTarget(plan,0,c),a);assert.deepEqual(nextDriverStopTarget(plan,1,c),b);
+ assert.deepEqual(nextDriverStopTarget(plan,2,c),c);assert.deepEqual(nextDriverStopTarget([],null,c),c);
+});

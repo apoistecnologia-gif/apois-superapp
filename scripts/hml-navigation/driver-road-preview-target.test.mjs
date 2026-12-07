@@ -65,3 +65,8 @@ test('early finish intent reaches the canonical Edge and only explicit server de
 test('navigation HUD uses remaining route estimates, not the original leg totals',()=>{
  for(const marker of ['remainingRoadMetrics(roadGuidance,legKm,etaSeconds)','legKm={remainingRoad.km}','etaSeconds={remainingRoad.seconds}','Distância rodoviária restante estimada'])assert.ok(source.includes(marker),marker);
 });
+
+test('ordered stops use persistent verified progress and never target final before completion',()=>{
+ for(const marker of ['driver_ride_stop_progress','driver_confirm_ride_stop','nextDriverStopTarget(stopPlan,stopCompleted','previewTargetRef.current!==routeRequestKey','data-apois-ordered-stop','Confirmar parada','stopEpoch.current===epoch'])assert.ok(source.includes(marker),marker);
+ assert.ok(!source.includes('active.intermediates!==null&&(!Array.isArray(active.intermediates)||active.intermediates.length>0)'));
+});

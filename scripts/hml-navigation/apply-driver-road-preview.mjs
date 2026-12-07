@@ -34,7 +34,7 @@ export function patchDriverNavigationViewport(s){
 export function patchDriverRoadPreview(s){
  assert.ok(s.includes('APOIS_QA239_EXTERNAL_ROUTES_ONLY_V1')&&s.includes('APOIS_PARTNER_QA242_GPS_DISTANCE_HUD_V1'));
  assert.ok(!s.includes('APOIS_DRIVER_REGIONAL_ROAD_PREVIEW_V1'));
- s=once(s,'import { computeDriverRoute } from "@/lib/driverRoutes.mobile";','import {computeRegionalDriverPreview as computeDriverRoute,roadDeviation,type RoadDeviation} from "@/lib/driver-road-preview";\nimport {buildGuidanceRoute,guidanceAtPosition,guidanceVoiceCue,instructionGlyph,finishProximity,remainingRoadMetrics,type DriverGuidance,type GuidanceRoute} from "@/lib/driver-road-guidance";');
+ s=once(s,'import { computeDriverRoute } from "@/lib/driverRoutes.mobile";','import {computeRegionalDriverPreview as computeDriverRoute,roadDeviation,type RoadDeviation} from "@/lib/driver-road-preview";\nimport {buildGuidanceRoute,guidanceAtPosition,guidanceVoiceCue,instructionGlyph,finishProximity,remainingRoadMetrics,orderedDriverStops,parseDriverStopProgress,nextDriverStopTarget,type DriverGuidance,type GuidanceRoute} from "@/lib/driver-road-guidance";');
 
  // Navigation preview uses actual browser GPS acquisition metadata, not the presence state.
  const positionAnchor="  const [position, setPosition] = useState<(LatLng & { heading?: number | null; speed?: number | null }) | null>(null);";
@@ -81,7 +81,52 @@ export function patchDriverRoadPreview(s){
  s=s.slice(0,gpsStart)+gps+s.slice(gpsEnd);
  // Bind preview display and camera to the exact target, not merely ride/status.
  s=once(s,"  const activeRouteKey = active ? `${active.id}-${active.status}` : null;","  const roadPreviewKey=useRef<string|null>(null);\n  const [guidanceRoute,setGuidanceRoute]=useState<{key:string;value:GuidanceRoute|null}|null>(null);\n  const activeRouteKey = active ? `${active.id}-${active.status}` : null;");
- s=once(s,"  const cameraPolyline = activeRouteKey && lastFitKeyRef.current === activeRouteKey ? polyline : EMPTY_ROUTE;","  const previewTargetKey=activeRouteKey&&active&&active.category===\"carros\"&&\n    (active.intermediates===null||Array.isArray(active.intermediates)&&active.intermediates.length===0)&&\n    [\"motorista_a_caminho\",\"motorista_chegou\",\"em_viagem\"].includes(active.status)&&\n    isRegionalPoint(activeNavigationDestination)&&roadFixIsCurrent(position,roadFix,Date.now())&&typeof navigator!==\"undefined\"&&navigator.onLine\n    ?activeRouteKey+\":\"+activeNavigationDestination.lat+\":\"+activeNavigationDestination.lng:null;\n  const cameraPolyline = previewTargetKey && roadPreviewKey.current===previewTargetKey && lastFitKeyRef.current===activeRouteKey ? polyline : EMPTY_ROUTE;\n  const roadGuidance=previewTargetKey&&roadPreviewKey.current===previewTargetKey&&guidanceRoute?.key===previewTargetKey&&roadFixIsCurrent(position,roadFix,Date.now())?guidanceAtPosition(guidanceRoute.value,position,roadFix!.accuracy):null;\n  const remainingRoad=remainingRoadMetrics(roadGuidance,legKm,etaSeconds);");
+ s=once(s,"  const cameraPolyline = activeRouteKey && lastFitKeyRef.current === activeRouteKey ? polyline : EMPTY_ROUTE;","  const previewTargetKey=activeRouteKey&&active&&active.category===\"carros\"&&\n    [\"motorista_a_caminho\",\"motorista_chegou\",\"em_viagem\"].includes(active.status)&&\n    isRegionalPoint(activeNavigationDestination)&&roadFixIsCurrent(position,roadFix,Date.now())&&typeof navigator!==\"undefined\"&&navigator.onLine\n    ?activeRouteKey+\":\"+activeNavigationDestination.lat+\":\"+activeNavigationDestination.lng+\":\"+(stopIndex??\"final\"):null;\n  const previewTargetRef=useRef<string|null>(null);previewTargetRef.current=previewTargetKey;\n  const cameraPolyline = previewTargetKey && roadPreviewKey.current===previewTargetKey && lastFitKeyRef.current===activeRouteKey ? polyline : EMPTY_ROUTE;\n  const roadGuidance=previewTargetKey&&roadPreviewKey.current===previewTargetKey&&guidanceRoute?.key===previewTargetKey&&roadFixIsCurrent(position,roadFix,Date.now())?guidanceAtPosition(guidanceRoute.value,position,roadFix!.accuracy):null;\n  const remainingRoad=remainingRoadMetrics(roadGuidance,legKm,etaSeconds);");
+ // BHO15: use persistent server progress for intermediate destinations. Until
+ // the compatible RPC is deployed, a multi-stop trip has no fabricated target.
+ s=once(s,'  const activeNavigationDestination = useMemo(() => {',[
+ '  const stopPlan=orderedDriverStops(active?.intermediates);',
+ '  const stopProgressKey=active?.status==="em_viagem"&&stopPlan&&stopPlan.length?JSON.stringify([active.id,stopPlan]):null;',
+ '  const [stopProgress,setStopProgress]=useState<{key:string;completed:number}|null>(null);',
+ '  const [stopConfirming,setStopConfirming]=useState(false);',
+ '  const stopEpoch=useRef(0),stopBusy=useRef(false);',
+ '  const stopCompleted=stopProgressKey&&stopProgress?.key===stopProgressKey?stopProgress.completed:null;',
+ '  const stopIndex=stopCompleted!==null&&stopPlan&&stopCompleted<stopPlan.length?stopCompleted:null;',
+ '  async function callStopProgress(rideId:string,plan:{lat:number;lng:number}[],index?:number){',
+ '    const rpc=supabase.rpc.bind(supabase) as unknown as (name:string,args:Record<string,unknown>)=>Promise<{data:unknown;error:{message?:string}|null}>;',
+ '    const result=await rpc(index===undefined?"driver_ride_stop_progress":"driver_confirm_ride_stop",index===undefined?{_ride_id:rideId}:{_ride_id:rideId,_stop_index:index});',
+ '    if(result.error)throw Error(result.error.message||"stop_progress_unavailable");',
+ '    const completed=parseDriverStopProgress(result.data,rideId,plan);',
+ '    if(completed===null)throw Error("stop_progress_invalid");return completed;',
+ '  }',
+ '  useEffect(()=>{',
+ '    const epoch=++stopEpoch.current;stopBusy.current=false;setStopConfirming(false);',
+ '    if(!stopProgressKey||!active||!stopPlan?.length)return;',
+ '    const rideId=active.id,key=stopProgressKey,plan=stopPlan;',
+ '    let disposed=false;let reading=false;',
+ '    const refresh=async()=>{',
+ '      if(disposed||reading||stopBusy.current||!navigator.onLine||document.visibilityState==="hidden")return;',
+ '      reading=true;try{const completed=await callStopProgress(rideId,plan);',
+ '        if(!disposed&&stopEpoch.current===epoch)setStopProgress(previous=>({key,completed:previous?.key===key?Math.max(previous.completed,completed):completed}));',
+ '      }catch{if(!disposed&&stopEpoch.current===epoch&&!stopBusy.current)setStopProgress(previous=>previous?.key===key?null:previous);}',
+ '      finally{reading=false;}',
+ '    };',
+ '    void refresh();const timer=window.setInterval(()=>void refresh(),10000);',
+ '    window.addEventListener("online",refresh);document.addEventListener("visibilitychange",refresh);',
+ '    return()=>{disposed=true;window.clearInterval(timer);window.removeEventListener("online",refresh);document.removeEventListener("visibilitychange",refresh);};',
+ '  },[stopProgressKey]);',
+ '  async function confirmCurrentStop(){',
+ '    if(stopBusy.current||!active||!stopProgressKey||!stopPlan||stopIndex===null||activeRef.current?.id!==active.id||activeRef.current?.status!=="em_viagem")return;',
+ '    if(finishProximity(positionRef.current,roadFixRef.current,stopPlan[stopIndex]!,Date.now())!=="near"){toast.message("Aproxime-se da parada antes de confirmar.");return;}',
+ '    if(!window.confirm("Você já parou em segurança e o passageiro concluiu esta parada?"))return;',
+ '    const epoch=stopEpoch.current,key=stopProgressKey;stopBusy.current=true;setStopConfirming(true);',
+ '    try{const completed=await callStopProgress(active.id,stopPlan,stopIndex);if(stopEpoch.current===epoch)setStopProgress(previous=>({key,completed:previous?.key===key?Math.max(previous.completed,completed):completed}));}',
+ '    catch{if(stopEpoch.current===epoch){toast.message("Não foi possível confirmar a parada. Confira a posição e a conexão.");}}',
+ '    finally{if(stopEpoch.current===epoch){stopBusy.current=false;setStopConfirming(false);}}',
+ '  }',
+ '  const activeNavigationDestination = useMemo(() => {'
+ ].join('\n'));
+ s=once(s,'      return { lat: active.destination_lat, lng: active.destination_lng };\n    }\n    return null;\n  }, [active]);','      return nextDriverStopTarget(stopPlan,stopCompleted,{lat:active.destination_lat,lng:active.destination_lng});\n    }\n    return null;\n  }, [active,stopCompleted]);');
  const start=s.indexOf('  // Rota da corrida ativa.'),end=s.indexOf('  // Voz de navegação',start);
  assert.ok(start>=0&&end>start);
  let effect=s.slice(start,end);
@@ -89,7 +134,6 @@ export function patchDriverRoadPreview(s){
  effect=once(effect,'const qa239ExternalOnly=():boolean=>true;',[
   '// APOIS_DRIVER_REGIONAL_ROAD_PREVIEW_V1: ordinary authenticated car/no-stops road preview, independent of native pilot.',
   '    const qa239ExternalOnly=():boolean=>!active||active.category!=="carros"||',
-  '      (active.intermediates!==null&&(!Array.isArray(active.intermediates)||active.intermediates.length>0))||',
   '      !["motorista_a_caminho","motorista_chegou","em_viagem"].includes(active.status);'
  ].join('\n'));
  effect=once(effect,'      lastRouteRequestKeyRef.current = null;\n      setPolyline(previous => previous.length ? [] : previous);','      lastRouteRequestKeyRef.current = null;\n      lastFitKeyRef.current=null;roadPreviewKey.current=null;roadDeviationRef.current=null;\n      setPolyline(previous => previous.length ? [] : previous);');
@@ -107,15 +151,17 @@ export function patchDriverRoadPreview(s){
  effect=once(effect,'    if (!pos) return;','    if(!isRegionalPoint(pos)||!roadFixIsCurrent(pos,roadFixRef.current,Date.now())){routeRequestEpochRef.current+=1;routeRefreshRef.current=null;lastRouteRequestKeyRef.current=null;roadPreviewKey.current=null;roadDeviationRef.current=null;setPolyline(previous=>previous.length?[]:previous);setLegKm(null);setEtaSeconds(null);return;}');
  // A server-updated pickup/destination within the same phase requires a new
  // road preview. Keep the original visual phase key, but scope requests by target.
- effect=once(effect,'    const routeRequestKey = fitKey;', '    const routeRequestKey = fitKey+":"+dest.lat+":"+dest.lng;');
+ const oldTarget='    const dest = toPickup\n      ? { lat: active.origin_lat, lng: active.origin_lng }\n      : isNavigationRideStatus(active.status)\n        ? { lat: active.destination_lat, lng: active.destination_lng }\n        : null;';
+ effect=once(effect,oldTarget,'    const dest = activeNavigationDestination;');
+ effect=once(effect,'    if (!dest) { setPolyline([]); return; }','    if(!dest||!previewTargetKey){routeRequestEpochRef.current+=1;roadPreviewKey.current=null;lastRouteRequestKeyRef.current=null;setPolyline([]);setLegKm(null);setEtaSeconds(null);return;}');
+ effect=once(effect,'    const routeRequestKey = fitKey;', '    const routeRequestKey = previewTargetKey;');
  effect=once(effect,'    const samePhase = prior?.phase === fitKey;','    const samePhase = prior?.phase === fitKey&&lastRouteRequestKeyRef.current===routeRequestKey;\n    if(!samePhase){lastFitKeyRef.current=null;roadPreviewKey.current=null;roadDeviationRef.current=null;setPolyline([]);setLegKm(null);setEtaSeconds(null);}');
  const oldEpoch='if (routeRequestEpochRef.current !== requestEpoch || activeRef.current?.id !== active.id || activeRef.current?.status !== active.status) return;';
  assert.equal(effect.split(oldEpoch).length,3,'driver response epoch guards');
  effect=effect.replaceAll(oldEpoch,()=>[
   'const latest=activeRef.current;',
   '        if(!latest||routeRequestEpochRef.current !== requestEpoch ||latest.id!==active.id||latest.status!==active.status||',
-  '          (toPickup?latest.origin_lat:latest.destination_lat)!==dest.lat||',
-  '          (toPickup?latest.origin_lng:latest.destination_lng)!==dest.lng||!navigator.onLine||!roadFixIsCurrent(positionRef.current,roadFixRef.current,Date.now()))return;'
+  '          previewTargetRef.current!==routeRequestKey||!navigator.onLine||!roadFixIsCurrent(positionRef.current,roadFixRef.current,Date.now()))return;'
  ].join('\n'));
  effect=once(effect,'    const refreshDue = !samePhase\n      || (elapsedMs >= 900000 && movedKm >= 1.5)\n      || (elapsedMs >= 180000 && prior?.failed === true && prior.failures < 2);',[
  '    roadDeviationRef.current=roadDeviation(roadDeviationRef.current,routeRequestKey,pos,roadPreviewKey.current===routeRequestKey?polyline:[],now);',
@@ -128,7 +174,7 @@ export function patchDriverRoadPreview(s){
  // Preserve original epoch/phase checks, deviation confirmation, and user-owned camera after first fit.
  effect=once(effect,'        setPolyline(points);','        roadPreviewKey.current=routeRequestKey;roadDeviationRef.current=null;\n        setGuidanceRoute({key:routeRequestKey,value:buildGuidanceRoute(points,res.steps??[])});\n        setPolyline(points);');
  effect=once(effect,'        focusRoute(points);','        if(lastFitKeyRef.current!==fitKey)focusRoute(points);');
- effect=once(effect,'mapReadyNonce]); // eslint-disable-line react-hooks/exhaustive-deps','mapReadyNonce,roadPreviewTick,roadFix,active?.category,active?.intermediates,active?.origin_lat,active?.origin_lng,active?.destination_lat,active?.destination_lng]); // eslint-disable-line react-hooks/exhaustive-deps');
+ effect=once(effect,'mapReadyNonce]); // eslint-disable-line react-hooks/exhaustive-deps','mapReadyNonce,roadPreviewTick,roadFix,active?.category,active?.intermediates,active?.origin_lat,active?.origin_lng,active?.destination_lat,active?.destination_lng,previewTargetKey]); // eslint-disable-line react-hooks/exhaustive-deps');
  effect=once(effect,'Rota indisponível. Use a navegação externa.','Rota rodoviária indisponível. Confira a conexão.');
  effect=effect.replaceAll('Não foi possível traçar a rota agora. Use navegação externa.','Não foi possível atualizar a rota rodoviária. Confira a conexão.');
  for(const marker of ['routeRequestEpochRef.current !== requestEpoch','roadDeviation(roadDeviationRef.current','setLegKm(res.distanceMeters / 1000)','setEtaSeconds(res.durationSeconds)'])assert.ok(effect.includes(marker),marker);
@@ -260,6 +306,18 @@ export function patchDriverRoadPreview(s){
  const banner='<DriverGuidanceBanner guidance={guidance}/>';
  assert.equal(s.split(banner).length,3);
  s=s.replaceAll(banner,banner+'{routeStatus&&<div role="status" className="mb-1 flex items-center justify-between gap-2 rounded-lg bg-[#F1F5F9] px-2 py-1.5 text-xs font-semibold text-[#334155]"><span>{routeStatus}</span>{routeStatus==="Rota indisponível"&&<button type="button" onClick={onRetryRoute} className="min-h-10 shrink-0 rounded-lg bg-white px-3 font-bold text-[#B91C1C]">Tentar rota</button>}</div>}');
+ // Surface the next ordered stop, and permit confirmation only while near.
+ const tripMount='<ActiveTripNavOverlay\n          guidance={roadGuidance}\n';
+ s=once(s,tripMount,tripMount+'          stopLabel={stopPlan===null?"Paradas inválidas":stopPlan.length&&stopCompleted===null?"Aguardando confirmação das paradas":stopIndex!==null?"Parada "+(stopIndex+1)+" de "+stopPlan.length:null}\n          canConfirmStop={stopIndex!==null&&!!stopPlan&&!stopConfirming&&finishProximity(position,roadFix,stopPlan[stopIndex]!,Date.now())==="near"}\n          onConfirmStop={()=>void confirmCurrentStop()}\n');
+ const tripBegin=s.indexOf('function ActiveTripNavOverlay('),tripClose=s.indexOf('}) {',tripBegin);
+ assert.ok(tripBegin>=0&&tripClose>tripBegin);
+ let tripSignature=s.slice(tripBegin,tripClose);
+ tripSignature=once(tripSignature,'  guidance,','  guidance,\n  stopLabel,\n  canConfirmStop,\n  onConfirmStop,');
+ tripSignature=once(tripSignature,'  guidance: DriverGuidance|null;','  guidance: DriverGuidance|null;\n  stopLabel:string|null;\n  canConfirmStop:boolean;\n  onConfirmStop:()=>void;');
+ s=s.slice(0,tripBegin)+tripSignature+s.slice(tripClose);
+ const tripBanner=s.indexOf(banner,tripBegin);
+ assert.ok(tripBanner>tripBegin);
+ s=s.slice(0,tripBanner)+banner+'{stopLabel&&<div data-apois-ordered-stop="true" className="mb-2 rounded-xl bg-white p-2 text-sm font-semibold text-[#202124]"><span>{stopLabel}</span>{canConfirmStop&&<button type="button" onClick={onConfirmStop} className="mt-1 min-h-11 w-full rounded-lg bg-[#B91C1C] px-3 font-bold text-white">Confirmar parada</button>}</div>}'+s.slice(tripBanner+banner.length);
  // Earlier canonical finish hardening already removed the legacy price
  // fields. Verify the assembled route rather than requiring dead code.
  const finishCalls=[...s.matchAll(/await\s+callComplete\s*\(\s*\{\s*data\s*:\s*\{([^{}]*)\}\s*\}\s*\)/g)];
@@ -376,5 +434,5 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  life=once(life,'const { data: response, error } = await supabase.functions.invoke(functionName, { body });','const { data: response, error } = await supabase.functions.invoke(functionName, { body });\n  if(functionName==="driver-finish-redispatch"&&error){\n    const ctx=(error as {context?:unknown}).context;\n    if(typeof Response!=="undefined"&&ctx instanceof Response&&ctx.status===409){\n      const result=await ctx.clone().json().catch(()=>null);\n      if(result?.error_code==="finish_confirmation_required"&&result?.completion==="not_performed")throw Error("finish_confirmation_required");\n    }\n  }');
  writeFileSync(lifecycle,life);
  writeFileSync(path,changed);
- console.log('DRIVER_REGIONAL_ROAD_PREVIEW_CAR_NO_STOPS_NO_FAKE_DISTANCE_NO_VOICE_OR_AUTHORITY_CHANGE');
+ console.log('DRIVER_REGIONAL_ROAD_PREVIEW_CAR_ORDERED_STOPS_NO_FAKE_DISTANCE_NO_FINANCIAL_AUTHORITY_CHANGE');
 }
