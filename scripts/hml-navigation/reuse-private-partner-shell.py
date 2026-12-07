@@ -71,6 +71,14 @@ def verify(dest,apk):
     assert old_origin==new_origin, 'APK upgrade changes WebView session storage origin'
     assert new_origin[0]=='br.com.apois.parceiro'
     print('APOIS_DRIVER_APK_UPGRADE_STORAGE_ORIGIN_MATCH')
+    # Confirm the actual compiled driver JS contains the new recovery UI and
+    # storage compatibility policy, not just the original non-driver assets.
+    with zipfile.ZipFile(apk) as z:
+        driver_js=[z.read(n) for n in z.namelist() if n.startswith(ROOT+DRIVER) and n.endswith('.js')]
+        assert driver_js, 'driver JS missing'
+        for marker in ('Não foi possível verificar sua sessão. Confira a conexão e reabra o aplicativo.', '-auth-token', 'session_id'):
+            assert any(marker.encode() in f for f in driver_js), 'driver session continuity marker missing: '+marker
+    print('APOIS_DRIVER_SESSION_CONTINUITY_FINAL_APK_MARKERS_OK')
     print('FINAL_APK_ORIGINAL_NON_DRIVER_WEB_BYTES_MATCH='+str(len(found)))
 mode=sys.argv[1]
 dest=pathlib.Path(sys.argv[2])
