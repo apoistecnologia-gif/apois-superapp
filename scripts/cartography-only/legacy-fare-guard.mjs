@@ -30,3 +30,11 @@ export function scopeDenialMessage(code){
  if(code==='pilot_denied'||code==='navigation_denied')return 'Esta conta não tem autorização ativa para este teste de corrida. Procure o suporte APOIS.';
  return null;
 }
+
+// A response may arrive during the 350 ms debounce for a different input.
+// Only the settled response for the exact current pricing request may be visible.
+export function quoteStatusForSignature(current,settled,status){
+ if(!current)return 'idle';
+ if(current!==settled)return 'loading';
+ return status;
+}
