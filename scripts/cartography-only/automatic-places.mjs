@@ -85,9 +85,9 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,l
   if(current!==epoch)throw Error('places_cancelled');
   if(!isIdentity(initial))throw Error('places_configuration_missing');
   const context=searchContext(q,bias),scope=enabled&&cnefe?(globalCnefe?context.city?.code??null:context.scope):null;
-  // National identities outside the installed cartography are selectable in the
-  // directory, but cannot fabricate regional coordinates or call local CNEFE.
-  if(context.city&&!isRegionalCartographyUf(context.city.uf))return [];
+  // The authenticated national provider can return an address even outside
+  // regional routing coverage. Never call regional providers in that case.
+  const outsideRegional=!!context.city&&!isRegionalCartographyUf(context.city.uf);
   // Exact, unique numbered matches precede approximate street clusters.
   // National address coverage is independent of installed routing coverage.
   const exactScope=context.city?.code??context.scope;
@@ -95,10 +95,11 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,l
    try{
     const matches=await exact.searchPredictions(context.streetQuery,exactScope,bias);
     if(current!==epoch||!same(initial,await session()))throw Error('places_cancelled');
-    if(!Array.isArray(matches)||matches.length>5||!matches.every(r=>typeof r.placeId==='string'&&/^cnefe2022:address:[0-9]{7}:[0-9]+:[0-4]$/.test(r.placeId)))throw Error('places_invalid_response');
+    if(!Array.isArray(matches)||matches.length>5||!matches.every(r=>typeof r.placeId==='string'&&/^cnefe2022:address:[0-9]{7}:[0-9]+:[0-4]$/.test(r.placeId)&&r.placeId.split(':')[2]===exactScope))throw Error('places_invalid_response');
     if(matches.length){for(const r of matches)allowed.set(r.placeId,{provider:'exact',scope:exactScope,core:exact});owner=initial;return matches;}
    }catch(e){if(/cancelled|auth_required|invalid_response/.test(errorCode(e)))throw e;}
   }
+  if(outsideRegional)return [];
   const jobs=[{provider:'osm',promise:regional.searchPredictions(q,bias)}];
   const globalQuery=globalCnefe&&enabled&&cnefe&&(context.city||!resolveMunicipalityQuery(q).blockLocal);
   if((scope||globalQuery)&&!isExplicitPoiQuery(context.streetQuery)&&context.streetQuery.trim().length>=3)jobs.push({provider:'ibge',promise:cnefe.searchPredictions(context.streetQuery,scope,bias)});

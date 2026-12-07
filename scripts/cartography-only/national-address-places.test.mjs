@@ -32,3 +32,11 @@ test('spelling fallback preserves old server contract and requires map confirmat
  mode='legacy';assert.deepEqual(await core.searchPredictions('Rua Exemlpo 125','3550308'),[]);
  mode='forged';await assert.rejects(core.searchPredictions('Rua Exemlpo 125','3550308'),/invalid_response/);
 });
+
+test('explicit CEP disambiguates house lookup without treating postal code as number',async()=>{
+ for(const q of ['Rua Exemplo 125, CEP 12345-678','Rua Exemplo 125, 12345-678','Rua Exemplo 125 CEP 12345678'])assert.deepEqual(parseNumberedAddress(q),{street:'Rua Exemplo',number:'125',postcode:'12345678'});
+ for(const q of ['Rua Exemplo 12345-678','Rua Exemplo 12345678','Rua Exemplo 125 CEP 00000000','CEP 12345-678'])assert.equal(parseNumberedAddress(q),null,q);
+ let result=row;const core=createNationalAddressPlaces({session:async()=>({account:'a',token:'fixture.auth.token'}),send:async(_,o)=>{assert.deepEqual(JSON.parse(o.body),{street:'Rua Exemplo',number:'125',postcode:'12345678',municipality:'3550308'});return Response.json({source:'IBGE_CNEFE_2022',status:'found',rows:[result]})}});
+ assert.equal((await core.searchPredictions('Rua Exemplo 125, CEP 12345-678','3550308')).length,1);
+ result={...row,postcode:'87654321'};await assert.rejects(core.searchPredictions('Rua Exemplo 125, CEP 12345-678','3550308'),/invalid_response/);
+});

@@ -328,3 +328,12 @@ test('exact numbered matches preempt approximate street suggestions; disabled pr
  const core=make({exact:{cancel(){},async searchPredictions(q,scope){assert.equal(scope,'2205003');return [p]},async selectPrediction(){return {placeId:p.placeId,source:'ibge_cnefe_address',eligibleForRide:false,requiresConfirmation:false}}}});
  const found=await core.searchPredictions('Rua Exemplo 125, Itainópolis - PI',bias);assert.deepEqual(found,[p]);assert.equal((await core.selectPrediction(p)).requiresConfirmation,false);
 });
+
+test('explicit national address reaches exact provider outside regional coverage, never local fallback',async()=>{
+ let calls=0;const no={...provider([],'osm_regional'),async searchPredictions(){throw Error('regional fallback called')}};
+ const id='cnefe2022:address:3550308:1:0',p={placeId:id,primaryText:'Rua Exemplo, 125',secondaryText:'São Paulo'};let result=[p];
+ const exact={cancel(){},async searchPredictions(q,scope){calls++;assert.equal(scope,'3550308');assert.equal(q,'Rua Exemplo 125');return result},async selectPrediction(_,scope){assert.equal(scope,'3550308');return {placeId:id,source:'ibge_cnefe_address',eligibleForRide:false,requiresConfirmation:false}}};
+ const c=make({regional:no,cnefe:no,exact});assert.deepEqual(await c.searchPredictions('Rua Exemplo 125, São Paulo - SP',bias),[p]);assert.equal((await c.selectPrediction(p)).eligibleForRide,false);
+ result=[];assert.deepEqual(await c.searchPredictions('Rua Exemplo 125, São Paulo - SP',bias),[]);assert.equal(calls,2);await assert.rejects(c.selectPrediction(p),/details_unavailable/);
+ result=[{...p,placeId:'cnefe2022:address:2205003:1:0'}];await assert.rejects(c.searchPredictions('Rua Exemplo 125, São Paulo - SP',bias),/invalid_response/);
+});

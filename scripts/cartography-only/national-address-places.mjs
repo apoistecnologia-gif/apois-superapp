@@ -6,13 +6,18 @@ const prefix=/^(?:rua|r|avenida|av|travessa|trav|tv|alameda|al|estrada|rodovia|r
 const key=s=>{const words=norm(s).split(' ');words[0]=({r:'rua',av:'avenida',trav:'travessa',tv:'travessa',al:'alameda',rod:'rodovia'})[words[0]]??words[0];return words.join(' ');};
 export function parseNumberedAddress(value){
  if(typeof value!=='string'||value.length>160)return null;
- const q=value.trim();
+ let q=value.trim(),postcode;
+ // A hyphenated or explicitly labelled CEP is not a house number.
+ // Bare eight-digit suffix without a CEP marker is ambiguous; decline it.
+ const postal=q.match(/(?:[,;\s]+)(?:CEP\s*:?\s*([0-9]{5}-?[0-9]{3})|([0-9]{5}-[0-9]{3}))$/iu);
+ if(postal){postcode=(postal[1]??postal[2]).replace('-','');if(postcode==='00000000')return null;q=q.slice(0,postal.index).trim();}
+ else if(/(?:^|[,;\s])(?:[0-9]{8}|CEP\s*:?\s*\S*)$/iu.test(q))return null;
  const m=q.match(/^(.+?)(?:\s*,\s*|\s+(?:n[º°o.]?\s*)?)([0-9]{1,8}[A-Za-z]?)$/iu);
  if(!m)return null;
  const street=m[1].trim().replace(/[,;\s]+$/u,''),words=norm(street).split(' ');
  if(street.length<3||prefix.test(norm(street))||words.length===1&&!q.includes(',')||/^(?:br|[a-z]{2})$/i.test(street)||!/\p{L}/u.test(street))return null;
  const n=m[2].match(/^([0-9]+)([A-Za-z]?)$/);if(!n||Number(n[1])===0)return null;
- return {street,number:String(Number(n[1]))+n[2].toUpperCase()};
+ return {street,number:String(Number(n[1]))+n[2].toUpperCase(),...(postcode?{postcode}:{})};
 }
 const same=(a,b)=>a&&b&&a.account===b.account&&a.token===b.token;
 const validSession=s=>s&&typeof s.account==='string'&&s.account&&typeof s.token==='string'&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(s.token);
@@ -27,7 +32,7 @@ function approximateStreet(a,b){
  return p[b.length]<=limit;
 }
 function validRow(row,q,city,one,approximate){
- return row&&row.source==='IBGE_CNEFE_2022'&&row.kind==='address_point'&&row.precision==='original_census_coordinate_2022'&&typeof row.street==='string'&&(key(row.street)===key(q.street)||approximate&&approximateStreet(key(q.street),key(row.street)))&&row.number===q.number&&row.municipality_code===city.code&&row.uf===city.uf&&norm(row.municipality)===norm(city.name)&&typeof row.locality==='string'&&row.locality.length<=160&&typeof row.postcode==='string'&&/^(?:[0-9]{8})?$/.test(row.postcode)&&Number.isFinite(row.lat)&&row.lat>=-34&&row.lat<=6&&Number.isFinite(row.lng)&&row.lng>=-74&&row.lng<=-28&&row.requires_confirmation===!(one&&key(row.street)===key(q.street))&&row.eligible_for_direct_selection===(one&&key(row.street)===key(q.street));
+ return row&&row.source==='IBGE_CNEFE_2022'&&row.kind==='address_point'&&row.precision==='original_census_coordinate_2022'&&typeof row.street==='string'&&(key(row.street)===key(q.street)||approximate&&approximateStreet(key(q.street),key(row.street)))&&row.number===q.number&&row.municipality_code===city.code&&row.uf===city.uf&&norm(row.municipality)===norm(city.name)&&typeof row.locality==='string'&&row.locality.length<=160&&typeof row.postcode==='string'&&/^(?:[0-9]{8})?$/.test(row.postcode)&&(q.postcode===undefined||row.postcode===q.postcode)&&Number.isFinite(row.lat)&&row.lat>=-34&&row.lat<=6&&Number.isFinite(row.lng)&&row.lng>=-74&&row.lng<=-28&&row.requires_confirmation===!(one&&key(row.street)===key(q.street))&&row.eligible_for_direct_selection===(one&&key(row.street)===key(q.street));
 }
 export function createNationalAddressPlaces({session,send=fetch,clock=Date.now}){
  let epoch=0,controller=null,owner=null,scope=null,expires=0,selected=new Map();
