@@ -35,7 +35,7 @@ const uiAudit = String(packageJson.scripts?.['audit:ui'] ?? '');
 for (const audit of [
   'audit-mobile-ui-v16.mjs',
   'audit-unified-app-surfaces-v17.mjs',
-  'audit-codemagic-host-installs-v18.mjs',
+  'audit-android-host-installs-v18.mjs',
   'audit-entregas-order-finish-ui-v19.mjs',
   'audit-entregas-auth-mobile-ui-v20.mjs',
   'audit-shell-branding-v21.mjs',

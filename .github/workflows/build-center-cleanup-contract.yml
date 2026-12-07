@@ -20,3 +20,9 @@ jobs:
           persist-credentials: false
           submodules: false
       - run: python3 -B scripts/qa/verify-build-center-cleanup.py
+      - name: Verify Android host audit
+        run: |
+          set -euo pipefail
+          bash -n scripts/prepare-official-android-host.sh
+          node --check scripts/audit-final-integration-v22.mjs
+          node scripts/audit-android-host-installs-v18.mjs

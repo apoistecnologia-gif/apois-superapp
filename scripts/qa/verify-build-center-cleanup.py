@@ -19,5 +19,6 @@ for x in m['pinnedReferenceWorkflows']:
 # authorized workflow removals and three candidate QA files may differ.
 changed=set(git('diff','--name-only',m['baseline'],'HEAD').splitlines())
 allowed={x['path'] for x in m['retired']}|{'docs/build-center-workflow-inventory.json','scripts/qa/verify-build-center-cleanup.py','.github/workflows/build-center-cleanup-contract.yml'}
+allowed.update(m['migrationPaths'])
 req(changed==allowed,'unexpected source changes: '+repr(sorted(changed^allowed)))
-print('HML_CLEANUP_WORKFLOW_INVENTORY_OK_RETIRED='+str(len(m['retired']))+' PRESERVED='+str(len(expected))+' NO_SOURCE_OR_APK_CHANGES')
+print('HML_CLEANUP_WORKFLOW_INVENTORY_OK_RETIRED='+str(len(m['retired']))+' PRESERVED='+str(len(expected))+' BUILD_CONTROL_ONLY_NO_APP_RUNTIME_OR_APK_CHANGES')

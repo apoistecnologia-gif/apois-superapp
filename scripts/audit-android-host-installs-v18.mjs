@@ -2,8 +2,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 let failed = false;
-const fail = (message) => { console.error(`[FAIL] Codemagic host installs v18: ${message}`); failed = true; };
-const ok = (message) => console.log(`[OK] Codemagic host installs v18: ${message}`);
+const fail = (message) => { console.error(`[FAIL] Android host installs v18: ${message}`); failed = true; };
+const ok = (message) => console.log(`[OK] Android host installs v18: ${message}`);
 
 function read(path) {
   const full = resolve(path);
@@ -50,30 +50,17 @@ for (const [directory, label] of [
   ['superapp/partner-shell', 'shell Parceiro'],
 ]) {
   if (hasLockfile(directory)) fail(`${label}: lockfile apareceu; reveja a política antes de mudar o workflow`);
-  else ok(`${label}: ausência de bun.lock confirmada, portanto o host não deve usar --frozen-lockfile`);
+  else ok(`${label}: ausência de bun.lock confirmada, portanto o host precisa gerar lock antes da instalação congelada`);
 }
 
 assertPinnedCapacitorPackage('superapp/shell/package.json', 'shell Cliente');
 assertPinnedCapacitorPackage('superapp/partner-shell/package.json', 'shell Parceiro');
 
-const codemagic = read('codemagic.yaml');
-const workflows = [
-  ['android-superapp-experimental', 'superapp/shell'],
-  ['android-partner-superapp', 'superapp/partner-shell'],
-];
-for (let i = 0; i < workflows.length; i += 1) {
-  const [key, directory] = workflows[i];
-  const start = codemagic.indexOf(`  ${key}:`);
-  if (start < 0) { fail(`workflow ${key} ausente`); continue; }
-  const next = codemagic.indexOf('\n  android-', start + key.length + 3);
-  const section = codemagic.slice(start, next > start ? next : codemagic.length);
-  const cdMarker = `cd ${directory}`;
-  if (!section.includes(cdMarker)) fail(`${key}: não entra em ${directory}`);
-  if (!section.includes(`${cdMarker}\n`)) fail(`${key}: etapa de host não encontrada`);
-  if (!section.includes('\n          bun install\n          rm -rf android')) fail(`${key}: deve instalar dependências antes de recriar Android`);
-  if (section.includes('bun install --frozen-lockfile')) fail(`${key}: --frozen-lockfile reapareceu no host sem lockfile`);
-  else ok(`${key}: instalação do host é compatível com a ausência de lockfile`);
-}
+const hostRecipe = read('scripts/prepare-official-android-host.sh');
+const ordered=['test ! -e "$directory/android"','cd "$directory"','bun install --lockfile-only','bun install --frozen-lockfile','bunx --no-install cap add android','bunx --no-install cap sync android'];
+let previous=-1;
+for(const marker of ordered){const next=hostRecipe.indexOf(marker,previous+1);if(next<0)fail('preparo Android fora da ordem: '+marker);else previous=next;}
+if(!failed)ok('host usa lock temporário antes da instalação congelada');
 
 const modulesRaw = read('.apois/modules.json');
 if (modulesRaw) {

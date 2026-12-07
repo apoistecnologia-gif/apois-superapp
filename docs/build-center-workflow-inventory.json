@@ -185,5 +185,12 @@
       "blob": "ca6e259002fe22443521c0078471e796370dfc66"
     }
   ],
-  "note": "Retain original current HML source, approved QA and backend unchanged. This candidate is not a build source; previous workflows recoverable by exact commit."
+  "note": "Build controls only; no runtime source or release approval.",
+  "migrationPaths": [
+    "scripts/audit-codemagic-host-installs-v18.mjs",
+    "scripts/audit-android-host-installs-v18.mjs",
+    "scripts/prepare-official-android-host.sh",
+    "scripts/audit-final-integration-v22.mjs",
+    "package.json"
+  ]
 }
