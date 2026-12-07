@@ -59,4 +59,50 @@ write(login,l);
 let p=read(profile);
 p=once(p,'  if (sessionError || !sessionData.session) return { ok: false, reason: "no_session" };','  if (sessionError) return { ok:false, reason:"error", message:"Não foi possível verificar sua sessão. Confira a conexão." };\n  if (!sessionData.session) return { ok:false, reason:"no_session" };');
 write(profile,p);
+// Retire the older native reconciliation that compared only user ID and
+// expiration, then called setSession (a second independent refresh path).
+const nativePath='lib/driverNativeLocation.ts';
+let n=read(nativePath);
+const nativeStart=n.indexOf('function decodeJwtClaims('),nativeEnd=n.indexOf('async function ensureForegroundLocationPermission()',nativeStart);
+assert.ok(nativeStart>=0&&nativeEnd>nativeStart&&n.slice(nativeStart,nativeEnd).includes('supabase.auth.setSession('),'legacy native refresh path');
+n=n.slice(0,nativeStart)+n.slice(nativeEnd);
+n=once(n,'  await adoptNewerNativeSession();\n','  // The SDK storage adapter reconciles the existing same-session token pair before refresh.\n');
+assert.doesNotMatch(n,/adoptNewerNativeSession|supabase\.auth\.setSession\(/);
+assert.ok(n.includes('DriverLocation.updateSession')&&n.includes('supabase.auth.refreshSession()'));
+write(nativePath,n);
+// Remove the root's competing auto-entry into /motorista/app based on
+// a merely present session. The login route is now the single verified
+// automatic entry, including the existing approval-status check.
+const rootPath='routes/__root.tsx';
+let rootSource=read(rootPath);
+const autoStart=rootSource.indexOf('  useEffect(() => {\n    if (APP_ROLE !== "driver") return;\n    let cancelled = false;\n    let redirecting = false;');
+const autoEnd=rootSource.indexOf('  }, [router]);',autoStart);
+assert.ok(autoStart>=0&&autoEnd>autoStart,'legacy root auto-entry');
+const oldAuto=rootSource.slice(autoStart,autoEnd);
+assert.ok(oldAuto.includes('enterDriverAppWhenAuthenticated')&&oldAuto.includes('authListener.subscription.unsubscribe()'),'root auto-entry contract');
+rootSource=rootSource.slice(0,autoStart)+[
+ '  useEffect(() => {',
+ '    if (APP_ROLE !== "driver") return;',
+ '    let cancelled=false,checking=false;',
+ '    const resume=async(reconnect:boolean)=>{',
+ '      const path=router.state.location.pathname;',
+ '      if(cancelled||checking||(path!=="/"&&!(reconnect&&path==="/motorista/login")))return;',
+ '      if(/(?:code|access_token|refresh_token|error|type)=/.test(window.location.search+window.location.hash)||/redefinir-senha|recuperar-senha/i.test(window.location.hash))return;',
+ '      try{if(window.sessionStorage.getItem("apois-parceiro:motorista-google-url")||window.sessionStorage.getItem("apois-parceiro:motorista-recovery-url"))return;}catch{return;}',
+ '      checking=true;',
+ '      try{',
+ '        const {data,error}=await supabase.auth.getSession();',
+ '        if(cancelled||error||!data.session||router.state.location.pathname!==path)return;',
+ '        if(path==="/")await router.navigate({to:"/motorista/login",replace:true});',
+ '        else await router.invalidate();',
+ '      }catch{/* A network outage never clears credentials. */}finally{checking=false;}',
+ '    };',
+ '    const online=()=>{void resume(true);};',
+ '    window.addEventListener("online",online);',
+ '    void resume(false);',
+ '    return()=>{cancelled=true;window.removeEventListener("online",online);};',
+ ''
+].join('\n')+rootSource.slice(autoEnd);
+assert.doesNotMatch(rootSource,/enterDriverAppWhenAuthenticated/);
+write(rootPath,rootSource);
 console.log('APOIS_DRIVER_SESSION_CONTINUITY_V1: preserved storage key, same session reconciliation, verified login resume, no logout on network failure');
