@@ -51,3 +51,9 @@ test('full viewport keeps one map, floating controls, safe area and original rid
  assert.throws(()=>patchDriverNavigationViewport(result));
  assert.throws(()=>patchDriverNavigationViewport(fixture.replace('data-apois-trip-bottom-v6','bad')));
 });
+
+test('turn banner uses APOIS red and charcoal rather than reference screenshot teal',()=>{
+ const start=source.indexOf("'function DriverGuidanceBanner("),end=source.indexOf("'function PickupNavOverlay('",start);assert.ok(start>=0&&end>start);
+ const banner=source.slice(start,end);for(const c of ['#202124','#34363A','#B91C1C'])assert.ok(banner.includes(c),c);
+ assert.doesNotMatch(banner,/#075D66|#064A52/i);
+});

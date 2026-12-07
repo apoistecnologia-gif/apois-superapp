@@ -51,9 +51,15 @@ test('map-first presentation uses neutral overview and actual GPS on driver load
  assert.ok(driver.includes('if(!active&&!incoming){smoothPanZoom(m,position,16,350);'));
  assert.match(map,/props.awaitLocation&&!isRegionalPoint\(props.center\)/);
  assert.match(map,/minzoom:12.5,filter:\["has","name"\]/);
- assert.match(map,/"line-color":"#244C83"/);
+ assert.match(map,/"line-color":"#B91C1C"/);
  assert.ok(map.includes('map.setFilter("apois-map-points",["!=",["get","kind"],"driver"])'));
  assert.match(read('./regional-map-model.ts'),/lat:\(REGION.south\+REGION.north\)\/2/);
 });
 
-test('approved warm map palette preserves road hierarchy and route contrast',()=>{for(const color of ['#E5E2D8','#0D2843','#EBC5B6','#F0D9CA','#FFFFFF','#244C83'])assert.ok(map.includes(color),color);});
+test('approved warm map palette preserves road hierarchy and route contrast',()=>{for(const color of ['#E5E2D8','#0D2843','#EBC5B6','#F0D9CA','#FFFFFF','#244C83','#B91C1C'])assert.ok(map.includes(color),color);});
+
+test('APOIS route uses red over the established light cartography, not reference screenshot cyan',()=>{
+ assert.match(map,/id:"apois-route-line"[^\n]+#B91C1C/);
+ assert.match(map,/id:"apois-route-halo"[^\n]+#FFFFFF/);
+ assert.match(map,/id:"background"[^\n]+#E5E2D8/);
+});

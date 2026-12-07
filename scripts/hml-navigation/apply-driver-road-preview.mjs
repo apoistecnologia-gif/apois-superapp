@@ -183,9 +183,9 @@ export function patchDriverRoadPreview(s){
  '  const label=d==null?"":d<10?"Agora":d<1000?Math.ceil(d/10)*10+" m":(d/1000).toFixed(1).replace(".",",")+" km";',
  '  const instruction=guidance?.instruction??"Aguardando orientação da rota";',
  '  const display=guidance&&d!=null&&d>30&&/chegou ao destino/i.test(instruction)?"Chegada ao destino":instruction;',
- '  return <section data-apois-driver-guidance="true" data-apois-nav-guidance-v2="true" aria-label="Orientação de navegação" className="mb-2 overflow-hidden rounded-2xl bg-[#075D66] text-white">',
- '    <div className="flex min-h-[76px] items-center gap-3 px-3 py-3"><span aria-hidden="true" className="w-12 shrink-0 text-center text-[44px] font-bold leading-none">{guidance?instructionGlyph(instruction):"•"}</span><div className="min-w-0 flex-1">{label&&<p className="text-[16px] font-bold tabular-nums">{label}</p>}<p className="break-words text-[20px] font-bold leading-tight">{display}</p></div></div>',
- '    {guidance?.nextInstruction&&<div className="flex items-center gap-2 border-t border-white/20 bg-[#064A52] px-3 py-2 text-sm font-semibold"><span>Depois</span><span aria-hidden="true" className="text-2xl">{instructionGlyph(guidance.nextInstruction)}</span><span className="min-w-0 break-words">{guidance.nextInstruction}</span></div>}',
+ '  return <section data-apois-driver-guidance="true" data-apois-nav-guidance-v2="true" aria-label="Orientação de navegação" className="mb-2 overflow-hidden rounded-2xl bg-[#202124] text-white">',
+ '    <div className="flex min-h-[76px] items-center gap-3 px-3 py-3"><span aria-hidden="true" className="w-12 shrink-0 rounded-xl bg-[#B91C1C] py-2 text-center text-[40px] font-bold leading-none">{guidance?instructionGlyph(instruction):"•"}</span><div className="min-w-0 flex-1">{label&&<p className="text-[16px] font-bold tabular-nums">{label}</p>}<p className="break-words text-[20px] font-bold leading-tight">{display}</p></div></div>',
+ '    {guidance?.nextInstruction&&<div className="flex items-center gap-2 border-t border-white/20 bg-[#34363A] px-3 py-2 text-sm font-semibold"><span>Depois</span><span aria-hidden="true" className="text-2xl">{instructionGlyph(guidance.nextInstruction)}</span><span className="min-w-0 break-words">{guidance.nextInstruction}</span></div>}',
  '  </section>;',
  '}',
  'function PickupNavOverlay('
