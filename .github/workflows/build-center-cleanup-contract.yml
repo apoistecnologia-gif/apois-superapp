@@ -40,3 +40,12 @@ jobs:
         run: |
           set -euo pipefail
           for path in scripts/audit-*.mjs; do node --check "$path"; done
+      - name: Verify release provider retired and current signed QA contracts
+        run: |
+          set -euo pipefail
+          retired=code
+          retired+=magic
+          test ! -e "$retired.yaml"
+          test ! -e "scripts/qa/stamp-$retired-android-version-v1.mjs"
+          node scripts/qa/test-android-apk-badging-v1.mjs
+          node --test scripts/qa/test-partner-qa280-native-build-gate-v1.test.mjs

@@ -12,21 +12,27 @@ for(const args of [
  ['', 'br.com.apois.app','1001','1.1.1'],
  [manifest+manifest,'br.com.apois.app','1001','1.1.1']
 ])assert.throws(()=>verifyApkBadging(...args),/\[FAIL\]/);
-const yaml=readFileSync('codemagic.yaml','utf8');
-assert.ok(yaml.includes('verify-android-apk-badging-v1.mjs "$APP_PACKAGE" "$APP_VERSION_CODE" "$APP_VERSION_NAME"'));
-assert.ok(yaml.includes('verify-android-apk-badging-v1.mjs "$PARTNER_APP_PACKAGE" "$PARTNER_VERSION_CODE" "$PARTNER_VERSION_NAME"'));
-assert.ok(!yaml.includes('publishing:'),'APK contract guard cannot enable Play Store publication');
-assert.ok(readFileSync('.github/workflows/apois-client-android.yml','utf8').includes("if: github.event_name == 'workflow_dispatch'"),'Client QA APK job must run only when manually requested');
-assert.ok(readFileSync('.github/workflows/apois-partner-android.yml','utf8').includes("if: github.event_name == 'workflow_dispatch'"),'Partner QA APK job must run only when manually requested');
-
+const plan=JSON.parse(readFileSync('scripts/android-release-plan.json','utf8'));
+assert.equal(plan.releaseEnabled,false);
+for(const [role,expected] of [
+ ['passenger','verify-android-apk-badging-v1.mjs "$APP_PACKAGE" "$APP_VERSION_CODE" "$APP_VERSION_NAME"'],
+ ['driver','verify-android-apk-badging-v1.mjs "$PARTNER_APP_PACKAGE" "$PARTNER_VERSION_CODE" "$PARTNER_VERSION_NAME"']
+]){
+ const body=plan.roles[role].steps.map(s=>s.script).join('\n');
+ assert.ok(body.includes(expected),'release candidate checks package/version');
+ assert.ok(body.indexOf('apksigner" verify --verbose')<body.indexOf(expected),'verify certificate before manifest');
+}
+for(const path of ['.github/workflows/apois-client-android.yml','.github/workflows/apois-partner-android.yml']){
+ assert.throws(()=>readFileSync(path,'utf8'),{code:'ENOENT'},'retired QA workflow absent');
+}
 for(const [path,expected] of [
- ['.github/workflows/apois-client-android.yml','verify-android-apk-badging-v1.mjs "$APP_PACKAGE" "$((2000 + GITHUB_RUN_NUMBER))"'],
- ['.github/workflows/apois-partner-android.yml','verify-android-apk-badging-v1.mjs "$PARTNER_APP_PACKAGE" "$((28 + GITHUB_RUN_NUMBER))"']
+ ['.github/workflows/cartography-original-passenger-android.yml','verify-android-apk-badging-v1.mjs "$APP_PACKAGE"'],
+ ['.github/workflows/vps-driver-signed-ferrostar-apk.yml','verify-android-apk-badging-v1.mjs br.com.apois.parceiro']
 ]){
  const source=readFileSync(path,'utf8');
- assert.ok(source.includes(expected),'QA workflow must verify signed package/version before upload: '+path);
- assert.ok(source.indexOf('apksigner')<source.indexOf('verify-android-apk-badging-v1.mjs'),'Verify certificate before manifest: '+path);
- assert.ok(source.indexOf('verify-android-apk-badging-v1.mjs')<source.indexOf('upload-artifact@v4'),'Do not upload unverified APK: '+path);
+ assert.ok(source.includes(expected));
+ assert.ok(source.indexOf('verify --print-certs')<source.indexOf(expected));
+ assert.ok(source.indexOf(expected)<source.indexOf('upload-artifact@v4'));
+ assert.ok(source.includes('openssl cms -encrypt'));
 }
-
-console.log('[PASS] Signed Cliente and Parceiro APK package/version metadata checked before artifact');
+console.log('[PASS] Signed APK package/version and private delivery guards preserved; release blocked');

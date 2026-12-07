@@ -1,12 +1,12 @@
 // QA280 — static guard for GitHub Actions APK compilation. No build is started.
-// The installed QA278 uses this Action; Codemagic is NOT the APK builder.
+// Check the pinned current HML workflow; no APK is started.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const read = (file) => readFileSync(resolve(file), "utf8");
-const workflow = read(".github/workflows/apois-partner-android.yml");
+const workflow = read(".github/workflows/vps-driver-signed-ferrostar-apk.yml");
 const installer = read("scripts/install-partner-native-qa280.mjs");
 const driver = read("scripts/install-partner-driver-location.mjs");
 const launcher = read("scripts/install-partner-launcher.mjs");
@@ -24,32 +24,17 @@ const nativeSteps = [
   "scripts/verify-partner-native-plugins.mjs",
 ];
 
-test("QA280 GitHub Actions installs native GPS after Capacitor sync and before Gradle", () => {
-  const start = workflow.indexOf("- name: Create Android project");
-  const end = workflow.indexOf("- name: Restore original protected Partner QA signing identity");
-  const gradle = workflow.indexOf("- name: Build installable debug APK");
-  assert.ok(start >= 0 && end > start && gradle > end);
-  const stage = workflow.slice(start, end);
-  const sync = stage.indexOf("bunx cap sync android");
-  const configure = stage.indexOf("node scripts/configure-partner-android.mjs");
-  const splash = stage.indexOf("node scripts/install-partner-splash.mjs");
-  const native = stage.indexOf("node scripts/install-partner-native-qa280.mjs");
-  const gate = stage.indexOf("node --test scripts/qa/test-partner-qa280-native-build-gate-v1.test.mjs");
-  assert.ok(sync >= 0 && configure > sync && splash > configure && native > splash && gate > native);
-  assert.equal(workflow.split("node scripts/install-partner-native-qa280.mjs").length - 1, 1);
-  assert.ok(workflow.slice(gradle).includes("./gradlew clean assembleDebug"));
+test("Current Partner HML installs native GPS after sync before Gradle and signing",()=>{
+  const markers=['bunx cap sync android','node scripts/configure-partner-android.mjs','node scripts/install-partner-splash.mjs','node scripts/install-partner-native-qa280.mjs','prepare-qa307-official-shell.mjs',' :app:compileDebugJavaWithJavac','Sign with the original protected QA certificate',' :app:assembleDebug','verify-android-apk-badging-v1.mjs','upload-artifact@v4'];
+  let previous=-1;for(const marker of markers){const at=workflow.indexOf(marker,previous+1);assert.ok(at>previous,'missing order '+marker);previous=at;}
+  assert.equal(workflow.split("node scripts/install-partner-native-qa280.mjs").length-1,1);
 });
-
-test("QA280 push runs the existing isolated Android APK workflow, never production deploy", () => {
-  const trigger = workflow.slice(workflow.indexOf("\non:"), workflow.indexOf("\npermissions:"));
-  const jobGuard = workflow.slice(workflow.indexOf("  build-partner-apk:"), workflow.indexOf("    runs-on: ubuntu-latest"));
-  assert.ok(trigger.includes("workflow_dispatch:"));
-  assert.ok(trigger.includes("- fix/apois-parceiro-qa280-motorista-gps-chegada-20261116"));
-  assert.ok(jobGuard.includes("refs/heads/fix/apois-parceiro-qa280-motorista-gps-chegada-20261116"));
-  assert.ok(workflow.includes("assembleDebug"));
+test("Current Partner HML build requires explicit guarded branch and private envelope",()=>{
+  assert.ok(workflow.includes("refs/heads/hml/vps-cartography-apps-20261201"));
+  assert.ok(workflow.includes("[apois-build-apk]"));
+  assert.ok(workflow.includes("openssl cms -encrypt"));
   assert.ok(!workflow.includes("supabase db push"));
 });
-
 test("QA280 verifies existing launcher-installed plugins without installing twice", () => {
   let previous = -1;
   for (const script of nativeSteps) {
@@ -71,8 +56,8 @@ test("QA280 verifies existing launcher-installed plugins without installing twic
 });
 
 test("QA280 checks both location services in the actual final APK Manifest", () => {
-  const apk = workflow.slice(workflow.indexOf("- name: Build installable debug APK"));
-  assert.ok(apk.includes('dump xmltree "$APK" AndroidManifest.xml'));
+  const apk = workflow.slice(workflow.indexOf("- name: Sign with the original protected QA certificate"));
+  assert.ok(apk.includes('dump xmltree "$apk" AndroidManifest.xml'));
   assert.ok(apk.includes("br.com.apois.parceiro.DriverLocationService"));
   assert.ok(apk.includes("br.com.apois.parceiro.CourierLocationService"));
   assert.ok(apk.includes("APOIS_PARTNER_QA_CERT_SHA256"));

@@ -205,7 +205,15 @@
     "scripts/audit-unified-app-surfaces-v17.mjs",
     "scripts/audit-partner-android-host-v11.mjs",
     "scripts/audit-partner-superapp.mjs",
-    "scripts/audit-partner-entregador-runtime-v3.mjs"
+    "scripts/audit-partner-entregador-runtime-v3.mjs",
+    "codemagic.yaml",
+    "scripts/qa/stamp-codemagic-android-version-v1.mjs",
+    "scripts/qa/test-codemagic-android-version-v1.mjs",
+    "scripts/qa/test-android-apk-badging-v1.mjs",
+    "scripts/qa/test-partner-qa280-native-build-gate-v1.test.mjs",
+    "README.md",
+    ".env.example",
+    ".gitignore"
   ],
   "retiredBrandAssets": [
     {
