@@ -12,6 +12,7 @@ const sp='src/services/places/places-service.ts',up='src/routes/_authenticated.b
 let service=read(sp),ui=read(up),cat=read(cp),regional=read(rp),home=read(hp);
 const typesPath='src/types/places.ts';
 let placeTypes=once(read(typesPath),'| "ibge_cnefe_street";','| "ibge_cnefe_street" | "apois_locality_reference" | "ibge_cnefe_address";');
+placeTypes=once(placeTypes,'requiresConfirmation?: true;','requiresConfirmation?: boolean;');
 const cnefeClientPath='src/services/places/cnefe-search-client.mjs';
 const cnefeClient=readFileSync(resolve(here,'../hml-map-migration/cnefe-search-client.mjs'),'utf8');
 const cnefeCoreFiles=['cnefe-places-core.mjs','cnefe-places-core.d.mts'];
