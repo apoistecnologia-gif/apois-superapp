@@ -192,6 +192,25 @@
     "scripts/prepare-official-android-host.sh",
     "scripts/audit-final-integration-v22.mjs",
     "package.json",
-    "scripts/qa/inventory-brand-assets.py"
-  ]
+    "scripts/qa/inventory-brand-assets.py",
+    "superapp/branding/apois-launcher.png",
+    "superapp/branding/apois-launcher-foreground.png",
+    "scripts/audit-partner-red-visual-v16.mjs"
+  ],
+  "retiredBrandAssets": [
+    {
+      "path": "superapp/branding/apois-launcher.png",
+      "sha256": "fd6e10ec3cb9b85831c13b5debec8aeb5f7d6a8c87836c1f7a0bc8136343163a",
+      "reason": "obsolete dark/gold PNG, only negative audit reference"
+    },
+    {
+      "path": "superapp/branding/apois-launcher-foreground.png",
+      "sha256": "4c9af9c578fd9eb498da9ffa9032df35e79dff610936b50305b46b23ac239c3b",
+      "reason": "obsolete dark/gold PNG, no tracked filename callers"
+    }
+  ],
+  "currentBrand": {
+    "path": "superapp/branding/apois-client-red-logo.b64",
+    "decodedSha256": "7872cb517b8022bd018108264d3850d8a837d6b4bd278c04b5c581395080640a"
+  }
 }

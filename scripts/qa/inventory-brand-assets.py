@@ -1,23 +1,14 @@
-"""Read-only asset inventory: identify actual tracked logo references and colors."""
-import base64,collections,hashlib,io,pathlib,subprocess
-from PIL import Image
+"""Ensure retired logo assets cannot return, preserve current official logo."""
+import base64,hashlib,json,pathlib,subprocess
 P=pathlib.Path
-assets=['superapp/branding/apois-client-red-logo.b64','superapp/branding/apois-launcher.png','superapp/branding/apois-launcher-foreground.png']
-for p in assets:
-    path=P(p)
-    raw=path.read_bytes()
-    data=base64.b64decode(raw,validate=True) if p.endswith('.b64') and raw==raw.strip() else (base64.b64decode(raw.strip(),validate=True) if p.endswith('.b64') else raw)
-    im=Image.open(io.BytesIO(data)).convert('RGBA')
-    count=collections.Counter()
-    for r,g,b,a in im.getdata():
-        if a<128:count['transparent']+=1
-        elif r<65 and g<65 and b<65:count['dark']+=1
-        elif r>180 and g>180 and b>180 and max(r,g,b)-min(r,g,b)<45:count['white']+=1
-        elif r>100 and r>g*1.5 and r>b*1.4:count['red']+=1
-        elif r>100 and g>65 and r>=g and g>b*1.3:count['gold']+=1
-        else:count['other']+=1
-    print('BRAND_ASSET',p,im.size,hashlib.sha256(data).hexdigest(),dict(count))
-    pattern=path.name
-    q=subprocess.run(['git','grep','-l','-F',pattern,'--','.',':!scripts/qa/inventory-brand-assets.py'],capture_output=True,text=True)
-    if q.returncode not in (0,1):raise SystemExit('git grep failed')
-    print('BRAND_REFERENCES',p,q.stdout.strip().replace('\n',','))
+m=json.loads(P('docs/build-center-workflow-inventory.json').read_text())
+for a in m['retiredBrandAssets']:
+    path=P(a['path'])
+    if path.exists() or path.is_symlink():raise SystemExit('RETIRED_BRAND_ASSET_RETURNED '+str(path))
+    q=subprocess.run(['git','grep','-l','-F',path.name,'--','.',':!docs/build-center-workflow-inventory.json',':!scripts/audit-partner-red-visual-v16.mjs'],capture_output=True,text=True)
+    if q.returncode!=1:raise SystemExit('Unexpected legacy asset reference or grep failure: '+q.stdout)
+    print('RETIRED_BRAND_ASSET_ABSENT',path)
+logo=m['currentBrand']
+data=base64.b64decode(P(logo['path']).read_bytes().strip(),validate=True)
+if hashlib.sha256(data).hexdigest()!=logo['decodedSha256']:raise SystemExit('Current official logo changed')
+print('OFFICIAL_RED_LOGO_UNCHANGED',logo['decodedSha256'])

@@ -122,5 +122,10 @@ forbidAll('scripts/sanitize-partner-launcher-resources.mjs', [
   "superapp/branding/apois-launcher.png",
 ], 'sanitização não volta para launcher antigo');
 
+for (const path of ['superapp/branding/apois-launcher.png','superapp/branding/apois-launcher-foreground.png']) {
+  if (existsSync(resolve(path))) fail('arte antiga preto/dourado reapareceu: '+path);
+  else ok('arte antiga ausente: '+path);
+}
+
 if (!failed) console.log('[OK] Partner red visual v16: auditoria completa aprova seletor, Motorista, Entregador, mapa, logo, launcher, splash e gates de release.');
 process.exit(failed ? 1 : 0);
