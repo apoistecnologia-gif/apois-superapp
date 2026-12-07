@@ -165,3 +165,10 @@ test('review and request distinguish unknown address from pending lookup',()=>{
  assert.ok(!review.includes('pickupAddress || "Carregando..."'));
  assert.ok(hook.includes('ridePickupName(route.origin,effectivePickup,manualPickup?.formattedAddress'));
 });
+
+test('generated manual selection and central destination setter require an explicit number reference',()=>{
+ const search=src('routes/_authenticated.buscar-destino.tsx'),destination=src('hooks/use-destination.tsx');
+ for(const token of ['data-apois-number-required="true"','Número do local (obrigatório)','if(!normalizeAddressNumber(destinationHouseNumber))','withConfirmedAddressNumber(details,number)','setRegionalCandidateCenter({lat:details.latitude,lng:details.longitude})','Sem número'])assert.ok(search.includes(token),token);
+ assert.doesNotMatch(search,/Número da residência \(opcional\)/);
+ assert.ok(destination.includes('!confirmedAddressNumber(next.formattedAddress)'));
+});

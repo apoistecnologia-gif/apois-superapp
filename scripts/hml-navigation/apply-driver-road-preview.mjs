@@ -34,7 +34,7 @@ export function patchDriverNavigationViewport(s){
 export function patchDriverRoadPreview(s){
  assert.ok(s.includes('APOIS_QA239_EXTERNAL_ROUTES_ONLY_V1')&&s.includes('APOIS_PARTNER_QA242_GPS_DISTANCE_HUD_V1'));
  assert.ok(!s.includes('APOIS_DRIVER_REGIONAL_ROAD_PREVIEW_V1'));
- s=once(s,'import { computeDriverRoute } from "@/lib/driverRoutes.mobile";','import {computeRegionalDriverPreview as computeDriverRoute,roadDeviation,type RoadDeviation} from "@/lib/driver-road-preview";\nimport {buildGuidanceRoute,guidanceAtPosition,guidanceVoiceCue,type DriverGuidance,type GuidanceRoute} from "@/lib/driver-road-guidance";');
+ s=once(s,'import { computeDriverRoute } from "@/lib/driverRoutes.mobile";','import {computeRegionalDriverPreview as computeDriverRoute,roadDeviation,type RoadDeviation} from "@/lib/driver-road-preview";\nimport {buildGuidanceRoute,guidanceAtPosition,guidanceVoiceCue,instructionGlyph,finishProximity,type DriverGuidance,type GuidanceRoute} from "@/lib/driver-road-guidance";');
 
  // Navigation preview uses actual browser GPS acquisition metadata, not the presence state.
  const positionAnchor="  const [position, setPosition] = useState<(LatLng & { heading?: number | null; speed?: number | null }) | null>(null);";
@@ -179,13 +179,14 @@ export function patchDriverRoadPreview(s){
  }
  s=once(s,'function PickupNavOverlay(',[
  'function DriverGuidanceBanner({guidance}:{guidance:DriverGuidance|null}){',
- '  if(!guidance)return null;',
- '  const d=guidance.distanceMeters;',
- '  const label=d<10?"Agora":d<1000?Math.ceil(d/10)*10+" m":(d/1000).toFixed(1).replace(".",",")+" km";',
- '  return <div data-apois-driver-guidance="true" className="mb-2 flex items-center gap-3 rounded-xl bg-[#244C83] px-3 py-2.5 text-white">',
- '    <strong className="shrink-0 text-[18px] font-extrabold tabular-nums">{label}</strong>',
- '    <span className="min-w-0 break-words text-[15px] font-semibold leading-tight">{guidance.instruction}</span>',
- '  </div>;',
+ '  const d=guidance?.distanceMeters;',
+ '  const label=d==null?"":d<10?"Agora":d<1000?Math.ceil(d/10)*10+" m":(d/1000).toFixed(1).replace(".",",")+" km";',
+ '  const instruction=guidance?.instruction??"Aguardando orientação da rota";',
+ '  const display=guidance&&d!=null&&d>30&&/chegou ao destino/i.test(instruction)?"Chegada ao destino":instruction;',
+ '  return <section data-apois-driver-guidance="true" data-apois-nav-guidance-v2="true" aria-label="Orientação de navegação" className="mb-2 overflow-hidden rounded-2xl bg-[#075D66] text-white">',
+ '    <div className="flex min-h-[76px] items-center gap-3 px-3 py-3"><span aria-hidden="true" className="w-12 shrink-0 text-center text-[44px] font-bold leading-none">{guidance?instructionGlyph(instruction):"•"}</span><div className="min-w-0 flex-1">{label&&<p className="text-[16px] font-bold tabular-nums">{label}</p>}<p className="break-words text-[20px] font-bold leading-tight">{display}</p></div></div>',
+ '    {guidance?.nextInstruction&&<div className="flex items-center gap-2 border-t border-white/20 bg-[#064A52] px-3 py-2 text-sm font-semibold"><span>Depois</span><span aria-hidden="true" className="text-2xl">{instructionGlyph(guidance.nextInstruction)}</span><span className="min-w-0 break-words">{guidance.nextInstruction}</span></div>}',
+ '  </section>;',
  '}',
  'function PickupNavOverlay('
  ].join('\n'));
@@ -248,7 +249,7 @@ export function patchDriverRoadPreview(s){
  // Keep the status compact and on the active map, not in a second screen.
  for(const component of ['PickupNavOverlay','ActiveTripNavOverlay']){
   const mount='<'+component+'\n          guidance={roadGuidance}\n';
-  s=once(s,mount,mount+'          routeStatus={!navigator.onLine?"Sem conexão":!roadFixIsCurrent(position,roadFix,Date.now())?"Aguardando GPS preciso":roadRequestBusy?"Calculando rota…":previewTargetKey&&roadPreviewKey.current===previewTargetKey?null:"Rota indisponível"}\n          onRetryRoute={()=>setRoadRetryNonce(n=>n+1)}\n');
+  s=once(s,mount,mount+'          routeStatus={!navigator.onLine?"Sem conexão":!roadFixIsCurrent(position,roadFix,Date.now())?"Aguardando GPS preciso":roadRequestBusy?"Calculando rota…":previewTargetKey&&roadPreviewKey.current===previewTargetKey?(roadGuidance?null:"Localizando veículo na rota"):"Rota indisponível"}\n          onRetryRoute={()=>setRoadRetryNonce(n=>n+1)}\n');
   const begin=s.indexOf('function '+component+'('),close=s.indexOf('}) {',begin);
   assert.ok(begin>=0&&close>begin);
   let signature=s.slice(begin,close);
@@ -266,6 +267,26 @@ export function patchDriverRoadPreview(s){
  for(const [,body] of finishCalls){
   assert.match(body,/^\s*rideId\s*:\s*active\.id\s*,?\s*$/,'BHO7 server-only finish price');
  }
+ // BHO9: require a deliberate early-finish decision at EVERY canonical web
+ // completion callback. Keep raw GPS and server price/settlement authority.
+ const finishGuard=/^([ \t]*)(const completedRide = )?(await\s+callComplete\s*\(\s*\{\s*data\s*:\s*\{\s*rideId\s*:\s*active\.id\s*,?\s*\}\s*\}\s*\))/gm;
+ const finishMatches=[...s.matchAll(finishGuard)];
+ assert.equal(finishMatches.length,finishCalls.length,'BHO9 all canonical finish paths guarded');
+ s=s.replace(finishGuard,(_,indent,assignment,call)=>indent+'if(!confirmDriverFinish(active)) return;\n'+indent+(assignment??'')+call);
+ const guardAt='  // Rota da corrida ativa.';
+ s=once(s,guardAt,[
+ '  // BHO9: a safe exceptional exit is always possible after explicit confirmation.',
+ '  function confirmDriverFinish(ride:RideRow):boolean{',
+ '    const live=activeRef.current;',
+ '    if(!live||live.id!==ride.id||live.status!=="em_viagem")return false;',
+ '    const proximity=finishProximity(positionRef.current,roadFixRef.current,{lat:live.destination_lat,lng:live.destination_lng},Date.now());',
+ '    if(proximity==="near")return true;',
+ '    const message=proximity==="far"?"Você está fora do destino confirmado.":"Não foi possível confirmar sua posição no destino.";',
+ '    const confirmed=window.confirm(message+" O passageiro solicitou desembarque neste local? Pare em um local seguro. Confirmar encerra a corrida; Cancelar mantém a viagem ativa.");',
+ '    return confirmed&&activeRef.current?.id===ride.id&&activeRef.current?.status==="em_viagem";',
+ '  }',
+ guardAt
+ ].join('\n'));
  // Explicit full viewport for active ride only; other screens keep their existing sizing.
  const owner='data-apois-driver-main-map-owner="true"';
  assert.equal(s.split(owner).length,2,'BHO7 single map owner');

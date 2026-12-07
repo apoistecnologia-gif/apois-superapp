@@ -49,3 +49,22 @@ export function ridePickupName(origin:{lat:number;lng:number}|null,point:PickupP
  const value=label?.trim();
  return value&&!/^(origem|carregando\.{0,3}|buscando sua localização\.{0,3})$/i.test(value)?value:fallback;
 }
+
+
+// Explicit user reference, never a geocoder claim or a change to the pin.
+export function normalizeAddressNumber(raw:unknown):string|null{
+ if(typeof raw!=="string")return null;
+ const v=raw.trim();
+ if(/^s\s*\/\s*n$/i.test(v))return "s/n";
+ return /^[0-9]{1,8}[A-Za-z]?$/.test(v)?v.toUpperCase():null;
+}
+const numberSuffix=/ · Nº informado: ([0-9]{1,8}[A-Za-z]?|s\/n)$/i;
+export function confirmedAddressNumber(value:unknown):string|null{
+ return typeof value==="string"?normalizeAddressNumber(value.match(numberSuffix)?.[1]):null;
+}
+export function withConfirmedAddressNumber<T extends {label:string;formattedAddress:string}>(details:T,raw:string):T{
+ const number=normalizeAddressNumber(raw);
+ if(!number)throw Error("address_number_required");
+ const suffix=" · Nº informado: "+number;
+ return {...details,label:details.label.replace(numberSuffix,"")+suffix,formattedAddress:details.formattedAddress.replace(numberSuffix,"")+suffix};
+}

@@ -52,7 +52,7 @@ edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
  s=one(s,'    stop: search["stop"] === true || search["stop"] === "true",','    stop: search["stop"] === true || search["stop"] === "true",\n    ...(search["pickup"]===true||search["pickup"]==="true"?{pickup:true as const}:{}),');
  s=one(s,'  const { stop: isStopSelection } = Route.useSearch();','  const {stop,pickup}=Route.useSearch();\n  const isPickupSelection=pickup===true;\n  const isStopSelection=stop&&!isPickupSelection;');
  s=one(s,'  const { pickupLabel } = usePickupAddress();','  const {pickupLabel,effectivePickup,selectManualPickup,clearManualPickup}=usePickupAddress();');
- s='import {offerUnmappedPoint,acceptsUnmappedPoint,canOfferUnmappedPoint,unmappedReference,UNMAPPED_LABEL,type UnmappedOffer} from "@/lib/pickup-intent";\n'+s;
+ s='import {offerUnmappedPoint,acceptsUnmappedPoint,canOfferUnmappedPoint,unmappedReference,UNMAPPED_LABEL,normalizeAddressNumber,confirmedAddressNumber,withConfirmedAddressNumber,type UnmappedOffer} from "@/lib/pickup-intent";\n'+s;
  s=one(s,'  const selectionCenterRef = useRef<{ lat: number; lng: number } | null>(null);','  const selectionCenterRef = useRef<{ lat: number; lng: number } | null>(null);\n  const unmappedOfferRef=useRef<UnmappedOffer|null>(null);\n  const [unmappedOffered,setUnmappedOffered]=useState(false);');
  s=one(s,'    selectionCenterRef.current = point;','    const previous=selectionCenterRef.current;\n    if(!point||!previous||point.lat!==previous.lat||point.lng!==previous.lng){mapRequestSequenceRef.current++;unmappedOfferRef.current=null;setUnmappedOffered(false);setMapSelectionFeedback(null);}\n    selectionCenterRef.current = point;');
  s=one(s,'  const handleClose = () => {','  const handleClose = () => {\n    mapRequestSequenceRef.current++;unmappedOfferRef.current=null;setUnmappedOffered(false);');
@@ -130,21 +130,46 @@ edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
  s=one(s,'role="alert" data-apois-map-selection-feedback="true"','role={unmappedOffered?"status":"alert"} data-apois-map-selection-feedback="true"');
  s=one(s,'className="pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-red-200 bg-white p-3 text-sm font-medium text-[#8B1C1C] shadow-lg"','className={unmappedOffered?"pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-[#D7DBE0] bg-white p-3 text-sm font-medium text-[#171B23] shadow-lg":"pointer-events-none absolute inset-x-4 top-[max(52px,calc(env(safe-area-inset-top)+12px))] z-[60] rounded-xl border border-red-200 bg-white p-3 text-sm font-medium text-[#8B1C1C] shadow-lg"}');
 
- // BHO7: an optional residence number is an explicit passenger reference,
- // not evidence that the provider resolved a building. Keep confirmed GPS.
+ // BHO9: a numbered address or explicit no-number declaration is mandatory
+ // for every manually confirmed ride point. Coordinates remain the confirmed map pin.
  s=one(s,'  const [isPickingOnMap, setIsPickingOnMap] = useState(false);',
    '  const [isPickingOnMap, setIsPickingOnMap] = useState(false);\n  const [destinationHouseNumber,setDestinationHouseNumber]=useState("");\n  useEffect(()=>{if(!isPickingOnMap)setDestinationHouseNumber("");},[isPickingOnMap]);');
- s=one(s,'    if(confirmedOnMap&&details.source==="map_selection"&&details.formattedAddress===UNMAPPED_LABEL){handleFinalSelection(details);return true;}',
-   '    if(confirmedOnMap&&!isPickupSelection&&!isStopSelection&&destinationHouseNumber.trim()){\n      const number=destinationHouseNumber.trim();\n      if(!/^[0-9]{1,8}[A-Za-z]?$|^s\\/n$/i.test(number))return false;\n      details={...details,label:details.label+" · Nº informado: "+number,formattedAddress:details.formattedAddress+" · Nº informado: "+number};\n      if(details.source==="map_selection"&&details.formattedAddress.startsWith(UNMAPPED_LABEL+" · ")){handleFinalSelection(details);return true;}\n    }\n    if(confirmedOnMap&&details.source==="map_selection"&&details.formattedAddress===UNMAPPED_LABEL){handleFinalSelection(details);return true;}');
+ const pickupBranch=[
+ '    if(isPickupSelection){',
+ '      if(!confirmedOnMap){',
+ '        regionalCandidateRef.current=null;mapRequestSequenceRef.current++;',
+ '        selectionCenterRef.current=null;setMapSelectionCenter(null);',
+ '        setRegionalCandidateCenter({lat:details.latitude,lng:details.longitude});',
+ '        setIsBottomSheetOpen(false);setIsPickingOnMap(true);return false;',
+ '      }',
+ '      selectManualPickup(details);handleClose();return true;',
+ '    }',
+ '    if(confirmedOnMap&&details.source==="map_selection"&&details.formattedAddress===UNMAPPED_LABEL){handleFinalSelection(details);return true;}'
+ ].join('\n');
+ s=one(s,pickupBranch,[
+ '    if(!confirmedOnMap){',
+ '      regionalCandidateRef.current=null;mapRequestSequenceRef.current++;',
+ '      selectionCenterRef.current=null;setMapSelectionCenter(null);',
+ '      setDestinationHouseNumber(confirmedAddressNumber(details.formattedAddress)??normalizeAddressNumber(details.components?.numero??"")??"");',
+ '      setRegionalCandidateCenter({lat:details.latitude,lng:details.longitude});',
+ '      setIsBottomSheetOpen(false);setIsPickingOnMap(true);return false;',
+ '    }',
+ '    const number=normalizeAddressNumber(destinationHouseNumber);',
+ '    if(!number){setMapSelectionFeedback("Informe o número do local ou selecione Sem número.");return false;}',
+ '    details=withConfirmedAddressNumber(details,number);',
+ '    if(isPickupSelection){selectManualPickup(details);handleClose();return true;}',
+ '    if(details.source==="map_selection"&&details.formattedAddress.startsWith(UNMAPPED_LABEL+" · ")){handleFinalSelection(details);return true;}'
+ ].join('\n'));
  const confirmAt=s.indexOf('onClick={() => void handleConfirmMapSelection()}');
  const pinAt=s.indexOf('{/* PIN central fixo quando escolhendo no mapa */}');
  assert.ok(pinAt>=0&&confirmAt>pinAt);
  const btn=[...s.slice(pinAt,confirmAt).matchAll(/<(?:button|Button)\b/g)].at(-1);
- assert.ok(btn&&btn.index!==undefined,'BHO7 destination number confirmation button');
+ assert.ok(btn&&btn.index!==undefined,'BHO9 mandatory number confirmation button');
  const insertAt=pinAt+btn.index;
- const field='{!isPickupSelection&&!isStopSelection&&<label data-apois-destination-house-number="true" className="mb-2 block rounded-xl border border-[#D7DBE0] bg-white p-2 text-[#171B23]"><span className="block text-xs font-bold">Número da residência (opcional)</span><input aria-label="Número da residência" autoComplete="off" inputMode="text" maxLength={9} value={destinationHouseNumber} disabled={isResolvingMapSelection} onChange={e=>setDestinationHouseNumber(e.target.value.replace(/[^0-9a-zA-Z/]/g,"").slice(0,9))} placeholder="Ex.: 125, 125A ou s/n" className="mt-1 min-h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-base text-[#171B23]"/><span className="block text-xs text-[#586272]">Informe o número e ajuste o marcador até a entrada. O número será enviado como referência ao motorista.</span></label>}\n';
+ const field='<div data-apois-destination-house-number="true" data-apois-number-required="true" className="mb-2 rounded-xl border border-[#D7DBE0] bg-white p-2 text-[#171B23]"><label className="block text-xs font-bold" htmlFor="apois-confirmed-address-number">Número do local (obrigatório)</label><div className="mt-1 flex gap-2"><input id="apois-confirmed-address-number" aria-label="Número da residência" aria-required="true" autoComplete="off" inputMode="text" maxLength={9} value={destinationHouseNumber} disabled={isResolvingMapSelection} onChange={e=>setDestinationHouseNumber(e.target.value.slice(0,9))} placeholder="Ex.: 125 ou 125A" className="min-h-11 min-w-0 flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 text-base text-[#171B23]"/><button type="button" aria-pressed={destinationHouseNumber==="s/n"} disabled={isResolvingMapSelection} onClick={()=>setDestinationHouseNumber(destinationHouseNumber==="s/n"?"":"s/n")} className={destinationHouseNumber==="s/n"?"min-h-11 shrink-0 rounded-lg bg-[#B91C1C] px-3 text-sm font-bold text-white":"min-h-11 shrink-0 rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm font-bold text-[#171B23]"}>Sem número</button></div><span className="mt-1 block text-xs text-[#586272]">Ajuste o marcador exatamente na entrada. O número informado é uma referência; não muda a posição do marcador.</span></div>\n';
  s=s.slice(0,insertAt)+field+s.slice(insertAt);
- s=one(s,'  const handleConfirmMapSelection = async () => {\n    setMapSelectionFeedback(null);','  const handleConfirmMapSelection = async () => {\n    setMapSelectionFeedback(null);\n    if(!isPickupSelection&&!isStopSelection&&destinationHouseNumber.trim()&&!/^[0-9]{1,8}[A-Za-z]?$|^s\\/n$/i.test(destinationHouseNumber.trim())){setMapSelectionFeedback("Informe um número válido ou s/n.");return;}');
+ s=one(s,'  const handleConfirmMapSelection = async () => {\n    setMapSelectionFeedback(null);','  const handleConfirmMapSelection = async () => {\n    setMapSelectionFeedback(null);\n    if(!normalizeAddressNumber(destinationHouseNumber)){setMapSelectionFeedback("Informe o número do local ou selecione Sem número.");return;}');
+ s=one(s,'if (saveAddress(details, saveTarget)) {','if (saveAddress(withConfirmedAddressNumber(details,normalizeAddressNumber(destinationHouseNumber)!), saveTarget)) {');
  s=one(s,'placeholder={isPickupSelection?"Onde deseja embarcar?":isStopSelection ? "Onde parar?" : "Para onde vamos?"}','placeholder={isPickupSelection?"Onde deseja embarcar?":isStopSelection ? "Onde parar?" : "Rua, número ou estabelecimento"}');
 
  // Keep OSM attribution above the selection CTA and Android navigation bar.
@@ -154,6 +179,12 @@ edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
 
  assert.ok(s.includes('data-apois-map-picker-visible="true"')&&s.includes('Confirmar ponto sem endereço')&&s.includes('setMapSelectionCenter(null)'));
 
+ return s;
+});
+// Reject legacy/unconfirmed direct shortcuts at the central destination setter.
+edit('src/hooks/use-destination.tsx',s=>{
+ s='import {confirmedAddressNumber} from "@/lib/pickup-intent";\nimport {toast as addressToast} from "sonner";\n'+s;
+ s=one(s,'const [destination, setDestination] = useState<Destination | null>(null);','const [destination, setDestinationValue] = useState<Destination | null>(null);\n  const setDestination=(next:Destination|null)=>{if(next&&!confirmedAddressNumber(next.formattedAddress)){addressToast.error("Confirme o número e o ponto exato na busca de endereço.");return;}setDestinationValue(next);};');
  return s;
 });
 edit('src/routes/_authenticated.inicio.tsx',s=>{

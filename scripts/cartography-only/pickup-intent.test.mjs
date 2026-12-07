@@ -67,3 +67,17 @@ test('ride pickup reference is honest and tied to actual route origin',()=>{
  for(const label of [null,'','Origem','Carregando...'])assert.match(ridePickupName(origin,point,label),/endereço não identificado/);
  assert.match(ridePickupName({lat:-9.39,lng:-40.5},point,'Rua antiga'),/endereço não identificado/);
 });
+
+import {normalizeAddressNumber,confirmedAddressNumber,withConfirmedAddressNumber} from './pickup-intent.ts';
+test('manual point requires number or explicit no-number, preserves exact coordinates and replaces old reference',()=>{
+ for(const bad of [""," ","número desconhecido","123456789","-1","Rua A",null])assert.equal(normalizeAddressNumber(bad),null);
+ assert.equal(normalizeAddressNumber("125a"),"125A");assert.equal(normalizeAddressNumber("S/N"),"s/n");
+ const point={latitude:-9.4,longitude:-40.5,label:"Rua A",formattedAddress:"Rua A, Petrolina"};
+ assert.equal(confirmedAddressNumber(point.formattedAddress),null);
+ const first=withConfirmedAddressNumber(point,"125");
+ assert.equal(confirmedAddressNumber(first.formattedAddress),"125");
+ assert.equal(first.latitude,point.latitude);assert.equal(first.longitude,point.longitude);
+ const second=withConfirmedAddressNumber(first,"s/n");
+ assert.equal(second.formattedAddress,"Rua A, Petrolina · Nº informado: s/n");
+ assert.throws(()=>withConfirmedAddressNumber(point,""));
+});

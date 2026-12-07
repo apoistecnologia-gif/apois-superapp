@@ -28,3 +28,20 @@ test('spoken guidance has bounded distances and stable per-maneuver keys, no hid
  assert.equal(guidanceVoiceCue({...g,distanceMeters:181},'ride-pickup',true),null);
  assert.equal(guidanceVoiceCue(null,'ride-pickup',true),null);
 });
+
+import {instructionGlyph,finishProximity} from './driver-road-guidance.ts';
+test('navigation shows only provider direction, next maneuver and a bounded visual projection',()=>{
+ const r=buildGuidanceRoute([a,b,c],steps),g=guidanceAtPosition(r,{lat:-7.4465,lng:a.lng},5);
+ assert.equal(g.nextInstruction,"Chegou ao destino");
+ assert.equal(instructionGlyph(g.instruction),"↱");assert.equal(instructionGlyph("Vire à esquerda"),"↰");
+ assert.equal(instructionGlyph("Rotatória"),"⟳");assert.equal(instructionGlyph("Orientação indisponível"),"•");
+ assert.ok(g.projectedPosition&&Math.abs(g.projectedPosition.lat+7.4465)<1e-7);
+});
+test('finish proximity requires fresh precise raw GPS and explicit exception otherwise',()=>{
+ const now=1700000000000,fix={...a,at:now-1000,accuracy:8};
+ assert.equal(finishProximity(a,fix,a,now),"near");
+ assert.equal(finishProximity(a,fix,c,now),"far");
+ assert.equal(finishProximity(a,{...fix,at:now-15000},a,now),"unverified");
+ assert.equal(finishProximity(a,{...fix,accuracy:40},a,now),"unverified");
+ assert.equal(finishProximity(null,fix,a,now),"unverified");
+});
