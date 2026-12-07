@@ -188,6 +188,13 @@ edit('src/hooks/use-destination.tsx',s=>{
  return s;
 });
 edit('src/routes/_authenticated.inicio.tsx',s=>{
+ // If the historical quick shortcut survives the approved home overlays,
+ // an old favorite must return to the picker instead of silently doing nothing.
+ if(s.includes('const fav = type === "home" ? homeFav : workFav;')){
+   s='import {confirmedAddressNumber as confirmedShortcutNumber} from "@/lib/pickup-intent";\n'+s;
+   s=one(s,'    if (fav) {','    if (fav&&confirmedShortcutNumber(fav.formattedAddress)) {');
+ }
+
  s=one(s,'  const {permissionState:homePickupPermission}=useLocation();','  const {permissionState:homePickupPermission}=useLocation();\n  const {effectivePickup,manualPickup,pickupIntent,clearManualPickup}=usePickupAddress();');
  s=one(s,'<PassengerMap recenterNonce={mapRecenterNonce}','<PassengerMap recenterNonce={mapRecenterNonce} pickupRevision={pickupIntent}');
  s=one(s,'origin={location ? { lat: location.latitude, lng: location.longitude } : undefined}','origin={effectivePickup ? { lat: effectivePickup.latitude, lng: effectivePickup.longitude } : undefined}');

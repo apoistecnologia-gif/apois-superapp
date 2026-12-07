@@ -287,6 +287,10 @@ export function patchDriverRoadPreview(s){
  '  }',
  guardAt
  ].join('\n'));
+ // Snap only the displayed driver marker when the current road match is
+ // unambiguous. Raw GPS still governs presence, camera, arrival and finish.
+ s=once(s,'    if(isRegionalPoint(position))points.push({lat:position.lat,lng:position.lng,kind:"driver",online,...(typeof position.heading==="number"&&Number.isFinite(position.heading)?{heading:position.heading}:{})});','    const displayPosition=roadGuidance?.projectedPosition??position;\n    if(isRegionalPoint(displayPosition))points.push({lat:displayPosition.lat,lng:displayPosition.lng,kind:"driver",online,...(typeof position?.heading==="number"&&Number.isFinite(position.heading)?{heading:position.heading}:{})});');
+ s=once(s,'  },[position,online,showDemandZones,demandZones,active]);','  },[position,online,showDemandZones,demandZones,active,roadGuidance]);');
  // Explicit full viewport for active ride only; other screens keep their existing sizing.
  const owner='data-apois-driver-main-map-owner="true"';
  assert.equal(s.split(owner).length,2,'BHO7 single map owner');
