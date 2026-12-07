@@ -90,4 +90,12 @@ jobs:
           retired+=magic
           test ! -e "$retired.yaml"
           if git grep -in -I -e "$retired" -- .; then echo 'Unexpected retired CI reference'; exit 1; else status=$?; test "$status" -eq 1; fi
+          for retired_script in build-apois-motorista-only-qa add-motorista-superapp-shell; do
+            name="$retired_script.mjs"
+            test ! -e "scripts/$name"
+            if git grep -l -F "$name" -- . ':!.github/workflows/apois-driver-offer-premium-qa.yml'; then
+              echo 'Retired script still has a tracked reference'
+              exit 1
+            else status=$?; test "$status" -eq 1; fi
+          done
           echo CLEANUP_CONTRACT_ONLY_NO_APK_NO_RELEASE
