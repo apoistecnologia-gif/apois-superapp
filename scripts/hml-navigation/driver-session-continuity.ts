@@ -62,3 +62,19 @@ export async function resolveDriverUser<T>(auth:{getUser:()=>Promise<{data:{user
  }
  return {state:"unavailable" as const};
 }
+
+// A temporary bootstrap failure may be retried on reconnect/foreground.
+// Successful or disposed bootstraps never run again; no overlapping calls.
+export function createDriverRecoveryLoop(attempt:(isCurrent:()=>boolean)=>Promise<boolean>){
+ let disposed=false,inFlight=false,completed=false;
+ return {
+  async retry(){
+   if(disposed||inFlight||completed)return;
+   inFlight=true;
+   try{const done=await attempt(()=>!disposed);if(!disposed)completed=done;}
+   catch{/* Leave incomplete so the next foreground/reconnect can retry. */}
+   finally{inFlight=false;}
+  },
+  dispose(){disposed=true;}
+ };
+}

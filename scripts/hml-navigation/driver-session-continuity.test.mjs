@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {reconcileDriverSession,driverSessionStorage,resolveDriverUser} from './driver-session-continuity.ts';
+import {reconcileDriverSession,driverSessionStorage,resolveDriverUser,createDriverRecoveryLoop} from './driver-session-continuity.ts';
 const issuer='https://fixture.invalid/auth/v1',now=Date.now(),exp=Math.floor(now/1000)+1000;
 const jwt=(over={})=>'header.'+Buffer.from(JSON.stringify({sub:'user1',session_id:'sid1',iss:issuer,exp,...over})).toString('base64url')+'.signature';
 const raw=JSON.stringify({access_token:jwt(),refresh_token:'old',user:{id:'user1'},expires_at:exp});
@@ -59,4 +59,23 @@ test('expired native credentials cannot replace an existing session',()=>{
  const expired=Math.floor(now/1000)-1;
  const old=JSON.stringify({access_token:jwt({exp:expired-100}),refresh_token:'expired-old',user:{id:'user1'}});
  assert.equal(reconcileDriverSession(old,{accessToken:jwt({exp:expired}),refreshToken:'expired-new'},issuer,now),old);
+});
+
+test('bootstrap retries after outage, then stops after success',async()=>{
+ let calls=0;
+ const loop=createDriverRecoveryLoop(async()=>++calls===2);
+ await loop.retry();await loop.retry();await loop.retry();
+ assert.equal(calls,2);
+});
+test('bootstrap is single flight and disposal invalidates late completion',async()=>{
+ let calls=0,release;
+ const loop=createDriverRecoveryLoop(async current=>{
+  calls++;await new Promise(r=>{release=r});assert.equal(current(),false);return true;
+ });
+ const pending=loop.retry();await loop.retry();assert.equal(calls,1);
+ loop.dispose();release();await pending;await loop.retry();assert.equal(calls,1);
+});
+test('transient rejected bootstrap remains retryable',async()=>{
+ let calls=0;const loop=createDriverRecoveryLoop(async()=>{if(++calls===1)throw Error('offline');return true;});
+ await loop.retry();await loop.retry();await loop.retry();assert.equal(calls,2);
 });

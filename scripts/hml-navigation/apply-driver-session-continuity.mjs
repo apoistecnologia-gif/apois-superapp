@@ -24,12 +24,36 @@ c=once(c,"storage: typeof window !== 'undefined' ? localStorage : undefined,","s
 assert.ok(c.includes('persistSession: true')&&c.includes('autoRefreshToken: true'));
 write(client,c);
 let a=read(app);
-a='import {resolveDriverUser} from "@/lib/driver-session-continuity";\n'+a;
+a='import {resolveDriverUser,createDriverRecoveryLoop} from "@/lib/driver-session-continuity";\n'+a;
 a=once(a,'      const { data: u } = await supabase.auth.getUser();\n      if (!u.user) { navigate({ to: "/motorista/login" }); return; }',[
  '      const resolved=await resolveDriverUser(supabase.auth);',
- '      if(resolved.state==="signed_out"){navigate({to:"/motorista/login",replace:true});return;}',
- '      if(resolved.state==="unavailable"){setStatusBlock("Não foi possível verificar sua sessão. Confira a conexão e reabra o aplicativo.");return;}',
+ '      if(!isCurrent())return true;',
+ '      if(resolved.state==="signed_out"){navigate({to:"/motorista/login",replace:true});return true;}',
+ '      if(resolved.state==="unavailable"){setStatusBlock("Não foi possível verificar sua sessão. Aguardando conexão para tentar novamente.");return false;}',
  '      const u={user:resolved.user};'
+].join('\n'));
+// Retry only incomplete bootstrap; never restart a healthy active ride.
+a=once(a,'  // sessão + aprovação + perfil\n  useEffect(() => {\n    (async () => {',[
+ '  // sessão + aprovação + perfil',
+ '  useEffect(() => {',
+ '    const loop=createDriverRecoveryLoop(async(isCurrent)=>{'
+].join('\n'));
+a=once(a,'      const result = await loadDriverProfile();\n      if (result.ok) {','      const result = await loadDriverProfile();\n      if(!isCurrent())return true;\n      if (result.ok) {');
+a=once(a,'          if (!issues.complete && issues.message) {\n            setStatusBlock(issues.message);\n          }','          if (!issues.complete && issues.message) {\n            setStatusBlock(issues.message);\n          } else { setStatusBlock(null); }');
+a=once(a,'      } else if (result.reason === "error") {\n        setStatusBlock("Erro ao carregar cadastro. Tente novamente.");\n      }\n\n    })();\n  }, [navigate]);',[
+ '      } else if (result.reason === "error") {',
+ '        setStatusBlock("Erro ao carregar cadastro. Aguardando nova tentativa.");',
+ '        return false;',
+ '      } else if (result.reason === "no_session") { return false; }',
+ '      return true;',
+ '    });',
+ '    const retry=()=>{if(document.visibilityState==="visible")void loop.retry();};',
+ '    window.addEventListener("online",retry);',
+ '    document.addEventListener("visibilitychange",retry);',
+ '    const timer=window.setInterval(retry,15000);',
+ '    void loop.retry();',
+ '    return()=>{loop.dispose();window.clearInterval(timer);window.removeEventListener("online",retry);document.removeEventListener("visibilitychange",retry);};',
+ '  }, [navigate]);'
 ].join('\n'));
 write(app,a);
 let l=read(login);
