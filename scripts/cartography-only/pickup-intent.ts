@@ -4,7 +4,7 @@ export type ManualPickupPoint=PickupPoint&{label:string;formattedAddress:string;
 export type PickupChoice={account:string|null;revision:number;point:ManualPickupPoint|null};
 export const emptyPickupChoice:PickupChoice={account:null,revision:0,point:null};
 export function chooseManualPickup(previous:PickupChoice,account:string|null,point:ManualPickupPoint&{source:string}):PickupChoice{
- if(!account||point.source!=="map_selection"||!Number.isFinite(point.latitude)||!Number.isFinite(point.longitude)||
+ if(!account||(point.source!=="map_selection"&&!(point.source==="ibge_cnefe_address"&&/^cnefe2022:address:[0-9]{7}:[0-9]+:[0-4]$/.test(point.placeId)&&confirmedAddressNumber(point.formattedAddress)))||!Number.isFinite(point.latitude)||!Number.isFinite(point.longitude)||
  Math.abs(point.latitude)>90||Math.abs(point.longitude)>180||!point.label.trim()||!point.formattedAddress.trim()||!point.placeId.trim())throw Error("Confirme um ponto válido no mapa.");
  return {account,revision:previous.revision+1,point:{latitude:point.latitude,longitude:point.longitude,label:point.label,formattedAddress:point.formattedAddress,placeId:point.placeId}};
 }

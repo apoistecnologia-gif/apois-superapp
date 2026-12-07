@@ -74,10 +74,10 @@ function streetMatch(query,label){
  return 3;
 }
 const recoveredStreet=r=>String(r.secondaryText??'').split('·').some(part=>norm(part)==='nome sugerido');
-export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,locality,globalCnefe=false,enabled=false,session}){
+export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,locality,exact,globalCnefe=false,enabled=false,session}){
  if(typeof session!=='function')throw Error('places_configuration_missing');
  let epoch=0,owner=null,allowed=new Map(),fallbackCores=new Map();
- function cancel(){epoch++;owner=null;allowed.clear();regional.cancel();cnefe?.cancel();locality?.cancel();for(const core of fallbackCores.values())core.cancel();fallbackCores.clear();}
+ function cancel(){epoch++;owner=null;allowed.clear();regional.cancel();cnefe?.cancel();locality?.cancel();exact?.cancel();for(const core of fallbackCores.values())core.cancel();fallbackCores.clear();}
  async function searchPredictions(q,bias){
   cancel();const current=epoch;
   if(typeof q!=='string'||q.trim().length<3)return [];
@@ -88,6 +88,17 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,l
   // National identities outside the installed cartography are selectable in the
   // directory, but cannot fabricate regional coordinates or call local CNEFE.
   if(context.city&&!isRegionalCartographyUf(context.city.uf))return [];
+  // Exact, unique numbered matches precede approximate street clusters.
+  // National address coverage is independent of installed routing coverage.
+  const exactScope=context.city?.code??context.scope;
+  if(exact&&exactScope){
+   try{
+    const matches=await exact.searchPredictions(context.streetQuery,exactScope,bias);
+    if(current!==epoch||!same(initial,await session()))throw Error('places_cancelled');
+    if(!Array.isArray(matches)||matches.length>5||!matches.every(r=>typeof r.placeId==='string'&&/^cnefe2022:address:[0-9]{7}:[0-9]+:[0-4]$/.test(r.placeId)))throw Error('places_invalid_response');
+    if(matches.length){for(const r of matches)allowed.set(r.placeId,{provider:'exact',scope:exactScope,core:exact});owner=initial;return matches;}
+   }catch(e){if(/cancelled|auth_required|invalid_response/.test(errorCode(e)))throw e;}
+  }
   const jobs=[{provider:'osm',promise:regional.searchPredictions(q,bias)}];
   const globalQuery=globalCnefe&&enabled&&cnefe&&(context.city||!resolveMunicipalityQuery(q).blockLocal);
   if((scope||globalQuery)&&!isExplicitPoiQuery(context.streetQuery)&&context.streetQuery.trim().length>=3)jobs.push({provider:'ibge',promise:cnefe.searchPredictions(context.streetQuery,scope,bias)});
@@ -202,6 +213,10 @@ export function createAutomaticPlacesCoordinator({regional,cnefe,cnefeForScope,l
   if(!same(initial,await session())||current!==epoch)throw Error('places_cancelled');
   const d=await (item.provider==='osm'?regional.selectPrediction(prediction):item.provider==='locality'?locality.selectPrediction(prediction):item.core.selectPrediction(prediction,item.scope));
   if(!same(initial,await session())||current!==epoch)throw Error('places_cancelled');
+  if(item.provider==='exact'){
+   if(d?.placeId!==prediction.placeId||d.source!=='ibge_cnefe_address'||d.eligibleForRide!==false||typeof d.requiresConfirmation!=='boolean')throw Error('places_invalid_location');
+   return d;
+  }
   if(d?.placeId!==prediction.placeId||d.eligibleForRide!==false||d.source!==(item.provider==='osm'?'osm_regional':item.provider==='locality'?'apois_locality_reference':'ibge_cnefe_street')||((item.provider!=='osm'||prediction.placeId.startsWith('osm:v2:'))&&d.requiresConfirmation!==true))throw Error('places_invalid_location');
   const label=friendlyPlaceLabel(d.label),subLabel=friendlyContext(d.subLabel);
   return {...d,label,subLabel,formattedAddress:[label,subLabel].filter(Boolean).join(' · '),name:label};

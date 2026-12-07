@@ -147,14 +147,15 @@ edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
  '    if(confirmedOnMap&&details.source==="map_selection"&&details.formattedAddress===UNMAPPED_LABEL){handleFinalSelection(details);return true;}'
  ].join('\n');
  s=one(s,pickupBranch,[
- '    if(!confirmedOnMap){',
+ '    const directAddress=!confirmedOnMap&&details.source==="ibge_cnefe_address"&&details.requiresConfirmation===false&&/^cnefe2022:address:[0-9]{7}:[0-9]+:[0-4]$/.test(details.placeId);',
+ '    if(!confirmedOnMap&&!directAddress){',
  '      regionalCandidateRef.current=null;mapRequestSequenceRef.current++;',
  '      selectionCenterRef.current=null;setMapSelectionCenter(null);',
  '      setDestinationHouseNumber(confirmedAddressNumber(details.formattedAddress)??normalizeAddressNumber(details.components?.numero??"")??"");',
  '      setRegionalCandidateCenter({lat:details.latitude,lng:details.longitude});',
  '      setIsBottomSheetOpen(false);setIsPickingOnMap(true);return false;',
  '    }',
- '    const number=normalizeAddressNumber(destinationHouseNumber);',
+ '    const number=normalizeAddressNumber(directAddress?details.components?.numero:destinationHouseNumber);',
  '    if(!number){setMapSelectionFeedback("Informe o número do local ou selecione Sem número.");return false;}',
  '    details=withConfirmedAddressNumber(details,number);',
  '    if(isPickupSelection){selectManualPickup(details);handleClose();return true;}',

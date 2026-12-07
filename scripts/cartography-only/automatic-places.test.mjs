@@ -322,3 +322,9 @@ test('hydrographic names with municipal homonyms retain the full name; explicit 
  for(const q of ['Riacho da Gameleira','Rio Picos','Lagoa de Petrolina']){const c=resolveMunicipalityQuery(q);assert.equal(c.city,null,q);assert.equal(c.streetQuery,q);assert.equal(c.blockLocal,false);}
  const c=resolveMunicipalityQuery('Riacho da Gameleira, Itainópolis - PI');assert.equal(c.city?.code,'2205003');assert.equal(c.streetQuery,'Riacho da Gameleira');
 });
+
+test('exact numbered matches preempt approximate street suggestions; disabled provider preserves old path',async()=>{
+ const p={placeId:'cnefe2022:address:2205003:1:0',primaryText:'Rua Exemplo, 125',secondaryText:'Itainópolis'};
+ const core=make({exact:{cancel(){},async searchPredictions(q,scope){assert.equal(scope,'2205003');return [p]},async selectPrediction(){return {placeId:p.placeId,source:'ibge_cnefe_address',eligibleForRide:false,requiresConfirmation:false}}}});
+ const found=await core.searchPredictions('Rua Exemplo 125, Itainópolis - PI',bias);assert.deepEqual(found,[p]);assert.equal((await core.selectPrediction(p)).requiresConfirmation,false);
+});
