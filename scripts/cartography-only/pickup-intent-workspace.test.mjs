@@ -11,10 +11,12 @@ const requireWorkspace=createRequire(resolve(root,'package.json'));
 const ts=requireWorkspace('typescript');
 const src=p=>readFileSync(resolve(root,'src',p),'utf8');
 function load(p,modules,globals={}){
- const js=ts.transpileModule(src(p),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
+ const source=src(p).replaceAll('import.meta.env["VITE_APOIS_RIDE_QUOTE_HML"]','__signedQuoteFlag');
+ const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
  const exports={};
  const get=name=>{if(!Object.hasOwn(modules,name))throw Error('Mock boundary: '+name);return modules[name];};
- new Function('require','exports',...Object.keys(globals),js)(get,exports,...Object.values(globals));
+ const fixture={__signedQuoteFlag:'false',...globals};
+ new Function('require','exports',...Object.keys(fixture),js)(get,exports,...Object.values(fixture));
  return exports;
 }
 const eq=(a,b)=>!!a&&!!b&&a.length===b.length&&a.every((v,i)=>Object.is(v,b[i]));
@@ -76,6 +78,7 @@ test('generated PricingProvider: no price from old origin after manual change; n
  const makeRoute=(point,key)=>({requestKey:key,origin:{lat:point.latitude,lng:point.longitude},destination:{lat:destination.latitude,lng:destination.longitude},distanceMeters:1500,durationSeconds:300});
  let routeState={route:makeRoute(gps,"auto"),isCurrent:true};
  const {PricingProvider}=load('hooks/use-pricing.tsx',{...h.modules,
+  '@/hooks/use-auth':{useAuth:()=>({user:{id:'fixture'}})},
   '@/hooks/use-route':{useRoute:()=>routeState},
   '@/hooks/use-ride-categories':{useRideCategories:()=>({selectedCategory:categories[0],categories})},
   '@/hooks/rides/use-ride-stops':{useRideStops:()=>({orderedStops:stops})},
@@ -178,6 +181,7 @@ test('generated pricing sends selected service details and discards late prices 
  let selected={id:"freight",details:{ajudantes:"um"}};
  const routeState={route:{requestKey:"route",origin:{lat:-9.4,lng:-40.5},destination:{lat:-9.41,lng:-40.51},distanceMeters:1500,durationSeconds:300},isCurrent:true};
  const {PricingProvider}=load('hooks/use-pricing.tsx',{...h.modules,
+  '@/hooks/use-auth':{useAuth:()=>({user:{id:'fixture'}})},
   '@/hooks/use-route':{useRoute:()=>routeState},
   '@/hooks/use-ride-categories':{useRideCategories:()=>({selectedCategory:selected,categories})},
   '@/hooks/rides/use-ride-stops':{useRideStops:()=>({orderedStops:stops})},
@@ -212,4 +216,25 @@ test('physical passenger recording regressions: full address, keyboard CTA, long
  for(const marker of ['data-apois-number-panel="true"','Concluir número','numberEditing?{display:"none"}','onKeyDown={e=>'])assert.ok(search.includes(marker),marker);
  const at=home.indexOf('>Destino</span>'),end=home.indexOf('</button>',at);assert.ok(at>=0&&end>at);assert.doesNotMatch(home.slice(at,end),/\btruncate\b/);
  assert.ok(trip.includes('Math.floor(minutes/60)+"h"'));assert.ok(trip.includes('data-apois-full-trip-address="true"'));assert.ok(trip.includes('pb-[max(32px,calc(env(safe-area-inset-bottom)+16px))]'));
+});
+
+test('signed pricing hides quotes belonging to a previous account and sends one selected category',async()=>{
+ const h=harness(),calls=[],categories=[{id:"car",details:{}}],route={requestKey:"route",origin:{lat:-9.4,lng:-40.5},destination:{lat:-9.41,lng:-40.51},distanceMeters:1500,durationSeconds:300};
+ let user={id:"A"};const routeState={route,isCurrent:true};
+ const {PricingProvider}=load('hooks/use-pricing.tsx',{...h.modules,
+  '@/hooks/use-auth':{useAuth:()=>({user})},
+  '@/hooks/use-route':{useRoute:()=>routeState},
+  '@/hooks/use-ride-categories':{useRideCategories:()=>({selectedCategory:categories[0],categories})},
+  '@/hooks/rides/use-ride-stops':{useRideStops:()=>({orderedStops:stops})},
+  '@/services/pricing/pricing-service':{pricingService:{estimateFares(request){const d=deferred();calls.push({request,...d});return d.promise;}}},
+ },{...h.globals,__signedQuoteFlag:"true",window:{setTimeout:h.globals.setTimeout,clearTimeout:h.globals.clearTimeout,addEventListener(){},removeEventListener(){}},document:{visibilityState:"visible",addEventListener(){},removeEventListener(){}},navigator:{onLine:true}});
+ const render=()=>h.render(PricingProvider);
+ render();h.runTimers();assert.equal(calls.length,1);assert.equal(calls[0].request.serviceCategoryId,"car");
+ user={id:"B"};assert.equal(render().estimate,null);
+ calls[0].resolve({estimates:[{categoryId:"car",estimatedPrice:793.21,available:true,quoteToken:"old",quoteExpiresAt:Date.now()+120000}]});await settle();assert.equal(render().estimate,null);
+ h.runTimers();assert.equal(calls.length,2);
+ calls[1].resolve({estimates:[{categoryId:"car",estimatedPrice:793.21,available:true,quoteToken:"new",quoteExpiresAt:Date.now()+120000}]});await settle();assert.equal(render().estimate.quoteToken,"new");
+ const request=src('hooks/rides/use-ride-request.tsx'),review=src('routes/_authenticated.revisar-solicitacao.tsx');
+ assert.ok(request.includes('quote_token:accepted.token')&&request.includes('accepted.cents!==confirmedCents'));
+ assert.ok(review.includes('(!signedQuoteEnabled||signedQuoteReady)&&checkout.readiness'));
 });
