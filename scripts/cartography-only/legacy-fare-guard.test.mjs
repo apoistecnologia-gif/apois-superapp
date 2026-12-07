@@ -51,3 +51,14 @@ test('06 Dec BHO7: R$ 947.95 to R$ 793.21 requires explicit renewed consent',asy
  assert.deepEqual(decideLegacyFare({...updated,confirmedCents:79321}),{ok:true,cents:79321});
  assert.equal(decideLegacyFare({...updated,confirmedCents:79321,signature:'changed-destination'}).ok,false);
 });
+
+import {readCurrentServerQuote,readServerQuoteDenial} from './legacy-fare-guard.mjs';
+test('signed quote UX refuses stale/mismatched prices and categories before request',async()=>{
+ const now=1700000000000,q={categoryId:'car',available:true,estimatedPrice:793.21,quoteToken:'payload.'+'a'.repeat(43),quoteExpiresAt:now+120000};
+ assert.equal(readCurrentServerQuote(q,'car',793.21,now).cents,79321);
+ for(const bad of [{...q,available:false},{...q,categoryId:'moto'},{...q,estimatedPrice:1},{...q,quoteToken:'wrong'},{...q,quoteExpiresAt:now+2000},{...q,quoteExpiresAt:now+126000}])assert.equal(readCurrentServerQuote(bad,'car',793.21,now),null);
+ assert.equal(readCurrentServerQuote(q,'car',947.95,now),null);
+ assert.equal(await readServerQuoteDenial({context:Response.json({ok:false,error_code:'quote_expired'},{status:409})}),true);
+ assert.equal(await readServerQuoteDenial({context:Response.json({ok:false,error_code:'price_changed'},{status:409})}),false);
+ assert.equal(await readServerQuoteDenial(new Error('network')),false);
+});

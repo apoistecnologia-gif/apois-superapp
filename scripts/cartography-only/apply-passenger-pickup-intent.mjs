@@ -253,12 +253,17 @@ edit('src/components/map/PassengerMap.tsx',s=>{
 // by the request. Carry exactly the same selected-category details as create.
 edit('src/types/pricing.ts',s=>{
  if(s.includes('serviceCategoryId?:'))throw Error('BHO10 pricing type already patched');
- return one(s,'  categoryIds?: string[];','  categoryIds?: string[];\n  serviceCategoryId?: string;\n  serviceDetails?: ServiceDetails;');
+ s=one(s,'  categoryIds?: string[];','  categoryIds?: string[];\n  serviceCategoryId?: string;\n  serviceDetails?: ServiceDetails;');
+ return one(s,'  estimatedPrice: number;','  estimatedPrice: number;\n  quoteToken?: string;\n  quoteExpiresAt?: number;');
 });
 edit('src/hooks/use-pricing.tsx',s=>{
  assert.ok(s.includes('APOIS_REPORT09_PRICING_V1'));
  s=one(s,'      categoryIds: categories.map((c) => c.id),','      categoryIds: categories.map((c) => c.id),\n      ...(selectedCategory ? {serviceCategoryId: selectedCategory.id,serviceDetails:selectedCategory.details ?? {}} : {}),');
  s=one(s,'  }, [route, routeIsCurrent, orderedStops, categories]);','  }, [route, routeIsCurrent, orderedStops, categories, selectedCategory]);');
+ s='import {useAuth as useQuoteAuth} from "@/hooks/use-auth";\n'+s;
+ s=one(s,'  const { route, isCurrent: routeIsCurrent } = useRoute();','  const { route, isCurrent: routeIsCurrent } = useRoute();\n  const {user:quoteUser}=useQuoteAuth();\n  const signedQuotesEnabled=import.meta.env["VITE_APOIS_RIDE_QUOTE_HML"]==="true";');
+ s=one(s,'  const requestKey = request ? JSON.stringify(request) : "";','  const requestKey = request&&(!signedQuotesEnabled||quoteUser?.id) ? JSON.stringify([signedQuotesEnabled?quoteUser?.id:null,request]) : "";');
+ s=one(s,'  const selectedEstimate = visibleEstimates.find((e) => e.categoryId === selectedCategory?.id) || null;','  const selectedEstimate = visibleEstimates.find((e) => e.categoryId === selectedCategory?.id) || null;\n  useEffect(()=>{\n    if(!signedQuotesEnabled||!selectedEstimate?.quoteExpiresAt||!isCurrent)return;\n    const refresh=()=>{if(document.visibilityState==="visible"&&navigator.onLine&&Date.now()>=selectedEstimate.quoteExpiresAt!-15000)void calculatePricing();};\n    const timer=window.setTimeout(refresh,Math.max(1000,selectedEstimate.quoteExpiresAt-Date.now()-15000));\n    window.addEventListener("online",refresh);document.addEventListener("visibilitychange",refresh);\n    return()=>{window.clearTimeout(timer);window.removeEventListener("online",refresh);document.removeEventListener("visibilitychange",refresh);};\n  },[signedQuotesEnabled,selectedEstimate,isCurrent,calculatePricing]);');
  return s;
 });
 edit('src/services/pricing/pricing-service.ts',s=>{
@@ -266,6 +271,8 @@ edit('src/services/pricing/pricing-service.ts',s=>{
  s=one(s,'  const estimatedPrice =\n','  const available = readBoolean(value, "available") ?? true;\n  const quotedPrice =\n');
  s=one(s,'    readNumber(value, "total");\n\n  if (!categoryId || estimatedPrice === undefined) {','    readNumber(value, "total");\n  const estimatedPrice=quotedPrice??(available?undefined:0);\n\n  if (!categoryId || estimatedPrice === undefined || estimatedPrice<0 || (available&&estimatedPrice<=0)) {');
  s=one(s,'    available: readBoolean(value, "available") ?? true,','    available,');
+ s=one(s,'  const categoryKey = readString(value, "category_key");','  const quoteToken=readString(value,"quoteToken"),quoteExpiresAt=readNumber(value,"quoteExpiresAt");\n  if(quoteToken&&quoteToken.length<=1800000&&/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$/.test(quoteToken)&&Number.isSafeInteger(quoteExpiresAt)){estimate.quoteToken=quoteToken;estimate.quoteExpiresAt=quoteExpiresAt;}\n  const categoryKey = readString(value, "category_key");');
+ s=one(s,'    if (cached && Date.now() - cached.timestamp < this.CACHE_TTL) {','    if (import.meta.env["VITE_APOIS_RIDE_QUOTE_HML"]!=="true" && cached && Date.now() - cached.timestamp < this.CACHE_TTL) {');
  return s;
 });
 edit('src/hooks/rides/use-ride-request.tsx',s=>{
@@ -290,6 +297,22 @@ edit('src/hooks/rides/use-ride-request.tsx',s=>{
  }
  s=callbackDeps(s,'  const initiateReview = useCallback','  const confirmRide = useCallback','pickupIntent');
  s=callbackDeps(s,'  const confirmRide = useCallback','  const cancelRide =','pickupIntent,manualPickup,effectivePickup');
+ // Signed quote branch bypasses the old two-press pilot only when enabled.
+ s='import {usePricing as useSignedQuotePricing} from "@/hooks/use-pricing";\nimport {readCurrentServerQuote,readServerQuoteDenial} from "@/lib/legacy-fare-guard.mjs";\n'+s;
+ s=one(s,'  const { route } = useRoute();','  const { route } = useRoute();\n  const {estimate:signedEstimate,isCurrent:signedEstimateCurrent,calculatePricing:refreshSignedEstimate}=useSignedQuotePricing();\n  const signedQuoteEnabled=import.meta.env["VITE_APOIS_RIDE_QUOTE_HML"]==="true";\n  const signedQuoteRef=useRef({estimate:signedEstimate,current:signedEstimateCurrent});\n  useLayoutEffect(()=>{signedQuoteRef.current={estimate:signedEstimate,current:signedEstimateCurrent};},[signedEstimate,signedEstimateCurrent]);');
+ s=one(s,'        if(eligible(import.meta.env["VITE_APOIS_NAVIGATION_PILOT"]==="1",{...payload})){','        if(signedQuoteEnabled){\n          const live=signedQuoteRef.current;\n          const accepted=live.current?readCurrentServerQuote(live.estimate,selectedCategory.id,liveConfirmRef.current.checkout.finalTotal):null;\n          if(!accepted||accepted.cents!==confirmedCents){setRequest(previous=>({...previous,isSubmitting:false,error:"Atualizando o preço. Confira o valor antes de solicitar."}));void refreshSignedEstimate();return null;}\n          ({data,error}=await invokeRequestRideWithTimeout({...payload,expected_price_cents:accepted.cents,quote_token:accepted.token}));\n          if(await readServerQuoteDenial(error)){setRequest(previous=>({...previous,isSubmitting:false,error:"A cotação precisa ser atualizada. Confira o novo preço."}));void refreshSignedEstimate();return null;}\n        }else if(eligible(import.meta.env["VITE_APOIS_NAVIGATION_PILOT"]==="1",{...payload})){');
+ s=callbackDeps(s,'  const confirmRide = useCallback','  const cancelRide =','signedQuoteEnabled,refreshSignedEstimate');
+ return s;
+});
+// Signed quote CTA: the server quote must be ready before the passenger presses.
+edit('src/routes/_authenticated.revisar-solicitacao.tsx',s=>{
+ s='import {usePricing as useReviewQuotePricing} from "@/hooks/use-pricing";\nimport {readCurrentServerQuote} from "@/lib/legacy-fare-guard.mjs";\n'+s;
+ s=one(s,'  const { checkout } = useCheckoutPreparation();','  const { checkout } = useCheckoutPreparation();\n  const {estimate:reviewEstimate,isCurrent:reviewEstimateCurrent}=useReviewQuotePricing();\n  const signedQuoteEnabled=import.meta.env["VITE_APOIS_RIDE_QUOTE_HML"]==="true";\n  const signedQuoteReady=reviewEstimateCurrent&&!!readCurrentServerQuote(reviewEstimate,selectedCategory?.id,checkout.finalTotal);');
+ s=one(s,'const inPilot=pilotScope(','const inPilot=!signedQuoteEnabled&&pilotScope(');
+ s=one(s,'const canSubmit = checkout.readiness','const canSubmit = (!signedQuoteEnabled||signedQuoteReady)&&checkout.readiness');
+ s=one(s,'const response = await confirmRide(comfort,','if(signedQuoteEnabled&&!signedQuoteReady)return;\n      const response = await confirmRide(comfort,');
+ s=one(s,'[confirmRide, comfort, checkout.readiness,','[confirmRide, comfort, signedQuoteEnabled,signedQuoteReady,checkout.readiness,');
+ s=one(s,'inPilot?"Confirmar pontos e consultar preço":"Solicitar corrida"','inPilot?"Confirmar pontos e consultar preço":signedQuoteEnabled&&!signedQuoteReady?"Validando preço…":"Solicitar corrida"');
  return s;
 });
 // BHO11 physical recording: readable address, long ETA, safe bottom actions.
