@@ -11,7 +11,11 @@ const dist=(a,b)=>Math.hypot((a.lat-b.lat)*111.32,(a.lng-b.lng)*111.32*Math.cos(
 // An explicitly named municipality is a scope, not a street-name token.
 // Only consume a trailing municipality; preserve internal names and CEP punctuation.
 function searchContext(query,bias){
- const context=resolveMunicipalityQuery(query);
+ // A postal code after the city must not conceal that explicit municipality.
+ const postal=String(query??'').trim().match(/(?:[,;\s]+)(?:CEP\s*:?\s*([0-9]{5}-?[0-9]{3})|([0-9]{5}-[0-9]{3}))$/iu);
+ const withoutPostal=postal?String(query).trim().slice(0,postal.index).trim():null;
+ const explicit=withoutPostal?resolveMunicipalityQuery(withoutPostal):null;
+ const context=explicit?.city?{...explicit,streetQuery:explicit.streetQuery+' CEP '+(postal[1]??postal[2])}:resolveMunicipalityQuery(query);
  if(context.city){
   const covered=cities.find(c=>c.code===context.city.code);
   return {city:context.city,scope:covered?.code??null,streetQuery:context.streetQuery};

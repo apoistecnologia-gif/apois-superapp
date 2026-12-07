@@ -337,3 +337,11 @@ test('explicit national address reaches exact provider outside regional coverage
  result=[];assert.deepEqual(await c.searchPredictions('Rua Exemplo 125, São Paulo - SP',bias),[]);assert.equal(calls,2);await assert.rejects(c.selectPrediction(p),/details_unavailable/);
  result=[{...p,placeId:'cnefe2022:address:2205003:1:0'}];await assert.rejects(c.searchPredictions('Rua Exemplo 125, São Paulo - SP',bias),/invalid_response/);
 });
+
+test('postal code after an explicit city preserves municipality and reaches the exact lookup',async()=>{
+ const id='cnefe2022:address:3550308:1:0',p={placeId:id,primaryText:'Rua Exemplo, 125',secondaryText:'São Paulo'};
+ const exact={cancel(){},async searchPredictions(q,scope){assert.equal(q,'Rua Exemplo 125 CEP 12345-678');assert.equal(scope,'3550308');return [p]}};
+ const no={...provider([],'osm_regional'),async searchPredictions(){throw Error('unexpected regional fallback')}};
+ const c=make({exact,regional:no,cnefe:no});
+ assert.deepEqual(await c.searchPredictions('Rua Exemplo 125, São Paulo - SP, CEP 12345-678',bias),[p]);
+});
