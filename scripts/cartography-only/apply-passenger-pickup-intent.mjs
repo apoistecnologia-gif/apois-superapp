@@ -168,6 +168,21 @@ edit('src/routes/_authenticated.buscar-destino.tsx',s=>{
  const insertAt=pinAt+btn.index;
  const field='<div data-apois-destination-house-number="true" data-apois-number-required="true" className="mb-2 rounded-xl border border-[#D7DBE0] bg-white p-2 text-[#171B23]"><label className="block text-xs font-bold" htmlFor="apois-confirmed-address-number">Número do local (obrigatório)</label><div className="mt-1 flex gap-2"><input id="apois-confirmed-address-number" aria-label="Número da residência" aria-required="true" autoComplete="off" inputMode="text" maxLength={9} value={destinationHouseNumber} disabled={isResolvingMapSelection} onChange={e=>setDestinationHouseNumber(e.target.value.slice(0,9))} placeholder="Ex.: 125 ou 125A" className="min-h-11 min-w-0 flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 text-base text-[#171B23]"/><button type="button" aria-pressed={destinationHouseNumber==="s/n"} disabled={isResolvingMapSelection} onClick={()=>setDestinationHouseNumber(destinationHouseNumber==="s/n"?"":"s/n")} className={destinationHouseNumber==="s/n"?"min-h-11 shrink-0 rounded-lg bg-[#B91C1C] px-3 text-sm font-bold text-white":"min-h-11 shrink-0 rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm font-bold text-[#171B23]"}>Sem número</button></div><span className="mt-1 block text-xs text-[#586272]">Ajuste o marcador exatamente na entrada. O número informado é uma referência; não muda a posição do marcador.</span></div>\n';
  s=s.slice(0,insertAt)+field+s.slice(insertAt);
+ // The number field must not leave the map confirmation under the Android IME.
+ // While editing, freeze the pin and hide the CTA; require an explicit confirm
+ // after the keyboard closes and the camera settles.
+ s=one(s,'const [destinationHouseNumber,setDestinationHouseNumber]=useState("");','const [destinationHouseNumber,setDestinationHouseNumber]=useState("");\n  const [numberEditing,setNumberEditing]=useState(false);');
+ s=one(s,'if(!isPickingOnMap)setDestinationHouseNumber("");','if(!isPickingOnMap){setDestinationHouseNumber("");setNumberEditing(false);}');
+ s=one(s,'onChange={e=>setDestinationHouseNumber(e.target.value.slice(0,9))}','onFocus={()=>setNumberEditing(true)} onBlur={()=>setNumberEditing(false)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur();}}} onChange={e=>setDestinationHouseNumber(e.target.value.slice(0,9))}');
+ s=one(s,'<Button\n            onClick={() => void handleConfirmMapSelection()}','{numberEditing?<button type="button" className="min-h-11 w-full rounded-xl bg-[#B91C1C] font-bold text-white" onPointerDown={e=>e.preventDefault()} onClick={()=>{(document.getElementById("apois-confirmed-address-number") as HTMLInputElement|null)?.blur();setNumberEditing(false);}}>Concluir número</button>:null}\n          <Button\n            style={numberEditing?{display:"none"}:undefined}\n            onClick={() => void handleConfirmMapSelection()}');
+ // Limit bottom controls to the visible viewport. Existing map idle guard
+ // remains authoritative after the keyboard resizes the map.
+ const fieldAt=s.indexOf('data-apois-number-required="true"'),footerAt=s.lastIndexOf('<div className="fixed',fieldAt);
+ assert.ok(footerAt>=0&&fieldAt-footerAt<1500,'number panel owner');
+ const footerEnd=s.indexOf('>',footerAt),footerTag=s.slice(footerAt,footerEnd);
+ assert.ok(!footerTag.includes('style='),'selection footer already has inline style');
+ s=s.slice(0,footerAt)+footerTag+' data-apois-number-panel="true" style={{bottom:"max(12px, env(safe-area-inset-bottom))",maxHeight:"min(48dvh, 260px)",overflowY:"auto",overscrollBehavior:"contain"}}'+s.slice(footerEnd);
+
  s=one(s,'  const handleConfirmMapSelection = async () => {\n    setMapSelectionFeedback(null);','  const handleConfirmMapSelection = async () => {\n    setMapSelectionFeedback(null);\n    if(!normalizeAddressNumber(destinationHouseNumber)){setMapSelectionFeedback("Informe o número do local ou selecione Sem número.");return;}');
  s=one(s,'if (saveAddress(details, saveTarget)) {','if (saveAddress(withConfirmedAddressNumber(details,normalizeAddressNumber(destinationHouseNumber)!), saveTarget)) {');
  s=one(s,'placeholder={isPickupSelection?"Onde deseja embarcar?":isStopSelection ? "Onde parar?" : "Para onde vamos?"}','placeholder={isPickupSelection?"Onde deseja embarcar?":isStopSelection ? "Onde parar?" : "Rua, número ou estabelecimento"}');
@@ -211,6 +226,12 @@ edit('src/routes/_authenticated.inicio.tsx',s=>{
  row=one(row,'className="flex min-h-[54px] w-full items-center gap-3 border-b border-[#ECEEF1] text-left"','className="flex min-h-[54px] w-full items-center gap-3 border-b border-[#ECEEF1] py-2 text-left"');
  row=one(row,'<ChevronRight size={20} className="text-[#777D85]" />','<ChevronRight size={20} className="shrink-0 text-[#777D85]" />');
  s=s.slice(0,start)+row+'\n          <div data-apois-pickup-secondary-action="true" className="flex flex-wrap items-center justify-end border-b border-[#ECEEF1]">{manualPickup?<button type="button" onClick={()=>{clearManualPickup();void refreshLocation();}} className="min-h-10 px-2 text-xs font-bold text-[#374151]">Usar minha localização</button>:<button type="button" onClick={()=>{void refreshLocation();void refreshAddress();}} className="min-h-10 px-2 text-xs font-bold text-[#374151]">Atualizar endereço</button>}</div>'+s.slice(end);
+ // Destination text must preserve the confirmed residence number.
+ const destAt=s.indexOf('>Destino</span>'),destStart=s.lastIndexOf('<button',destAt),destEnd=s.indexOf('</button>',destAt)+9;
+ assert.ok(destAt>destStart&&destEnd>destAt,'BHO11 home destination row');
+ const destRow=s.slice(destStart,destEnd);
+ assert.ok(/\btruncate\b/.test(destRow),'BHO11 destination truncation anchor');
+ s=s.slice(0,destStart)+destRow.replace(/\btruncate\b/g,'whitespace-normal break-words leading-tight')+s.slice(destEnd);
  // Shadow belongs to an actionable CTA only; the checkout gate and handler remain unchanged.
  s=one(s,'font-black shadow-[0_12px_30px_rgba(229,27,35,.24)] transition active:scale-[.99]','font-black transition enabled:active:scale-[.99]');
  s=one(s,'!deviceOffline && checkout.readiness && !routeError ? "bg-[#E51B23] text-white"','!deviceOffline && checkout.readiness && !routeError ? "bg-[#E51B23] text-white shadow-[0_6px_16px_rgba(229,27,35,.18)]"');
@@ -268,6 +289,16 @@ edit('src/hooks/rides/use-ride-request.tsx',s=>{
  }
  s=callbackDeps(s,'  const initiateReview = useCallback','  const confirmRide = useCallback','pickupIntent');
  s=callbackDeps(s,'  const confirmRide = useCallback','  const cancelRide =','pickupIntent,manualPickup,effectivePickup');
+ return s;
+});
+// BHO11 physical recording: readable address, long ETA, safe bottom actions.
+edit('src/components/rides/active/ApoisTripInProgressPremium.tsx',s=>{
+ s=one(s,'return String(Math.max(1,Math.ceil(seconds/60)))+" min";','const minutes=Math.max(1,Math.ceil(seconds/60));return minutes<60?minutes+" min":Math.floor(minutes/60)+"h"+(minutes%60?" "+minutes%60+"min":"");');
+ const start=s.indexOf('function compactDestination('),end=s.indexOf('function paymentName(',start);
+ assert.ok(start>=0&&end>start,'BHO11 destination formatter');
+ s=s.slice(0,start)+'function compactDestination(value:string):string{return String(value||"Destino final").trim();}\n'+s.slice(end);
+ s=one(s,'className="line-clamp-2 text-[22px] font-black leading-tight"','data-apois-full-trip-address="true" className="whitespace-normal break-words text-[18px] font-black leading-tight"');
+ s=one(s,'space-y-3 overflow-y-auto px-4 pb-4 [scrollbar-width:none]','space-y-3 overflow-y-auto px-4 pb-[max(32px,calc(env(safe-area-inset-bottom)+16px))] [scrollbar-width:none] overscroll-contain');
  return s;
 });
 edit('src/routes/_authenticated.corrida.$rideId.tsx',s=>{

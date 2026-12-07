@@ -63,3 +63,9 @@ test('APOIS route uses red over the established light cartography, not reference
  assert.match(map,/id:"apois-route-halo"[^\n]+#FFFFFF/);
  assert.match(map,/id:"background"[^\n]+#E5E2D8/);
 });
+
+test('approach camera uses pickup and driver only, not remote destination',()=>{
+ const from=pass.indexOf('else if(approachMode&&o)'),to=pass.indexOf('else if(o&&d)',from);assert.ok(from>=0&&to>from);
+ assert.ok(pass.slice(from,to).includes('regionalBounds([origin,driverLocation])'));assert.doesNotMatch(pass.slice(from,to),/regionalBounds\([^\n]*destination/);
+ assert.ok(pass.includes('if(!approachMode&&isRegionalPoint(destination))'));
+});

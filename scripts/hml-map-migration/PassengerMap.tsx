@@ -41,14 +41,14 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
   const result:RegionalMarker[]=[];
   if(selectionMode)return result;
   if(isRegionalPoint(origin))result.push({...origin,kind:"pickup"});
-  if(isRegionalPoint(destination))result.push({...destination,kind:"destination"});
+  if(!approachMode&&isRegionalPoint(destination))result.push({...destination,kind:"destination"});
   for(const [i,stop] of orderedStops.entries()){
    const p={lat:stop.latitude,lng:stop.longitude};if(isRegionalPoint(p))result.push({...p,kind:"stop",order:i+1});
   }
   if(isRegionalPoint(driverLocation))result.push({...driverLocation,kind:"driver",online:true});
   for(const p of nearbyDrivers??[])if(isRegionalPoint(p))result.push({...p,kind:"nearby"});
   return result;
- },[selectionMode,origin,destination,orderedStops,driverLocation,nearbyDrivers]);
+ },[selectionMode,approachMode,origin,destination,orderedStops,driverLocation,nearbyDrivers]);
  // APOIS_PASSENGER_ROUTE_CAMERA_V2: fit the itinerary once, preserve manual browsing.
  const [map,setMap]=useState<LibreMap|null>(null);
  const lastFocus=useRef(""),manual=useRef(false),followed=useRef<{p:RegionalPoint;at:number}|null>(null);
@@ -81,6 +81,17 @@ function PassengerMap({origin:givenOrigin,destination:givenDestination,encodedPo
    const h=map.getContainer().clientHeight;
    map.easeTo({center:lngLat(origin),zoom:15.5,offset:[0,-Math.min(160,h*.2)],duration:400});
   }else if(isTrip&&driver){if(changed)map.easeTo({center:lngLat(driverLocation),zoom:16,duration:400});}
+  else if(approachMode&&o){
+   // Never frame the final destination while the driver is approaching pickup.
+   if(driver){
+    const previous=followed.current;
+    if(changed||!previous||Math.hypot((driverLocation.lat-previous.p.lat)*111320,(driverLocation.lng-previous.p.lng)*111320*Math.cos(origin.lat*Math.PI/180))>=85){
+     const bounds=regionalBounds([origin,driverLocation]),el=map.getContainer();
+     if(bounds)map.fitBounds(bounds,{padding:boundedPadding(el.clientWidth,el.clientHeight,{top:90,right:30,bottom:40,left:30}),maxZoom:16,duration:450});
+     followed.current={p:driverLocation,at:Date.now()};
+    }
+   }else if(changed)homeRecenter(map,origin,15.5);
+  }
   else if(o&&d){
    // Fit actual endpoints immediately, without manufacturing a line. Fit the first valid road geometry once it arrives.
    const validRoad=points.length>=2&&points.length<=20000&&points.every(isRegionalPoint);

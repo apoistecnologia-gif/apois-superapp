@@ -195,7 +195,7 @@ test('generated pricing sends selected service details and discards late prices 
  calls[1].resolve({estimates:[{categoryId:"freight",estimatedPrice:20,available:true}]});await settle();
  assert.equal(render().estimate.estimatedPrice,20);
  const request=src('hooks/rides/use-ride-request.tsx');
- assert.ok(request.includes('service_details: selectedCategory.details ?? {}'),'creation uses same service details');
+ assert.ok(request.includes('service_details: { ...(selectedCategory.details ?? {}), ...(selectedCategory.code === "carros" && comfort ? {ride_comfort_preferences: comfort} : {}) }'),'creation uses same service details');
  assert.ok(request.includes('destination?.formattedAddress'),'confirmed destination reference sent');
 });
 test('generated pricing service permits unavailable category without hiding valid estimates',async()=>{
@@ -205,4 +205,11 @@ test('generated pricing service permits unavailable category without hiding vali
  const response=await pricingService.estimateFares({categoryIds:["car","freight"]});
  assert.equal(response.estimates[0].estimatedPrice,25);
  assert.equal(response.estimates[1].available,false);assert.equal(response.estimates[1].estimatedPrice,0);
+});
+
+test('physical passenger recording regressions: full address, keyboard CTA, long ETA and safe scroll',()=>{
+ const search=src('routes/_authenticated.buscar-destino.tsx'),home=src('routes/_authenticated.inicio.tsx'),trip=src('components/rides/active/ApoisTripInProgressPremium.tsx');
+ for(const marker of ['data-apois-number-panel="true"','Concluir número','numberEditing?{display:"none"}','onKeyDown={e=>'])assert.ok(search.includes(marker),marker);
+ const at=home.indexOf('>Destino</span>'),end=home.indexOf('</button>',at);assert.ok(at>=0&&end>at);assert.doesNotMatch(home.slice(at,end),/\btruncate\b/);
+ assert.ok(trip.includes('Math.floor(minutes/60)+"h"'));assert.ok(trip.includes('data-apois-full-trip-address="true"'));assert.ok(trip.includes('pb-[max(32px,calc(env(safe-area-inset-bottom)+16px))]'));
 });
