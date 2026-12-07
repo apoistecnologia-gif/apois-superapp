@@ -1,3 +1,4 @@
+import { verifyAndroidReleasePlan } from './verify-android-release-plan.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -100,12 +101,8 @@ requireAll('scripts/install-partner-splash.mjs', [
   'marca vermelha oficial centralizada',
 ], 'splash usa fundo claro e marca nova');
 
-requireAll('codemagic.yaml', [
-  'windowSplashScreenBackground">#F7F7F8<',
-  "grep -R -Fq '#E51B23' superapp/partner-shell/dist/modules/motorista",
-  "grep -R -Fq '#E51B23' superapp/partner-shell/dist/modules/entregador",
-  'identidade dourada antiga permaneceu no bundle Parceiro',
-], 'CodeMagic rejeita build sem identidade vermelha final');
+try { verifyAndroidReleasePlan(); console.log('[OK] contrato Android candidato; release externo ainda bloqueado'); }
+catch (error) { console.error('[FAIL] contrato Android: '+error.message); failed = true; }
 
 forbidAll('scripts/harden-partner-entregador-theme.mjs', [
   'tema preto/dourado',

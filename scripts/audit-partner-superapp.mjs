@@ -1,3 +1,4 @@
+import { verifyAndroidReleasePlan } from './verify-android-release-plan.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -180,14 +181,8 @@ requireAll('supabase/functions/dispatch-push-outbox/index.ts', [
   'restricted_package_name: target.packageName',
 ], 'dispatcher Entregas respeita package legado/Parceiro');
 
-requireAll('codemagic.yaml', [
-  'android-partner-superapp:', 'PARTNER_APP_PACKAGE: "br.com.apois.parceiro"',
-  'PARTNER_VERSION_CODE: "1"', 'PARTNER_VERSION_NAME: "1.0.0"',
-  'grep -Fq "versionCode ${PARTNER_VERSION_CODE}" superapp/partner-shell/android/app/build.gradle',
-  'grep -Fq "versionName \\"${PARTNER_VERSION_NAME}\\"" superapp/partner-shell/android/app/build.gradle',
-  'FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64', 'register_courier_push_device_v2',
-  'test -s superapp/partner-shell/android/app/google-services.json', 'APOIS-Parceiro.apk',
-], 'Codemagic bloqueia release Parceiro sem Firebase/package coerentes');
+try { verifyAndroidReleasePlan(); console.log('[OK] contrato Android candidato; release externo ainda bloqueado'); }
+catch (error) { console.error('[FAIL] contrato Android: '+error.message); failed = true; }
 
 requireAll('.env.example', [
   'FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64=', 'PARTNER_APP_PACKAGE=br.com.apois.parceiro',

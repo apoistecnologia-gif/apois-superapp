@@ -202,7 +202,10 @@
     "scripts/audit-superapp-static.mjs",
     "scripts/audit-superapp-release-integrity.mjs",
     "scripts/audit-superapp-play-store.mjs",
-    "scripts/audit-unified-app-surfaces-v17.mjs"
+    "scripts/audit-unified-app-surfaces-v17.mjs",
+    "scripts/audit-partner-android-host-v11.mjs",
+    "scripts/audit-partner-superapp.mjs",
+    "scripts/audit-partner-entregador-runtime-v3.mjs"
   ],
   "retiredBrandAssets": [
     {

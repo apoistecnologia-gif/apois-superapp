@@ -1,3 +1,4 @@
+import { verifyAndroidReleasePlan } from './verify-android-release-plan.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -104,40 +105,8 @@ requireAll('superapp/partner-shell/package.json', [
   '"@capacitor/push-notifications": "8.1.2"',
 ], 'Host mantém plugins Capacitor necessários ao runtime nativo');
 
-const codemagic = read('codemagic.yaml');
-if (codemagic.includes('android-field-apps-test:') || codemagic.includes('APOIS-Motorista.apk') || codemagic.includes('APOIS-Entregador.apk')) {
-  console.error('[FAIL] Partner Android host v11: workflow legado de APKs separados voltou ao Codemagic');
-  failed = true;
-} else {
-  console.log('[OK] Codemagic mantém somente os aplicativos unificados Cliente e Parceiro.');
-}
-const partnerStart = codemagic.indexOf('  android-partner-superapp:');
-const nextWorkflow = partnerStart >= 0 ? codemagic.indexOf('\n  android-', partnerStart + 4) : -1;
-const partnerEnd = nextWorkflow > partnerStart ? nextWorkflow : codemagic.length;
-const partnerWorkflow = partnerStart >= 0 ? codemagic.slice(partnerStart, partnerEnd) : '';
-if (!partnerWorkflow) {
-  console.error('[FAIL] Partner Android host v11: workflow android-partner-superapp não encontrado');
-  failed = true;
-} else {
-  if (!partnerWorkflow.includes('npm run verify:pins')) {
-    console.error('[FAIL] Partner Android host v11: workflow Parceiro não valida snapshots protegidos');
-    failed = true;
-  }
-  if (!partnerWorkflow.includes('cd superapp/partner-shell\n          # Este host não possui bun.lock próprio.')) {
-    console.error('[FAIL] Partner Android host v11: etapa de instalação do host Parceiro não documenta ausência de lockfile');
-    failed = true;
-  }
-  if (!partnerWorkflow.includes('\n          bun install\n          rm -rf android')) {
-    console.error('[FAIL] Partner Android host v11: host Parceiro não instala dependências antes do cap add');
-    failed = true;
-  }
-  if (partnerWorkflow.includes('cd superapp/partner-shell\n          bun install --frozen-lockfile')) {
-    console.error('[FAIL] Partner Android host v11: --frozen-lockfile reapareceu no host sem bun.lock e bloquearia o Codemagic');
-    failed = true;
-  } else {
-    console.log('[OK] Codemagic Parceiro não exige lockfile inexistente antes de criar o Android.');
-  }
-}
+try { verifyAndroidReleasePlan(); console.log('[OK] contrato Android candidato; release externo ainda bloqueado'); }
+catch (error) { console.error('[FAIL] contrato Android: '+error.message); failed = true; }
 
-if (!failed) console.log('[OK] Partner Android host v11: pré-release protege Manifest/API 36, callbacks, plugins, GPS com ACK real, notificações, splash compilável e somente o workflow unificado no Codemagic.');
+if (!failed) console.log('[OK] Partner Android host v11: pré-release protege Manifest/API 36, callbacks, plugins, GPS com ACK real, notificações, splash compilável e contrato unificado de compilação.');
 process.exit(failed ? 1 : 0);
