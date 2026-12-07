@@ -17,3 +17,18 @@ test('national address lookup accepts exact verified results, rejects stale and 
  data={...data,rows:[{...row,requires_confirmation:false},{...row,lat:-23.6}]};await assert.rejects(core.searchPredictions('Rua Exemplo 125','3550308'),/invalid_response/);
  data={...data,rows:[{...row,requires_confirmation:true,eligible_for_direct_selection:false},{...row,lat:-23.6,requires_confirmation:true,eligible_for_direct_selection:false}]};const ambiguous=await core.searchPredictions('Rua Exemplo 125','3550308');assert.equal((await core.selectPrediction(ambiguous[0],'3550308')).requiresConfirmation,true);
 });
+
+test('spelling fallback preserves old server contract and requires map confirmation',async()=>{
+ let calls=[],mode='suggest';const session=async()=>({account:'fixture',token:'fixture.auth.token'});
+ const core=createNationalAddressPlaces({session,send:async(_url,o)=>{
+  const q=JSON.parse(o.body);calls.push(q);
+  if(!q.allow_approximate)return Response.json({source:'IBGE_CNEFE_2022',status:'not_found',rows:[]});
+  if(mode==='legacy')return Response.json({error:'invalid_address'},{status:422});
+  return Response.json({source:'IBGE_CNEFE_2022',status:'found',rows:[{...row,requires_confirmation:mode!=='forged',eligible_for_direct_selection:mode==='forged'}]});
+ }});
+ const results=await core.searchPredictions('Rua Exemlpo 125','3550308');assert.equal(results.length,1);assert.match(results[0].secondaryText,/Sugestão de grafia/);
+ assert.equal(calls[0].allow_approximate,undefined);assert.equal(calls[1].allow_approximate,true);
+ assert.equal((await core.selectPrediction(results[0],'3550308')).requiresConfirmation,true);
+ mode='legacy';assert.deepEqual(await core.searchPredictions('Rua Exemlpo 125','3550308'),[]);
+ mode='forged';await assert.rejects(core.searchPredictions('Rua Exemlpo 125','3550308'),/invalid_response/);
+});

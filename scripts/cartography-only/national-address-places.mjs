@@ -16,8 +16,18 @@ export function parseNumberedAddress(value){
 }
 const same=(a,b)=>a&&b&&a.account===b.account&&a.token===b.token;
 const validSession=s=>s&&typeof s.account==='string'&&s.account&&typeof s.token==='string'&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(s.token);
-function validRow(row,q,city,one){
- return row&&row.source==='IBGE_CNEFE_2022'&&row.kind==='address_point'&&row.precision==='original_census_coordinate_2022'&&typeof row.street==='string'&&key(row.street)===key(q.street)&&row.number===q.number&&row.municipality_code===city.code&&row.uf===city.uf&&norm(row.municipality)===norm(city.name)&&typeof row.locality==='string'&&row.locality.length<=160&&typeof row.postcode==='string'&&/^(?:[0-9]{8})?$/.test(row.postcode)&&Number.isFinite(row.lat)&&row.lat>=-34&&row.lat<=6&&Number.isFinite(row.lng)&&row.lng>=-74&&row.lng<=-28&&row.requires_confirmation===!one&&row.eligible_for_direct_selection===one;
+function approximateStreet(a,b){
+ const aw=a.split(' '),bw=b.split(' '),types=new Set(['rua','avenida','travessa','alameda','rodovia','estrada','praca','ladeira']);
+ if(aw.length<2||bw.length<2||aw[0]!==bw[0]||!types.has(aw[0])||JSON.stringify(a.match(/[0-9]+/g))!==JSON.stringify(b.match(/[0-9]+/g)))return false;
+ a=Array.from(aw.slice(1).join(' '));b=Array.from(bw.slice(1).join(' '));
+ if(Math.min(a.length,b.length)<5||Math.max(a.length,b.length)>120||a.join('')===b.join(''))return false;
+ const limit=Math.min(a.length,b.length)<12?1:2;if(Math.abs(a.length-b.length)>limit)return false;
+ let pp=null,p=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=1;i<=a.length;i++){const c=[i];for(let k=1;k<=b.length;k++){let n=Math.min(p[k]+1,c[k-1]+1,p[k-1]+Number(a[i-1]!==b[k-1]));if(i>1&&k>1&&a[i-1]===b[k-2]&&a[i-2]===b[k-1])n=Math.min(n,pp[k-2]+1);c.push(n)}pp=p;p=c;}
+ return p[b.length]<=limit;
+}
+function validRow(row,q,city,one,approximate){
+ return row&&row.source==='IBGE_CNEFE_2022'&&row.kind==='address_point'&&row.precision==='original_census_coordinate_2022'&&typeof row.street==='string'&&(key(row.street)===key(q.street)||approximate&&approximateStreet(key(q.street),key(row.street)))&&row.number===q.number&&row.municipality_code===city.code&&row.uf===city.uf&&norm(row.municipality)===norm(city.name)&&typeof row.locality==='string'&&row.locality.length<=160&&typeof row.postcode==='string'&&/^(?:[0-9]{8})?$/.test(row.postcode)&&Number.isFinite(row.lat)&&row.lat>=-34&&row.lat<=6&&Number.isFinite(row.lng)&&row.lng>=-74&&row.lng<=-28&&row.requires_confirmation===!(one&&key(row.street)===key(q.street))&&row.eligible_for_direct_selection===(one&&key(row.street)===key(q.street));
 }
 export function createNationalAddressPlaces({session,send=fetch,clock=Date.now}){
  let epoch=0,controller=null,owner=null,scope=null,expires=0,selected=new Map();
@@ -29,10 +39,11 @@ export function createNationalAddressPlaces({session,send=fetch,clock=Date.now})
   const timer=setTimeout(()=>ctrl.abort(),4500),ensure=()=>{if(current!==epoch||ctrl.signal.aborted)throw Error('places_cancelled');};
   try{
    const initial=await session();ensure();if(!validSession(initial))throw Error('places_auth_required');
-   const res=await send(ORIGIN+'/maps/v3/address-point',{method:'POST',headers:{authorization:'Bearer '+initial.token,'content-type':'application/json',accept:'application/json'},body:JSON.stringify({...parsed,municipality:city.code}),signal:ctrl.signal,redirect:'error',credentials:'omit',cache:'no-store'});
+   async function fetchAddress(approximate){
+   const res=await send(ORIGIN+'/maps/v3/address-point',{method:'POST',headers:{authorization:'Bearer '+initial.token,'content-type':'application/json',accept:'application/json'},body:JSON.stringify({...parsed,municipality:city.code,...(approximate?{allow_approximate:true}:{})}),signal:ctrl.signal,redirect:'error',credentials:'omit',cache:'no-store'});
    ensure();
    if(res.status===401||res.status===403)throw Error('places_auth_required');
-   if(res.status!==200||res.redirected||res.url&&res.url!==ORIGIN+'/maps/v3/address-point')return [];
+   if(res.status!==200||res.redirected||res.url&&res.url!==ORIGIN+'/maps/v3/address-point')return null;
    if(!/^application\/json(?:\s*;|$)/i.test(res.headers.get('content-type')??''))throw Error('places_invalid_response');
    const reader=res.body?.getReader();if(!reader)throw Error('places_invalid_response');
    const chunks=[];let size=0;
@@ -40,11 +51,16 @@ export function createNationalAddressPlaces({session,send=fetch,clock=Date.now})
    const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
    let data;try{data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{throw Error('places_invalid_response');}
    if(!same(initial,await session()))throw Error('places_cancelled');ensure();
-   if(data?.source!=='IBGE_CNEFE_2022'||!['found','not_found','not_indexed'].includes(data.status)||!Array.isArray(data.rows)||data.rows.length>5||(data.status==='found')!==(data.rows.length>0)||!data.rows.every(r=>validRow(r,parsed,city,data.rows.length===1)))throw Error('places_invalid_response');
+   if(data?.source!=='IBGE_CNEFE_2022'||!['found','not_found','not_indexed'].includes(data.status)||!Array.isArray(data.rows)||data.rows.length>5||(data.status==='found')!==(data.rows.length>0)||!data.rows.every(r=>validRow(r,parsed,city,data.rows.length===1,approximate))||new Set(data.rows.map(r=>key(r.street))).size>1)throw Error('places_invalid_response');
+   return data;
+   }
+   let data=await fetchAddress(false);
+   if(data?.status==='not_found')data=await fetchAddress(true);
+   if(!data)return [];
    owner=initial;scope=city.code;expires=clock()+120000;
    return data.rows.map((r,i)=>{
     const id='cnefe2022:address:'+city.code+':'+current+':'+i;
-    const primaryText=r.street+', '+r.number,secondaryText=[r.locality,city.name+' – '+city.uf,r.postcode,r.requires_confirmation?'Confira o ponto no mapa':'Endereço cadastrado no IBGE'].filter(Boolean).join(' · ');
+    const primaryText=r.street+', '+r.number,secondaryText=[r.locality,city.name+' – '+city.uf,r.postcode,key(r.street)!==key(parsed.street)?'Sugestão de grafia · confira o ponto no mapa':r.requires_confirmation?'Confira o ponto no mapa':'Endereço cadastrado no IBGE'].filter(Boolean).join(' · ');
     const result={placeId:id,primaryText,secondaryText,fullText:primaryText+' · '+secondaryText,types:['address'],regionalMunicipality:city.name,regionalUf:city.uf};
     selected.set(id,{r,result});return result;
    });
