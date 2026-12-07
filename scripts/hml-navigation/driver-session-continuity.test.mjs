@@ -37,3 +37,26 @@ test('network failures are not logout; retry can recover',async()=>{
  const logout=await resolveDriverUser({getUser:async()=>({data:{user:null},error:Error('missing')}),getSession:async()=>({data:{session:null},error:null})},async()=>{});
  assert.equal(logout.state,'signed_out');
 });
+
+test('native recovery does not read or change unrelated storage',async()=>{
+ const values=new Map([['session',raw],['other','courier-or-pkce']]);let calls=0;
+ const port={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ const store=driverSessionStorage(port,'session',issuer,async()=>{calls++;throw Error('native unavailable')});
+ assert.equal(await store.getItem('other'),'courier-or-pkce');assert.equal(calls,0);
+ assert.equal(await store.getItem('session'),raw);assert.equal(calls,1);
+ assert.equal(values.get('other'),'courier-or-pkce');
+});
+test('account replacement wins while prior native read is pending',async()=>{
+ const values=new Map([['session',raw]]);
+ const port={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ let release;const store=driverSessionStorage(port,'session',issuer,()=>new Promise(r=>{release=r}));
+ const read=store.getItem('session');
+ const replacement=JSON.stringify({access_token:jwt({sub:'user2',session_id:'sid2'}),refresh_token:'replacement',user:{id:'user2'}});
+ store.setItem('session',replacement);release(native);
+ assert.equal(await read,replacement);assert.equal(values.get('session'),replacement);
+});
+test('expired native credentials cannot replace an existing session',()=>{
+ const expired=Math.floor(now/1000)-1;
+ const old=JSON.stringify({access_token:jwt({exp:expired-100}),refresh_token:'expired-old',user:{id:'user1'}});
+ assert.equal(reconcileDriverSession(old,{accessToken:jwt({exp:expired}),refreshToken:'expired-new'},issuer,now),old);
+});
