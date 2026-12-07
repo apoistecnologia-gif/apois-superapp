@@ -39,7 +39,7 @@ function walk(dir) {
 }
 
 // Procura referências de assets emitidas no HTML e garante que cada arquivo
-// realmente existe. Falha no Codemagic antes do APK, em vez de entregar a tela
+// realmente existe. Falha na compilação antes do APK, em vez de entregar a tela
 // genérica "Algo deu errado" no aparelho.
 const refs = [...html.matchAll(/(?:src|href)=["']([^"'#?]+)["']/gi)]
   .map((match) => match[1])

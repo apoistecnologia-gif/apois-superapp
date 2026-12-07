@@ -255,7 +255,7 @@ if (existsSync(legacyColorsPath)) {
 // APOIS_CLIENT_LAUNCHER_INSTALL_V1: o Android e recriado do zero em cada build.
 // Configurar XMLs nao e suficiente: sem os bitmaps oficiais, o launcher exibe
 // o simbolo generico, como ocorreu nos APKs de homologacao do APOIS Cliente.
-// O Codemagic ja chama o instalador; executar aqui tambem cobre GitHub Actions.
+// O processo Android chama o instalador; executar aqui tambem cobre outros ambientes de CI.
 // A rotina e idempotente e utiliza a mesma marca oficial do APOIS Parceiro.
 await import('./install-superapp-launcher.mjs');
 
@@ -293,5 +293,5 @@ if (!finalManifest.includes('android:icon="@mipmap/ic_launcher"') || !finalManif
 }
 console.log(`[OK] APOIS_CLIENT_LAUNCHER_INSTALL_V1: ${densities.length} densidades, icon normal/redondo/adaptativo e splash com marca APOIS oficial; ${removedStockBranding} bitmaps de template descartados.`);
 
-// Enforce native Android scroll boundary on every QA/CI/CodeMagic build.
+// Enforce native Android scroll boundary on every QA/CI build.
 protectNativeWebView('cliente');

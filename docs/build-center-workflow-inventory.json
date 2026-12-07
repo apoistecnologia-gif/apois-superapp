@@ -213,7 +213,13 @@
     "scripts/qa/test-partner-qa280-native-build-gate-v1.test.mjs",
     "README.md",
     ".env.example",
-    ".gitignore"
+    ".gitignore",
+    "scripts/configure-partner-android.mjs",
+    "scripts/configure-partner-firebase.mjs",
+    "scripts/configure-superapp-android.mjs",
+    "scripts/harden-motorista-field-runtime.mjs",
+    "scripts/normalize-partner-motorista-dist.mjs",
+    "scripts/test-cash-postgres-isolated-v1.sh"
   ],
   "retiredBrandAssets": [
     {

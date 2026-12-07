@@ -24,7 +24,7 @@ function parseFirebaseConfig(input) {
     attempts.push({ label, value });
   };
 
-  // Codemagic pode guardar o conteúdo do google-services.json diretamente em uma
+  // O ambiente privado pode guardar o conteúdo do google-services.json diretamente em uma
   // variável segura, mesmo quando o nome histórico da variável termina em BASE64.
   addAttempt('JSON direto', input);
 

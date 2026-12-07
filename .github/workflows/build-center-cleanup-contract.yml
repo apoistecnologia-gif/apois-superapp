@@ -49,3 +49,15 @@ jobs:
           test ! -e "scripts/qa/stamp-$retired-android-version-v1.mjs"
           node scripts/qa/test-android-apk-badging-v1.mjs
           node --test scripts/qa/test-partner-qa280-native-build-gate-v1.test.mjs
+      - name: Enforce no active legacy provider reference
+        run: |
+          set -euo pipefail
+          retired=code
+          retired+=magic
+          if git grep -in -I -e "$retired" -- scripts package.json README.md .env.example .gitignore .github superapp apps shared; then
+            echo 'Unexpected legacy provider in active build or application code'
+            exit 1
+          else test "$?" -eq 1; fi
+          bash -n scripts/test-cash-postgres-isolated-v1.sh
+          for path in scripts/configure-partner-android.mjs scripts/configure-partner-firebase.mjs scripts/configure-superapp-android.mjs scripts/harden-motorista-field-runtime.mjs scripts/normalize-partner-motorista-dist.mjs; do node --check "$path"; done
+          echo ACTIVE_PROVIDER_REFERENCES_ZERO
