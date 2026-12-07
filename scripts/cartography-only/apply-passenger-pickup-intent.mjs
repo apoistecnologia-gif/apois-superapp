@@ -256,7 +256,7 @@ edit('src/types/pricing.ts',s=>{
 });
 edit('src/hooks/use-pricing.tsx',s=>{
  assert.ok(s.includes('APOIS_REPORT09_PRICING_V1'));
- s=one(s,'      categoryIds: categories.map((c) => c.id),','      categoryIds: categories.map((c) => c.id),\n      serviceCategoryId: selectedCategory?.id,\n      serviceDetails: selectedCategory?.details ?? {},');
+ s=one(s,'      categoryIds: categories.map((c) => c.id),','      categoryIds: categories.map((c) => c.id),\n      ...(selectedCategory ? {serviceCategoryId: selectedCategory.id,serviceDetails:selectedCategory.details ?? {}} : {}),');
  s=one(s,'  }, [route, routeIsCurrent, orderedStops, categories]);','  }, [route, routeIsCurrent, orderedStops, categories, selectedCategory]);');
  return s;
 });
