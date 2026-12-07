@@ -29,7 +29,9 @@ jobs:
       - name: Inventory old branding without changing app resources
         run: |
           set -euo pipefail
-          python3 -B scripts/qa/inventory-brand-assets.py
+          python3 -m venv "$RUNNER_TEMP/apois-brand-audit"
+          "$RUNNER_TEMP/apois-brand-audit/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: Pillow==12.0.0
+          "$RUNNER_TEMP/apois-brand-audit/bin/python" -B scripts/qa/inventory-brand-assets.py
           retired=code
           retired+=magic
           if git grep -il -I -e "$retired" -- .; then echo RETIRED_CI_REFERENCES_REMAIN; else test "$?" -eq 1; fi
