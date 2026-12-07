@@ -1,5 +1,5 @@
 // HML-PAX-013: run after signed-review overlay, only in disposable Passenger workspace.
-// Preserve GPS, auth, dispatch eligibility and pricing services. Explicit manual choice is not GPS.
+// Preserve GPS, auth and dispatch eligibility. Fare requests mirror the chosen category details.
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,realpathSync,existsSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
@@ -225,6 +225,25 @@ edit('src/components/map/PassengerMap.tsx',s=>{
  s=one(s,'selectionMode=false,recenterNonce=0,onSelectionCenterChange','selectionMode=false,recenterNonce=0,pickupRevision="",onSelectionCenterChange');
  s=one(s,'const intent=JSON.stringify([selectionMode,focusPickup,isTrip,approachMode,','const intent=JSON.stringify([selectionMode,focusPickup,isTrip,approachMode,pickupRevision,');
  s=one(s,'   if(!changed)return;\n   const h=map.getContainer().clientHeight;\n   map.easeTo({center:lngLat(origin),zoom:15.5,offset:[0,-Math.min(160,h*.2)],duration:400});','   const prior=followed.current;\n   if(!changed&&prior&&Math.hypot((origin.lat-prior.p.lat)*111320,(origin.lng-prior.p.lng)*111320*Math.cos(origin.lat*Math.PI/180))<85)return;\n   homeRecenter(map,origin,15.5);followed.current={p:origin,at:Date.now()};');
+ return s;
+});
+// BHO10: the generated Report09 pricing hook already keys asynchronous results
+// by the request. Carry exactly the same selected-category details as create.
+edit('src/types/pricing.ts',s=>{
+ if(s.includes('serviceCategoryId?:'))throw Error('BHO10 pricing type already patched');
+ return one(s,'  categoryIds?: string[];','  categoryIds?: string[];\n  serviceCategoryId?: string;\n  serviceDetails?: ServiceDetails;');
+});
+edit('src/hooks/use-pricing.tsx',s=>{
+ assert.ok(s.includes('APOIS_REPORT09_PRICING_V1'));
+ s=one(s,'      categoryIds: categories.map((c) => c.id),','      categoryIds: categories.map((c) => c.id),\n      serviceCategoryId: selectedCategory?.id,\n      serviceDetails: selectedCategory?.details ?? {},');
+ s=one(s,'  }, [route, routeIsCurrent, orderedStops, categories]);','  }, [route, routeIsCurrent, orderedStops, categories, selectedCategory]);');
+ return s;
+});
+edit('src/services/pricing/pricing-service.ts',s=>{
+ // One unavailable category without a price must not hide every valid option.
+ s=one(s,'  const estimatedPrice =\n','  const available = readBoolean(value, "available") ?? true;\n  const quotedPrice =\n');
+ s=one(s,'    readNumber(value, "total");\n\n  if (!categoryId || estimatedPrice === undefined) {','    readNumber(value, "total");\n  const estimatedPrice=quotedPrice??(available?undefined:0);\n\n  if (!categoryId || estimatedPrice === undefined || estimatedPrice<0 || (available&&estimatedPrice<=0)) {');
+ s=one(s,'    available: readBoolean(value, "available") ?? true,','    available,');
  return s;
 });
 edit('src/hooks/rides/use-ride-request.tsx',s=>{

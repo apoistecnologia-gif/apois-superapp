@@ -172,3 +172,37 @@ test('generated manual selection and central destination setter require an expli
  assert.doesNotMatch(search,/Número da residência \(opcional\)/);
  assert.ok(destination.includes('!confirmedAddressNumber(next.formattedAddress)'));
 });
+
+test('generated pricing sends selected service details and discards late prices after those details change',async()=>{
+ const h=harness(),calls=[],categories=[{id:"freight"}];
+ let selected={id:"freight",details:{ajudantes:"um"}};
+ const routeState={route:{requestKey:"route",origin:{lat:-9.4,lng:-40.5},destination:{lat:-9.41,lng:-40.51},distanceMeters:1500,durationSeconds:300},isCurrent:true};
+ const {PricingProvider}=load('hooks/use-pricing.tsx',{...h.modules,
+  '@/hooks/use-route':{useRoute:()=>routeState},
+  '@/hooks/use-ride-categories':{useRideCategories:()=>({selectedCategory:selected,categories})},
+  '@/hooks/rides/use-ride-stops':{useRideStops:()=>({orderedStops:stops})},
+  '@/services/pricing/pricing-service':{pricingService:{estimateFares(request){const d=deferred();calls.push({request,...d});return d.promise;}}},
+ },h.globals);
+ const render=()=>h.render(PricingProvider);
+ render();h.runTimers();assert.equal(calls.length,1);
+ assert.deepEqual(calls[0].request.serviceDetails,{ajudantes:"um"});
+ assert.equal(calls[0].request.serviceCategoryId,"freight");
+ selected={id:"freight",details:{ajudantes:"dois"}};
+ assert.equal(render().isCurrent,false);
+ calls[0].resolve({estimates:[{categoryId:"freight",estimatedPrice:12,available:true}]});await settle();assert.equal(render().estimate,null);
+ h.runTimers();assert.equal(calls.length,2);
+ assert.deepEqual(calls[1].request.serviceDetails,{ajudantes:"dois"});
+ calls[1].resolve({estimates:[{categoryId:"freight",estimatedPrice:20,available:true}]});await settle();
+ assert.equal(render().estimate.estimatedPrice,20);
+ const request=src('hooks/rides/use-ride-request.tsx');
+ assert.ok(request.includes('service_details: selectedCategory.details ?? {}'),'creation uses same service details');
+ assert.ok(request.includes('destination?.formattedAddress'),'confirmed destination reference sent');
+});
+test('generated pricing service permits unavailable category without hiding valid estimates',async()=>{
+ const {pricingService}=load('services/pricing/pricing-service.ts',{
+  '@/integrations/supabase/client':{supabase:{functions:{invoke:async()=>({data:{ok:true,estimates:[{categoryId:"car",estimatedPrice:25,available:true},{categoryId:"freight",available:false,unavailableReason:"Sem tarifa"}]},error:null})}}}
+ });
+ const response=await pricingService.estimateFares({categoryIds:["car","freight"]});
+ assert.equal(response.estimates[0].estimatedPrice,25);
+ assert.equal(response.estimates[1].available,false);assert.equal(response.estimates[1].estimatedPrice,0);
+});
