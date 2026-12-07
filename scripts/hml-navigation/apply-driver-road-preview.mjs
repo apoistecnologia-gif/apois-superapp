@@ -272,18 +272,32 @@ export function patchDriverRoadPreview(s){
  const finishGuard=/^([ \t]*)(const completedRide = )?(await\s+callComplete\s*\(\s*\{\s*data\s*:\s*\{\s*rideId\s*:\s*active\.id\s*,?\s*\}\s*\}\s*\))/gm;
  const finishMatches=[...s.matchAll(finishGuard)];
  assert.equal(finishMatches.length,finishCalls.length,'BHO9 all canonical finish paths guarded');
- s=s.replace(finishGuard,(_,indent,assignment,call)=>indent+'if(!confirmDriverFinish(active)) return;\n'+indent+(assignment??'')+call);
+ s=s.replace(finishGuard,(_,indent,assignment)=>indent+'const finishIntent=confirmDriverFinish(active);\n'+indent+'if(!finishIntent)return;\n'+indent+'const finishResult=await completeDriverWithIntent(active,finishIntent);\n'+indent+'if(!finishResult.ok)return;\n'+indent+(assignment??'')+'finishResult.ride');
  const guardAt='  // Rota da corrida ativa.';
  s=once(s,guardAt,[
- '  // BHO9: a safe exceptional exit is always possible after explicit confirmation.',
- '  function confirmDriverFinish(ride:RideRow):boolean{',
- '    const live=activeRef.current;',
- '    if(!live||live.id!==ride.id||live.status!=="em_viagem")return false;',
- '    const proximity=finishProximity(positionRef.current,roadFixRef.current,{lat:live.destination_lat,lng:live.destination_lng},Date.now());',
- '    if(proximity==="near")return true;',
- '    const message=proximity==="far"?"Você está fora do destino confirmado.":"Não foi possível confirmar sua posição no destino.";',
+ '  // BHO10: pass only identity and explicit completion intent, never client price.',
+ '  type DriverFinishIntent="destination"|"early_requested";',
+ '  function askDriverEarlyFinish(ride:RideRow,message:string):"early_requested"|null{',
+ '    if(activeRef.current?.id!==ride.id||activeRef.current?.status!=="em_viagem")return null;',
  '    const confirmed=window.confirm(message+" O passageiro solicitou desembarque neste local? Pare em um local seguro. Confirmar encerra a corrida; Cancelar mantém a viagem ativa.");',
- '    return confirmed&&activeRef.current?.id===ride.id&&activeRef.current?.status==="em_viagem";',
+ '    return confirmed&&activeRef.current?.id===ride.id&&activeRef.current?.status==="em_viagem"?"early_requested":null;',
+ '  }',
+ '  function confirmDriverFinish(ride:RideRow):DriverFinishIntent|null{',
+ '    const live=activeRef.current;',
+ '    if(!live||live.id!==ride.id||live.status!=="em_viagem")return null;',
+ '    const proximity=finishProximity(positionRef.current,roadFixRef.current,{lat:live.destination_lat,lng:live.destination_lng},Date.now());',
+ '    if(proximity==="near")return "destination";',
+ '    return askDriverEarlyFinish(ride,proximity==="far"?"Você está fora do destino confirmado.":"Não foi possível confirmar sua posição no destino.");',
+ '  }',
+ '  async function completeDriverWithIntent(ride:RideRow,intent:DriverFinishIntent):Promise<{ok:true;ride:unknown}|{ok:false}>{',
+ '    if(activeRef.current?.id!==ride.id||activeRef.current?.status!=="em_viagem")return {ok:false};',
+ '    try{return {ok:true,ride:await callComplete({data:{rideId:ride.id,completionIntent:intent}})};}',
+ '    catch(error){',
+ '      if(intent!=="destination"||!(error instanceof Error)||error.message!=="finish_confirmation_required")throw error;',
+ '      const exceptional=askDriverEarlyFinish(ride,"O servidor não confirmou sua chegada ao destino.");',
+ '      if(!exceptional)return {ok:false};',
+ '      return {ok:true,ride:await callComplete({data:{rideId:ride.id,completionIntent:exceptional}})};',
+ '    }',
  '  }',
  guardAt
  ].join('\n'));
@@ -353,6 +367,14 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  for(const [name,content] of [['hml-regional-route-client.ts',client],['driver-road-preview.ts',adapter],['driver-road-guidance.ts',readFileSync(resolve(here,'driver-road-guidance.ts'),'utf8')]]){
   const dest=resolve(root,'src/lib',name);assert.ok(!existsSync(dest),name);writeFileSync(dest,content,{flag:'wx'});
  }
+ // Preserve the old Edge contract while preparing the explicit intent for the
+ // reviewed guarded backend. Never retry a failed/ambiguous finalization.
+ const lifecycle=resolve(root,'src/lib/driverRideLifecycle.mobile.ts');
+ let life=readFileSync(lifecycle,'utf8');
+ life=once(life,'finalizarCorridaMobile<T extends { rideId: string }>','finalizarCorridaMobile<T extends { rideId: string; completionIntent?: "destination"|"early_requested" }>');
+ life=once(life,'const ride = await callDriverRedispatchFunction("driver-finish-redispatch", {\n    ride_id: rideId,','const ride = await callDriverRedispatchFunction("driver-finish-redispatch", {\n    ride_id: rideId,\n    completion_intent: data.completionIntent??"destination",');
+ life=once(life,'const { data: response, error } = await supabase.functions.invoke(functionName, { body });','const { data: response, error } = await supabase.functions.invoke(functionName, { body });\n  if(functionName==="driver-finish-redispatch"&&error){\n    const ctx=(error as {context?:unknown}).context;\n    if(typeof Response!=="undefined"&&ctx instanceof Response&&ctx.status===409){\n      const result=await ctx.clone().json().catch(()=>null);\n      if(result?.error_code==="finish_confirmation_required"&&result?.completion==="not_performed")throw Error("finish_confirmation_required");\n    }\n  }');
+ writeFileSync(lifecycle,life);
  writeFileSync(path,changed);
  console.log('DRIVER_REGIONAL_ROAD_PREVIEW_CAR_NO_STOPS_NO_FAKE_DISTANCE_NO_VOICE_OR_AUTHORITY_CHANGE');
 }

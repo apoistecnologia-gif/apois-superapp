@@ -57,3 +57,7 @@ test('turn banner uses APOIS red and charcoal rather than reference screenshot t
  const banner=source.slice(start,end);for(const c of ['#202124','#34363A','#B91C1C'])assert.ok(banner.includes(c),c);
  assert.doesNotMatch(banner,/#075D66|#064A52/i);
 });
+
+test('early finish intent reaches the canonical Edge and only explicit server denial can prompt a retry',()=>{
+ for(const token of ['completionIntent:intent','completionIntent:exceptional','completion_intent: data.completionIntent','result?.completion==="not_performed"','error.message!=="finish_confirmation_required"','if(!finishResult.ok)return;','askDriverEarlyFinish'])assert.ok(source.includes(token),token);
+});
