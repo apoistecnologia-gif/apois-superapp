@@ -1,3 +1,4 @@
+import { verifyAndroidReleasePlan } from './verify-android-release-plan.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -188,12 +189,8 @@ requireAll('scripts/install-partner-splash.mjs', [
   'Splash padrão do template Android permaneceu ativo no Parceiro.',
 ], 'Splash nativo do Parceiro usa fundo preto e identidade APOIS em vez do template Android');
 
-requireAll('codemagic.yaml', [
-  'node scripts/install-partner-splash.mjs',
-  'drawable/apois_partner_splash.xml',
-  'windowSplashScreenBackground">#050505<',
-  'windowSplashScreenAnimatedIcon">@mipmap/ic_launcher<',
-], 'Codemagic instala e valida splash APOIS antes de compilar o APK Parceiro');
+try { verifyAndroidReleasePlan(); console.log('[OK] contrato Android centralizado; liberação externa ainda bloqueada'); }
+catch (error) { console.error('[FAIL] contrato Android: '+error.message); failed = true; }
 
 requireAll('scripts/harden-partner-entregador-finance.mjs', [
   'Recebimento direto em homologação',

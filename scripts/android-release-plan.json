@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "status": "MIGRATION_CANDIDATE_NOT_APPROVED",
+  "releaseEnabled": false,
+  "centralRepository": "apoistecnologia-gif/apois-build-center",
+  "toolchain": {
+    "nodeMajor": 24,
+    "bun": "1.3.14",
+    "javaMajor": 21,
+    "androidApi": 36,
+    "buildTools": "36.0.0"
+  },
+  "roles": {
+    "passenger": {
+      "package": "br.com.apois.app",
+      "host": "superapp/shell",
+      "artifacts": [
+        "APOIS-Superapp.apk",
+        "APOIS-Superapp.aab"
+      ],
+      "expectedSigningSha1": "98:7C:6A:7A:BE:26:9C:1E:5A:01:B5:B7:98:A9:6D:56:66:D8:5E:69",
+      "versionPolicy": "explicit_monotonic_version_required",
+      "requireVerifiedPins": true,
+      "strictNativeConfig": true,
+      "ridesPushEnabled": false,
+      "steps": [
+        {
+          "name": "Validate release environment",
+          "script": "set -euo pipefail\n: \"${CORRIDAS_VITE_SUPABASE_URL:?Add CORRIDAS_VITE_SUPABASE_URL to private build center}\"\n: \"${CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY:?Add CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY to private build center}\"\n: \"${VITE_SUPABASE_URL:?Existing APOIS Entregas VITE_SUPABASE_URL is required}\"\n: \"${VITE_SUPABASE_PUBLISHABLE_KEY:?Existing APOIS Entregas publishable key is required}\"\n: \"${CORRIDAS_WEB_MAPS_API_KEY:?Add CORRIDAS_WEB_MAPS_API_KEY to private build center}\"\n: \"${CORRIDAS_ANDROID_MAPS_API_KEY:?Add CORRIDAS_ANDROID_MAPS_API_KEY to private build center}\"\n: \"${FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64:?Add unified Firebase google-services.json for br.com.apois.app to private build center}\"\n: \"${APP_VERSION_CODE:?APP_VERSION_CODE is required for the customer release}\"\n: \"${APP_VERSION_NAME:?APP_VERSION_NAME is required for the customer release}\"\n: \"${EXPECTED_SIGNING_SHA1:?EXPECTED_SIGNING_SHA1 is required for the customer release}\"\n: \"${APOIS_SIGNING_KEYSTORE_PATH:?private build center keystore was not loaded}\"\n: \"${APOIS_SIGNING_STORE_PASSWORD:?private build center keystore password is missing}\"\n: \"${APOIS_SIGNING_KEY_ALIAS:?private build center key alias is missing}\"\n: \"${APOIS_SIGNING_KEY_PASSWORD:?private build center key password is missing}\"\ntest -s \"$APOIS_SIGNING_KEYSTORE_PATH\"\nnode scripts/validate-superapp-native-config.mjs"
+        },
+        {
+          "name": "Audit Superapp before build",
+          "script": "set -euo pipefail\nexport BUN_INSTALL=\"$HOME/.bun\"\nexport PATH=\"$BUN_INSTALL/bin:$PATH\"\nnpm run audit:static\nnpm run audit:ui\nnpm run audit:hardening\nnpm run audit:play-store\nnpm run audit:release-integrity\necho '[OK] auditorias obrigatórias concluídas sem falhas'"
+        },
+        {
+          "name": "Build Corridas + Entregas + shell cliente",
+          "script": "set -euo pipefail\nexport BUN_INSTALL=\"$HOME/.bun\"\nexport PATH=\"$BUN_INSTALL/bin:$PATH\"\nnpm run build:corridas\nnpm run build:entregas\nnpm run build:shell\nnpm run harden:auth-deeplinks\nnpm run inject:push-routing\nnpm run verify:dist\ntest -s superapp/shell/dist/modules/corridas/index.html\ntest -s superapp/shell/dist/modules/entregas/index.html\ntest ! -e superapp/shell/dist/modules/motorista\ngrep -R -Fq 'public-ride-tracker' superapp/shell/dist/modules/corridas\ngrep -R -Fq 'create-merchant-mercadopago-pix' superapp/shell/dist/modules/entregas\ngrep -R -Fq 'process-superapp-refund' superapp/shell/dist/modules/entregas\necho '[OK] Superapp Cliente contém somente Corridas + Entregas e integrações financeiras endurecidas'"
+        },
+        {
+          "name": "Create and harden Capacitor Android project",
+          "script": "set -euo pipefail\nexport BUN_INSTALL=\"$HOME/.bun\"\nexport PATH=\"$BUN_INSTALL/bin:$PATH\"\nbash scripts/prepare-official-android-host.sh passenger\nnode scripts/configure-superapp-android.mjs\nnode scripts/install-superapp-launcher.mjs\ngrep -Fq \"versionCode ${APP_VERSION_CODE}\" superapp/shell/android/app/build.gradle\ngrep -Fq \"versionName \\\"${APP_VERSION_NAME}\\\"\" superapp/shell/android/app/build.gradle"
+        },
+        {
+          "name": "Build APK and AAB release",
+          "script": "set -euo pipefail\ncd superapp/shell/android\n./gradlew clean assembleRelease bundleRelease --no-daemon --stacktrace\ncd ../../..\nmkdir -p build\nUNSIGNED_APK=\"$(find superapp/shell/android/app/build/outputs/apk/release \\( -name '*unsigned*.apk' -o -name 'app-release.apk' \\) | head -n 1)\"\nUNSIGNED_AAB=\"$(find superapp/shell/android/app/build/outputs/bundle/release -name '*.aab' | head -n 1)\"\ntest -s \"$UNSIGNED_APK\"\ntest -s \"$UNSIGNED_AAB\"\ncp \"$UNSIGNED_APK\" build/APOIS-Superapp-unsigned.apk\ncp \"$UNSIGNED_AAB\" build/APOIS-Superapp-unsigned.aab"
+        },
+        {
+          "name": "Sign and verify customer release artifacts",
+          "script": "set -euo pipefail\nBUILD_TOOLS=\"$(find \"$ANDROID_SDK_ROOT/build-tools\" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)\"\nALIGNED=\"build/APOIS-Superapp-aligned.apk\"\nSIGNED_APK=\"build/APOIS-Superapp.apk\"\n\"$BUILD_TOOLS/zipalign\" -f -P 16 4 build/APOIS-Superapp-unsigned.apk \"$ALIGNED\"\n\"$BUILD_TOOLS/apksigner\" sign --ks \"$APOIS_SIGNING_KEYSTORE_PATH\" --ks-key-alias \"$APOIS_SIGNING_KEY_ALIAS\" --ks-pass env:APOIS_SIGNING_STORE_PASSWORD --key-pass env:APOIS_SIGNING_KEY_PASSWORD --out \"$SIGNED_APK\" \"$ALIGNED\"\njarsigner -keystore \"$APOIS_SIGNING_KEYSTORE_PATH\" -storepass:env APOIS_SIGNING_STORE_PASSWORD -keypass:env APOIS_SIGNING_KEY_PASSWORD -signedjar build/APOIS-Superapp.aab build/APOIS-Superapp-unsigned.aab \"$APOIS_SIGNING_KEY_ALIAS\"\n\"$BUILD_TOOLS/apksigner\" verify --verbose \"$SIGNED_APK\"\nACTUAL_SHA1=\"$(\"$BUILD_TOOLS/apksigner\" verify --print-certs \"$SIGNED_APK\" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p' | head -n 1 | tr '[:lower:]' '[:upper:]')\"\ntest -n \"$ACTUAL_SHA1\"\nif [ \"$ACTUAL_SHA1\" != \"$EXPECTED_SIGNING_SHA1\" ]; then\n  echo \"[FAIL] certificado do APK Cliente diverge do esperado: $ACTUAL_SHA1\"\n  exit 1\nfi\necho \"[OK] certificado APK Cliente confirmado: $ACTUAL_SHA1\"\n\"$BUILD_TOOLS/zipalign\" -v -c -P 16 4 \"$SIGNED_APK\"\nrm -f \"$ALIGNED\""
+        }
+      ]
+    },
+    "driver": {
+      "package": "br.com.apois.parceiro",
+      "host": "superapp/partner-shell",
+      "artifacts": [
+        "APOIS-Parceiro.apk"
+      ],
+      "expectedSigningSha1": "98:7C:6A:7A:BE:26:9C:1E:5A:01:B5:B7:98:A9:6D:56:66:D8:5E:69",
+      "versionPolicy": "explicit_monotonic_version_required",
+      "requireVerifiedPins": true,
+      "strictNativeConfig": true,
+      "ridesPushEnabled": false,
+      "steps": [
+        {
+          "name": "Validate partner environment",
+          "script": "set -euo pipefail\n: \"${CORRIDAS_VITE_SUPABASE_URL:?CORRIDAS_VITE_SUPABASE_URL is required}\"\n: \"${CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY:?CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY is required}\"\n: \"${CORRIDAS_WEB_MAPS_API_KEY:?CORRIDAS_WEB_MAPS_API_KEY is required}\"\n: \"${VITE_SUPABASE_URL:?VITE_SUPABASE_URL is required for Entregas}\"\n: \"${VITE_SUPABASE_PUBLISHABLE_KEY:?VITE_SUPABASE_PUBLISHABLE_KEY is required for Entregas}\"\n: \"${FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64:?Add Firebase google-services.json with br.com.apois.parceiro to private build center}\"\n: \"${PARTNER_VERSION_CODE:?PARTNER_VERSION_CODE is required for the partner release}\"\n: \"${PARTNER_VERSION_NAME:?PARTNER_VERSION_NAME is required for the partner release}\"\n: \"${EXPECTED_SIGNING_SHA1:?EXPECTED_SIGNING_SHA1 is required for the partner release}\"\n: \"${APOIS_SIGNING_KEYSTORE_PATH:?private build center keystore was not loaded}\"\n: \"${APOIS_SIGNING_STORE_PASSWORD:?private build center keystore password is missing}\"\n: \"${APOIS_SIGNING_KEY_ALIAS:?private build center key alias is missing}\"\n: \"${APOIS_SIGNING_KEY_PASSWORD:?private build center key password is missing}\"\ntest -s \"$APOIS_SIGNING_KEYSTORE_PATH\""
+        },
+        {
+          "name": "Build Motorista + Entregador partner modules",
+          "script": "set -euo pipefail\nexport BUN_INSTALL=\"$HOME/.bun\"\nexport PATH=\"$BUN_INSTALL/bin:$PATH\"\nnpm run build:partner\ngrep -R -Fq 'Conectar Mercado Pago' superapp/partner-shell/dist/modules/motorista\ngrep -R -Fq 'mercadopago-oauth-start' superapp/partner-shell/dist/modules/motorista\ngrep -R -Fq 'register_courier_push_device_v2' superapp/partner-shell/dist/modules/entregador\ngrep -R -Fq 'br.com.apois.parceiro' superapp/partner-shell/dist/modules/entregador"
+        },
+        {
+          "name": "Create APOIS Parceiro Android project",
+          "script": "set -euo pipefail\nexport BUN_INSTALL=\"$HOME/.bun\"\nexport PATH=\"$BUN_INSTALL/bin:$PATH\"\nbash scripts/prepare-official-android-host.sh driver\nnode scripts/configure-partner-android.mjs\nnode scripts/install-partner-launcher.mjs\nnode scripts/install-partner-splash.mjs\ngrep -Fq \"versionCode ${PARTNER_VERSION_CODE}\" superapp/partner-shell/android/app/build.gradle\ngrep -Fq \"versionName \\\"${PARTNER_VERSION_NAME}\\\"\" superapp/partner-shell/android/app/build.gradle\nMANIFEST=\"superapp/partner-shell/android/app/src/main/AndroidManifest.xml\"\ngrep -Fq 'android.permission.ACCESS_FINE_LOCATION' \"$MANIFEST\"\ngrep -Fq 'android:scheme=\"br.com.apois.parceiro\"' \"$MANIFEST\"\ntest -s superapp/partner-shell/android/app/google-services.json\ntest -s superapp/partner-shell/android/app/src/main/res/drawable/apois_partner_splash.xml\ngrep -R -Fq 'windowSplashScreenBackground\">#050505<' superapp/partner-shell/android/app/src/main/res/values*/styles.xml\ngrep -R -Fq 'windowSplashScreenAnimatedIcon\">@mipmap/ic_launcher<' superapp/partner-shell/android/app/src/main/res/values*/styles.xml\nif grep -Fq 'android:scheme=\"br.com.apois.app\"' \"$MANIFEST\" && grep -Fq 'android:pathPrefix=\"/mercadopago\"' \"$MANIFEST\"; then\n  echo '[FAIL] APOIS Parceiro ainda registra callback Mercado Pago do app cliente'\n  exit 1\nfi\necho '[OK] Android Parceiro possui scheme próprio, Firebase, splash APOIS e nenhum callback Mercado Pago legado'"
+        },
+        {
+          "name": "Build and sign APOIS Parceiro APK",
+          "script": "set -euo pipefail\ncd superapp/partner-shell/android\n./gradlew clean assembleRelease --no-daemon --stacktrace\ncd ../../..\nmkdir -p build\nUNSIGNED=\"$(find superapp/partner-shell/android/app/build/outputs/apk/release \\( -name '*unsigned*.apk' -o -name 'app-release.apk' \\) | head -n 1)\"\ntest -s \"$UNSIGNED\"\nBUILD_TOOLS=\"$(find \"$ANDROID_SDK_ROOT/build-tools\" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)\"\nALIGNED=\"build/APOIS-Parceiro-aligned.apk\"\nSIGNED=\"build/APOIS-Parceiro.apk\"\n\"$BUILD_TOOLS/zipalign\" -f -P 16 4 \"$UNSIGNED\" \"$ALIGNED\"\n\"$BUILD_TOOLS/apksigner\" sign --ks \"$APOIS_SIGNING_KEYSTORE_PATH\" --ks-key-alias \"$APOIS_SIGNING_KEY_ALIAS\" --ks-pass env:APOIS_SIGNING_STORE_PASSWORD --key-pass env:APOIS_SIGNING_KEY_PASSWORD --out \"$SIGNED\" \"$ALIGNED\"\n\"$BUILD_TOOLS/apksigner\" verify --verbose \"$SIGNED\"\nACTUAL_SHA1=\"$(\"$BUILD_TOOLS/apksigner\" verify --print-certs \"$SIGNED\" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p' | head -n 1 | tr '[:lower:]' '[:upper:]')\"\ntest -n \"$ACTUAL_SHA1\"\nif [ \"$ACTUAL_SHA1\" != \"$EXPECTED_SIGNING_SHA1\" ]; then\n  echo \"[FAIL] certificado do APK Parceiro diverge do esperado: $ACTUAL_SHA1\"\n  exit 1\nfi\necho \"[OK] certificado APK Parceiro confirmado: $ACTUAL_SHA1\"\n\"$BUILD_TOOLS/zipalign\" -v -c -P 16 4 \"$SIGNED\"\nrm -f \"$ALIGNED\"\ntest -s \"$SIGNED\""
+        }
+      ]
+    }
+  }
+}

@@ -148,7 +148,7 @@ O cliente de Entregas possui caminho interno de solicitação de exclusão em **
 
 ## Android / Google Play
 
-Os projetos nativos são recriados pelo Capacitor no Codemagic e recebem hardening determinístico antes do release:
+Os projetos nativos são recriados pelo Capacitor na central privada de compilação e recebem hardening determinístico antes do release:
 
 - `br.com.apois.app` para Cliente;
 - `br.com.apois.parceiro` para Parceiro;
@@ -164,22 +164,9 @@ O Parceiro não solicita `ACCESS_BACKGROUND_LOCATION`; o rastreamento operaciona
 
 ## Builds oficiais
 
-Os únicos workflows móveis oficiais em `codemagic.yaml` são:
+A central privada `apois-build-center` é o destino da migração. O contrato em `scripts/android-release-plan.json` é uma proposta de migração, não um workflow executável. A liberação permanece bloqueada até verificar fontes, ambiente remoto, chaves, versões, compilação e dispositivos.
 
-```text
-android-superapp-experimental
-android-partner-superapp
-```
-
-Artefatos:
-
-```text
-APOIS-Superapp.apk
-APOIS-Superapp.aab
-APOIS-Parceiro.apk
-```
-
-Não há workflow oficial para `APOIS-Motorista.apk` ou `APOIS-Entregador.apk` separados.
+Os únicos pacotes oficiais são Cliente e Parceiro. Artefatos previstos: APOIS-Superapp.apk, APOIS-Superapp.aab e APOIS-Parceiro.apk. Não são aceitos APKs separados legados.
 
 ## Validações
 
@@ -217,15 +204,15 @@ Parceiro também exige:
 FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64
 ```
 
-Além das variáveis de assinatura fornecidas pelo Codemagic:
+Além das variáveis de assinatura fornecidas exclusivamente pelo ambiente privado:
 
 ```text
-CM_KEYSTORE_PATH
-CM_KEYSTORE_PASSWORD
-CM_KEY_ALIAS
-CM_KEY_PASSWORD
+APOIS_SIGNING_KEYSTORE_PATH
+APOIS_SIGNING_STORE_PASSWORD
+APOIS_SIGNING_KEY_ALIAS
+APOIS_SIGNING_KEY_PASSWORD
 ```
 
 ## Gate antes do release
 
-Um artefato só deve ser tratado como validado depois que o respectivo workflow real do Codemagic concluir sem falhas. Auditoria estática não substitui compilação Android nem teste físico em aparelho.
+Um artefato só deve ser tratado como validado depois que o respectivo processo real da central privada concluir sem falhas. Auditoria estática não substitui compilação Android nem teste físico em aparelho.

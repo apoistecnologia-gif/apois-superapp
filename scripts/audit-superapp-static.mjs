@@ -1,3 +1,4 @@
+import { verifyAndroidReleasePlan } from './verify-android-release-plan.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { dirname } from 'node:path';
@@ -46,13 +47,8 @@ for (const [name, commit] of Object.entries(expectedPins)) {
   }
 }
 
-const workflowsDir = resolve(root, '.github/workflows');
-if (existsSync(workflowsDir) && readdirSync(workflowsDir).some((name) => /\.ya?ml$/i.test(name))) {
-  console.error('[FAIL] Superapp voltou a conter GitHub Actions; builds devem ocorrer somente no Codemagic');
-  failed = true;
-} else {
-  console.log('[OK] nenhum GitHub Action ativo no Superapp');
-}
+try { verifyAndroidReleasePlan(); console.log('[OK] contrato Android centralizado; liberação externa ainda bloqueada'); }
+catch (error) { console.error('[FAIL] contrato Android: '+error.message); failed = true; }
 
 const obsoleteFiles = [
   'scripts/normalize-corridas-superapp-input.mjs',
@@ -292,26 +288,7 @@ requireText(
   'Capacitor usa package unificado e barras Android legíveis',
 );
 
-requireText(
-  'codemagic.yaml',
-  [
-    'android-superapp-experimental:',
-    'APP_PACKAGE: "br.com.apois.app"',
-    'BUN_VERSION: "1.3.14"',
-    'bash -s "bun-v${BUN_VERSION}"',
-    'test "$(bun --version)" = "$BUN_VERSION"',
-    'EXPECTED_SIGNING_SHA1: "98:7C:6A:7A:BE:26:9C:1E:5A:01:B5:B7:98:A9:6D:56:66:D8:5E:69"',
-    'APOIS_STRICT_NATIVE_CONFIG: "1"',
-    'npm run verify:pins',
-    'APOIS-Superapp.apk',
-  ],
-  'Codemagic preserva toolchain, package, assinatura, pins e nome final esperados',
-);
-forbidText(
-  'codemagic.yaml',
-  ['cmp -s superapp/branding/apois-launcher.png superapp/shell/android'],
-  'Codemagic não pressupõe que PNG redimensionado seja byte-idêntico à arte fonte',
-);
+// Requisitos de toolchain, assinatura e artefatos validados no contrato acima.
 
 requireText(
   '.env.example',

@@ -1,3 +1,4 @@
+import { verifyAndroidReleasePlan } from './verify-android-release-plan.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -38,13 +39,8 @@ function forbidAll(path, markers, label) {
   }
 }
 
-const workflowsDir = resolve(root, '.github/workflows');
-if (existsSync(workflowsDir) && readdirSync(workflowsDir).some((name) => /\.ya?ml$/i.test(name))) {
-  console.error('[FAIL] release integrity: GitHub Actions voltou a existir; o build oficial é Codemagic');
-  failed = true;
-} else {
-  console.log('[OK] release integrity: nenhum GitHub Action ativo');
-}
+try { verifyAndroidReleasePlan(); console.log('[OK] contrato Android centralizado; liberação externa ainda bloqueada'); }
+catch (error) { console.error('[FAIL] contrato Android: '+error.message); failed = true; }
 
 requireAll('package.json', [
   '"audit:play-store": "node scripts/audit-superapp-play-store.mjs"',
@@ -61,22 +57,7 @@ requireAll('.apois/modules.json', [
   '"install": ["bun", "install"]',
 ], 'Entregas executa hardeners críticos e reconcilia dependências somente na cópia .work');
 
-requireAll('codemagic.yaml', [
-  'name: APOIS Superapp - Android Release',
-  'APP_PACKAGE: "br.com.apois.app"',
-  'APP_VERSION_CODE: "1"',
-  'APP_VERSION_NAME: "1.0.0"',
-  'APOIS_SUPERAPP_RIDES_PUSH_ENABLED: "0"',
-  'assembleRelease bundleRelease',
-  'zipalign" -v -c -P 16 4 "$SIGNED_APK"',
-  'APOIS-Superapp.apk',
-  'APOIS-Superapp.aab',
-], 'Codemagic entrega APK/AAB, versão explícita e verificação de 16 KB');
-
-forbidAll('codemagic.yaml', [
-  'APOIS_SUPERAPP_RIDES_PUSH_ENABLED: "1"',
-  'assembleDebug',
-], 'release não habilita Push Corridas não homologado nem build debug');
+// Plano estático não autoriza execução de release. A central privada controla a liberação.
 
 requireAll('scripts/harden-superapp-android-security.mjs', [
   "['compileSdkVersion', 36]",

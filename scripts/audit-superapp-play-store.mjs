@@ -1,3 +1,4 @@
+import { verifyAndroidReleasePlan } from './verify-android-release-plan.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -64,25 +65,8 @@ requireAll('scripts/install-superapp-launcher.mjs', [
   'android:usesCleartextTraffic="false"',
 ], 'launcher/adaptive icon executa após hardening Android');
 
-requireAll('codemagic.yaml', [
-  'android-superapp-experimental:',
-  'name: APOIS Superapp - Android Release',
-  'APP_PACKAGE: "br.com.apois.app"',
-  'APP_VERSION_CODE: "1"',
-  'APP_VERSION_NAME: "1.0.0"',
-  'APOIS_SUPERAPP_RIDES_PUSH_ENABLED: "0"',
-  'assembleRelease bundleRelease',
-  'zipalign" -v -c -P 16 4 "$SIGNED_APK"',
-  'jarsigner',
-  'APOIS-Superapp.apk',
-  'APOIS-Superapp.aab',
-], 'Codemagic prepara APK/AAB assinados e verifica empacotamento 16 KB');
-
-forbidAll('codemagic.yaml', [
-  '.github/workflows',
-  'APOIS_SUPERAPP_RIDES_PUSH_ENABLED: "1"',
-  '${CORRIDAS_PUBLIC_APP_URL:?Add a public HTTPS CORRIDAS_PUBLIC_APP_URL to Codemagic}',
-], 'release não usa Actions, não ativa Push Corridas sem prova e não bloqueia build por recurso opcional');
+try { verifyAndroidReleasePlan(); console.log('[OK] contrato Android centralizado; liberação externa ainda bloqueada'); }
+catch (error) { console.error('[FAIL] contrato Android: '+error.message); failed = true; }
 
 requireAll('scripts/validate-superapp-native-config.mjs', [
   "APP_PACKAGE !== 'br.com.apois.app'",

@@ -1,3 +1,4 @@
+import { verifyAndroidReleasePlan } from './verify-android-release-plan.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -65,26 +66,8 @@ requireAll('.apois/source-lock.json', [
   'pinned read-only source snapshots',
 ], 'snapshots protegidos permanecem fixados nos commits oficiais');
 
-const codemagic = read('codemagic.yaml');
-const workflowKeys = [...codemagic.matchAll(/^  ([a-z0-9-]+):$/gm)].map((match) => match[1]);
-const expectedWorkflows = ['android-superapp-experimental', 'android-partner-superapp'];
-if (workflowKeys.length !== expectedWorkflows.length || expectedWorkflows.some((key) => !workflowKeys.includes(key))) {
-  fail(`Codemagic deve conter somente dois workflows oficiais; encontrados ${workflowKeys.join(', ') || 'nenhum'}`);
-} else ok('Codemagic contém somente Superapp Cliente e APOIS Parceiro');
-
-for (const marker of [
-  'APOIS-Superapp.apk',
-  'APOIS-Superapp.aab',
-  'APOIS-Parceiro.apk',
-  'npm run verify:pins',
-  'npm run audit:ui',
-]) {
-  if (!codemagic.includes(marker)) fail(`Codemagic sem gate/artefato obrigatório: ${marker}`);
-}
-for (const forbidden of ['APOIS-Motorista.apk', 'APOIS-Entregador.apk', 'android-field-apps-test:', 'assembleDebug']) {
-  if (codemagic.includes(forbidden)) fail(`Codemagic reintroduziu fluxo legado: ${forbidden}`);
-}
-if (!failed) ok('Codemagic não reintroduz APKs separados nem build debug');
+try { verifyAndroidReleasePlan(); console.log('[OK] contrato Android centralizado; liberação externa ainda bloqueada'); }
+catch (error) { console.error('[FAIL] contrato Android: '+error.message); failed = true; }
 
 requireAll('superapp/shell/build.mjs', [
   "import '../../scripts/harden-superapp-shell-mobile-ui.mjs';",
@@ -150,12 +133,9 @@ requireAll('scripts/harden-partner-entregador-theme.mjs', [
   '#f6be1c',
 ], 'Entregador preserva a mesma identidade preto/dourado do ecossistema APOIS');
 
-const workflowsDir = resolve('.github/workflows');
-if (existsSync(workflowsDir) && readdirSync(workflowsDir).some((name) => /\.ya?ml$/i.test(name))) {
-  fail('GitHub Actions reapareceu; release oficial deve continuar no Codemagic');
-} else ok('não há GitHub Actions concorrendo com o caminho oficial de release');
+// A verificação acima rejeita pipelines de publicação concorrentes.
 
 if (!failed) {
-  console.log('[OK] Final integration v22: auditoria estática integrada concluída; código está liberado para a etapa externa de compilação/homologação no Codemagic.');
+  console.log('[OK] Final integration v22: auditoria estática integrada concluída; candidato estrutural verificado; homologação e liberação externas ainda pendentes.');
 }
 process.exit(failed ? 1 : 0);
