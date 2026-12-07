@@ -1,7 +1,7 @@
 // Read-only visual guidance from real, validated Valhalla geometry. No ride authority.
 type Point={lat:number;lng:number};
 type Step=Point&{instruction:string};
-export type DriverGuidance={instruction:string;distanceMeters:number;stepKey:string;nextInstruction?:string;projectedPosition?:Point};
+export type DriverGuidance={instruction:string;distanceMeters:number;stepKey:string;nextInstruction?:string;projectedPosition?:Point;remainingFraction?:number};
 export type GuidanceRoute={points:readonly Point[];progress:readonly number[];steps:readonly {along:number;instruction:string;stepKey:string}[]};
 const rad=Math.PI/180, earth=6371000;
 const valid=(p:Point)=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
@@ -44,7 +44,7 @@ export function guidanceAtPosition(route:GuidanceRoute|null,p:Point|null,accurac
  // Withhold instructions rather than choosing an unrelated maneuver.
  if(hits.some(h=>h.offset<=best+Math.max(6,accuracy*.5)&&Math.abs(h.along-along)>60))return null;
  const index=route.steps.findIndex(s=>s.along>=along-7),next=route.steps[index];
- return next?{instruction:next.instruction,distanceMeters:Math.max(0,next.along-along),stepKey:next.stepKey,...(route.steps[index+1]?{nextInstruction:route.steps[index+1]!.instruction}:{}),...(projectedPosition?{projectedPosition}:{})}:null;
+ return next?{instruction:next.instruction,distanceMeters:Math.max(0,next.along-along),stepKey:next.stepKey,remainingFraction:Math.max(0,Math.min(1,1-along/route.progress.at(-1)!)),...(route.steps[index+1]?{nextInstruction:route.steps[index+1]!.instruction}:{}),...(projectedPosition?{projectedPosition}:{})}:null;
 }
 
 // Spoken prompts use the real current maneuver only, never a fabricated distance.
@@ -75,4 +75,14 @@ export function finishProximity(p:Point|null,fix:{lat:number;lng:number;at:numbe
  !Number.isFinite(now)||!Number.isFinite(fix.at)||now<fix.at||now-fix.at>=15000||
  !Number.isFinite(fix.accuracy)||fix.accuracy<0||fix.accuracy>35)return "unverified";
  return distance(p,target)+fix.accuracy<=100?"near":"far";
+}
+
+/** Estimate remaining road metrics only from a current, unambiguous route match.
+ * Time is a proportional estimate between actual provider refreshes, not live traffic.
+ * The contracted fare, route distance and raw GPS are never modified. */
+export function remainingRoadMetrics(g:DriverGuidance|null,km:number|null,seconds:number|null):{km:number|null;seconds:number|null}{
+ const fraction=g?.remainingFraction;
+ if(typeof fraction!=="number"||!Number.isFinite(fraction)||fraction<0||fraction>1)return {km:null,seconds:null};
+ return {km:typeof km==="number"&&Number.isFinite(km)&&km>0?km*fraction:null,
+ seconds:typeof seconds==="number"&&Number.isFinite(seconds)&&seconds>0?seconds*fraction:null};
 }

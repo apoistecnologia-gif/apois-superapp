@@ -34,7 +34,7 @@ export function patchDriverNavigationViewport(s){
 export function patchDriverRoadPreview(s){
  assert.ok(s.includes('APOIS_QA239_EXTERNAL_ROUTES_ONLY_V1')&&s.includes('APOIS_PARTNER_QA242_GPS_DISTANCE_HUD_V1'));
  assert.ok(!s.includes('APOIS_DRIVER_REGIONAL_ROAD_PREVIEW_V1'));
- s=once(s,'import { computeDriverRoute } from "@/lib/driverRoutes.mobile";','import {computeRegionalDriverPreview as computeDriverRoute,roadDeviation,type RoadDeviation} from "@/lib/driver-road-preview";\nimport {buildGuidanceRoute,guidanceAtPosition,guidanceVoiceCue,instructionGlyph,finishProximity,type DriverGuidance,type GuidanceRoute} from "@/lib/driver-road-guidance";');
+ s=once(s,'import { computeDriverRoute } from "@/lib/driverRoutes.mobile";','import {computeRegionalDriverPreview as computeDriverRoute,roadDeviation,type RoadDeviation} from "@/lib/driver-road-preview";\nimport {buildGuidanceRoute,guidanceAtPosition,guidanceVoiceCue,instructionGlyph,finishProximity,remainingRoadMetrics,type DriverGuidance,type GuidanceRoute} from "@/lib/driver-road-guidance";');
 
  // Navigation preview uses actual browser GPS acquisition metadata, not the presence state.
  const positionAnchor="  const [position, setPosition] = useState<(LatLng & { heading?: number | null; speed?: number | null }) | null>(null);";
@@ -81,7 +81,7 @@ export function patchDriverRoadPreview(s){
  s=s.slice(0,gpsStart)+gps+s.slice(gpsEnd);
  // Bind preview display and camera to the exact target, not merely ride/status.
  s=once(s,"  const activeRouteKey = active ? `${active.id}-${active.status}` : null;","  const roadPreviewKey=useRef<string|null>(null);\n  const [guidanceRoute,setGuidanceRoute]=useState<{key:string;value:GuidanceRoute|null}|null>(null);\n  const activeRouteKey = active ? `${active.id}-${active.status}` : null;");
- s=once(s,"  const cameraPolyline = activeRouteKey && lastFitKeyRef.current === activeRouteKey ? polyline : EMPTY_ROUTE;","  const previewTargetKey=activeRouteKey&&active&&active.category===\"carros\"&&\n    (active.intermediates===null||Array.isArray(active.intermediates)&&active.intermediates.length===0)&&\n    [\"motorista_a_caminho\",\"motorista_chegou\",\"em_viagem\"].includes(active.status)&&\n    isRegionalPoint(activeNavigationDestination)&&roadFixIsCurrent(position,roadFix,Date.now())&&typeof navigator!==\"undefined\"&&navigator.onLine\n    ?activeRouteKey+\":\"+activeNavigationDestination.lat+\":\"+activeNavigationDestination.lng:null;\n  const cameraPolyline = previewTargetKey && roadPreviewKey.current===previewTargetKey && lastFitKeyRef.current===activeRouteKey ? polyline : EMPTY_ROUTE;\n  const roadGuidance=previewTargetKey&&roadPreviewKey.current===previewTargetKey&&guidanceRoute?.key===previewTargetKey&&roadFixIsCurrent(position,roadFix,Date.now())?guidanceAtPosition(guidanceRoute.value,position,roadFix!.accuracy):null;");
+ s=once(s,"  const cameraPolyline = activeRouteKey && lastFitKeyRef.current === activeRouteKey ? polyline : EMPTY_ROUTE;","  const previewTargetKey=activeRouteKey&&active&&active.category===\"carros\"&&\n    (active.intermediates===null||Array.isArray(active.intermediates)&&active.intermediates.length===0)&&\n    [\"motorista_a_caminho\",\"motorista_chegou\",\"em_viagem\"].includes(active.status)&&\n    isRegionalPoint(activeNavigationDestination)&&roadFixIsCurrent(position,roadFix,Date.now())&&typeof navigator!==\"undefined\"&&navigator.onLine\n    ?activeRouteKey+\":\"+activeNavigationDestination.lat+\":\"+activeNavigationDestination.lng:null;\n  const cameraPolyline = previewTargetKey && roadPreviewKey.current===previewTargetKey && lastFitKeyRef.current===activeRouteKey ? polyline : EMPTY_ROUTE;\n  const roadGuidance=previewTargetKey&&roadPreviewKey.current===previewTargetKey&&guidanceRoute?.key===previewTargetKey&&roadFixIsCurrent(position,roadFix,Date.now())?guidanceAtPosition(guidanceRoute.value,position,roadFix!.accuracy):null;\n  const remainingRoad=remainingRoadMetrics(roadGuidance,legKm,etaSeconds);");
  const start=s.indexOf('  // Rota da corrida ativa.'),end=s.indexOf('  // Voz de navegação',start);
  assert.ok(start>=0&&end>start);
  let effect=s.slice(start,end);
@@ -135,17 +135,17 @@ export function patchDriverRoadPreview(s){
  assert.doesNotMatch(effect,/const fallback = \[pos, dest\]|\(km \/ 35\)/);
  s=s.slice(0,start)+effect+s.slice(end);
  for(const target of ['origin','destination']){
-  s=once(s,'legKm={qa242StraightKm(position,{lat:active.'+target+'_lat,lng:active.'+target+'_lng})}','legKm={previewTargetKey&&roadPreviewKey.current===previewTargetKey?legKm:null}');
+  s=once(s,'legKm={qa242StraightKm(position,{lat:active.'+target+'_lat,lng:active.'+target+'_lng})}','legKm={remainingRoad.km}');
  }
  const old='<span data-apois-qa242-direct-distance="true" title="Distância aproximada em linha reta, não distância pelas ruas">{qa242FormatDistance(legKm)}</span>';
  assert.equal(s.split(old).length,3);
- s=s.replaceAll(old,'<span data-apois-road-preview="valhalla" title="Distância rodoviária calculada pelo Valhalla">{legKm===null?"Rota rodoviária indisponível":legKm<1?Math.round(legKm*1000)+" m":legKm.toFixed(1).replace(".",",")+" km"}</span>');
+ s=s.replaceAll(old,'<span data-apois-road-preview="valhalla" title="Distância rodoviária restante estimada pelo Valhalla">{legKm===null?"Rota rodoviária indisponível":legKm<1?Math.round(legKm*1000)+" m":legKm.toFixed(1).replace(".",",")+" km"}</span>');
  s=once(s,'route={active?polyline:EMPTY_ROUTE}','route={previewTargetKey&&previewTargetKey===roadPreviewKey.current?polyline:EMPTY_ROUTE}');
  // No fabricated ETA on either HUD during a phase transition.
  for(const component of ['PickupNavOverlay','ActiveTripNavOverlay']){
   const a=s.indexOf('<'+component),b=s.indexOf('etaSeconds={etaSeconds}',a);
   assert.ok(a>=0&&b>a&&b-a<12000,component);
-  s=s.slice(0,b)+'etaSeconds={previewTargetKey&&roadPreviewKey.current===previewTargetKey?etaSeconds:null}'+s.slice(b+'etaSeconds={etaSeconds}'.length);
+  s=s.slice(0,b)+'etaSeconds={remainingRoad.seconds}'+s.slice(b+'etaSeconds={etaSeconds}'.length);
  }
  // Reuse the existing guarded voice engine. Keep native experimental and web guidance mutually exclusive.
  s=once(s,'setApoisExternalNavigationOwnsVoice(current);','setApoisExternalNavigationOwnsVoice(current && import.meta.env["VITE_APOIS_DRIVER_NAVIGATION_PILOT"]==="1" || document.visibilityState!=="visible");');

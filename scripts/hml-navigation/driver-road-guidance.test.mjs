@@ -45,3 +45,14 @@ test('finish proximity requires fresh precise raw GPS and explicit exception oth
  assert.equal(finishProximity(a,{...fix,accuracy:40},a,now),"unverified");
  assert.equal(finishProximity(null,fix,a,now),"unverified");
 });
+
+import {remainingRoadMetrics} from './driver-road-guidance.ts';
+test('remaining road estimates decrease with a fresh matched position, never change the contracted metrics',()=>{
+ const r=buildGuidanceRoute([a,b,c],steps),start=guidanceAtPosition(r,a,4),middle=guidanceAtPosition(r,b,4),end=guidanceAtPosition(r,c,4);
+ assert.deepEqual(remainingRoadMetrics(start,4,600),{km:4,seconds:600});
+ const m=remainingRoadMetrics(middle,4,600);assert.ok(m.km>1.9&&m.km<2.1);assert.ok(m.seconds>285&&m.seconds<315);
+ assert.deepEqual(remainingRoadMetrics(end,4,600),{km:0,seconds:0});
+ assert.deepEqual(remainingRoadMetrics(null,4,600),{km:null,seconds:null});
+ assert.deepEqual(remainingRoadMetrics({...middle,remainingFraction:NaN},4,600),{km:null,seconds:null});
+ assert.deepEqual(remainingRoadMetrics(middle,-1,NaN),{km:null,seconds:null});
+});

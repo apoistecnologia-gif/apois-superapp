@@ -61,3 +61,7 @@ test('turn banner uses APOIS red and charcoal rather than reference screenshot t
 test('early finish intent reaches the canonical Edge and only explicit server denial can prompt a retry',()=>{
  for(const token of ['completionIntent:intent','completionIntent:exceptional','completion_intent: data.completionIntent','result?.completion==="not_performed"','error.message!=="finish_confirmation_required"','if(!finishResult.ok)return;','askDriverEarlyFinish'])assert.ok(source.includes(token),token);
 });
+
+test('navigation HUD uses remaining route estimates, not the original leg totals',()=>{
+ for(const marker of ['remainingRoadMetrics(roadGuidance,legKm,etaSeconds)','legKm={remainingRoad.km}','etaSeconds={remainingRoad.seconds}','Distância rodoviária restante estimada'])assert.ok(source.includes(marker),marker);
+});
