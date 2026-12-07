@@ -8,6 +8,29 @@ const here=dirname(fileURLToPath(import.meta.url));
 const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'driver road preview anchor '+a);return s.replace(a,()=>b);};
 // Web preview only; same age/accuracy budget as native GPS gate. Never renew age on render.
 export const roadFixIsCurrent=(position,fix,now)=>!!position&&!!fix&&Number.isFinite(now)&&Number.isFinite(fix.at)&&fix.at>0&&now>=fix.at&&now-fix.at<15000&&Number.isFinite(fix.accuracy)&&fix.accuracy>=0&&fix.accuracy<=35&&Number.isFinite(position.lat)&&Number.isFinite(position.lng)&&position.lat===fix.lat&&position.lng===fix.lng;
+// BHO8: keep the existing single MapLibre instance and ride actions.
+export function patchDriverNavigationViewport(s){
+ const root='data-apois-fullscreen-navigation={active?"true":undefined}';
+ s=once(s,root,root+' data-apois-navigation-viewport-v2={active?"true":undefined} style={active?{position:"fixed",inset:0,width:"100%",height:"auto",maxWidth:"none",maxHeight:"none",margin:0}:undefined}');
+ const start=s.indexOf(root),map=s.indexOf('<div className="absolute inset-0">',start);
+ assert.ok(map>start&&map-start<1500,'BHO8 map layer anchor');
+ const mapTag='<div className="absolute inset-0">';
+ s=s.slice(0,map)+s.slice(map).replace(mapTag,'<div data-apois-navigation-map-layer="true" className="absolute inset-0" style={{position:"absolute",inset:0,width:"100%",height:"100%",minHeight:0}}>');
+ for(const marker of ['data-apois-pickup-bottom-v4','data-apois-trip-bottom-v6']){
+  assert.equal(s.split(marker).length,2,'BHO8 footer '+marker);
+  const at=s.indexOf(marker),from=s.lastIndexOf('<div',at),to=s.indexOf('>',at);
+  assert.ok(from>=0&&to>at&&to-at<1500,'BHO8 footer bounds');
+  let tag=s.slice(from,to);
+  tag=once(tag,'style={{ paddingBottom: "max(52px, env(safe-area-inset-bottom))" }}','data-apois-navigation-floating-controls="true" style={{position:"absolute",left:"max(8px, env(safe-area-inset-left))",right:"max(8px, env(safe-area-inset-right))",bottom:"max(8px, env(safe-area-inset-bottom))",paddingBottom:0,borderRadius:18,maxHeight:"50%",overflowY:"auto",overscrollBehavior:"contain"}}');
+  s=s.slice(0,from)+tag+s.slice(to);
+ }
+ const trip=s.indexOf('data-apois-trip-bottom-v6'),rest=s.slice(trip);
+ const address=/<span className="truncate">\s*\{ride\.destination_name\s*\|\|\s*"Destino"\}\s*<\/span>/g;
+ assert.equal([...rest.matchAll(address)].length,1,'BHO8 destination address');
+ s=s.slice(0,trip)+rest.replace(address,'<span data-apois-navigation-destination="true" className="min-w-0" title={ride.destination_name || "Destino"} style={{whiteSpace:"normal",overflowWrap:"anywhere",display:"-webkit-box",WebkitBoxOrient:"vertical",WebkitLineClamp:2,overflow:"hidden"}}>{ride.destination_name || "Destino"}</span>');
+ return s;
+}
+
 export function patchDriverRoadPreview(s){
  assert.ok(s.includes('APOIS_QA239_EXTERNAL_ROUTES_ONLY_V1')&&s.includes('APOIS_PARTNER_QA242_GPS_DISTANCE_HUD_V1'));
  assert.ok(!s.includes('APOIS_DRIVER_REGIONAL_ROAD_PREVIEW_V1'));
@@ -260,7 +283,7 @@ export function patchDriverRoadPreview(s){
  s=s.slice(0,rootAt)+rootTag.replace(/className="([^"]+)"/,(_,classes)=>'className={active?'+JSON.stringify(classes.replace(/\brelative\b/,'fixed inset-0 z-30').replace(/\bw-screen\b/,'w-full'))+':'+JSON.stringify(classes)+'}')+s.slice(rootEnd);
 
  for(const marker of ['onConfirm={submitPin}','onConfirm={handleComplete}','data-apois-qa221-trip-hud','data-apois-qa221-pickup-hud','data-apois-driver-guidance'])assert.ok(s.includes(marker),marker);
- return s;
+ return patchDriverNavigationViewport(s);
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const root=realpathSync(process.argv[2]);assert.ok(root.replaceAll('\\','/').endsWith('/.work/partner-motorista'));

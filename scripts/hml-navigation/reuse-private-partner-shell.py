@@ -76,7 +76,7 @@ def verify(dest,apk):
     with zipfile.ZipFile(apk) as z:
         driver_js=[z.read(n) for n in z.namelist() if n.startswith(ROOT+DRIVER) and n.endswith('.js')]
         assert driver_js, 'driver JS missing'
-        for marker in ('Não foi possível verificar sua sessão. Confira a conexão e reabra o aplicativo.', '-auth-token', 'session_id'):
+        for marker in ('Não foi possível verificar sua sessão. Aguardando conexão para tentar novamente.', '-auth-token', 'session_id', 'data-apois-navigation-viewport-v2', 'data-apois-navigation-map-layer', 'data-apois-navigation-floating-controls', 'data-apois-navigation-destination'):
             assert any(marker.encode() in f for f in driver_js), 'driver session continuity marker missing: '+marker
     print('APOIS_DRIVER_SESSION_CONTINUITY_FINAL_APK_MARKERS_OK')
     print('FINAL_APK_ORIGINAL_NON_DRIVER_WEB_BYTES_MATCH='+str(len(found)))

@@ -32,3 +32,22 @@ test('ordinary authenticated road previews no longer depend on native navigation
  assert.ok(source.includes('isOriginalSession(data.session)'));
  assert.ok(source.includes('roadFixIsCurrent(position,roadFix,Date.now())'));
 });
+
+import {patchDriverNavigationViewport} from './apply-driver-road-preview.mjs';
+test('full viewport keeps one map, floating controls, safe area and original ride actions',()=>{
+ const fixture=`<div data-apois-fullscreen-navigation={active?"true":undefined} className={active?"fixed":"relative"}>
+ <div className="absolute inset-0"><RegionalMapSurface /></div>
+ <div data-apois-pickup-bottom-v4 className="fixed inset-x-0 bottom-0" style={{ paddingBottom: "max(52px, env(safe-area-inset-bottom))" }}><ApoisSlideAction onConfirm={submitPin}/></div>
+ <div data-apois-trip-bottom-v6 className="fixed inset-x-0 bottom-0" style={{ paddingBottom: "max(52px, env(safe-area-inset-bottom))" }}><span className="truncate">{ride.destination_name || "Destino"}</span><ApoisSlideAction onConfirm={handleComplete}/></div>
+ <MovviSheet/><RatingPanel/>
+ </div>`;
+ const result=patchDriverNavigationViewport(fixture);
+ assert.equal(result.split('data-apois-navigation-floating-controls').length,3);
+ assert.equal(result.split('<RegionalMapSurface').length,2);
+ assert.ok(result.includes('height:"auto"')&&result.includes('height:"100%"')&&result.includes('paddingBottom:0')&&result.includes('bottom:"max(8px, env(safe-area-inset-bottom))"'));
+ assert.ok(result.includes('WebkitLineClamp:2'));
+ assert.doesNotMatch(result,/max\(52px/);
+ for(const x of ['onConfirm={submitPin}','onConfirm={handleComplete}','<MovviSheet/>','<RatingPanel/>'])assert.ok(result.includes(x));
+ assert.throws(()=>patchDriverNavigationViewport(result));
+ assert.throws(()=>patchDriverNavigationViewport(fixture.replace('data-apois-trip-bottom-v6','bad')));
+});
