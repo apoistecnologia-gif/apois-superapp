@@ -1,0 +1,189 @@
+{
+  "schema": 1,
+  "baseline": "ad2a09d8ec9d80d5012db5a4c57b9561f77222a4",
+  "releaseApproved": false,
+  "mode": "cleanup_candidate_only",
+  "retired": [
+    {
+      "path": ".github/workflows/apois-client-android.yml",
+      "previousBlob": "d30ac7f09922db182809fafc1cfa0b09497bd052"
+    },
+    {
+      "path": ".github/workflows/apois-partner-android.yml",
+      "previousBlob": "42ca078002f264a4a5e2cc71153cdcfd80c68e29"
+    },
+    {
+      "path": ".github/workflows/apois-corridas-only-cliente-qa.yml",
+      "previousBlob": "b4897323bcc111300d4c80fbd3db7b0abbafc1d3"
+    },
+    {
+      "path": ".github/workflows/apois-corridas-only-motorista-qa.yml",
+      "previousBlob": "bb9a66659c1a106b62d1e69f719494b7bb0c40c3"
+    },
+    {
+      "path": ".github/workflows/official-motorista-hml-apk.yml",
+      "previousBlob": "6b5afec0c7db41f84319cdd8967c533e43f3be6a"
+    },
+    {
+      "path": ".github/workflows/official-passageiro-hml-apk.yml",
+      "previousBlob": "1ce82c6f1c9fbef225f9ef23bfe9b7ac1d0308d0"
+    },
+    {
+      "path": ".github/workflows/cartography-original-driver-android.yml",
+      "previousBlob": "31184170ed205c4c350a370959ddf6a720a7a218"
+    }
+  ],
+  "pinnedReferenceWorkflows": [
+    {
+      "path": ".github/workflows/cartography-original-passenger-android.yml",
+      "blob": "868dca35b29c187ec2e1550fa25d64565808b580"
+    },
+    {
+      "path": ".github/workflows/vps-driver-signed-ferrostar-apk.yml",
+      "blob": "eee981dc0b58e0830be7f200ef188b2cae97727e"
+    }
+  ],
+  "retained": [
+    {
+      "path": ".github/workflows/apois-actions-probe.yml",
+      "blob": "2c7f3cb3384219e53cf3f804ffa12aeb2696735b"
+    },
+    {
+      "path": ".github/workflows/apois-cliente-boas-vindas-login-web-qa.yml",
+      "blob": "e7aa93289188a8e8eb5888b52b0d827c5b24499e"
+    },
+    {
+      "path": ".github/workflows/apois-corridas-geocode-backend-qa.yml",
+      "blob": "ab6bb4ecc3e13bc9368229e3a2e07e848d97f735"
+    },
+    {
+      "path": ".github/workflows/apois-corridas-qa218-passenger-driver-web-only.yml",
+      "blob": "99384bc7c7d6bf053650349ce92dc633fad78fa7"
+    },
+    {
+      "path": ".github/workflows/apois-entregador-vector-qa-no-apk.yml",
+      "blob": "e2338abeaf5b655e4b916108a7995f5d598b242d"
+    },
+    {
+      "path": ".github/workflows/apois-motorista-pdf-qa-no-apk.yml",
+      "blob": "273f9272adedd49d6761899f23d722ae7c49db76"
+    },
+    {
+      "path": ".github/workflows/apois-partner-preflight.yml",
+      "blob": "b8a0e42de2214640f96c0baa13254b54ec35a240"
+    },
+    {
+      "path": ".github/workflows/apois-passageiro-qa216-web-only.yml",
+      "blob": "acc6ab73e75cddb85782d1c8b5e9fd60dfbfa23e"
+    },
+    {
+      "path": ".github/workflows/apois-passageiro-qa217-web-only.yml",
+      "blob": "15924c71caa4bc072144b50f14615388b556f932"
+    },
+    {
+      "path": ".github/workflows/cartography-address-v2-isolated-benchmark.yml",
+      "blob": "9abec80ffde3a1f55d1ce7f304d641d55ad9963f"
+    },
+    {
+      "path": ".github/workflows/cartography-cnefe-official-source-qa.yml",
+      "blob": "f152793061bb7d2f0fd0fa08321ac423e21c45b0"
+    },
+    {
+      "path": ".github/workflows/cartography-confirmed-pin-regression.yml",
+      "blob": "0b662e72492bd07fde20d1fea3954b78fa1e13b6"
+    },
+    {
+      "path": ".github/workflows/cartography-external-connectivity-qa.yml",
+      "blob": "8e43a42014bff993d560fb108592a84bb7d037e7"
+    },
+    {
+      "path": ".github/workflows/cartography-original-passenger-android.yml",
+      "blob": "868dca35b29c187ec2e1550fa25d64565808b580"
+    },
+    {
+      "path": ".github/workflows/corridas-24nov-reference-qa.yml",
+      "blob": "058c9fd5e7de67639c1a3cb39a64179e560fcec9"
+    },
+    {
+      "path": ".github/workflows/corridas-cartography-only-original-auth-qa.yml",
+      "blob": "10d38a9424a60fa9740c137bf3c19e5527ed1a2d"
+    },
+    {
+      "path": ".github/workflows/corridas-client-official-shell-hml-qa.yml",
+      "blob": "bc545c53205b66051d0edf568c6fed3a9e2c0e3d"
+    },
+    {
+      "path": ".github/workflows/corridas-driver-official-host-hml-qa.yml",
+      "blob": "adc03e117848eb5feabafacb957c883473363102"
+    },
+    {
+      "path": ".github/workflows/corridas-last-official-baseline-replay.yml",
+      "blob": "2590fe6a233d0b13ebd79693f97fff264ee84dd4"
+    },
+    {
+      "path": ".github/workflows/corridas-official-baseline-source-qa.yml",
+      "blob": "0db9a63e6b150f40db322bd0e4f42cc62223b799"
+    },
+    {
+      "path": ".github/workflows/corridas-push-edge-offline-qa.yml",
+      "blob": "3bef3af31fb6f5e001d9e4f8920303daef41d339"
+    },
+    {
+      "path": ".github/workflows/corridas-regional-adapter-source-qa.yml",
+      "blob": "fd10868829535330030b457368b19784b3285fd2"
+    },
+    {
+      "path": ".github/workflows/corridas-regional-driver-source-qa.yml",
+      "blob": "10c07d77ef1004217ca2dccff388dc37f0127055"
+    },
+    {
+      "path": ".github/workflows/hml-shared-ride-browser.yml",
+      "blob": "1ca7087f2c773baa401646689ee38a0ace960aed"
+    },
+    {
+      "path": ".github/workflows/national-address-client-qa.yml",
+      "blob": "c645d0dcbcfd904370e307a9aa1d2f6c11b291e2"
+    },
+    {
+      "path": ".github/workflows/national-municipality-directory-qa.yml",
+      "blob": "6b2f525b049a15d5615770a6ce321a7654ec36e9"
+    },
+    {
+      "path": ".github/workflows/vps-driver-api24-external-qa.yml",
+      "blob": "996739613ed9c1e0ef36ea7439a9889422e476da"
+    },
+    {
+      "path": ".github/workflows/vps-driver-native-navigation-qa.yml",
+      "blob": "6e0ab6e6c39cb42739c2e4afb5e1e218ab795640"
+    },
+    {
+      "path": ".github/workflows/vps-driver-official-shell-qa.yml",
+      "blob": "6007b85e44b28701bf638f1c56bb6a19b6334733"
+    },
+    {
+      "path": ".github/workflows/vps-driver-official-web-qa.yml",
+      "blob": "83d65fef1831d8dce2068c9e4f9bdfb1f387027c"
+    },
+    {
+      "path": ".github/workflows/vps-driver-signed-ferrostar-apk.yml",
+      "blob": "eee981dc0b58e0830be7f200ef188b2cae97727e"
+    },
+    {
+      "path": ".github/workflows/vps-native-official-host-qa.yml",
+      "blob": "41be408067583197f8fe1da06415ff6728df58e5"
+    },
+    {
+      "path": ".github/workflows/vps-native-vale-map-qa.yml",
+      "blob": "890ecf6614315de6620e745314814d2ea71a245b"
+    },
+    {
+      "path": ".github/workflows/vps-passenger-integrated-cartography-qa.yml",
+      "blob": "869a6f9b03572f9309052125fab09285a359fdb6"
+    },
+    {
+      "path": ".github/workflows/vps-passenger-signed-review-qa.yml",
+      "blob": "ca6e259002fe22443521c0078471e796370dfc66"
+    }
+  ],
+  "note": "Retain original current HML source, approved QA and backend unchanged. This candidate is not a build source; previous workflows recoverable by exact commit."
+}

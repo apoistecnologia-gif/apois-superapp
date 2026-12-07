@@ -1,0 +1,22 @@
+name: HML build center cleanup contract
+on:
+  push:
+    branches: [hml/build-center-cleanup-20261207]
+    paths:
+      - docs/build-center-workflow-inventory.json
+      - scripts/qa/verify-build-center-cleanup.py
+      - .github/workflows/build-center-cleanup-contract.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/build-center-cleanup-20261207'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: false
+      - run: python3 -B scripts/qa/verify-build-center-cleanup.py
