@@ -106,21 +106,6 @@ v=v.slice(0,buttonAt)+fareStatus+v.slice(buttonAt);
 assert.ok(v.indexOf('data-apois-review-fare-notice="true"')<v.indexOf(confirmAnchor)&&v.includes('aria-live="polite"'));
 assert.ok(h.includes('expected_price_cents:decision.cents')&&h.includes('confirmedCents!==old.prepared.quote.cents')&&h.includes('return null; // No automatic resubmission'));
 
-
-// BHO7: prevent a previous route/options quote from being displayed or confirmed during debounce.
-const pricingHook='hooks/use-pricing.tsx';
-let pricing=read(pricingHook);
-pricing=one(pricing,"import { pricingService } from \"@/services/pricing/pricing-service\";","import { pricingService } from \"@/services/pricing/pricing-service\";\nimport { quoteStatusForSignature } from \"@/lib/legacy-fare-guard.mjs\";");
-pricing=one(pricing,"  const lastRequestRef = useRef(\"\");","  const [settledSignature, setSettledSignature] = useState<string | null>(null);\n  const lastRequestRef = useRef(\"\");");
-pricing=one(pricing,"  const calculatePricing = useCallback(async () => {\n    if (!route || categories.length === 0) {\n      requestSequenceRef.current += 1;\n      setEstimates([]);\n      setStatus(\"idle\");\n      setError(null);\n      return;\n    }\n\n    const request: PricingRequest = {","  // Bind visible pricing to the current route and options before the debounce starts.\n  const request = useMemo<PricingRequest | null>(() => {\n    if (!route || categories.length === 0) return null;\n    return {");
-pricing=one(pricing,"      serviceDetails,\n    };\n\n    const requestSignature = JSON.stringify(request);\n    if (requestSignature === lastRequestRef.current) return;","      serviceDetails,\n    };\n  }, [categories, orderedStops, route, serviceDetails]);\n  const requestSignature = request ? JSON.stringify(request) : \"\";\n  const calculatePricing = useCallback(async () => {\n    if (!request) {\n      requestSequenceRef.current += 1;\n      lastRequestRef.current = \"\";\n      setSettledSignature(null);\n      setEstimates([]);\n      setStatus(\"idle\");\n      setError(null);\n      return;\n    }\n    if (requestSignature === lastRequestRef.current) return;");
-pricing=one(pricing,"      setEstimates(response.estimates);\n      setStatus(\"success\");","      setEstimates(response.estimates);\n      setSettledSignature(requestSignature);\n      setStatus(\"success\");");
-pricing=one(pricing,"      setError(\"Não foi possível calcular os valores agora.\");\n      setStatus(\"error\");","      setError(\"Não foi possível calcular os valores agora.\");\n      setSettledSignature(requestSignature);\n      setStatus(\"error\");");
-pricing=one(pricing,"  }, [categories, orderedStops, route, serviceDetails]);\n\n  useEffect(() => {\n    if (debounceTimerRef.current","  }, [request, requestSignature]);\n\n  useEffect(() => {\n    if (debounceTimerRef.current");
-pricing=one(pricing,"  const selectedEstimate = useMemo(\n    () => estimates.find((estimate) => estimate.categoryId === selectedCategory?.id) ?? null,\n    [estimates, selectedCategory?.id],\n  );","  const visibleStatus = quoteStatusForSignature(requestSignature, settledSignature, status);\n  const visibleEstimates = useMemo(() => visibleStatus === \"success\" ? estimates : [], [visibleStatus, estimates]);\n  const selectedEstimate = useMemo(\n    () => visibleEstimates.find((estimate) => estimate.categoryId === selectedCategory?.id) ?? null,\n    [visibleEstimates, selectedCategory?.id],\n  );");
-pricing=one(pricing,"        estimates,\n        selectedEstimate,\n        estimate: selectedEstimate,\n        status,\n        error,","        estimates: visibleEstimates,\n        selectedEstimate,\n        estimate: selectedEstimate,\n        status: visibleStatus,\n        error: visibleStatus === \"error\" ? error : null,");
-writeFileSync(file(pricingHook),pricing);
-
 const dest=file('lib/pilot-ride-client.ts');assert.ok(!existsSync(dest));
 copyFileSync(resolve(here,'pilot-ride-client.ts'),dest);
 for(const name of ['legacy-fare-guard.mjs','legacy-fare-guard.d.mts']){

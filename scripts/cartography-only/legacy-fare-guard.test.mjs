@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reviewedCents,decideLegacyFare,readLegacyCounterquote,readLegacyScopeDenial,scopeDenialMessage,quoteStatusForSignature} from './legacy-fare-guard.mjs';
+import {reviewedCents,decideLegacyFare,readLegacyCounterquote,readLegacyScopeDenial,scopeDenialMessage} from './legacy-fare-guard.mjs';
 const original={confirmedCents:19633,previewTotal:196.33,requestKey:'r',signature:'s',quote:null};
 const quote={requestKey:'r',signature:'s',cents:12205};
 const response={ok:false,error_code:'price_changed',fare_amount_cents:12205,estimated_price:122.05};
@@ -50,17 +50,4 @@ test('06 Dec BHO7: R$ 947.95 to R$ 793.21 requires explicit renewed consent',asy
  assert.equal(decideLegacyFare(updated).ok,false);
  assert.deepEqual(decideLegacyFare({...updated,confirmedCents:79321}),{ok:true,cents:79321});
  assert.equal(decideLegacyFare({...updated,confirmedCents:79321,signature:'changed-destination'}).ok,false);
-});
-
-test('BHO7 a changed route/options hides the previous successful quote immediately, even before debounce',()=>{
- const old=JSON.stringify({origin:[-9.4,-40.5],destination:[-9.42,-40.51],stops:[],serviceDetails:{}});
- for(const changed of [{destination:[-9.43,-40.52]},{stops:[[-9.41,-40.5]]},{serviceDetails:{weightKg:5}},{categoryIds:['new']}]){
-  const current=JSON.stringify({...JSON.parse(old),...changed});
-  assert.equal(quoteStatusForSignature(current,old,'success'),'loading');
-  assert.equal(quoteStatusForSignature(current,old,'error'),'loading');
-  assert.equal(quoteStatusForSignature(current,current,'success'),'success');
- }
- assert.equal(quoteStatusForSignature('',old,'success'),'idle');
- assert.equal(quoteStatusForSignature(old,old,'loading'),'loading');
- assert.equal(quoteStatusForSignature(old,old,'error'),'error');
 });

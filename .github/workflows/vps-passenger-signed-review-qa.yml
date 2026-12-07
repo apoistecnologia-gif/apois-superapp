@@ -57,7 +57,7 @@ jobs:
           def read(n):
               return {l.split('  ',1)[1]:l.split('  ',1)[0] for l in (p/n).read_text().splitlines()}
           a=read('before.sha256');b=read('after.sha256')
-          assert {k for k in a if a[k]!=b.get(k)}=={'src/hooks/rides/use-ride-request.tsx','src/routes/_authenticated.revisar-solicitacao.tsx','src/hooks/use-pricing.tsx'}
+          assert {k for k in a if a[k]!=b.get(k)}=={'src/hooks/rides/use-ride-request.tsx','src/routes/_authenticated.revisar-solicitacao.tsx'}
           assert b.keys()-a.keys()=={'src/lib/pilot-ride-client.ts','src/lib/legacy-fare-guard.mjs','src/lib/legacy-fare-guard.d.mts'}
           assert not a.keys()-b.keys()
           PY
