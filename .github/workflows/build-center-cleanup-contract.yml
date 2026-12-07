@@ -34,3 +34,5 @@ jobs:
           retired=code
           retired+=magic
           if git grep -il -I -e "$retired" -- .; then echo RETIRED_CI_REFERENCES_REMAIN; else test "$?" -eq 1; fi
+      - name: Verify migrated release candidate (never execute recipe)
+        run: node --test scripts/verify-android-release-plan.test.mjs

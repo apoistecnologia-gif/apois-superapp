@@ -195,7 +195,10 @@
     "scripts/qa/inventory-brand-assets.py",
     "superapp/branding/apois-launcher.png",
     "superapp/branding/apois-launcher-foreground.png",
-    "scripts/audit-partner-red-visual-v16.mjs"
+    "scripts/audit-partner-red-visual-v16.mjs",
+    "scripts/android-release-plan.json",
+    "scripts/verify-android-release-plan.mjs",
+    "scripts/verify-android-release-plan.test.mjs"
   ],
   "retiredBrandAssets": [
     {
