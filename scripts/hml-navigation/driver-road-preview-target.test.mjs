@@ -26,7 +26,7 @@ test('ordinary authenticated road previews no longer depend on native navigation
  assert.ok(!routeSection.includes('VITE_APOIS_DRIVER_NAVIGATION_PILOT'),'road geometry, GPS, ETA and refresh must remain independent of native pilot');
  const speechSection=source.slice(boundary,source.indexOf('// One visual navigation instruction',boundary));
  assert.ok(speechSection.includes('setApoisExternalNavigationOwnsVoice(current && import.meta.env'));
- assert.ok(speechSection.includes('guidanceVoiceCue(roadGuidance,activeRouteKey'));
+ assert.ok(speechSection.includes('guidanceVoiceCue(roadGuidance,previewTargetKey'));
  assert.ok(speechSection.includes('guidance:true'));
  assert.equal((source.match(/VITE_APOIS_DRIVER_NAVIGATION_PILOT/g)||[]).length,3,'native pilot reference only in speech ownership and speech dispatch');
  assert.ok(source.includes('isOriginalSession(data.session)'));
@@ -70,3 +70,5 @@ test('ordered stops use persistent verified progress and never target final befo
  for(const marker of ['driver_ride_stop_progress','driver_confirm_ride_stop','nextDriverStopTarget(stopPlan,stopCompleted','previewTargetRef.current!==routeRequestKey','data-apois-ordered-stop','Confirmar parada','stopEpoch.current===epoch'])assert.ok(source.includes(marker),marker);
  assert.ok(!source.includes('active.intermediates!==null&&(!Array.isArray(active.intermediates)||active.intermediates.length>0)'));
 });
+
+test('stop HUD and normal finish are scoped to confirmed itinerary',()=>{for(const marker of ['stopGuidance(previewTargetKey','normalFinishStopsComplete(stopPlan,stopCompleted)','distância e tempo até esta parada','phase:previewTargetKey!'])assert.ok(source.includes(marker),marker);});

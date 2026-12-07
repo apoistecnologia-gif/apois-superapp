@@ -70,3 +70,12 @@ test('driver stop target is server-confirmed, ordered and fails closed after rel
  assert.deepEqual(nextDriverStopTarget(plan,0,c),a);assert.deepEqual(nextDriverStopTarget(plan,1,c),b);
  assert.deepEqual(nextDriverStopTarget(plan,2,c),c);assert.deepEqual(nextDriverStopTarget([],null,c),c);
 });
+
+import {stopGuidance,normalFinishStopsComplete} from './driver-road-guidance.ts';
+test('intermediate arrival never announces final destination and unfinished itinerary requires an explicit exception',()=>{
+ const g={instruction:"Chegou ao destino",nextInstruction:"Seu destino final está à direita",distanceMeters:0,stepKey:"arrival",remainingFraction:0};
+ assert.equal(stopGuidance(g,1).instruction,"Chegou à parada 2");
+ assert.equal(stopGuidance(g,null),g);assert.equal(stopGuidance(null,0),null);
+ assert.equal(normalFinishStopsComplete([],null),true);assert.equal(normalFinishStopsComplete([a,b],null),false);
+ assert.equal(normalFinishStopsComplete([a,b],1),false);assert.equal(normalFinishStopsComplete([a,b],2),true);assert.equal(normalFinishStopsComplete(null,0),false);
+});

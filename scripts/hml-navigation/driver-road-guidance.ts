@@ -111,3 +111,13 @@ export function nextDriverStopTarget(stops:Point[]|null,completed:number|null,de
  if(completed===null||!Number.isInteger(completed)||completed<0||completed>stops.length)return null;
  return completed===stops.length?destination:stops[completed]!;
 }
+
+/** A provider's arrival instruction at an intermediate leg is not the trip end. */
+export function stopGuidance(g:DriverGuidance|null,index:number|null):DriverGuidance|null{
+ if(!g||index===null)return g;
+ const replace=(s:string)=>s.replace(/\bao destino(?: final)?\b/gi,"à parada "+(index+1)).replace(/\bseu destino(?: final)?\b/gi,"sua parada "+(index+1)).replace(/\bdestino(?: final)?\b/gi,"parada "+(index+1));
+ return {...g,instruction:replace(g.instruction),...(g.nextInstruction?{nextInstruction:replace(g.nextInstruction)}:{})};
+}
+export function normalFinishStopsComplete(stops:Point[]|null,completed:number|null):boolean{
+ return stops!==null&&(stops.length===0||completed===stops.length);
+}
