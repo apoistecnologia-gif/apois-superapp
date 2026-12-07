@@ -28,7 +28,7 @@ patch('src/lib/googleMaps.ts', (source) => {
   if (commentStart < 0) commentStart = exportStart;
   else commentStart += 1;
   return `${source.slice(0, commentStart)}${replacement}${source.slice(statementEnd + 1)}`;
-}, 'motorista: Google Maps usa chave APOIS do Codemagic');
+}, 'motorista: Google Maps usa chave APOIS do ambiente de build');
 
 patch('vite.mobile.config.ts', (source) => {
   if (source.includes('base: "./"')) return source;

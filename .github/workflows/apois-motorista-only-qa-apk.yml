@@ -135,7 +135,7 @@ jobs:
           npm run audit:partner
           node scripts/audit-mobile-ui-v16.mjs
           node scripts/audit-unified-app-surfaces-v17.mjs
-          node scripts/audit-codemagic-host-installs-v18.mjs
+          node scripts/audit-android-host-installs-v18.mjs
           node scripts/audit-entregas-order-finish-ui-v19.mjs
           node scripts/audit-entregas-auth-mobile-ui-v20.mjs
           node scripts/audit-shell-branding-v21.mjs

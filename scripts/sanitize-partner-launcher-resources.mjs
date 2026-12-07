@@ -62,7 +62,7 @@ for (const stale of [
 ]) rmSync(stale, { force: true });
 
 function render(size, output) {
-  // Codemagic executa no macOS (sips); a homologação GitHub executa no Linux.
+  // Em macOS use sips; o ambiente Linux precisa de alternativa portátil.
   // Nos dois sistemas a arte oficial APOIS é obrigatória, nunca recriada.
   const jobs = [
     ['sips', ['-s', 'format', 'png', '-z', String(size), String(size), officialLauncher, '--out', output]],

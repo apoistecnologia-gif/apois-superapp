@@ -25,7 +25,7 @@ if (!manifest.includes('android:name="com.google.android.tts"')) {
 
 // O APK Parceiro usa callback OAuth próprio. NÃO registre br.com.apois.app aqui:
 // esse scheme pertence ao app cliente e, além de criar colisão entre aplicativos,
-// faria o próprio workflow do Codemagic reprovar o Manifest. O backend do
+// faria o próprio workflow Android reprovar o Manifest. O backend do
 // Motorista já recebe appTarget="partner" e retorna por br.com.apois.parceiro.
 const legacyPartnerMpFilterPattern = /\s*<intent-filter>\s*<action android:name="android\.intent\.action\.VIEW"\s*\/>\s*<category android:name="android\.intent\.category\.DEFAULT"\s*\/>\s*<category android:name="android\.intent\.category\.BROWSABLE"\s*\/>\s*<data android:scheme="br\.com\.apois\.app" android:host="auth" android:pathPrefix="\/mercadopago"\s*\/>\s*<\/intent-filter>/g;
 manifest = manifest.replace(legacyPartnerMpFilterPattern, '\n');
@@ -52,7 +52,7 @@ writeFileSync(manifestPath, manifest, 'utf8');
 // ---------------------------------------------------------------------------
 // Voz nativa do Motorista dentro do APK unificado APOIS Parceiro.
 // O módulo web chama registerPlugin("DriverVoice"). Como o Android do Parceiro
-// é criado do zero pelo Codemagic, o host também precisa registrar esse plugin.
+// é criado do zero na compilação, o host também precisa registrar esse plugin.
 // ---------------------------------------------------------------------------
 const javaRoot = resolve(androidRoot, 'app/src/main/java/br/com/apois/parceiro');
 const mainActivityPath = resolve(javaRoot, 'MainActivity.java');
