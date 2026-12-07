@@ -1,3 +1,4 @@
+import { verifyAndroidReleasePlan } from './verify-android-release-plan.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { dirname } from 'node:path';
@@ -32,18 +33,8 @@ for (const [name, commit] of Object.entries(expectedPins)) {
   else console.log(`[OK] snapshot protegido ${name}: ${commit}`);
 }
 
-const workflowsDir = resolve(root, '.github/workflows');
-if (existsSync(workflowsDir)) {
-  const workflowNames = readdirSync(workflowsDir).filter((name) => /\.ya?ml$/i.test(name));
-  const approvedQA = new Set(['apois-client-android.yml', 'apois-partner-android.yml', 'apois-actions-probe.yml', 'apois-partner-preflight.yml']);
-  const unknown = workflowNames.filter((name) => !approvedQA.has(name));
-  if (unknown.length > 0) {
-    console.error('[FAIL] GitHub Actions não autorizados no Superapp: ' + unknown.join(', '));
-    failed = true;
-  } else {
-    console.log('[OK] workflows permitidos: somente QA Cliente/Parceiro e pré-homologação WEB');
-  }
-} else console.log('[OK] nenhum GitHub Action ativo no Superapp');
+try { verifyAndroidReleasePlan(); console.log('[OK] contrato Android candidato; release externo ainda bloqueado'); }
+catch (error) { console.error('[FAIL] contrato Android: '+error.message); failed = true; }
 
 requireText('package.json', [
   '"audit:static": "node scripts/audit-superapp-static.mjs"',
@@ -359,10 +350,8 @@ requireText('scripts/configure-superapp-android.mjs', [
   'Google Maps Android key materializada no AndroidManifest.',
   "com.google.android.geo.API_KEY",
 ], 'Android sempre materializa a Maps key do release no manifest, mesmo se o metadata já existir');
-requireText('codemagic.yaml', [
-  'android-superapp-experimental:', 'APP_PACKAGE: "br.com.apois.app"',
-  'APOIS_STRICT_NATIVE_CONFIG: "1"', 'npm run verify:pins', 'APOIS-Superapp.apk',
-], 'Codemagic mantém package, modo estrito, pins e artefato Cliente');
+// Build contract checked above.
+
 requireText('.env.example', [
   'CORRIDAS_PUBLIC_APP_URL=', 'CORRIDAS_WEB_MAPS_API_KEY=', 'CORRIDAS_ANDROID_MAPS_API_KEY=',
   'FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64=',

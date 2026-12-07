@@ -22,7 +22,7 @@
         },
         {
           "name": "Audit Superapp before build",
-          "script": "set -euo pipefail\nexport BUN_INSTALL=\"$HOME/.bun\"\nexport PATH=\"$BUN_INSTALL/bin:$PATH\"\nnpm run audit:static\nnpm run audit:ui\nnpm run audit:hardening\nnpm run audit:play-store\nnpm run audit:release-integrity\nnpm run verify:rides-push-firebase\nnpm run verify:release-requirements\necho '[OK] auditorias e gates de release concluídos sem falhas'"
+          "script": "set -euo pipefail\nexport BUN_INSTALL=\"$HOME/.bun\"\nexport PATH=\"$BUN_INSTALL/bin:$PATH\"\nnpm run verify:pins\nnpm run audit:static\nnpm run audit:ui\nnpm run audit:hardening\nnpm run audit:play-store\nnpm run audit:release-integrity\nnpm run verify:rides-push-firebase\nnpm run verify:release-requirements\necho '[OK] auditorias e gates de release concluídos sem falhas'"
         },
         {
           "name": "Build Corridas + Entregas + shell cliente",

@@ -1,3 +1,4 @@
+import { verifyAndroidReleasePlan } from './verify-android-release-plan.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -38,13 +39,8 @@ function forbidAll(path, markers, label) {
   }
 }
 
-const workflowsDir = resolve(root, '.github/workflows');
-if (existsSync(workflowsDir) && readdirSync(workflowsDir).some((name) => /\.ya?ml$/i.test(name))) {
-  console.error('[FAIL] release integrity: GitHub Actions voltou a existir; o build oficial é Codemagic');
-  failed = true;
-} else {
-  console.log('[OK] release integrity: nenhum GitHub Action ativo');
-}
+try { verifyAndroidReleasePlan(); console.log('[OK] contrato Android candidato; release externo ainda bloqueado'); }
+catch (error) { console.error('[FAIL] contrato Android: '+error.message); failed = true; }
 
 const packageJson = JSON.parse(read('package.json'));
 const releaseIntegrity = String(packageJson.scripts?.['audit:release-integrity'] ?? '');
@@ -102,22 +98,7 @@ if (releaseGateMarkers.some((marker) => !releaseIntegrity.includes(marker)) ||
   }
 }
 
-requireAll('codemagic.yaml', [
-  'name: APOIS Superapp - Android Release',
-  'APP_PACKAGE: "br.com.apois.app"',
-  'APP_VERSION_CODE: "1"',
-  'APP_VERSION_NAME: "1.0.0"',
-  'APOIS_SUPERAPP_RIDES_PUSH_ENABLED: "0"',
-  'assembleRelease bundleRelease',
-  'zipalign" -v -c -P 16 4 "$SIGNED_APK"',
-  'APOIS-Superapp.apk',
-  'APOIS-Superapp.aab',
-], 'Codemagic entrega APK/AAB, versão explícita e verificação de 16 KB');
-
-forbidAll('codemagic.yaml', [
-  'APOIS_SUPERAPP_RIDES_PUSH_ENABLED: "1"',
-  'assembleDebug',
-], 'release não habilita Push Corridas não homologado nem build debug');
+// Release contract checked above.
 
 requireAll('scripts/harden-superapp-android-security.mjs', [
   "['compileSdkVersion', 36]",

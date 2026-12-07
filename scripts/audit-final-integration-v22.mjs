@@ -1,3 +1,4 @@
+import { verifyAndroidReleasePlan } from './verify-android-release-plan.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -65,26 +66,8 @@ requireAll('.apois/source-lock.json', [
   'pinned read-only source snapshots',
 ], 'snapshots protegidos permanecem fixados nos commits oficiais');
 
-const codemagic = read('codemagic.yaml');
-const workflowKeys = [...codemagic.matchAll(/^  ([a-z0-9-]+):$/gm)].map((match) => match[1]);
-const expectedWorkflows = ['android-superapp-experimental', 'android-partner-superapp'];
-if (workflowKeys.length !== expectedWorkflows.length || expectedWorkflows.some((key) => !workflowKeys.includes(key))) {
-  fail(`Codemagic deve conter somente dois workflows oficiais; encontrados ${workflowKeys.join(', ') || 'nenhum'}`);
-} else ok('Codemagic contém somente Superapp Cliente e APOIS Parceiro');
-
-for (const marker of [
-  'APOIS-Superapp.apk',
-  'APOIS-Superapp.aab',
-  'APOIS-Parceiro.apk',
-  'npm run verify:pins',
-  'npm run audit:ui',
-]) {
-  if (!codemagic.includes(marker)) fail(`Codemagic sem gate/artefato obrigatório: ${marker}`);
-}
-for (const forbidden of ['APOIS-Motorista.apk', 'APOIS-Entregador.apk', 'android-field-apps-test:', 'assembleDebug']) {
-  if (codemagic.includes(forbidden)) fail(`Codemagic reintroduziu fluxo legado: ${forbidden}`);
-}
-if (!failed) ok('Codemagic não reintroduz APKs separados nem build debug');
+try { verifyAndroidReleasePlan(); console.log('[OK] contrato Android candidato; release externo ainda bloqueado'); }
+catch (error) { console.error('[FAIL] contrato Android: '+error.message); failed = true; }
 
 requireAll('superapp/shell/build.mjs', [
   "import '../../scripts/harden-superapp-shell-mobile-ui.mjs';",
@@ -159,46 +142,9 @@ requireAll('scripts/harden-partner-red-visual.mjs', [
   '#E51B23',
 ], 'APOIS Parceiro aplica identidade vermelho/branco em Motorista e Entregador');
 
-const workflowsDir = resolve('.github/workflows');
-if (existsSync(workflowsDir)) {
-  const workflows = readdirSync(workflowsDir).filter((name) => /\.ya?ml$/i.test(name));
-  // QA218: explicit allowlist only for existing, intentionally WEB/NO-APK QA
-  // workflows. Production release remains external; unknown workflows still fail.
-  const allowedTestWorkflows = new Set([
-    'apois-client-android.yml',
-    'apois-partner-android.yml',
-    'apois-actions-probe.yml',
-    'apois-partner-preflight.yml',
-    'apois-corridas-geocode-backend-qa.yml',
-    'apois-corridas-qa218-passenger-driver-web-only.yml',
-    'apois-entregador-vector-qa-no-apk.yml',
-    'apois-motorista-pdf-qa-no-apk.yml',
-    'apois-passageiro-qa216-web-only.yml',
-    'apois-passageiro-qa217-web-only.yml',
-  ]);
-  const unexpected = workflows.filter((name) => !allowedTestWorkflows.has(name));
-  if (unexpected.length) {
-    fail(`GitHub Actions de release/CI não autorizados reapareceram: ${unexpected.join(', ')}`);
-  } else {
-    const partnerWorkflow = workflows.includes('apois-partner-android.yml')
-      ? read('.github/workflows/apois-partner-android.yml')
-      : '';
-    if (partnerWorkflow && !partnerWorkflow.includes('APOIS-Parceiro-TESTE.apk')) {
-      fail('workflow GitHub do Parceiro deve permanecer explicitamente de teste');
-    } else {
-      const clientWorkflow = workflows.includes('apois-client-android.yml')
-        ? read('.github/workflows/apois-client-android.yml')
-        : '';
-      if (clientWorkflow && !clientWorkflow.includes('APOIS-Cliente-TESTE.apk')) {
-        fail('workflow GitHub do Cliente deve permanecer explicitamente de teste');
-      } else {
-        ok('GitHub Actions contém apenas probe e APKs de teste Cliente/Parceiro; release oficial continua no Codemagic');
-      }
-    }
-  }
-} else ok('não há GitHub Actions concorrendo com o caminho oficial de release');
+// Workflow inventory checked above.
 
 if (!failed) {
-  console.log('[OK] Final integration v22: auditoria estática integrada concluída; código está liberado para a etapa externa de compilação/homologação no Codemagic ou APK de teste no GitHub Actions.');
+  console.log('[OK] Final integration v22: auditoria estática integrada concluída; candidato estrutural verificado; release ainda bloqueado.');
 }
 process.exit(failed ? 1 : 0);

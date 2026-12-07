@@ -198,7 +198,11 @@
     "scripts/audit-partner-red-visual-v16.mjs",
     "scripts/android-release-plan.json",
     "scripts/verify-android-release-plan.mjs",
-    "scripts/verify-android-release-plan.test.mjs"
+    "scripts/verify-android-release-plan.test.mjs",
+    "scripts/audit-superapp-static.mjs",
+    "scripts/audit-superapp-release-integrity.mjs",
+    "scripts/audit-superapp-play-store.mjs",
+    "scripts/audit-unified-app-surfaces-v17.mjs"
   ],
   "retiredBrandAssets": [
     {
