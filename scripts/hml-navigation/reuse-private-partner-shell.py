@@ -1,5 +1,5 @@
 """Reuse verified original non-driver APK assets. Never extract credentials or change Courier source."""
-import hashlib, pathlib, shutil, sys, zipfile
+import hashlib, json, pathlib, shutil, sys, zipfile
 ROOT = 'assets/public/'
 DRIVER = 'modules/motorista/'
 COURIER = 'modules/entregador/'
@@ -58,6 +58,19 @@ def verify(dest,apk):
         found={rel:hashlib.sha256(z.read(info)).hexdigest() for rel,info in entries(z).items()}
         assert found==expected
         assert ROOT+DRIVER+'index.html' in z.namelist()
+    # Same signed app package is checked by CI. Also preserve effective
+    # WebView origin, since Android localStorage is keyed by origin.
+    def origin_identity(path):
+        with zipfile.ZipFile(path) as z:
+            cfg=json.loads(z.read('assets/capacitor.config.json'))
+            server=cfg.get('server') or {}
+            assert not server.get('url'), 'remote WebView origin forbidden'
+            return (cfg.get('appId'), server.get('androidScheme','https'), server.get('hostname','localhost'))
+    old_origin=origin_identity(dest/'original.apk')
+    new_origin=origin_identity(apk)
+    assert old_origin==new_origin, 'APK upgrade changes WebView session storage origin'
+    assert new_origin[0]=='br.com.apois.parceiro'
+    print('APOIS_DRIVER_APK_UPGRADE_STORAGE_ORIGIN_MATCH')
     print('FINAL_APK_ORIGINAL_NON_DRIVER_WEB_BYTES_MATCH='+str(len(found)))
 mode=sys.argv[1]
 dest=pathlib.Path(sys.argv[2])
