@@ -271,7 +271,7 @@ edit('src/services/pricing/pricing-service.ts',s=>{
  s=one(s,'  const estimatedPrice =\n','  const available = readBoolean(value, "available") ?? true;\n  const quotedPrice =\n');
  s=one(s,'    readNumber(value, "total");\n\n  if (!categoryId || estimatedPrice === undefined) {','    readNumber(value, "total");\n  const estimatedPrice=quotedPrice??(available?undefined:0);\n\n  if (!categoryId || estimatedPrice === undefined || estimatedPrice<0 || (available&&estimatedPrice<=0)) {');
  s=one(s,'    available: readBoolean(value, "available") ?? true,','    available,');
- s=one(s,'  const categoryKey = readString(value, "category_key");','  const quoteToken=readString(value,"quoteToken"),quoteExpiresAt=readNumber(value,"quoteExpiresAt");\n  if(quoteToken&&quoteToken.length<=1800000&&/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$/.test(quoteToken)&&Number.isSafeInteger(quoteExpiresAt)){estimate.quoteToken=quoteToken;estimate.quoteExpiresAt=quoteExpiresAt;}\n  const categoryKey = readString(value, "category_key");');
+ s=one(s,'  const categoryKey = readString(value, "category_key");','  const quoteToken=readString(value,"quoteToken"),quoteExpiresAt=readNumber(value,"quoteExpiresAt");\n  if(quoteToken&&quoteToken.length<=1800000&&/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$/.test(quoteToken)&&typeof quoteExpiresAt==="number"&&Number.isSafeInteger(quoteExpiresAt)){estimate.quoteToken=quoteToken;estimate.quoteExpiresAt=quoteExpiresAt;}\n  const categoryKey = readString(value, "category_key");');
  s=one(s,'    if (cached && Date.now() - cached.timestamp < this.CACHE_TTL) {','    if (import.meta.env["VITE_APOIS_RIDE_QUOTE_HML"]!=="true" && cached && Date.now() - cached.timestamp < this.CACHE_TTL) {');
  return s;
 });
