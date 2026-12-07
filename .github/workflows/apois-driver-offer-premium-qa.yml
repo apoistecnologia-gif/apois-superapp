@@ -11,6 +11,7 @@ on:
       - scripts/build-partner-modules.sh
       - scripts/build-motorista-module.mjs
       - .github/workflows/apois-driver-offer-premium-qa.yml
+      - .gitignore
       - scripts/android-release-plan.json
       - scripts/verify-android-release-plan*.mjs
       - scripts/prepare-official-android-host.sh
@@ -85,6 +86,8 @@ jobs:
           bash -n scripts/prepare-official-android-host.sh
           for path in scripts/audit-*.mjs scripts/verify-android-release-plan*.mjs; do node --check "$path"; done
           node --test scripts/verify-android-release-plan.test.mjs
-          test ! -e codemagic.yaml
-          if git grep -in -I -e codemagic -- . ':!.github/workflows/apois-driver-offer-premium-qa.yml'; then echo 'Unexpected retired CI reference'; exit 1; fi
+          retired=code
+          retired+=magic
+          test ! -e "$retired.yaml"
+          if git grep -in -I -e "$retired" -- .; then echo 'Unexpected retired CI reference'; exit 1; else status=$?; test "$status" -eq 1; fi
           echo CLEANUP_CONTRACT_ONLY_NO_APK_NO_RELEASE
