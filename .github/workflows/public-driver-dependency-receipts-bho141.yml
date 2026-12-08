@@ -1,4 +1,4 @@
-name: Motorista BHO141 — exact dependency receipts QA
+name: Motorista BHO142 — exact dependency receipts QA
 # One-off protected QA, no official APK or release.
 # No APK, signing, artifact, cache, deployment, raw private logs or production traffic.
 on:
@@ -46,7 +46,7 @@ jobs:
           python3 -B - <<'PY'
           import base64, hashlib, json, os, pathlib, sys, urllib.request, urllib.error
           repo = 'apoistecnologia-gif/apois-build-center'
-          pin = 'e8d11457468617d39e40615881f62b20f095b63b'
+          pin = 'ecda4932ab27fe170ad408b964c6b34683452aa5'
           files = {
               'stage-private-build-input-bundle.candidate.py':'f75dde41a40be3725df0b01ffdfbdd775689bc2c',
               'stage-verified-partner-inputs.py':'b8424361e7bf9585e24835ce62774920c98edfe2',
@@ -57,7 +57,7 @@ jobs:
               'prepare-driver-video-20261207.candidate.mjs':'b21cc5f9875862dac331ccd2440fd42a8887ffdd',
               'apply-driver-video-20261207.candidate.mjs':'c9737e8972d90c56a9cf86891fa46d8d5c530368',
               'driver-offer-map.candidate.mjs':'299b232f39bd91ad51dc3fd156c4454529ab013c',
-              'driver-app15-lock.candidate.mjs':'0e80edd69375961b846e0b15a2dfb3033c23a484',
+              'driver-app15-lock.candidate.mjs':'7daed70e161ccffd407f732abbbe5aa5131805bc',
               'driver-app15-reviewed-receipts.candidate.mjs':'8b4706ad067be662829b8c643aadc387e3d088db',
               'verify-tanstack-security.mjs':'0958af233ecf1fe3097dc7cff19fa467c0ff3168',
           }
@@ -105,6 +105,8 @@ jobs:
       - name: Verify exact three dependency receipts against real approved inputs
         run: |
           set -Eeuo pipefail
+          node --check build-center/scripts/driver-app15-lock.candidate.mjs
+          node --check build-center/scripts/driver-app15-reviewed-receipts.candidate.mjs
           node build-center/scripts/driver-app15-reviewed-receipts.candidate.mjs
       - name: Remove private inputs and temporary receipts
         if: ${{ always() }}
