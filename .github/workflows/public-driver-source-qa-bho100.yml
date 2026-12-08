@@ -1,0 +1,131 @@
+name: Motorista — public runner private-input source QA
+# Candidate only. Activate after configuring the dedicated read-only environment secret.
+# No APK, signing, artifact, cache, deployment, raw private logs or production traffic.
+on:
+  push:
+    branches: [qa/public-driver-route-contract-20261207]
+    paths: [.github/workflows/public-driver-source-qa-bho100.yml]
+permissions:
+  contents: read
+concurrency:
+  group: apois-public-driver-source-qa
+  cancel-in-progress: false
+jobs:
+  source-qa:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' }}
+    environment: apois-public-qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APOIS_DRIVER_SOURCE_QA_ONLY: '1'
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+      CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_SOURCE_QA_DO_NOT_DISTRIBUTE
+      VITE_APOIS_PARTNER_VECTOR_MAP_ID: 1af3628136c58ef870ba9d1a
+      VITE_APOIS_PARTNER_CLOUD_STYLE_VERIFIED: 'true'
+      VITE_APOIS_DRIVER_NAVIGATION_PILOT: '0'
+      VITE_APOIS_PROFILE_MUNICIPALITY_HML: 'false'
+    steps:
+      - name: Confirm dedicated read-only credential exists
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_READ" || { echo 'READONLY_QA_SECRET_MISSING'; exit 1; }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/apois-superapp
+          ref: ad2a09d8ec9d80d5012db5a4c57b9561f77222a4
+          persist-credentials: false
+          path: migration
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/apois-superapp
+          ref: 3a5b96747a233103ac6d352fc802d051e4236ef2
+          persist-credentials: false
+          path: pinned-navigation-lab
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/apois-superapp
+          ref: 328172f7a14101300de6adba8159436899c2ddd9
+          persist-credentials: false
+          path: official-qa307
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/movvi-go-connect
+          ref: 064419827a87c19991dab47d424b02a6c24a577d
+          persist-credentials: false
+          path: transport
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: apoistecnologia-gif/apois-build-center
+          ref: e11e7a33870c6bb1484dc44a791b6dcb4399de84
+          token: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/source-lock.json
+            /scripts/verify-source-provenance.py
+            /scripts/verify-authenticated-inputs.py
+            /scripts/stage-public-qa-locks.candidate.py
+            /scripts/prepare-driver-video-20261207.candidate.mjs
+            /scripts/apply-driver-video-20261207.candidate.mjs
+            /scripts/driver-offer-map.candidate.mjs
+            /scripts/driver-app15-lock.candidate.mjs
+            /scripts/verify-tanstack-security.mjs
+          path: build-center
+      - name: Recover exact pinned private QA locks without exposing their contents
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git -C build-center rev-parse HEAD)" = 'e11e7a33870c6bb1484dc44a791b6dcb4399de84'
+          python3 -B build-center/scripts/stage-public-qa-locks.candidate.py
+      - name: Compose Motorista and verify web source in ephemeral runner
+        run: |
+          set -euo pipefail
+          umask 077
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          stage="$RUNNER_TEMP/apois-qa307-official"
+          phase=source
+          checked() {
+            if "$@" >>"$log" 2>&1; then return 0; fi
+            printf 'SOURCE_QA_FAILED_PHASE_%s\n' "$phase"
+            if [ "$phase" = compose ]; then
+              # Expose only known TypeScript diagnostic numbers, never source text.
+              grep -oE 'error TS[0-9]{4,5}' "$log" | sort | uniq -c | head -25 || true
+            fi
+            exit 1
+          }
+          checked git -C official-qa307 submodule sync --recursive
+          checked env GIT_TERMINAL_PROMPT=0 git -C official-qa307 submodule update --init --recursive
+          phase=provenance
+          checked python3 -B build-center/scripts/verify-source-provenance.py --role driver --baseline "$GITHUB_WORKSPACE/official-qa307" --migration "$GITHUB_WORKSPACE/migration" --transport "$GITHUB_WORKSPACE/transport" --auxiliary "$GITHUB_WORKSPACE/pinned-navigation-lab"
+          checked mv official-qa307 "$stage"
+          phase=network-fence
+          for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          phase=generator
+          checked node migration/scripts/hml-navigation/prepare-qa307-official-web.mjs "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/transport"
+          checked node "$GITHUB_WORKSPACE/build-center/scripts/prepare-driver-video-20261207.candidate.mjs" "$stage" --source-qa-pinned
+          cd "$stage"
+          phase=compose
+          checked bash -n .apois-qa307-vps-web.sh
+          checked bash .apois-qa307-vps-web.sh
+          test ! -d .work/partner-entregador/dist
+          test ! -d .work/partner-entregador/.output
+          test -z "$(find .work -name '*.apk' -print -quit)"
+          echo PUBLIC_RUNNER_DRIVER_SOURCE_QA_OK_NOT_RELEASE
+      - name: Remove private inputs and generated files
+        if: ${{ always() }}
+        run: |
+          rm -rf -- "$GITHUB_WORKSPACE/build-center" "$RUNNER_TEMP/app15-bho93" "$RUNNER_TEMP/apois-qa307-official"
