@@ -62,31 +62,68 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.14'
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: apoistecnologia-gif/apois-build-center
-          ref: e11e7a33870c6bb1484dc44a791b6dcb4399de84
-          token: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /scripts/source-lock.json
-            /scripts/verify-source-provenance.py
-            /scripts/verify-authenticated-inputs.py
-            /scripts/stage-public-qa-locks.candidate.py
-            /scripts/prepare-driver-video-20261207.candidate.mjs
-            /scripts/apply-driver-video-20261207.candidate.mjs
-            /scripts/driver-offer-map.candidate.mjs
-            /scripts/driver-app15-lock.candidate.mjs
-            /scripts/verify-tanstack-security.mjs
-          path: build-center
-      - name: Recover exact pinned private QA locks without exposing their contents
+      - name: Retrieve allowlisted private inputs through read-only REST
         env:
           QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
         run: |
           set -euo pipefail
           umask 077
-          test "$(git -C build-center rev-parse HEAD)" = 'e11e7a33870c6bb1484dc44a791b6dcb4399de84'
+          python3 -B - <<'PY'
+          import base64, hashlib, json, os, pathlib, sys, urllib.request, urllib.error
+          repo = 'apoistecnologia-gif/apois-build-center'
+          pin = 'e11e7a33870c6bb1484dc44a791b6dcb4399de84'
+          files = {
+              'source-lock.json':'d35c7a60e22de1b475bef7795ec1ff9e60e485fb',
+              'verify-source-provenance.py':'18c0896d62377122798c1b27cc7d3602988e3170',
+              'verify-authenticated-inputs.py':'cfd3a9ef5299a956e243a47367cb5476f9cdac10',
+              'stage-public-qa-locks.candidate.py':'1200a4e0081eec7409e36d6c8a04a9a5c3c28bc4',
+              'prepare-driver-video-20261207.candidate.mjs':'b21cc5f9875862dac331ccd2440fd42a8887ffdd',
+              'apply-driver-video-20261207.candidate.mjs':'c9737e8972d90c56a9cf86891fa46d8d5c530368',
+              'driver-offer-map.candidate.mjs':'299b232f39bd91ad51dc3fd156c4454529ab013c',
+              'driver-app15-lock.candidate.mjs':'d90de863a3592e2a022c3f777a21f90649e140a9',
+              'verify-tanstack-security.mjs':'0958af233ecf1fe3097dc7cff19fa467c0ff3168',
+          }
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect())
+          def get(path, label):
+              req = urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+os.environ['QA_READ'],'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+              try:
+                  with opener.open(req, timeout=30) as res:
+                      raw = res.read(2*1024*1024+1)
+                      if len(raw)>2*1024*1024: raise ValueError()
+                      data=json.loads(raw)
+                  print('READ_'+label+'_HTTP_200',flush=True)
+                  return data
+              except urllib.error.HTTPError as e:
+                  print('READ_'+label+'_HTTP_'+str(e.code),flush=True)
+              except Exception:
+                  print('READ_'+label+'_FAILED',flush=True)
+              return None
+          meta=get('','METADATA')
+          content=get('/contents/scripts/source-lock.json?ref='+pin,'CONTENTS')
+          artifact=get('/actions/artifacts/16122475969','ACTIONS')
+          if not meta or meta.get('full_name')!=repo or not meta.get('private') or not content or not artifact or artifact.get('id')!=16122475969 or artifact.get('expired') is not False:
+              sys.exit(1)
+          staged={}
+          for name,sha in files.items():
+              item=content if name=='source-lock.json' else get('/contents/scripts/'+name+'?ref='+pin,'PINNED_FILE')
+              if not item or item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha:
+                  sys.exit('PINNED_FILE_REJECTED')
+              try:
+                  raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+                  actual=hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()
+                  if actual!=sha or len(raw)!=item.get('size') or len(raw)>1024*1024: raise ValueError()
+              except Exception:
+                  sys.exit('PINNED_BLOB_REJECTED')
+              staged[name]=raw
+          dest=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'build-center'/'scripts'
+          dest.mkdir(mode=0o700,parents=True,exist_ok=False)
+          for name,raw in staged.items():
+              with (dest/name).open('xb') as out: out.write(raw)
+          print('PINNED_NINE_PRIVATE_FILES_OK')
+          PY
           python3 -B build-center/scripts/stage-public-qa-locks.candidate.py
       - name: Compose Motorista and verify web source in ephemeral runner
         run: |
