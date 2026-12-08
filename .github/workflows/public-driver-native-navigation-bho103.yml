@@ -1,0 +1,77 @@
+name: Motorista — native navigation component QA
+on:
+  push:
+    branches: [qa/public-driver-route-contract-20261207]
+    paths: [.github/workflows/public-driver-native-navigation-bho103.yml]
+permissions:
+  contents: read
+jobs:
+  navigation:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3a5b96747a233103ac6d352fc802d051e4236ef2
+          path: pinned-navigation-lab
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ad2a09d8ec9d80d5012db5a4c57b9561f77222a4
+          path: migration
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+          cache-disabled: true
+      - name: Reproduce official navigation-library source overlay
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_SDK_ROOT/platforms/android-36/android.jar"
+          lab="$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation/android"
+          src="$GITHUB_WORKSPACE/migration/scripts/hml-navigation"
+          pkg="$lab/probe/src/main/java/br/com/apois/navigation/lab"
+          tests="$lab/probe/src/test/java/br/com/apois/navigation/lab"
+          for n in GuardedVpsRouteResolver GuardedVpsSessionTransport GuardedVpsHost EarlyFinishPolicy OfficialDriverGpsBinding GuardedVpsHostLifecycle OfficialGuidanceHandoff; do
+            cp "$src/$n.kt" "$pkg/$n.kt"
+          done
+          for n in GuardedVpsRouteResolverTest GuardedVpsSessionTransportTest GuardedVpsHostModeTest EarlyFinishPolicyTest OfficialGuidanceHandoffTest; do
+            cp "$src/$n.kt" "$tests/$n.kt"
+          done
+          node "$src/apply-guarded-vps-host.mjs" "$lab"
+          node "$src/apply-early-finish-ui.mjs" "$lab"
+          python3 -B - "$lab" <<'PY'
+          import pathlib,sys
+          p=pathlib.Path(sys.argv[1])/'probe/build.gradle'
+          s=p.read_text()
+          a="id 'com.android.library' version '9.0.1'"
+          b="id 'org.jetbrains.kotlin.plugin.compose' version '2.3.20'"
+          assert s.count(a)==s.count(b)==1
+          s=s.replace(a,"id 'com.android.library' version '8.13.0'").replace(b,"id 'org.jetbrains.kotlin.android' version '2.3.20'\n "+b)
+          p.write_text(s+"\nkotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }\n")
+          PY
+          echo NATIVE_NAV_LIBRARY_OVERLAY_READY
+      - name: Compile native library and execute unit tests without APK
+        run: |
+          set -euo pipefail
+          lab="$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation/android"
+          gradle -p "$lab" :probe:compileDebugKotlin :probe:testDebugUnitTest --no-daemon --stacktrace
+          python3 -B - "$lab" <<'PY'
+          import pathlib,sys,xml.etree.ElementTree as E
+          root=pathlib.Path(sys.argv[1])
+          files=list((root/'probe/build/test-results/testDebugUnitTest').glob('TEST-*.xml'))
+          assert files
+          counts={k:0 for k in ('tests','failures','errors','skipped')}
+          for p in files:
+              t=E.parse(p).getroot()
+              for k in counts: counts[k]+=int(t.get(k,'0'))
+          assert counts['tests']>0 and counts['failures']==counts['errors']==0
+          assert not list(root.rglob('*.apk'))
+          print('NATIVE_NAV_LIBRARY_TEST_COUNTS',counts)
+          PY
+          echo NATIVE_NAV_LIBRARY_QA_OK_NOT_OFFICIAL_SHELL
