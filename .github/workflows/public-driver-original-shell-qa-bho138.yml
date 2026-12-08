@@ -1,4 +1,4 @@
-name: Motorista BHO138 — preserved original shell compile QA
+name: Motorista BHO139 — preserved original shell compile QA
 # One-off protected QA, no official APK or release.
 # No APK, signing, artifact, cache, deployment, raw private logs or production traffic.
 on:
@@ -73,9 +73,9 @@ jobs:
           python3 -B - <<'PY'
           import base64, hashlib, json, os, pathlib, sys, urllib.request, urllib.error
           repo = 'apoistecnologia-gif/apois-build-center'
-          pin = 'a746138b18d35a1351b8452045894a6e0c34d9c0'
+          pin = 'e2f20104714f80d4581078347a5e1c7f612287c1'
           files = {
-              'stage-private-build-input-bundle.candidate.py':'1070bfad6bd5f7c07374fdd0877f6a0955dd1abe',
+              'stage-private-build-input-bundle.candidate.py':'f75dde41a40be3725df0b01ffdfbdd775689bc2c',
               'stage-verified-partner-inputs.py':'b8424361e7bf9585e24835ce62774920c98edfe2',
               'prepare-android-host.sh':'17cadcbb69059ddf1b48ada70168f165ebabcc7b',
               'source-lock.json':'d35c7a60e22de1b475bef7795ec1ff9e60e485fb',
