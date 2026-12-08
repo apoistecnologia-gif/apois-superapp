@@ -1,0 +1,108 @@
+name: BHO175 public to VPS encrypted synthetic APK handoff
+# Synthetic fixture only. Publish ciphertext, never a plaintext APK or private key.
+on:
+  push:
+    branches: [qa/public-driver-route-contract-20261207]
+    paths: [.github/workflows/public-vps-handoff-fixture-bho175.yml]
+permissions:
+  contents: read
+concurrency:
+  group: apois-public-driver-source-qa
+  cancel-in-progress: false
+jobs:
+  fixture:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+          cache-disabled: true
+      - name: Compile synthetic unsigned package without signing credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$(mktemp -d)"
+          trap 'rm -rf "$PWD"' EXIT
+          mkdir -p app/src/main
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'ApoisUnsignedFixture'
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.13.0' }
+          android {
+              namespace 'br.com.apois.fixture.unsigned'
+              compileSdk 36
+              defaultConfig {
+                  applicationId 'br.com.apois.fixture.unsigned'
+                  minSdk 23
+                  targetSdk 36
+                  versionCode 1
+                  versionName '0.0.0-fixture'
+              }
+          }
+          EOF
+          printf '%s\n' '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:label="Unsigned Fixture"/></manifest>' > app/src/main/AndroidManifest.xml
+          cat > unsigned.init.gradle <<'EOF'
+          // BHO159: candidate unsigned debug assembly for isolated Android fixture only.
+          // Never applies to the commercial package. No official key, release or version.
+          gradle.beforeProject { p ->
+              p.pluginManager.withPlugin('com.android.application') {
+                  if (p.path != ':app' || p.rootProject.name != 'ApoisUnsignedFixture') {
+                      throw new GradleException('BHO159 fixture project required')
+                  }
+                  p.extensions.getByName('androidComponents').finalizeDsl { dsl ->
+                      if (dsl.defaultConfig.applicationId != 'br.com.apois.fixture.unsigned') {
+                          throw new GradleException('BHO159 fixture package required')
+                      }
+                      dsl.buildTypes.getByName('debug').signingConfig = null
+                  }
+              }
+          }
+          EOF
+          test "$(git hash-object unsigned.init.gradle)" = 96182c15fb7352de707d14ec9d84373a256a7158
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
+          test -d "$sdk/platforms/android-36"
+          tools="$sdk/build-tools/36.0.0"
+          test -x "$tools/apksigner"
+          test -x "$tools/aapt"
+          gradle --no-daemon -I unsigned.init.gradle :app:assembleDebug
+          apk="$(find app/build/outputs/apk/debug -type f -name '*.apk')"
+          test -f "$apk"
+          "$tools/aapt" dump badging "$apk" | grep -F "package: name='br.com.apois.fixture.unsigned' versionCode='1' versionName='0.0.0-fixture'"
+          unzip -tq "$apk"
+          if "$tools/apksigner" verify "$apk" > verify.log 2>&1; then
+            echo UNEXPECTED_SIGNED_FIXTURE; exit 1
+          fi
+          echo BHO159_UNSIGNED_ANDROID_FIXTURE_OK_NO_OFFICIAL_KEY_NO_RELEASE
+          printf '%s' 'MIIENzCCAp+gAwIBAgIUJsT3i6II6keT10ifFmSpgt4eAkwwDQYJKoZIhvcNAQELBQAwKzEpMCcGA1UEAwwgQVBPSVMgUHJvdGVjdGVkIEFQSyBUcmFuc3BvcnQgVjMwHhcNMjYxMjA4MjI1MTU2WhcNMjcwMzA4MjI1MTU2WjArMSkwJwYDVQQDDCBBUE9JUyBQcm90ZWN0ZWQgQVBLIFRyYW5zcG9ydCBWMzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAMZQu4rZxkLZa3nVqvP4Kj1DAURPefHGLU3R/LG/Raj4MRFlKqXdOQeDdgq6N2yXIUlp3Wndlg71B4L2dOepZYYGAysNEP7uoXfPDGbIUgLyILLanPaRKPObk8AQZPgYrTAs7IF7vK6QbURzrJ3bQZlOAYB+3VPfKPoggDaHqkAsH0nfSnSvnM9MuS48t+rzbcjTkB318ArSVatzKDlZ43EhUgOogDrhVcP+ICQL9PdzFIcQIN6H8F0zlG2YPjO1r3xa7lw+Z9PWfX5AEVxDoanSQXEDkxZkFtJPsXZZkhCpbd78fjZpRiZ8SglDljofneq+v76rELW6CJft+axEL5oj2KZ0JgblMehNS25TitMP73rQ9RQ1zw/ls19Skj5tJhmpX1dn0O7gBJjel8hkMVdVllX1OjUCcfeYqE/IEXX306xSWJ+zPEgyTRqlMYmwk3bTe07mSRnZoEzuTAnibvOnYC3w22megfGgXtaMEen+pVSaAzE1sULy0dR2uJN7AwIDAQABo1MwUTAdBgNVHQ4EFgQUzeB7Gk6kv7R3EE5syyIKVxS+hkAwHwYDVR0jBBgwFoAUzeB7Gk6kv7R3EE5syyIKVxS+hkAwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAoXGa5PSjK6+8jlmbOYI7N4fVgeInLTVkt+6L5BeU0HGs0CofXYu2+r7Eb1SELIIYQYSh3XFxg/lXIOGRUI017MyrJrsMD3eAv4niZNvqTNyYR9whnBoQTBmSs8/C2zWEEstlfFVetOcKg1vYLdADJ2XPjRnlPYMCoTfg9tlNBeHK9f6gBWNwh77u2nnYJIIGH34OuMRSew1Kt7joTl0/v4pTucaeO7Ulkc0SqUEfsZb+pwEDb2FmFjzAAhQtORNSDv7KVUxINvG9qMvLQ6MHACcNsI9Wn0KtCCM1pKrjtAnRg0hdaOiAbIQKfNN8/OuzFPcguDFX3SYF5e7VPbxqU2nNb4kIqeWbqD1jTWjlHhU8CbY0Y/3ZmA1j0SolShaFbtqCeo0l3TvZdSF/1O7LTcMx36KTknutoGuvI7+7xNNLCYMcSfr/oDai/IZ2onetyhkLyCcdk2xFmYksElkFVRPBMWvel1cohwZ8S/o2ynUFMbO7p5/I0KnjfUdZ0kvo' | base64 -d > recipient.der
+          test "$(sha256sum recipient.der | cut -d' ' -f1)" = 479f65af988a903919acad74eef77351f40454633ac9c688f3501fbaf5e04086
+          openssl x509 -inform DER -in recipient.der -out recipient.pem
+          openssl x509 -in recipient.pem -checkend 86400 -noout
+          mkdir -m 700 "$RUNNER_TEMP/bho175-envelope"
+          out="$RUNNER_TEMP/bho175-envelope"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$apk" -outform DER -out "$out/fixture.cms" recipient.pem
+          printf 'scope=synthetic-only\npackage=br.com.apois.fixture.unsigned\nrun=%s\ncommit=%s\nrecipient_sha256=%s\napk_sha256=%s\ncms_sha256=%s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" 479f65af988a903919acad74eef77351f40454633ac9c688f3501fbaf5e04086 "$(sha256sum "$apk" | cut -d' ' -f1)" "$(sha256sum "$out/fixture.cms" | cut -d' ' -f1)" > "$out/receipt.txt"
+          test "$(find "$out" -maxdepth 1 -type f | wc -l)" = 2
+          echo BHO175_SYNTHETIC_ENVELOPE_READY
+      - name: Upload ciphertext and fixture receipt only
+        uses: actions/upload-artifact@v4
+        with:
+          name: bho175-synthetic-encrypted-handoff
+          path: |
+            ${{ runner.temp }}/bho175-envelope/fixture.cms
+            ${{ runner.temp }}/bho175-envelope/receipt.txt
+          if-no-files-found: error
+          retention-days: 1
+      - name: Cleanup
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/bho175-envelope"
