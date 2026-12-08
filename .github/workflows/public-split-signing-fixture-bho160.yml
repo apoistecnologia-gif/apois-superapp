@@ -1,0 +1,121 @@
+name: BHO160 public synthetic split-signing roundtrip
+# Isolated synthetic fixture; no commercial sources, secrets, artifact or deployment.
+on:
+  push:
+    branches: [qa/public-driver-route-contract-20261207]
+    paths: [.github/workflows/public-split-signing-fixture-bho160.yml]
+permissions:
+  contents: read
+concurrency:
+  group: apois-public-driver-source-qa
+  cancel-in-progress: false
+jobs:
+  fixture:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+          cache-disabled: true
+      - name: Verify encrypted transfer and isolated synthetic signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$(mktemp -d)"
+          trap 'rm -rf "$PWD"' EXIT
+          mkdir -p app/src/main
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'ApoisUnsignedFixture'
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.13.0' }
+          android {
+              namespace 'br.com.apois.fixture.unsigned'
+              compileSdk 36
+              defaultConfig {
+                  applicationId 'br.com.apois.fixture.unsigned'
+                  minSdk 23
+                  targetSdk 36
+                  versionCode 1
+                  versionName '0.0.0-fixture'
+              }
+          }
+          EOF
+          printf '%s\n' '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:label="Unsigned Fixture"/></manifest>' > app/src/main/AndroidManifest.xml
+          cat > unsigned.init.gradle <<'EOF'
+          // BHO159: candidate unsigned debug assembly for isolated Android fixture only.
+          // Never applies to the commercial package. No official key, release or version.
+          gradle.beforeProject { p ->
+              p.pluginManager.withPlugin('com.android.application') {
+                  if (p.path != ':app' || p.rootProject.name != 'ApoisUnsignedFixture') {
+                      throw new GradleException('BHO159 fixture project required')
+                  }
+                  p.extensions.getByName('androidComponents').finalizeDsl { dsl ->
+                      if (dsl.defaultConfig.applicationId != 'br.com.apois.fixture.unsigned') {
+                          throw new GradleException('BHO159 fixture package required')
+                      }
+                      dsl.buildTypes.getByName('debug').signingConfig = null
+                  }
+              }
+          }
+          EOF
+          test "$(git hash-object unsigned.init.gradle)" = 96182c15fb7352de707d14ec9d84373a256a7158
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
+          test -d "$sdk/platforms/android-36"
+          tools="$sdk/build-tools/36.0.0"
+          test -x "$tools/apksigner"
+          test -x "$tools/aapt"
+          gradle --no-daemon -I unsigned.init.gradle :app:assembleDebug
+          apk="$(find app/build/outputs/apk/debug -type f -name '*.apk')"
+          test -f "$apk"
+          "$tools/aapt" dump badging "$apk" | grep -F "package: name='br.com.apois.fixture.unsigned' versionCode='1' versionName='0.0.0-fixture'"
+          unzip -tq "$apk"
+          if "$tools/apksigner" verify "$apk" > verify.log 2>&1; then
+            echo UNEXPECTED_SIGNED_FIXTURE; exit 1
+          fi
+          echo BHO159_UNSIGNED_ANDROID_FIXTURE_OK_NO_OFFICIAL_KEY_NO_RELEASE
+          # All keys below are generated here, disposable, unrelated to APOIS.
+          # Two temporary directories model sender and receiver, not independent hosts.
+          mkdir -m 700 sender receiver
+          openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 1 -subj '/CN=Disposable BHO160 transport fixture' -keyout receiver/transport.key -out receiver/transport.crt >/dev/null 2>&1
+          cp receiver/transport.crt sender/recipient.crt
+          cp "$apk" sender/fixture.apk
+          expected="$(sha256sum sender/fixture.apk | cut -d' ' -f1)"
+          openssl cms -encrypt -binary -aes-256-gcm -in sender/fixture.apk -outform DER -out sender/fixture.cms sender/recipient.crt
+          openssl cms -decrypt -binary -inform DER -in sender/fixture.cms -recip receiver/transport.crt -inkey receiver/transport.key -out receiver/unsigned.apk
+          test "$(sha256sum receiver/unsigned.apk | cut -d' ' -f1)" = "$expected"
+          echo BHO160_ENCRYPTED_TRANSFER_FIXTURE_OK
+          python3 - <<'PY'
+          from pathlib import Path
+          b=bytearray(Path('sender/fixture.cms').read_bytes())
+          b[-1] ^= 1
+          Path('sender/tampered.cms').write_bytes(b)
+          PY
+          if openssl cms -decrypt -binary -inform DER -in sender/tampered.cms -recip receiver/transport.crt -inkey receiver/transport.key -out receiver/rejected.apk > receiver/reject.log 2>&1; then
+            echo TAMPERED_CMS_ACCEPTED; exit 1
+          fi
+          rm -f receiver/rejected.apk
+          echo BHO160_TAMPER_REJECTED
+          "$tools/zipalign" -P 16 -f 4 receiver/unsigned.apk receiver/aligned.apk
+          "$tools/zipalign" -c -P 16 4 receiver/aligned.apk
+          keytool -genkeypair -keystore receiver/fixture.p12 -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias synthetic -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=Disposable Android Fixture' >/dev/null 2>&1
+          keytool -exportcert -keystore receiver/fixture.p12 -storepass fixture-only -alias synthetic -file receiver/fixture.der >/dev/null 2>&1
+          certdigest="$(sha256sum receiver/fixture.der | cut -d' ' -f1)"
+          "$tools/apksigner" sign --ks receiver/fixture.p12 --ks-pass pass:fixture-only --ks-key-alias synthetic --out receiver/signed.apk receiver/aligned.apk
+          "$tools/apksigner" verify --verbose --print-certs receiver/signed.apk > receiver/signed.verify
+          grep -Fxq 'Verified using v2 scheme (APK Signature Scheme v2): true' receiver/signed.verify
+          grep -Fxq "Signer #1 certificate SHA-256 digest: $certdigest" receiver/signed.verify
+          "$tools/zipalign" -c -P 16 4 receiver/signed.apk
+          "$tools/aapt" dump badging receiver/signed.apk | grep -F "package: name='br.com.apois.fixture.unsigned' versionCode='1' versionName='0.0.0-fixture'"
+          unzip -tq receiver/signed.apk
+          echo BHO160_SYNTHETIC_SPLIT_SIGNING_OK_NO_OFFICIAL_KEY_NO_RELEASE
