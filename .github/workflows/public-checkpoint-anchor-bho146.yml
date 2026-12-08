@@ -1,0 +1,77 @@
+name: BHO146 durable anchor disk fixture QA
+on:
+  push:
+    branches: [qa/public-driver-route-contract-20261207]
+    paths: [.github/workflows/public-checkpoint-anchor-bho146.yml]
+permissions:
+  contents: read
+concurrency:
+  group: apois-public-driver-source-qa
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/qa/public-driver-route-contract-20261207' }}
+    runs-on: ubuntu-latest
+    environment: apois-public-qa
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage only pinned fixture scripts
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -B - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.request
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          try:
+              token=os.environ['QA_READ']
+              if not token: raise ValueError()
+              base='https://api.github.com/repos/apoistecnologia-gif/apois-build-center/contents/scripts/'
+              pin='97df074244ec55c9aba2e9fe7e39d9e5c1fc8999'
+              files={
+                'external-checkpoint-anchor.candidate.mjs':'f49505f84e8556a5584a1c31501c2c4d66671fb1',
+                'test-external-checkpoint-anchor.candidate.mjs':'82c1b6929e3250ea980e38f565e92d8e35296c15',
+                'external-checkpoint-contract.mjs':'1d69db427e66d9182cdd367ff3caf6cb23ee283b',
+                'external-checkpoint-sequence.candidate.mjs':'f14f3d5a003774950c850c63b7d31058e0442dbf',
+                'test-external-checkpoint-sequence.mjs':'bd74d80900f2ccfd1982541facb0e600e93a0598',
+                'test-external-checkpoint-contract.mjs':'66c2115139296fe3bd637e9e01bbb412bb1000cd',
+              }
+              dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho146-fixture'
+              dest.mkdir(mode=0o700,exist_ok=False)
+              op=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+              for name,expected in files.items():
+                  req=urllib.request.Request(base+name+'?ref='+pin,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+                  with op.open(req,timeout=20) as r:
+                      data=r.read(65537)
+                  if len(data)>65536: raise ValueError()
+                  f=json.loads(data)
+                  raw=base64.b64decode(''.join(f['content'].split()),validate=True)
+                  sha=hashlib.sha1(('blob '+str(len(raw))).encode()+bytes([0])+raw).hexdigest()
+                  if f['type']!='file' or f['encoding']!='base64' or len(raw)!=f['size'] or f['sha']!=sha or sha!=expected: raise ValueError()
+                  with (dest/name).open('xb') as w: w.write(raw)
+              print('BHO146_PINNED_FIXTURE_SCRIPTS_OK')
+          except Exception:
+              raise SystemExit('BHO146_STAGE_FAILED') from None
+          PY
+      - name: Verify pure and disk persistence regressions without credentials
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/bho146-fixture"
+          for file in *.mjs; do node --check "$file" >/dev/null 2>&1 || { echo BHO146_SYNTAX_FAILED; exit 1; }; done
+          for file in test-external-checkpoint-contract.mjs test-external-checkpoint-sequence.mjs test-external-checkpoint-anchor.candidate.mjs; do
+            if ! node "$file" > "$RUNNER_TEMP/bho146-test.log" 2>&1; then
+              echo "BHO146_TEST_FAILED:$file"
+              exit 1
+            fi
+            grep -E '^(CHECKPOINT_[A-Z_]+_OK|BHO146_DISK_ANCHOR_FIXTURE_TESTS_OK) [0-9]+( NO_REAL_LEDGER_NO_RELEASE)?$' "$RUNNER_TEMP/bho146-test.log"
+          done
+      - name: Clean up fixture files
+        if: ${{ always() }}
+        run: |
+          rm -rf -- "$RUNNER_TEMP/bho146-fixture" "$RUNNER_TEMP/bho146-test.log"
