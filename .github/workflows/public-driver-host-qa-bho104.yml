@@ -183,6 +183,8 @@ jobs:
           PARTNER_APP_PACKAGE: br.com.apois.parceiro
           PARTNER_APP_LABEL: APOIS Parceiro
           PARTNER_FIREBASE_PROJECT_ID: offline-qa-invalid
+          PARTNER_VERSION_CODE: '1' # Compile-only fixture; never a reserved or distributable version.
+          PARTNER_VERSION_NAME: '0.0.0-qa'
         run: |
           set -euo pipefail
           umask 077
@@ -210,10 +212,13 @@ jobs:
           cd "$stage"
           # Purely synthetic Firebase fields used for Google Services compile task only.
           export FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64='{"project_info":{"project_number":"000000000000","project_id":"offline-qa-invalid","storage_bucket":"offline-qa.invalid"},"client":[{"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000000000000","android_client_info":{"package_name":"br.com.apois.parceiro"}},"api_key":[{"current_key":"OFFLINE_QA_NOT_A_REAL_KEY"}]}],"configuration_version":"1"}'
-          phase=native-installers
+          phase=native-configure
           checked node scripts/configure-partner-android.mjs
+          phase=native-launcher
           checked node scripts/install-partner-launcher.mjs
+          phase=native-splash
           checked node scripts/install-partner-splash.mjs
+          phase=native-qa280
           checked node scripts/install-partner-native-qa280.mjs
           unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64
           phase=navigation-integration
