@@ -5,8 +5,8 @@ import {supabase} from "@/integrations/supabase/client";
 import {HML_ORIGIN,uuid} from "@/lib/hml-mobile-transport";
 import {createHmlRegionalAssets} from "@/lib/hml-regional-assets";
 import {createRegionalTileSource} from "@/lib/hml-regional-tile-source";
-import {REGION,REGIONAL_DEFAULT_CENTER,isRegionalPoint,lngLat,markerGeometry,routeGeometry,type RegionalMarker,type RegionalPoint} from "./regional-map-model";
-export type {RegionalPoint,RegionalMarker};
+import {REGION,REGIONAL_DEFAULT_CENTER,isRegionalPoint,lngLat,markerGeometry,routeGeometry,type RegionalMarker,type RegionalPoint,type RegionalVehicleKind} from "./regional-map-model";
+export type {RegionalPoint,RegionalMarker,RegionalVehicleKind};
 const protocol="apoisregional";
 const baseLayers=["green","water","waterway","buildings","roads","place-label","road-label"];
 const markerSource="apois-markers",routeSource="apois-route";
@@ -132,11 +132,28 @@ async function currentSession(){
  const {data,error}=await supabase.auth.getSession();
  return error||!data.session||!uuid(data.session.user.id)?null:data.session;
 }
+function driverVehicleSvg(kind:RegionalVehicleKind):string{
+ if(kind==="motorcycle")return '<svg viewBox="0 0 40 96" width="34" height="82" aria-hidden="true" focusable="false"><defs><linearGradient id="moto-red" x1="0" x2="1"><stop stop-color="#7f1018"/><stop offset=".48" stop-color="#d21f2b"/><stop offset="1" stop-color="#8f111b"/></linearGradient><linearGradient id="moto-metal" x1="0" x2="1"><stop stop-color="#64748b"/><stop offset=".5" stop-color="#f8fafc"/><stop offset="1" stop-color="#475569"/></linearGradient></defs><ellipse cx="20" cy="49" rx="15" ry="45" fill="#0f172a" opacity=".22"/><rect x="15" y="2" width="10" height="22" rx="5" fill="#101820" stroke="#475569" stroke-width="1"/><rect x="4" y="12" width="32" height="5" rx="2.5" fill="#1f2937"/><path d="M7 23 Q8 15 15 14 L25 14 Q32 15 33 23 L29 37 Q20 42 11 37Z" fill="url(#moto-red)" stroke="#475569" stroke-width="1.2"/><path d="M12 24 Q20 20 28 24 L26 32 Q20 36 14 32Z" fill="#e2e8f0" stroke="#64748b" stroke-width=".8"/><path d="M16 39 Q20 35 24 39 L27 63 Q20 69 13 63Z" fill="#111827" stroke="#475569" stroke-width="1"/><path d="M13 43 Q20 39 27 43 L25 58 Q20 61 15 58Z" fill="#334155"/><path d="M9 62 Q20 57 31 62 L30 78 Q20 83 10 78Z" fill="url(#moto-red)" stroke="#475569" stroke-width="1.2"/><rect x="9" y="65" width="22" height="9" rx="2.5" fill="#a30f1b"/><text x="20" y="71.5" fill="#fff" font-size="5.2" font-weight="800" text-anchor="middle" letter-spacing=".2">APOIS</text><path d="M15 82 Q20 79 25 82 L24 92 Q20 95 16 92Z" fill="#111827" stroke="#475569" stroke-width=".8"/><path d="M14 18 L10 22 M26 18 L30 22" stroke="#f8fafc" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="14" r="2" fill="#fef3c7"/><circle cx="20" cy="91" r="1.8" fill="#ef4444"/></svg>';
+ if(kind==="delivery")return '<svg viewBox="0 0 60 100" width="52" height="88" aria-hidden="true" focusable="false"><defs><linearGradient id="van-body" x1="0" x2="1"><stop stop-color="#94a3b8"/><stop offset=".18" stop-color="#fff"/><stop offset=".5" stop-color="#f8fafc"/><stop offset=".84" stop-color="#e2e8f0"/><stop offset="1" stop-color="#64748b"/></linearGradient><linearGradient id="van-glass" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#334155"/><stop offset="1" stop-color="#0f172a"/></linearGradient></defs><ellipse cx="30" cy="51" rx="27" ry="47" fill="#0f172a" opacity=".2"/><g fill="#111827"><rect x="2" y="17" width="7" height="19" rx="3"/><rect x="51" y="17" width="7" height="19" rx="3"/><rect x="2" y="68" width="7" height="19" rx="3"/><rect x="51" y="68" width="7" height="19" rx="3"/></g><path d="M13 3 Q30 -1 47 3 L52 13 L52 85 Q49 96 30 98 Q11 96 8 85 L8 13Z" fill="url(#van-body)" stroke="#475569" stroke-width="1.5"/><path d="M13 7 Q30 3 47 7 L45 29 Q30 33 15 29Z" fill="url(#van-glass)" stroke="#64748b" stroke-width="1"/><path d="M15 31 L45 31 L47 37 L13 37Z" fill="#cbd5e1"/><path d="M11 41 Q30 38 49 41 L48 78 Q30 83 12 78Z" fill="#fff" stroke="#94a3b8" stroke-width="1"/><rect x="12" y="46" width="36" height="20" rx="3.5" fill="#a90f1b"/><path d="M15 49 H45 V63 H15Z" fill="#c51b28"/><text x="30" y="57.5" fill="#fff" font-size="8" font-weight="900" text-anchor="middle" letter-spacing=".5">APOIS</text><text x="30" y="62.5" fill="#fee2e2" font-size="3.5" font-weight="700" text-anchor="middle" letter-spacing=".9">ENVIOS</text><path d="M15 82 Q30 86 45 82 L43 91 Q30 96 17 91Z" fill="#e2e8f0" stroke="#64748b" stroke-width=".8"/><path d="M11 5 L16 5 L15 9 L12 10Z M49 5 L44 5 L45 9 L48 10Z" fill="#fef3c7"/><path d="M13 93 H47" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg>';
+ return '<svg viewBox="0 0 52 100" width="44" height="84" aria-hidden="true" focusable="false"><defs><linearGradient id="car-body" x1="0" x2="1"><stop stop-color="#94a3b8"/><stop offset=".16" stop-color="#fff"/><stop offset=".5" stop-color="#f8fafc"/><stop offset=".84" stop-color="#e2e8f0"/><stop offset="1" stop-color="#64748b"/></linearGradient><linearGradient id="car-glass" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#334155"/><stop offset=".55" stop-color="#0f172a"/><stop offset="1" stop-color="#475569"/></linearGradient></defs><ellipse cx="26" cy="52" rx="23" ry="47" fill="#0f172a" opacity=".2"/><g fill="#111827"><rect x="2" y="22" width="8" height="20" rx="3"/><rect x="42" y="22" width="8" height="20" rx="3"/><rect x="2" y="61" width="8" height="20" rx="3"/><rect x="42" y="61" width="8" height="20" rx="3"/></g><path d="M16 3 Q26 0 36 3 L42 13 Q47 25 47 40 L47 72 Q45 88 37 96 Q26 100 15 96 Q7 88 5 72 L5 40 Q5 25 10 13Z" fill="url(#car-body)" stroke="#475569" stroke-width="1.4"/><path d="M12 13 Q26 8 40 13 L43 25 Q26 29 9 25Z" fill="#f8fafc" stroke="#94a3b8" stroke-width=".8"/><path d="M11 29 Q26 25 41 29 L39 38 Q26 42 13 38Z" fill="url(#car-glass)" stroke="#64748b" stroke-width=".8"/><path d="M13 42 Q26 39 39 42 L38 62 Q26 66 14 62Z" fill="#1e293b" stroke="#64748b" stroke-width=".8"/><path d="M15 44 Q26 42 37 44 L36 59 Q26 62 16 59Z" fill="#334155"/><path d="M12 65 Q26 68 40 65 L38 80 Q26 84 14 80Z" fill="url(#car-glass)" stroke="#64748b" stroke-width=".8"/><rect x="10" y="47" width="32" height="8" rx="2.5" fill="#a90f1b"/><text x="26" y="53" fill="#fff" font-size="7" font-weight="900" text-anchor="middle" letter-spacing=".4">APOIS</text><path d="M9 16 L13 14 L14 21 L10 22Z M43 16 L39 14 L38 21 L42 22Z" fill="#fef3c7" stroke="#d1d5db" stroke-width=".5"/><path d="M10 86 Q26 91 42 86 L39 93 Q26 98 13 93Z" fill="#334155"/><path d="M14 91 H38" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/><circle cx="14" cy="8" r="2" fill="#fff7ed"/><circle cx="38" cy="8" r="2" fill="#fff7ed"/></svg>';
+}
+function createDriverVehicleElement(kind:RegionalVehicleKind):HTMLDivElement{
+ const el=document.createElement("div");
+ el.dataset.apoisVehicleMarker=kind;
+ el.setAttribute("role","img");
+ el.setAttribute("aria-label",kind==="motorcycle"?"Motocicleta APOIS":kind==="delivery"?"Veículo de Envios APOIS":"Carro APOIS");
+ const width=kind==="motorcycle"?34:kind==="delivery"?52:44;
+ const height=kind==="motorcycle"?82:kind==="delivery"?88:84;
+ Object.assign(el.style,{width:width+"px",height:height+"px",display:"grid",placeItems:"center",background:"transparent",pointerEvents:"none",boxSizing:"border-box",filter:"drop-shadow(0 2px 4px rgba(15,23,42,.34))",transformOrigin:"center center"});
+ el.innerHTML=driverVehicleSvg(kind);
+ return el;
+}
+
 /** Provider surface only. No ride mutation or production JWT forwarding. */
 export function RegionalMapSurface(props:Props){
  const hostRef=useRef<HTMLDivElement>(null),ref=useRef<LibreMap|null>(null);
  const latest=useRef(props);latest.current=props;
- const vehicleRef=useRef<{map:LibreMap;marker:LibreMarker;arrow:HTMLSpanElement}|null>(null);
+ const vehicleRef=useRef<{map:LibreMap;marker:LibreMarker;vehicle:RegionalVehicleKind}|null>(null);
  const [account,setAccount]=useState<string|null>(null),[attempt,setAttempt]=useState(0);
  const [perspective,setPerspective]=useState(false);
  const appliedPerspective=useRef<LibreMap|null>(null);
@@ -245,8 +262,8 @@ export function RegionalMapSurface(props:Props){
   (map.getSource(markerSource) as GeoJSONSource|undefined)?.setData(markerGeometry(props.markers));
   (map.getSource(routeSource) as GeoJSONSource|undefined)?.setData(routeGeometry(props.route));
  },[loaded,props.markers,props.route]);
- // Keep the assigned vehicle visible without relying on style glyphs or symbol collision.
- // Only validated coordinates from the existing GPS/ride feed are used.
+ // Realistic branded top-down vehicle marker, scoped to the authenticated driver's current profile.
+ // Geometry and heading come only from the validated GPS/route feed; no synthetic motion.
  useEffect(()=>{
   const map=ref.current;if(!loaded||!map)return;
   const point=props.markers?.find(p=>p.kind==="driver"&&isRegionalPoint(p));
@@ -256,24 +273,19 @@ export function RegionalMapSurface(props:Props){
   void import("maplibre-gl").then(({Marker})=>{
    if(!live||ref.current!==map)return;
    let owner=vehicleRef.current;
-   if(!owner||owner.map!==map){
+   const vehicle=point.vehicle??"car";
+   if(!owner||owner.map!==map||owner.vehicle!==vehicle){
     owner?.marker.remove();
-    const el=document.createElement("div");el.setAttribute("aria-label","Localização do veículo");
-    Object.assign(el.style,{width:"24px",height:"24px",borderRadius:"50%",border:"2px solid white",background:"#244C83",boxShadow:"0 1px 3px #182D4933",display:"grid",placeItems:"center",pointerEvents:"none",boxSizing:"border-box"});
-    const arrow=document.createElement("span");
-    Object.assign(arrow.style,{width:"0",height:"0",borderLeft:"6px solid transparent",borderRight:"6px solid transparent",borderBottom:"12px solid white"});
-    el.appendChild(arrow);
+    const el=createDriverVehicleElement(vehicle);
     const marker=new Marker({element:el,anchor:"center",rotationAlignment:"map",pitchAlignment:"viewport"}).setLngLat(lngLat(point)).addTo(map);
-    owner={map,marker,arrow};vehicleRef.current=owner;
+    owner={map,marker,vehicle};vehicleRef.current=owner;
    }
-   const heading=typeof point.heading==="number"&&Number.isFinite(point.heading)&&point.heading>=0?point.heading:null;
-   owner.arrow.style.visibility=heading===null?"hidden":"visible";
-   // The HTML marker owns the vehicle symbol after successful mounting; avoid overlapping vector arrows.
+   const heading=typeof point.heading==="number"&&Number.isFinite(point.heading)&&point.heading>=0?point.heading:0;
    map.setFilter("apois-driver-heading",["==",["get","kind"],"__none__"]);
    map.setFilter("apois-map-points",["!=",["get","kind"],"driver"]);
-   owner.marker.getElement().style.background=point.online===false?"#64748B":"#244C83";
-   owner.marker.setLngLat(lngLat(point)).setRotation(heading??0);
-  }).catch(()=>{ /* GeoJSON circle remains available as a fallback. */ });
+   owner.marker.getElement().style.opacity=point.online===false?".88":"1";
+   owner.marker.setLngLat(lngLat(point)).setRotation(heading);
+  }).catch(()=>{ /* GeoJSON circle remains available as a safe fallback. */ });
   return()=>{live=false;};
  },[loaded,props.markers]);
  useEffect(()=>{
