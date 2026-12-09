@@ -42,9 +42,23 @@ export function patchDriverUxBho298(route,css){
  const state='  const [cancelBusy, setCancelBusy] = useState(false);';
  if(pickup.split(state).length!==2)throw Error('BHO298 cancel state anchor');
  pickup=pickup.replace(state,state+'\n  const [optionsOpen,setOptionsOpen] = useState(false);');
- const topClass='className="pointer-events-auto rounded-[22px] border border-white/70 bg-white/90 px-4 py-3 shadow-[0_12px_36px_-16px_rgba(0,0,0,0.35)] backdrop-blur-md backdrop-saturate-150 animate-in fade-in slide-in-from-top-3 duration-300"';
- if(pickup.split(topClass).length!==2)throw Error('BHO298 pickup HUD class anchor');
- pickup=pickup.replace(topClass,'className="pointer-events-auto relative rounded-[22px] border border-white/70 bg-white/90 px-4 py-3 shadow-[0_12px_36px_-16px_rgba(0,0,0,0.35)] backdrop-blur-md backdrop-saturate-150 animate-in fade-in slide-in-from-top-3 duration-300"');
+ const topTagStart=pickup.indexOf('<div className="pointer-events-auto');
+ const topTagEnd=pickup.indexOf('>',topTagStart);
+ if(topTagStart<0||topTagEnd<=topTagStart)throw Error('BHO298 pickup HUD class anchor');
+ let topOpening=pickup.slice(topTagStart,topTagEnd+1);
+ const topClasses=topOpening.match(/className="([^"]*)"/);
+ if(!topClasses)throw Error('BHO298 pickup HUD class anchor');
+ const topClassList=topClasses[1].split(/\\s+/).filter(Boolean);
+ if(!topClassList.includes('relative'))topClassList.unshift('relative');
+ topOpening=topOpening.replace(topClasses[0],'className="'+topClassList.join(' ')+'"');
+ topOpening=topOpening.replace('<div','<div data-apois-driver-options-menu-anchor="true"');
+ pickup=pickup.slice(0,topTagStart)+topOpening+pickup.slice(topTagEnd+1);
+ const hudMarker='data-apois-qa221-pickup-hud';
+ const hudAt=pickup.indexOf(hudMarker),hudStart=pickup.lastIndexOf('<div',hudAt),hudEnd=pickup.indexOf('>',hudAt);
+ if(hudAt<0||hudStart<0||hudEnd<hudAt)throw Error('BHO298 pickup HUD owner marker');
+ let hudOpening=pickup.slice(hudStart,hudEnd+1);
+ if(!hudOpening.includes('data-apois-driver-options-menu-owner'))hudOpening=hudOpening.replace('<div','<div data-apois-driver-options-menu-owner="true"');
+ pickup=pickup.slice(0,hudStart)+hudOpening+pickup.slice(hudEnd+1);
  const cancelButton=[
  '            <button type="button" onClick={handleCancel} disabled={cancelBusy} aria-label="Cancelar corrida" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-black/[0.04] text-black/60 ring-1 ring-black/10 transition hover:bg-black/[0.08] hover:text-destructive disabled:opacity-50">',
  '              <X className="h-4 w-4" strokeWidth={2} />',
@@ -89,7 +103,7 @@ export function patchDriverUxBho298(route,css){
  hideHandler('onShowRoute','Ver rota');
  hideHandler('onRecenter','Seguir');
 
- const cssNext=css+'\n/* BHO298: remove duplicate route controls from normal navigation. */\n[data-apois-navigation-redundant-control="true"]{display:none!important;}\n/* BHO298: restrained contextual menu, only on pickup navigation. */\n#apois-driver-pickup-options{z-index:50;}\n';
+ const cssNext=css+'\\n/* BHO298: remove duplicate route controls from normal navigation. */\\n[data-apois-navigation-redundant-control="true"]{display:none!important;}\\n/* BHO298: keep pickup options visible outside the full-width HUD. */\\n[data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] [data-apois-qa221-pickup-hud][data-apois-driver-options-menu-owner="true"]{overflow:visible!important;}\\n#apois-driver-pickup-options{z-index:50;}\\n';
  const activeTripAt=route.indexOf('function ActiveTripNavOverlay(');
  const tripEnd=route.indexOf('\n}\n',activeTripAt);
  const trip=route.slice(activeTripAt,tripEnd);
