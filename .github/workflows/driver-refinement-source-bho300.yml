@@ -44,14 +44,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-refinement-bho300.qa.sh)" = 0cd04fecfaee936f2e8f560bdf631dd2ca65ff45
+          test "$(git hash-object scripts/compose-driver-refinement-bho300.qa.sh)" = 28919ce40c62ae554f3304bfb349f9096dc52790
           test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = 07955f29ea8d13ca1f943f9a424a44c714ef462a
-          test "$(git hash-object scripts/apply-driver-ux-bho300.candidate.mjs)" = 4d7e3b1caa5ee0278a8b03b623f17ac2307207c2
-          test "$(git hash-object scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs)" = 59de69ed67e5c163995fc354e7d92f470598217b
+          test "$(git hash-object scripts/apply-driver-ux-bho300.candidate.mjs)" = 0d6384c59f17e6217133e1ca6445b4a8609f9c58
+          test "$(git hash-object scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs)" = ba682fcb636ed7aa941e91d4f9f229276420a9e4
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
           bash -n scripts/compose-driver-refinement-bho300.qa.sh
           node --check scripts/apply-driver-ux-bho300.candidate.mjs
+          node scripts/apply-driver-ux-bho300.candidate.mjs --vehicle-self-test
           node --check scripts/apply-driver-refinement-bho295.candidate.mjs
           node --check scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs
           python3 -B scripts/insert-driver-refinement-bho300.py --self-test
@@ -172,7 +173,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-refinement-bho300.qa.sh)" = 0cd04fecfaee936f2e8f560bdf631dd2ca65ff45
+          test "$(git hash-object scripts/compose-driver-refinement-bho300.qa.sh)" = 28919ce40c62ae554f3304bfb349f9096dc52790
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
           bash -n scripts/compose-driver-refinement-bho300.qa.sh

@@ -53,12 +53,7 @@ replace('  const phase = active?.status;\n  const hasRideUI = !!active || !!inco
 '  const hasRideUI = !!active || !!incoming || !!ratingRide;',
 '  const regionalDriverMarkers=useMemo(()=>{',
 '    const points:RegionalMarker[]=[];',
-'    const normalizedCategory=(driverCategory??"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();',
-'    const vehicle:RegionalMarker["vehicle"]=active?.category==="carros"?"car":active?.category==="motos"?"motorcycle":active?.category==="envios"?(navigationProfile==="auto"?"car":navigationProfile==="motorcycle"?"motorcycle":undefined):active?undefined:normalizedCategory.includes("moto")?"motorcycle":normalizedCategory.includes("car")?"car":undefined;',
-'    if(isRegionalPoint(position)){',
-'      const heading=normalizeHeading(position.heading);',
-'      points.push({lat:position.lat,lng:position.lng,kind:"driver",...(vehicle?{vehicle}:{}),online,...(heading!==null?{heading}:{})});',
-'    }',
+'    if(isRegionalPoint(position))points.push({lat:position.lat,lng:position.lng,kind:"driver",online,...(typeof position.heading==="number"&&Number.isFinite(position.heading)?{heading:position.heading}:{})});',
 '    if(showDemandZones)for(const zone of demandZones){if(isRegionalPoint(zone))points.push({lat:zone.lat,lng:zone.lng,kind:"demand",level:zone.level});}',
 '    if(active){',
 '      const pickup={lat:active.origin_lat,lng:active.origin_lng},dropoff={lat:active.destination_lat,lng:active.destination_lng};',
@@ -66,7 +61,7 @@ replace('  const phase = active?.status;\n  const hasRideUI = !!active || !!inco
 '      if(isRegionalPoint(dropoff))points.push({...dropoff,kind:"destination"});',
 '    }',
 '    return points;',
-'  },[position,online,driverCategory,showDemandZones,demandZones,active,navigationProfile]);'].join('\n'));
+'  },[position,online,showDemandZones,demandZones,active]);'].join('\n'));
 section('        <MovviMap navigationMode={inNavigationMode}','        </DriverMapErrorBoundary>',[
 '        <RegionalMapSurface recoverOnReconnect awaitLocation center={position??(initialMapCenter?stableMapCenter:null)} zoom={stableMapZoom}',
 '          markers={regionalDriverMarkers} route={active?polyline:EMPTY_ROUTE} allowPerspective={!active&&!incoming&&!ratingRide}',

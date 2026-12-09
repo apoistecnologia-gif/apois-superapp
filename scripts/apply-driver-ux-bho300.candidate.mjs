@@ -4,6 +4,28 @@ import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {patchDriverConfirmationBho297} from './apply-driver-confirmation-bho297.candidate.mjs';
 
+
+// BHO304: preserve the historical road-preview anchor until navigation is composed.
+// Apply the vehicle only after the validated projected position and profile exist.
+export function patchDriverVehicleBho304(source){
+ const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error('BHO304 vehicle marker anchor rejected');return s.replace(a,()=>b);};
+ const original="    if(isRegionalPoint(displayPosition))points.push({lat:displayPosition.lat,lng:displayPosition.lng,kind:\"driver\",online,...(typeof position?.heading===\"number\"&&Number.isFinite(position.heading)?{heading:position.heading}:{})});";
+ const changed="    const normalizedCategory=(driverCategory??\"\").normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g,\"\").toLowerCase();\n    const vehicle:RegionalMarker[\"vehicle\"]=active?.category===\"carros\"?\"car\":active?.category===\"motos\"?\"motorcycle\":active?.category===\"envios\"?(navigationProfile===\"auto\"?\"car\":navigationProfile===\"motorcycle\"?\"motorcycle\":undefined):active?undefined:normalizedCategory.includes(\"moto\")?\"motorcycle\":normalizedCategory.includes(\"car\")?\"car\":undefined;\n    if(isRegionalPoint(displayPosition)){\n      const heading=normalizeHeading(position?.heading);\n      points.push({lat:displayPosition.lat,lng:displayPosition.lng,kind:\"driver\",online,...(vehicle?{vehicle}:{}),...(heading!==null?{heading}:{})});\n    }";
+ const deps="  },[position,online,showDemandZones,demandZones,active,roadGuidance]);";
+ const nextDeps="  },[position,online,showDemandZones,demandZones,active,roadGuidance,driverCategory,navigationProfile]);";
+ return once(once(source,original,changed),deps,nextDeps);
+}
+function testDriverVehicleBho304(){
+ const fixture="const displayPosition=roadGuidance?.projectedPosition??position;\n    if(isRegionalPoint(displayPosition))points.push({lat:displayPosition.lat,lng:displayPosition.lng,kind:\"driver\",online,...(typeof position?.heading===\"number\"&&Number.isFinite(position.heading)?{heading:position.heading}:{})});\n  },[position,online,showDemandZones,demandZones,active,roadGuidance]);";
+ const result=patchDriverVehicleBho304(fixture);
+ if(!result.includes('displayPosition.lat')||!result.includes('navigationProfile==="auto"?"car":navigationProfile==="motorcycle"?"motorcycle":undefined')||!result.includes('roadGuidance,driverCategory,navigationProfile'))throw Error('BHO304 marker contract');
+ for(const invalid of ['',result,fixture+'\n'+fixture]){
+  let rejected=false;try{patchDriverVehicleBho304(invalid);}catch{rejected=true;}
+  if(!rejected)throw Error('BHO304 marker anchor accepted unexpectedly');
+ }
+ console.log('BHO304_VEHICLE_MARKER_ANCHORS_OK');
+}
+
 export function patchDriverUxBho298(route,css){
  const confirmed=patchDriverConfirmationBho297(route,css);route=confirmed.route;css=confirmed.css;
  const once=(a,b)=>{if(route.split(a).length!==2)throw Error('BHO298 anchor drift: '+a.slice(0,110));route=route.replace(a,()=>b);};
@@ -115,11 +137,12 @@ export function patchDriverUxBho298(route,css){
  if(!pickup.includes('Mais opções')||!pickup.includes('Cancelar corrida')||pickup.includes('aria-label="Cancelar corrida"'))throw Error('BHO298 cancellation menu contract');
  if(route.includes('Tentar rota</button>')||route.includes('onRetryRoute'))throw Error('BHO300 manual retry must be removed by BHO295 before UX');
  if(!route.includes('data-apois-navigation-redundant-control="true"'))throw Error('BHO298 redundant route controls not hidden');
- return {route,css:cssNext};
+ return {route:patchDriverVehicleBho304(route),css:cssNext};
 }
 
 export function applyDriverUxBho298(route,css){return patchDriverUxBho298(route,css);}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ if(process.argv[2]==='--vehicle-self-test'){testDriverVehicleBho304();process.exit(0);}
  const root=realpathSync(process.argv[2]);
  if(!root.replaceAll('\\','/').endsWith('/.work/partner-motorista'))throw Error('Motorista disposable workspace only');
  const p=join(root,'src/routes/motorista.app.tsx'),c=join(root,'src/styles.css');
