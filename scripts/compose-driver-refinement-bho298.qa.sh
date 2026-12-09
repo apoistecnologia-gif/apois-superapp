@@ -90,7 +90,7 @@ phase=staged-inputs
 # Report only fixed phase names and numeric script line/exit status.
 # No shell commands, exception strings, compiler output or private file contents.
 trap 'rc=$?; printf "BHO244_COMPOSITION_ERROR phase=%s line=%d exit=%d\n" "$phase" "$LINENO" "$rc" >&3' ERR
-trap 'rc=$?; rm -f -- "$log"; if [ "$rc" -ne 0 ]; then printf "BHO238_COMPOSITION_FAILED_NO_APK phase=%s\n" "$phase" >&3; fi' EXIT
+trap 'rc=$?; if [ "$rc" -ne 0 ]; then printf "BHO238_COMPOSITION_FAILED_NO_APK phase=%s\n" "$phase" >&3; marker=$(grep -oE "BHO298_STEP_[A-Z0-9_]+" "$log" | tail -1 || true); if [ -n "$marker" ]; then printf "%s\n" "$marker" >&3; fi; if grep -q "error TS[0-9]{4,5}" "$log"; then grep -oE "error TS[0-9]{4,5}" "$log" | sort -u | head -12 >&3; elif grep -q "BHO29[5-8] anchor drift" "$log"; then echo BHO298_PATCH_ANCHOR_REJECTED >&3; elif grep -q "SyntaxError" "$log"; then echo BHO298_SYNTAX_FAILURE >&3; elif grep -q "TypeError" "$log"; then echo BHO298_RUNTIME_TYPE_FAILURE >&3; elif grep -q "Error:" "$log"; then echo BHO298_BUILD_ERROR_PRESENT >&3; fi; fi; rm -f -- "$log"' EXIT
 exec >"$log" 2>&1
 # Staged inputs are NOT approved for publication. Preserve original non-driver bytes.
 # This candidate cannot run without the existing reviewed inputs supplied separately.
@@ -156,7 +156,11 @@ ux=os.environ["GITHUB_WORKSPACE"]+"/scripts/apply-driver-ux-bho298.candidate.mjs
 import json
 a="node "+json.dumps(base)+' "$MOTORISTA"'
 assert s.count(a)==1 and refine not in s and ux not in s
-p.write_text(s.replace(a,a+"\nnode "+json.dumps(refine)+' "$MOTORISTA"\nnode '+json.dumps(ux)+' "$MOTORISTA"'))
+s=s.replace(a,"echo BHO298_STEP_BHO295\\n"+a+"\\necho BHO298_STEP_BHO298\\nnode "+json.dumps(ux)+' "$MOTORISTA"')
+s=s.replace('cd "$MOTORISTA"\\nbun install --lockfile-only','echo BHO298_STEP_DEPENDENCIES\\ncd "$MOTORISTA"\\nbun install --lockfile-only')
+s=s.replace('bun run typecheck','echo BHO298_STEP_TYPECHECK\\nbun run typecheck')
+s=s.replace('npm run build:motorista','echo BHO298_STEP_WEB_BUILD\\nnpm run build:motorista')
+p.write_text(s)
 PY
 
 # Reuse only the exact tested transformation, not its QA-only entrypoint.
