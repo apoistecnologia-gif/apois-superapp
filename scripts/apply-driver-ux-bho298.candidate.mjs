@@ -59,11 +59,13 @@ export function patchDriverUxBho298(route,css){
  let hudOpening=pickup.slice(hudStart,hudEnd+1);
  if(!hudOpening.includes('data-apois-driver-options-menu-owner'))hudOpening=hudOpening.replace('<div','<div data-apois-driver-options-menu-owner="true"');
  pickup=pickup.slice(0,hudStart)+hudOpening+pickup.slice(hudEnd+1);
- const cancelButton=[
- '            <button type="button" onClick={handleCancel} disabled={cancelBusy} aria-label="Cancelar corrida" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-black/[0.04] text-black/60 ring-1 ring-black/10 transition hover:bg-black/[0.08] hover:text-destructive disabled:opacity-50">',
- '              <X className="h-4 w-4" strokeWidth={2} />',
- '            </button>'
- ].join('\n');
+ const cancelAt=pickup.indexOf('onClick={handleCancel}');
+ const cancelStart=pickup.lastIndexOf('<button',cancelAt);
+ const cancelEndTag=pickup.indexOf('</button>',cancelAt);
+ const cancelEnd=cancelEndTag+'</button>'.length;
+ const cancelLine=pickup.lastIndexOf('\n',cancelStart)+1;
+ const cancelBlock=pickup.slice(cancelLine,cancelEnd);
+ if(cancelAt<0||cancelStart<0||cancelEndTag<0||!cancelBlock.includes('aria-label="Cancelar corrida"')||!cancelBlock.includes('handleCancel'))throw Error('BHO298 visible cancel button anchor');
  const options=[
  '            <button type="button" onClick={()=>setOptionsOpen(value=>!value)} aria-label="Mais opções" aria-expanded={optionsOpen} aria-controls="apois-driver-pickup-options" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-black/10 bg-white/70 text-[#334155] transition active:scale-[0.96]">',
  '              <MoreHorizontal className="h-5 w-5" strokeWidth={2} />',
@@ -74,8 +76,8 @@ export function patchDriverUxBho298(route,css){
  '              </button>',
  '            </div>}'
  ].join('\n');
- if(pickup.split(cancelButton).length!==2)throw Error('BHO298 visible cancel button anchor');
- pickup=pickup.replace(cancelButton,options);
+ pickup=pickup.slice(0,cancelLine)+options+pickup.slice(cancelEnd);
+
  route=route.slice(0,pickupStart)+pickup+route.slice(pickupEnd);
 
  // Hide only the two redundant navigation actions; the route and automatic camera remain active.
