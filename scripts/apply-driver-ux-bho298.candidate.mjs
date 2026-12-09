@@ -15,7 +15,7 @@ export function patchDriverUxBho298(route,css){
  const profileLabel=route.indexOf('aria-label="Ver perfil do passageiro"',tripStart);
  const rowTag=route.lastIndexOf('<div className="flex items-center gap-2.5">',profileLabel);
  const rowStart=route.lastIndexOf('\n',rowTag)+1;
- const completeDisabled=route.indexOf('disabled={busy}',rowTag);
+ const completeDisabled=route.indexOf('disabled={busy}',profileLabel);
  const completeButton=route.lastIndexOf('<button',completeDisabled);
  const rowEnd=route.lastIndexOf('\n',completeButton)+1;
  if(tripStart<0||profileLabel<0||rowTag<0||completeDisabled<0||completeButton<=rowTag||rowEnd<=rowStart)throw Error('BHO298 destination passenger banner boundary');
