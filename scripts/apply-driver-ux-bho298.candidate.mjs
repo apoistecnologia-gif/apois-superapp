@@ -12,9 +12,13 @@ export function patchDriverUxBho298(route,css){
 
  // Remove the permanent passenger identity strip during the destination leg.
  const tripStart=route.indexOf('function ActiveTripNavOverlay(');
- const rowStart=route.indexOf('          <div className="flex items-center gap-2.5">',tripStart);
- const rowEnd=route.indexOf('\n\n          <button\n            type="button"\n            disabled={busy}',rowStart);
- if(tripStart<0||rowStart<0||rowEnd<=rowStart)throw Error('BHO298 destination passenger banner boundary');
+ const profileLabel=route.indexOf('aria-label="Ver perfil do passageiro"',tripStart);
+ const rowTag=route.lastIndexOf('<div className="flex items-center gap-2.5">',profileLabel);
+ const rowStart=route.lastIndexOf('\n',rowTag)+1;
+ const completeDisabled=route.indexOf('disabled={busy}',rowTag);
+ const completeButton=route.lastIndexOf('<button',completeDisabled);
+ const rowEnd=route.lastIndexOf('\n',completeButton)+1;
+ if(tripStart<0||profileLabel<0||rowTag<0||completeDisabled<0||completeButton<=rowTag||rowEnd<=rowStart)throw Error('BHO298 destination passenger banner boundary');
  const passengerRow=route.slice(rowStart,rowEnd);
  for(const marker of ['passenger?.avatar_url','passenger?.name','ride.destination_name','Ver perfil do passageiro','tel:'])if(!passengerRow.includes(marker))throw Error('BHO298 passenger banner marker '+marker);
  const contactRow=[
@@ -29,7 +33,7 @@ export function patchDriverUxBho298(route,css){
  '            </a>',
  '          </div>'
  ].join('\n');
- route=route.slice(0,rowStart)+contactRow+route.slice(rowEnd);
+ route=route.slice(0,rowStart)+contactRow+'\n\n'+route.slice(rowEnd);
 
  // Cancellation remains available, but is moved out of the ordinary navigation HUD.
  const pickupStart=route.indexOf('function PickupNavOverlay('),pickupEnd=route.indexOf('function CircleAction(',pickupStart);
