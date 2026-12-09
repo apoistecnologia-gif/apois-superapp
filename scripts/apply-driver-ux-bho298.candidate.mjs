@@ -42,12 +42,12 @@ export function patchDriverUxBho298(route,css){
  if(pickup.split(topClass).length!==2)throw Error('BHO298 pickup HUD class anchor');
  pickup=pickup.replace(topClass,'className="pointer-events-auto relative rounded-[22px] border border-white/70 bg-white/90 px-4 py-3 shadow-[0_12px_36px_-16px_rgba(0,0,0,0.35)] backdrop-blur-md backdrop-saturate-150 animate-in fade-in slide-in-from-top-3 duration-300"');
  const cancelButton=[
- '<button type="button" onClick={handleCancel} disabled={cancelBusy} aria-label="Cancelar corrida" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-black/[0.04] text-black/60 ring-1 ring-black/10 transition hover:bg-black/[0.08] hover:text-destructive disabled:opacity-50">',
+ '            <button type="button" onClick={handleCancel} disabled={cancelBusy} aria-label="Cancelar corrida" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-black/[0.04] text-black/60 ring-1 ring-black/10 transition hover:bg-black/[0.08] hover:text-destructive disabled:opacity-50">',
  '              <X className="h-4 w-4" strokeWidth={2} />',
  '            </button>'
  ].join('\n');
  const options=[
- '<button type="button" onClick={()=>setOptionsOpen(value=>!value)} aria-label="Mais opções" aria-expanded={optionsOpen} aria-controls="apois-driver-pickup-options" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-black/10 bg-white/70 text-[#334155] transition active:scale-[0.96]">',
+ '            <button type="button" onClick={()=>setOptionsOpen(value=>!value)} aria-label="Mais opções" aria-expanded={optionsOpen} aria-controls="apois-driver-pickup-options" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-black/10 bg-white/70 text-[#334155] transition active:scale-[0.96]">',
  '              <MoreHorizontal className="h-5 w-5" strokeWidth={2} />',
  '            </button>',
  '            {optionsOpen&&<div id="apois-driver-pickup-options" className="absolute right-3 top-12 z-50 w-48 rounded-xl border border-[#E2E8F0] bg-white p-1.5 text-[#111827] shadow-[0_12px_32px_#0f172a33]">',
