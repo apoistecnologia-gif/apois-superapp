@@ -64,7 +64,7 @@ export function patchDriverUxBho298(route,css){
  const cancelOpenEnd=pickup.indexOf('>',cancelLabelAt);
  const cancelEndTag=pickup.indexOf('</button>',cancelOpenEnd);
  const cancelEnd=cancelEndTag+'</button>'.length;
- const cancelLine=pickup.lastIndexOf('\\n',cancelStart)+1;
+ const cancelLine=pickup.lastIndexOf('\n',cancelStart)+1;
  const cancelBlock=pickup.slice(cancelLine,cancelEnd);
  if(cancelLabelAt<0||cancelStart<0||cancelOpenEnd<cancelLabelAt||cancelEndTag<cancelOpenEnd||!cancelBlock.includes('aria-label="Cancelar corrida"')||!cancelBlock.includes('onClick='))throw Error('BHO298 visible cancel button anchor');
  const options=[
