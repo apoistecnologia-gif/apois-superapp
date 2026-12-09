@@ -1,0 +1,377 @@
+#!/usr/bin/env bash
+# BHO307 — inactive candidate for a future separately authorized refined Driver emission.
+# Does not modify or execute the compile-only fixture entrypoint.
+# Requires authenticated, independently reviewed immutable allocation receipt.
+# No workflow activation, reservation, private signing key, or APK publication.
+set -euo pipefail
+umask 077
+test "${GITHUB_ACTIONS:-}" = true
+test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+test "${GITHUB_REPOSITORY:-}" = apoistecnologia-gif/apois-superapp
+test "${GITHUB_REF:-}" = refs/heads/hml/superapp-driver-public-build-20261209
+test "${GITHUB_RUN_ATTEMPT:-}" = 1
+test "$(id -u)" -ne 0
+test ! -d /opt/apois-cartography-hml-20261201
+test "${PARTNER_APP_PACKAGE:-}" = br.com.apois.parceiro
+test "${PARTNER_FIREBASE_PROJECT_ID:-}" = movvi-4d041
+test "${CORRIDAS_VITE_SUPABASE_URL:-}" = https://tbbzkrfupmqdywnzgnms.supabase.co
+test "${VITE_APOIS_DRIVER_NAVIGATION_PILOT:-}" = 0
+test -z "${CORRIDAS_WEB_MAPS_API_KEY:-}"
+test -z "${APOIS_REPO_TOKEN:-}"
+test -z "${APOIS_DRIVER_SOURCE_READONLY:-}"
+test -z "${APOIS_DRIVER_SOURCE_QA_ONLY:-}"
+test -z "${APOIS_DRIVER_NO_GOOGLE_MAPS_QA_ONLY:-}"
+# Only an official, read-only verified receipt may supply the new version.
+test -n "${APOIS_DRIVER_REQUEST:-}"
+test -n "${APOIS_DRIVER_JOURNAL_SHA256:-}"
+python3 -B - <<'PY'
+import json, os, pathlib, re, hashlib, stat
+p=pathlib.Path(os.environ["RUNNER_TEMP"])/"official-driver-allocation.json"
+assert p.is_file() and not p.is_symlink() and p.stat().st_size<=16384
+assert stat.S_IMODE(p.stat().st_mode)&0o077==0
+a=json.loads(p.read_bytes())
+assert set(a)=={"schema","scope","request","version_code","version_name","source_commit","executor_commit","journal_sha256","claim_sha256"}
+assert a["schema"]==1 and a["scope"]=="official-driver-hml-allocation-verified"
+assert a["source_commit"]=="ad2a09d8ec9d80d5012db5a4c57b9561f77222a4"
+assert a["executor_commit"]==os.environ["GITHUB_SHA"]
+assert a["request"]==os.environ["APOIS_DRIVER_REQUEST"] and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}",a["request"])
+assert type(a["version_code"]) is int and 14032<a["version_code"]<=2100000000
+assert str(a["version_code"])==os.environ["PARTNER_VERSION_CODE"]
+assert a["version_name"]==os.environ["PARTNER_VERSION_NAME"] and len(a["version_name"])<=64 and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?",a["version_name"])
+assert a["journal_sha256"]==os.environ["APOIS_DRIVER_JOURNAL_SHA256"]
+assert all(re.fullmatch(r"[a-f0-9]{64}",a[k]) for k in ("journal_sha256","claim_sha256"))
+PY
+# Proof file is a handoff from the future authenticated journal verifier.
+# Never synthesize it, bypass the verifier, or use this candidate standalone.
+case "${CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY:-}" in sb_publishable_*) ;; *) exit 1;; esac
+test "$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" != sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+test -n "${FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64:-}"
+# No network retrieval of private inputs in this entrypoint. Verify repository,
+# exact public sources and staged original assets before composing.
+python3 -B - <<'PY'
+import json,os
+with open(os.environ["GITHUB_EVENT_PATH"]) as f: r=json.load(f)["repository"]
+assert r["id"]==1338599783 and r["full_name"]=="apoistecnologia-gif/apois-superapp" and r["private"] is False
+PY
+check_source() {
+  local dir="$1" commit="$2" tree="$3" repo="$4" dirty ignored origin root
+  test -d "$dir" && test ! -L "$dir"
+  root=$(git -C "$dir" rev-parse --show-toplevel)
+  test "$(realpath "$dir")" = "$dir" && test "$root" = "$dir"
+  test "$(git -C "$dir" rev-parse HEAD)" = "$commit"
+  test "$(git -C "$dir" rev-parse 'HEAD^{tree}')" = "$tree"
+  if git -C "$dir" symbolic-ref -q HEAD; then exit 1; else test "$?" = 1; fi
+  origin=$(git -C "$dir" remote get-url origin)
+  case "$origin" in "https://github.com/$repo"|"https://github.com/$repo.git") ;; *) exit 1;; esac
+  dirty=$(git -C "$dir" status --porcelain=v1 --untracked-files=all --ignore-submodules=all)
+  ignored=$(git -C "$dir" ls-files --others --ignored --exclude-standard)
+  test -z "$dirty" && test -z "$ignored"
+}
+check_source "$GITHUB_WORKSPACE/migration" ad2a09d8ec9d80d5012db5a4c57b9561f77222a4 ddd68310f8d0b33eeda0d40d81e28f9be55f3c58 apoistecnologia-gif/apois-superapp
+check_source "$GITHUB_WORKSPACE/official-qa307" 328172f7a14101300de6adba8159436899c2ddd9 db66cc4ffa64a93ab8e65da0ea17fa595f29e65a apoistecnologia-gif/apois-superapp
+check_source "$GITHUB_WORKSPACE/pinned-navigation-lab" 3a5b96747a233103ac6d352fc802d051e4236ef2 68cda9d0faa6bfd624a263ecdad3633a82ab577f apoistecnologia-gif/apois-superapp
+check_source "$GITHUB_WORKSPACE/transport" 064419827a87c19991dab47d424b02a6c24a577d eed13e53d08b6d9ee30980e57f9286a8e1144dd3 apoistecnologia-gif/movvi-go-connect
+check_source "$GITHUB_WORKSPACE/official-qa307/sources/apois-corridas-motorista-admin" 9fc171050d8b5703540c49d19a8f1e9f5162775f 3e76d3b2b6334a4292659516b0b4dea01ed07190 apoistecnologia-gif/movvi-go-connect
+check_source "$GITHUB_WORKSPACE/official-qa307/sources/apois-entregas" 2f4606e0fb52dffb49f2e6aebbe921ce687ab625 f1fadbab983ba351c433fea880687195ad597775 apoistecnologia-gif/apois-entregas
+# Verify gitlinks without building the Passenger module.
+baseline="$GITHUB_WORKSPACE/official-qa307"
+check_link() {
+  local module="$1" commit="$2" repo="$3"
+  test "$(git -C "$baseline" ls-tree HEAD -- "$module")" = "$(printf '160000 commit %s\t%s' "$commit" "$module")"
+  test "$(git -C "$baseline" config -f .gitmodules --get "submodule.$module.url")" = "https://github.com/$repo.git"
+}
+check_link sources/apois-corridas-motorista-admin 9fc171050d8b5703540c49d19a8f1e9f5162775f apoistecnologia-gif/movvi-go-connect
+check_link sources/apois-corridas-passageiro 7b047f75a1a919a5336c0df6e0d60b14b02f2618 apoistecnologia-gif/say-hello-buddy-23-84b5dcbf
+check_link sources/apois-entregas 2f4606e0fb52dffb49f2e6aebbe921ce687ab625 apoistecnologia-gif/apois-entregas
+# Validate the BHO232 overlays and APP15 entrypoint in the current checkout.
+python3 -B - <<'PY'
+import os, pathlib, hashlib
+root=pathlib.Path(os.environ["GITHUB_WORKSPACE"])/"scripts"
+pins={
+"apply-driver-video-20261207.candidate.mjs":"0cbbaf314d27b5667c7ccad7dbb0e59a8615b2c7",
+"driver-offer-map.candidate.mjs":"0c07202f23048b6d96b01182d729f9ec08cfbb80",
+"driver-offer-reverse-bho231.candidate.ts":"fd0b00e0dba71f92e27a578c07171dc3fe81be37",
+"driver-offer-proximity-bho232.test.mjs":"2f296fe4c64f696d78f49c97f18e17320171094b",
+"driver-no-google-maps-key-bho218.candidate.mjs":"30b96bf37fd3aaab7c0094ef5ceece71a34ff756",
+"prepare-driver-video-20261207.candidate.mjs":"b21cc5f9875862dac331ccd2440fd42a8887ffdd",
+"driver-app15-lock.candidate.mjs":"7daed70e161ccffd407f732abbbe5aa5131805bc",
+"verify-tanstack-security.mjs":"0958af233ecf1fe3097dc7cff19fa467c0ff3168"}
+for name,sha in pins.items():
+    p=root/name
+    assert p.is_file() and not p.is_symlink()
+    data=p.read_bytes()
+    assert hashlib.sha1(("blob "+str(len(data))).encode()+b"\x00"+data).hexdigest()==sha
+PY
+# Keep all compiler output out of public logs, including failures.
+exec 3>&1
+log=$(mktemp "$RUNNER_TEMP/apois-compose.XXXXXXXX")
+phase=staged-inputs
+# Report only fixed phase names and numeric script line/exit status.
+# No shell commands, exception strings, compiler output or private file contents.
+trap 'rc=$?; printf "BHO278_ASSEMBLY_ERROR phase=%s line=%d exit=%d\n" "$phase" "$LINENO" "$rc" >&3' ERR
+trap 'rc=$?; rm -f -- "$log"; if [ "$rc" -ne 0 ]; then printf "BHO278_ASSEMBLY_FAILED_NO_PUBLISHED_APK phase=%s\n" "$phase" >&3; fi' EXIT
+exec >"$log" 2>&1
+# Staged inputs are NOT approved for publication. Preserve original non-driver bytes.
+# This candidate cannot run without the existing reviewed inputs supplied separately.
+dest="$RUNNER_TEMP/partner-original-private"
+# BHO137 staging creates this directory with old.zip. Extraction consumes that
+# archive and creates original.apk and shell; it must not start from an empty path.
+test -d "$dest" && test ! -L "$dest"
+test "$(realpath "$dest")" = "$dest"
+test -f "$dest/old.zip" && test ! -L "$dest/old.zip"
+test "$(sha256sum "$dest/old.zip" | cut -d' ' -f1)" = 104a1652c7ae32f727acfaa232d6cf8536d66774535f66723cd9488d8b07dcf5
+test ! -e "$dest/original.apk" && test ! -e "$dest/shell"
+for receipt in initial final shell; do
+  test -s "$RUNNER_TEMP/app15-reviewed/$receipt/receipt.json"
+  test -s "$RUNNER_TEMP/app15-reviewed/$receipt/bun.lock"
+done
+test -d "$RUNNER_TEMP/apois-vale-runtime-assets/apois-regional"
+phase=original-shell-extract
+python3 "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/reuse-private-partner-shell.py" extract "$dest"
+phase=original-certificate
+signer="$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
+proof="$RUNNER_TEMP/partner-original-cert-proof.txt"
+"$signer" verify --verbose --print-certs "$dest/original.apk" > "$proof"
+grep -Fxq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$proof"
+grep -Fiq '4a3476b91674301eb066146b6f3b8384d9827ab4bdb287b6f00cbbeab56a33f4' "$proof"
+test "$(sha256sum "$dest/original.apk" | cut -d' ' -f1)" = 4e3398f363e8e0eedad40862f9d55ec90c3c514914733c14119970ee1c770640
+export APP15_DRIVER_INITIAL_RECEIPT="$RUNNER_TEMP/app15-reviewed/initial/receipt.json"
+export APP15_DRIVER_FINAL_RECEIPT="$RUNNER_TEMP/app15-reviewed/final/receipt.json"
+export APP15_SHELL_RECEIPT="$RUNNER_TEMP/app15-reviewed/shell/receipt.json"
+phase=stage-move
+stage="$RUNNER_TEMP/apois-qa307-official"
+test ! -e "$stage"
+mv "$GITHUB_WORKSPACE/official-qa307" "$stage"
+phase=network-fence
+for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com; do
+  printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+done
+phase=web-generator
+# The historical migration checkout was verified clean above; overlay only these
+# four reviewed files in the ephemeral runner before generating Driver sources.
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/RegionalMapSurface.bho308.candidate.tsx")" = 3b4b65d560b3e366339d2fd80071cca6aa2a21a9
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/regional-map-model.ts")" = 150e879cb44d5d7a297bbb95752db780182a5146
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs")" = ba682fcb636ed7aa941e91d4f9f229276420a9e4
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-navigation/apply-driver-history-duration.mjs")" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-navigation/driver-history-duration.ts")" = c4318eaf66288d68260e850032ae4b766563adee
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs")" = db87d5ca0816196eb7bac106415a76e89880a9cc
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/driver-history-duration.ts")" = c4318eaf66288d68260e850032ae4b766563adee
+node --check "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs"
+node --check "$GITHUB_WORKSPACE/scripts/hml-navigation/apply-driver-history-duration.mjs"
+cp -- "$GITHUB_WORKSPACE/scripts/hml-map-migration/RegionalMapSurface.bho308.candidate.tsx" "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/RegionalMapSurface.tsx"
+cp -- "$GITHUB_WORKSPACE/scripts/hml-map-migration/regional-map-model.ts" "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/regional-map-model.ts"
+cp -- "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs" "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/apply-driver-regional-renderer.mjs"
+cp -- "$GITHUB_WORKSPACE/scripts/hml-navigation/apply-driver-history-duration.mjs" "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs"
+test "$(git -C "$GITHUB_WORKSPACE/migration" diff --name-only | LC_ALL=C sort)" = "$(printf '%s\n' scripts/hml-map-migration/RegionalMapSurface.tsx scripts/hml-map-migration/regional-map-model.ts scripts/hml-navigation/apply-driver-history-duration.mjs)"
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/RegionalMapSurface.tsx")" = 3b4b65d560b3e366339d2fd80071cca6aa2a21a9
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/regional-map-model.ts")" = 150e879cb44d5d7a297bbb95752db780182a5146
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/apply-driver-regional-renderer.mjs")" = ba682fcb636ed7aa941e91d4f9f229276420a9e4
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs")" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
+echo BHO303_REVIEWED_PATCHERS_STAGED >&3
+echo BHO300_MAP_OVERLAY_STAGED >&3
+node "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/prepare-qa307-official-web.mjs" "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/transport"
+phase=video-overlay
+node "$GITHUB_WORKSPACE/scripts/prepare-driver-video-20261207.candidate.mjs" "$stage"
+# BHO300: execute the reviewed navigation patch before the UX patch, exactly once.
+# dependencies/typecheck. Do not modify the historical official emission recipe.
+phase=refinement-overlay
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs")" = d56079930882e61592e60665040c756edaaae174
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs")" = b139c512ef009f2fa0c691120db9a1be0e80450d
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs")" = b8cd30a84179da84d0c3fa3638e93f1aec42369f
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 07955f29ea8d13ca1f943f9a424a44c714ef462a
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs"
+node --check "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs"
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs"
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs"
+node "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs" --vehicle-self-test
+python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" --self-test
+python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" "$stage/.apois-qa307-vps-web.sh" "$GITHUB_WORKSPACE"
+
+# Reuse only the exact tested transformation, not its QA-only entrypoint.
+phase=maps-requirement-removal
+export BHO219_STAGE="$stage"
+node --input-type=module - <<'JS'
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,realpathSync,lstatSync} from 'node:fs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
+const stage=realpathSync(process.env.BHO219_STAGE);
+assert.equal(stage,join(realpathSync(process.env.RUNNER_TEMP),'apois-qa307-official'));
+const helper=join(process.env.GITHUB_WORKSPACE,'scripts/driver-no-google-maps-key-bho218.candidate.mjs');
+const raw=readFileSync(helper);
+assert.equal(createHash('sha1').update('blob '+raw.length+'\0').update(raw).digest('hex'),'30b96bf37fd3aaab7c0094ef5ceece71a34ff756');
+const {removeLegacyMapsRequirement}=await import(pathToFileURL(helper).href);
+const p=join(stage,'.apois-qa307-vps-web.sh'),st=lstatSync(p);
+assert.ok(st.isFile()&&!st.isSymbolicLink()&&st.size<=1024*1024);
+writeFileSync(p,removeLegacyMapsRequirement(readFileSync(p,'utf8')));
+JS
+unset BHO219_STAGE
+cd "$stage"
+phase=web-script-syntax
+bash -n .apois-qa307-vps-web.sh
+phase=web-build
+# BHO301: add a numeric-only DEBUG line marker to the disposable generated shell.
+# This identifies the failing build-script line without publishing commands or compiler output.
+python3 -B - "$stage/.apois-qa307-vps-web.sh" <<'PY'
+import pathlib,sys
+p=pathlib.Path(sys.argv[1])
+s=p.read_text()
+needle='set -euo pipefail\n'
+assert s.count(needle)==1 and s.startswith('#!/usr/bin/env bash\n')
+s=s.replace(needle,needle+'trap \'printf "BHO300_WEB_LINE=%s\\\\n" "$LINENO"\' DEBUG\n',1)
+p.write_text(s)
+PY
+bash -n .apois-qa307-vps-web.sh
+bash .apois-qa307-vps-web.sh
+phase=web-output-validation
+grep -Fxq 'VITE_GOOGLE_MAPS_API_KEY=' .work/partner-motorista/.env.mobile.local
+grep -Fxq 'VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY=' .work/partner-motorista/.env.mobile.local
+if grep -R -Eq 'AIza[0-9A-Za-z_-]{35}' .work/partner-motorista/dist/client/assets; then exit 1; else test "$?" = 1; fi
+test ! -d .work/partner-entregador/dist
+test ! -d .work/partner-entregador/.output
+phase=refinement-contract
+root=.work/partner-motorista
+grep -Fq 'APOIS_DRIVER_HUD_BHO293' "$root/src/styles.css"
+grep -Fq 'pickupAtSamePoint' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'roadPreviewKey.current!==routeRequestKey' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'onConfirm={submitPin}' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'onConfirm={handleComplete}' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'function confirmMotoristaAction' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'data-apois-contextual-passenger-contact' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'data-apois-navigation-redundant-control' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'Mais opções' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'driverVehicleSvg' "$root/src/components/maps/RegionalMapSurface.tsx"
+grep -Fq 'dataset.apoisVehicleMarker' "$root/src/components/maps/RegionalMapSurface.tsx"
+grep -Fq 'vehicle?:RegionalVehicleKind' "$root/src/components/maps/regional-map-model.ts"
+python3 -B - "$root/src/routes/motorista.app.tsx" <<'PY'
+import pathlib,sys
+s=pathlib.Path(sys.argv[1]).read_text()
+a=s.index("function ActiveTripNavOverlay(");b=s.index("\n}\n",a);trip=s[a:b]
+assert "passenger?.name" not in trip and "passenger?.avatar_url" not in trip and "ride.destination_name" not in trip
+assert "data-apois-contextual-passenger-contact" in trip and "passenger?.phone" in trip
+p=s.index("function PickupNavOverlay(");q=s.index("function CircleAction(",p);pickup=s[p:q]
+assert "Mais opções" in pickup and "Cancelar corrida" in pickup and 'aria-label="Cancelar corrida"' not in pickup
+assert "confirmMotoristaAction" in pickup
+for handler,label in [("onShowRoute","Ver rota"),("onRecenter","Seguir")]:
+ i=s.index("onClick={"+handler+"}");o=s.rfind("<button",0,i);e=s.index(">",i)
+ opening=s[o:e+1]
+ assert "data-apois-navigation-redundant-control" in opening and "hidden" in opening
+ assert label.lower() in s[o:s.index("</button>",e)].lower()
+assert "Tentar rota</button>" not in s and "onRetryRoute" not in s
+assert 'navigationProfile==="auto"?"car":navigationProfile==="motorcycle"?"motorcycle":undefined' in s
+assert "window.confirm(" not in s
+PY
+phase=preserved-module-copy
+mkdir -p .work/partner-entregador/.output/public
+cp -a "$RUNNER_TEMP/partner-original-private/shell/modules/entregador/." .work/partner-entregador/.output/public/
+phase=shell-build
+node superapp/partner-shell/build.mjs
+phase=shell-restore
+python3 "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/reuse-private-partner-shell.py" restore "$RUNNER_TEMP/partner-original-private" superapp/partner-shell/dist
+phase=shell-validation
+node scripts/qa/verify-partner-static-assets-v1.mjs superapp/partner-shell/dist
+test "$VITE_APOIS_DRIVER_NAVIGATION_PILOT" = 0
+grep -R -Fq 'data-apois-regional-provider' superapp/partner-shell/dist/modules/motorista
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py")" = 6c8bee98924cc244e3af797658a3ad4fbb7e2684
+python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py" superapp/partner-shell/dist/modules/motorista
+echo EXACT_ORIGINAL_NON_DRIVER_WEB_ASSETS_REUSED
+cd superapp/partner-shell
+phase=shell-dependency-install
+node "$GITHUB_WORKSPACE/scripts/driver-app15-lock.candidate.mjs" install-reviewed shell "$PWD" "${APP15_SHELL_RECEIPT:?reviewed shell lock required}"
+phase=capacitor-add
+bunx --no-install cap add android
+phase=capacitor-sync
+bunx --no-install cap sync android
+cd ../..
+phase=native-config
+node scripts/configure-partner-android.mjs
+phase=native-launcher
+node scripts/install-partner-launcher.mjs
+phase=native-splash
+node scripts/install-partner-splash.mjs
+phase=native-plugins
+node scripts/install-partner-native-qa280.mjs
+phase=native-navigation-overlay
+node "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/prepare-qa307-official-shell.mjs" "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$RUNNER_TEMP/apois-vale-runtime-assets/apois-regional" --compile-enabled
+unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64
+phase=native-gradle
+gradle -p superapp/partner-shell/android :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace
+phase=native-asset-validation
+python3 "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation/cartography/verify_merged_assets.py" superapp/partner-shell/android/navigation-probe/src/main/assets/apois-regional superapp/partner-shell/android/app/build
+test -z "$(find superapp/partner-shell/android -name '*.apk' -print -quit)"
+phase=authorized-final-assembly
+# Apply the exact reserved version to the already composed original Android host.
+export APOIS_DRIVER_ANDROID_ROOT="$stage/superapp/partner-shell/android"
+python3 -B - <<'PY'
+import os,pathlib,re
+p=pathlib.Path(os.environ["APOIS_DRIVER_ANDROID_ROOT"])/"app/build.gradle"
+s=p.read_text()
+s,n=re.subn(r'(versionCode\s+)\d+',lambda m:m[1]+os.environ["PARTNER_VERSION_CODE"],s)
+assert n==1
+s,n=re.subn(r'(versionName\s+)"[^"]*"',lambda m:m[1]+'"'+os.environ["PARTNER_VERSION_NAME"]+'"',s)
+assert n==1
+p.write_text(s)
+PY
+test "$(git hash-object "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle")" = bdd5e9bde7c97da7b97fe3a6844a2d174a0eb0fe
+test "$(git hash-object "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho263.candidate.py")" = 85da542041f9180c48693b5dd3e8cc8be04dc496
+gradle -I "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle" -p "$APOIS_DRIVER_ANDROID_ROOT" :app:assembleDebug --no-daemon --stacktrace
+mapfile -t apks < <(find "$APOIS_DRIVER_ANDROID_ROOT/app/build/outputs/apk/debug" -maxdepth 1 -type f -name '*.apk')
+test "${#apks[@]}" = 1
+apk="${apks[0]}"
+test -s "$apk"
+signer="$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
+aapt="$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt"
+if "$signer" verify --verbose "$apk"; then exit 1; else test "$?" = 1; fi
+python3 -B "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho263.candidate.py" "$apk"
+python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py" "$apk"
+"$aapt" dump badging "$apk" | node scripts/qa/verify-android-apk-badging-v1.mjs br.com.apois.parceiro "$PARTNER_VERSION_CODE" "$PARTNER_VERSION_NAME"
+"$aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/partner-final-manifest.txt"
+grep -Fq 'br.com.apois.navigation.lab.ConfirmedLiveNavigationActivity' "$RUNNER_TEMP/partner-final-manifest.txt"
+grep -Fq 'br.com.apois.parceiro.DriverLocationService' "$RUNNER_TEMP/partner-final-manifest.txt"
+grep -Fq 'br.com.apois.parceiro.CourierLocationService' "$RUNNER_TEMP/partner-final-manifest.txt"
+! grep -Fq 'br.com.apois.navigation.lab.LabNavigationActivity' "$RUNNER_TEMP/partner-final-manifest.txt"
+python3 "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/reuse-private-partner-shell.py" verify "$RUNNER_TEMP/partner-original-private" "$apk"
+python3 - "$apk" <<'PY'
+import sys,zipfile,json
+with zipfile.ZipFile(sys.argv[1]) as z:
+    assert z.testzip() is None
+    names=z.namelist()
+    module='assets/public/modules/motorista/'
+    assert module+'index.html' in names
+    files=[z.read(n) for n in names if n.startswith(module) and n.endswith('.js')]
+    for marker in (b'data-apois-driver-rating-compact-v1', b'data-apois-navigation-floating-controls', b'data-apois-nav-guidance-v2', b'data-apois-fullscreen-navigation', b'data-apois-slide-action', b'data-apois-contextual-passenger-contact', b'data-apois-navigation-redundant-control', b'data-apois-driver-confirmation', b'navigationProfile', b'motorcycle', b'data-apois-driver-idle-menu', b'data-apois-driver-search-footer', b'data-apois-driver-search-animation', b'data-apois-driver-menu-home-controls', b'apois:driver-home-presence-confirmed', 'Procurando viagens'.encode(), 'Digite o PIN de '.encode()):
+        assert any(marker in f for f in files), ('driver video correction absent in final APK', marker)
+    print('DRIVER_VIDEO_CORRECTIONS_PRESENT_IN_APK_NOT_PHYSICALLY_APPROVED')
+    for marker in (b'data-apois-regional-provider',b'cartografia-hml.apoisbrasil.com.br',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google', 'Tempo previsto'.encode(), 'Intervalo registrado'.encode()):
+        assert any(marker in f for f in files),marker
+    for marker in (b'apois-ana-bho6-pilot', b'apois-ana-waterway', b'apois-ana-waterway-label', b'ana-bho6:445368', b'ana-bho6:5318526', b'ana-bho6:3472184', b'ana-bho6:5407897'):
+        assert any(marker in f for f in files), ('BHO6 missing in final APK', marker)
+    print('BHO6_PILOT_FINAL_APK_MARKERS_VERIFIED')
+    assert not any(b'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com' in f for f in files), 'legacy cartography endpoint in final module'
+    assert not any(b'sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE' in f for f in files)
+    assert len([n for n in names if n.endswith('/ic_launcher.png')])>=5
+    cfg=json.loads(z.read('assets/capacitor.config.json'))
+    assert not cfg.get('server',{}).get('url')
+print('UNSIGNED_APK_ORIGINAL_PACKAGE_AND_CARTOGRAPHY_MARKERS_OK')
+PY
+
+
+phase=encrypted-handoff
+# V3 recipient is a PUBLIC certificate, never the Android signing key.
+tmp=$(mktemp -d)
+
+printf '%s' 'MIIENzCCAp+gAwIBAgIUJsT3i6II6keT10ifFmSpgt4eAkwwDQYJKoZIhvcNAQELBQAwKzEpMCcGA1UEAwwgQVBPSVMgUHJvdGVjdGVkIEFQSyBUcmFuc3BvcnQgVjMwHhcNMjYxMjA4MjI1MTU2WhcNMjcwMzA4MjI1MTU2WjArMSkwJwYDVQQDDCBBUE9JUyBQcm90ZWN0ZWQgQVBLIFRyYW5zcG9ydCBWMzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAMZQu4rZxkLZa3nVqvP4Kj1DAURPefHGLU3R/LG/Raj4MRFlKqXdOQeDdgq6N2yXIUlp3Wndlg71B4L2dOepZYYGAysNEP7uoXfPDGbIUgLyILLanPaRKPObk8AQZPgYrTAs7IF7vK6QbURzrJ3bQZlOAYB+3VPfKPoggDaHqkAsH0nfSnSvnM9MuS48t+rzbcjTkB318ArSVatzKDlZ43EhUgOogDrhVcP+ICQL9PdzFIcQIN6H8F0zlG2YPjO1r3xa7lw+Z9PWfX5AEVxDoanSQXEDkxZkFtJPsXZZkhCpbd78fjZpRiZ8SglDljofneq+v76rELW6CJft+axEL5oj2KZ0JgblMehNS25TitMP73rQ9RQ1zw/ls19Skj5tJhmpX1dn0O7gBJjel8hkMVdVllX1OjUCcfeYqE/IEXX306xSWJ+zPEgyTRqlMYmwk3bTe07mSRnZoEzuTAnibvOnYC3w22megfGgXtaMEen+pVSaAzE1sULy0dR2uJN7AwIDAQABo1MwUTAdBgNVHQ4EFgQUzeB7Gk6kv7R3EE5syyIKVxS+hkAwHwYDVR0jBBgwFoAUzeB7Gk6kv7R3EE5syyIKVxS+hkAwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAoXGa5PSjK6+8jlmbOYI7N4fVgeInLTVkt+6L5BeU0HGs0CofXYu2+r7Eb1SELIIYQYSh3XFxg/lXIOGRUI017MyrJrsMD3eAv4niZNvqTNyYR9whnBoQTBmSs8/C2zWEEstlfFVetOcKg1vYLdADJ2XPjRnlPYMCoTfg9tlNBeHK9f6gBWNwh77u2nnYJIIGH34OuMRSew1Kt7joTl0/v4pTucaeO7Ulkc0SqUEfsZb+pwEDb2FmFjzAAhQtORNSDv7KVUxINvG9qMvLQ6MHACcNsI9Wn0KtCCM1pKrjtAnRg0hdaOiAbIQKfNN8/OuzFPcguDFX3SYF5e7VPbxqU2nNb4kIqeWbqD1jTWjlHhU8CbY0Y/3ZmA1j0SolShaFbtqCeo0l3TvZdSF/1O7LTcMx36KTknutoGuvI7+7xNNLCYMcSfr/oDai/IZ2onetyhkLyCcdk2xFmYksElkFVRPBMWvel1cohwZ8S/o2ynUFMbO7p5/I0KnjfUdZ0kvo' | base64 -d > "$tmp/recipient.der"
+test "$(sha256sum "$tmp/recipient.der" | cut -d' ' -f1)" = 479f65af988a903919acad74eef77351f40454633ac9c688f3501fbaf5e04086
+openssl x509 -inform DER -in "$tmp/recipient.der" -out "$tmp/recipient.pem"
+openssl x509 -in "$tmp/recipient.pem" -checkend 86400 -noout
+out="$RUNNER_TEMP/apois-driver-hml-encrypted"
+mkdir -m 700 "$out"
+openssl cms -encrypt -binary -aes-256-gcm -in "$apk" -outform DER -out "$out/driver.cms" "$tmp/recipient.pem"
+printf 'scope=official-driver-hml-unsigned\npackage=br.com.apois.parceiro\nversion_code=%s\nversion_name=%s\nrequest=%s\nsource_commit=ad2a09d8ec9d80d5012db5a4c57b9561f77222a4\nrun=%s\ncommit=%s\nrecipient_sha256=%s\napk_sha256=%s\ncms_sha256=%s\n' "$PARTNER_VERSION_CODE" "$PARTNER_VERSION_NAME" "$APOIS_DRIVER_REQUEST" "$GITHUB_RUN_ID" "$GITHUB_SHA" 479f65af988a903919acad74eef77351f40454633ac9c688f3501fbaf5e04086 "$(sha256sum "$apk" | cut -d' ' -f1)" "$(sha256sum "$out/driver.cms" | cut -d' ' -f1)" > "$out/receipt.txt"
+rm -rf -- "$tmp"
+test "$(find "$out" -maxdepth 1 -type f | wc -l)" = 2
+echo BHO278_CORRECTED_DRIVER_UNSIGNED_ENCRYPTED_NOT_SIGNED >&3
+
+

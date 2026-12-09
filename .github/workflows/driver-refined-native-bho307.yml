@@ -1,4 +1,4 @@
-name: BHO307 — Motorista refined native compile only
+name: BHO308 — Motorista refined native compile only
 # BHO302 trigger retry after correcting the shell-step indentation
 # Existing protected environment and public runner; no APK, signing, ledger, artifact or deployment.
 on:
@@ -44,14 +44,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-refined-native-bho307.qa.sh)" = 3b02aa526f649dbbf285e9edac453b0cb2ad02f2
+          test "$(git hash-object scripts/compose-driver-refined-native-bho308.qa.sh)" = 09815f1c80ec4f49bdd73eec0c208c6d63c396ef
           test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = 07955f29ea8d13ca1f943f9a424a44c714ef462a
           test "$(git hash-object scripts/apply-driver-ux-bho300.candidate.mjs)" = b8cd30a84179da84d0c3fa3638e93f1aec42369f
           test "$(git hash-object scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs)" = ba682fcb636ed7aa941e91d4f9f229276420a9e4
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
-          test "$(git hash-object scripts/verify-refined-driver-bho307.candidate.py)" = 40b3858296dd9aa2e66d22cd40c50c5514df5d37
-          bash -n scripts/compose-driver-refined-native-bho307.qa.sh
+          test "$(git hash-object scripts/verify-refined-driver-bho308.candidate.py)" = 6c8bee98924cc244e3af797658a3ad4fbb7e2684
+          bash -n scripts/compose-driver-refined-native-bho308.qa.sh
           node --check scripts/apply-driver-ux-bho300.candidate.mjs
           node scripts/apply-driver-ux-bho300.candidate.mjs --vehicle-self-test
           node --check scripts/apply-driver-refinement-bho295.candidate.mjs
@@ -174,11 +174,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-refined-native-bho307.qa.sh)" = 3b02aa526f649dbbf285e9edac453b0cb2ad02f2
+          test "$(git hash-object scripts/compose-driver-refined-native-bho308.qa.sh)" = 09815f1c80ec4f49bdd73eec0c208c6d63c396ef
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
-          bash -n scripts/compose-driver-refined-native-bho307.qa.sh
-          bash scripts/compose-driver-refined-native-bho307.qa.sh
+          bash -n scripts/compose-driver-refined-native-bho308.qa.sh
+          bash scripts/compose-driver-refined-native-bho308.qa.sh
       - name: Remove staged inputs and generated files
         if: ${{ always() }}
         run: |

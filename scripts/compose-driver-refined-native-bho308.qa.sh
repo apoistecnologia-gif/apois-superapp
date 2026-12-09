@@ -1,0 +1,287 @@
+#!/usr/bin/env bash
+# BHO307 — refined Driver compile-only Android validation; no emission.
+# Candidate entrypoint only: no workflow activation, APK packaging, ledger,
+# signing, transfer, deployment or private-input retrieval. Requires a separately
+# approved staging mechanism; never substitute fixtures for commercial inputs.
+set -euo pipefail
+umask 077
+test "${GITHUB_ACTIONS:-}" = true
+test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+test "${GITHUB_REPOSITORY:-}" = apoistecnologia-gif/apois-superapp
+test "${GITHUB_REF:-}" = refs/heads/hml/superapp-driver-public-build-20261209
+test "${GITHUB_RUN_ATTEMPT:-}" = 1
+test "$(id -u)" -ne 0
+test ! -d /opt/apois-cartography-hml-20261201
+test "${PARTNER_APP_PACKAGE:-}" = br.com.apois.parceiro
+test "${PARTNER_FIREBASE_PROJECT_ID:-}" = movvi-4d041
+test "${CORRIDAS_VITE_SUPABASE_URL:-}" = https://tbbzkrfupmqdywnzgnms.supabase.co
+test "${VITE_APOIS_DRIVER_NAVIGATION_PILOT:-}" = 0
+test -z "${CORRIDAS_WEB_MAPS_API_KEY:-}"
+test -z "${APOIS_REPO_TOKEN:-}"
+test -z "${APOIS_DRIVER_SOURCE_READONLY:-}"
+test -z "${APOIS_DRIVER_SOURCE_QA_ONLY:-}"
+test -z "${APOIS_DRIVER_NO_GOOGLE_MAPS_QA_ONLY:-}"
+# Exact historical BHO140 compile-only fixture. No issuance or APK packaging.
+test "${PARTNER_VERSION_CODE:-}" = 1
+test "${PARTNER_VERSION_NAME:-}" = 0.0.0-qa
+case "${CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY:-}" in sb_publishable_*) ;; *) exit 1;; esac
+test "$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" != sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+test -n "${FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64:-}"
+# No network retrieval of private inputs in this entrypoint. Verify repository,
+# exact public sources and staged original assets before composing.
+python3 -B - <<'PY'
+import json,os
+with open(os.environ["GITHUB_EVENT_PATH"]) as f: r=json.load(f)["repository"]
+assert r["id"]==1338599783 and r["full_name"]=="apoistecnologia-gif/apois-superapp" and r["private"] is False
+PY
+check_source() {
+  local dir="$1" commit="$2" tree="$3" repo="$4" dirty ignored origin root
+  test -d "$dir" && test ! -L "$dir"
+  root=$(git -C "$dir" rev-parse --show-toplevel)
+  test "$(realpath "$dir")" = "$dir" && test "$root" = "$dir"
+  test "$(git -C "$dir" rev-parse HEAD)" = "$commit"
+  test "$(git -C "$dir" rev-parse 'HEAD^{tree}')" = "$tree"
+  if git -C "$dir" symbolic-ref -q HEAD; then exit 1; else test "$?" = 1; fi
+  origin=$(git -C "$dir" remote get-url origin)
+  case "$origin" in "https://github.com/$repo"|"https://github.com/$repo.git") ;; *) exit 1;; esac
+  dirty=$(git -C "$dir" status --porcelain=v1 --untracked-files=all --ignore-submodules=all)
+  ignored=$(git -C "$dir" ls-files --others --ignored --exclude-standard)
+  test -z "$dirty" && test -z "$ignored"
+}
+check_source "$GITHUB_WORKSPACE/migration" ad2a09d8ec9d80d5012db5a4c57b9561f77222a4 ddd68310f8d0b33eeda0d40d81e28f9be55f3c58 apoistecnologia-gif/apois-superapp
+check_source "$GITHUB_WORKSPACE/official-qa307" 328172f7a14101300de6adba8159436899c2ddd9 db66cc4ffa64a93ab8e65da0ea17fa595f29e65a apoistecnologia-gif/apois-superapp
+check_source "$GITHUB_WORKSPACE/pinned-navigation-lab" 3a5b96747a233103ac6d352fc802d051e4236ef2 68cda9d0faa6bfd624a263ecdad3633a82ab577f apoistecnologia-gif/apois-superapp
+check_source "$GITHUB_WORKSPACE/transport" 064419827a87c19991dab47d424b02a6c24a577d eed13e53d08b6d9ee30980e57f9286a8e1144dd3 apoistecnologia-gif/movvi-go-connect
+check_source "$GITHUB_WORKSPACE/official-qa307/sources/apois-corridas-motorista-admin" 9fc171050d8b5703540c49d19a8f1e9f5162775f 3e76d3b2b6334a4292659516b0b4dea01ed07190 apoistecnologia-gif/movvi-go-connect
+check_source "$GITHUB_WORKSPACE/official-qa307/sources/apois-entregas" 2f4606e0fb52dffb49f2e6aebbe921ce687ab625 f1fadbab983ba351c433fea880687195ad597775 apoistecnologia-gif/apois-entregas
+# Verify gitlinks without building the Passenger module.
+baseline="$GITHUB_WORKSPACE/official-qa307"
+check_link() {
+  local module="$1" commit="$2" repo="$3"
+  test "$(git -C "$baseline" ls-tree HEAD -- "$module")" = "$(printf '160000 commit %s\t%s' "$commit" "$module")"
+  test "$(git -C "$baseline" config -f .gitmodules --get "submodule.$module.url")" = "https://github.com/$repo.git"
+}
+check_link sources/apois-corridas-motorista-admin 9fc171050d8b5703540c49d19a8f1e9f5162775f apoistecnologia-gif/movvi-go-connect
+check_link sources/apois-corridas-passageiro 7b047f75a1a919a5336c0df6e0d60b14b02f2618 apoistecnologia-gif/say-hello-buddy-23-84b5dcbf
+check_link sources/apois-entregas 2f4606e0fb52dffb49f2e6aebbe921ce687ab625 apoistecnologia-gif/apois-entregas
+# Validate the BHO232 overlays and APP15 entrypoint in the current checkout.
+python3 -B - <<'PY'
+import os, pathlib, hashlib
+root=pathlib.Path(os.environ["GITHUB_WORKSPACE"])/"scripts"
+pins={
+"apply-driver-video-20261207.candidate.mjs":"0cbbaf314d27b5667c7ccad7dbb0e59a8615b2c7",
+"driver-offer-map.candidate.mjs":"0c07202f23048b6d96b01182d729f9ec08cfbb80",
+"driver-offer-reverse-bho231.candidate.ts":"fd0b00e0dba71f92e27a578c07171dc3fe81be37",
+"driver-offer-proximity-bho232.test.mjs":"2f296fe4c64f696d78f49c97f18e17320171094b",
+"driver-no-google-maps-key-bho218.candidate.mjs":"30b96bf37fd3aaab7c0094ef5ceece71a34ff756",
+"prepare-driver-video-20261207.candidate.mjs":"b21cc5f9875862dac331ccd2440fd42a8887ffdd",
+"driver-app15-lock.candidate.mjs":"7daed70e161ccffd407f732abbbe5aa5131805bc",
+"verify-tanstack-security.mjs":"0958af233ecf1fe3097dc7cff19fa467c0ff3168"}
+for name,sha in pins.items():
+    p=root/name
+    assert p.is_file() and not p.is_symlink()
+    data=p.read_bytes()
+    assert hashlib.sha1(("blob "+str(len(data))).encode()+b"\x00"+data).hexdigest()==sha
+PY
+# Keep all compiler output out of public logs, including failures.
+exec 3>&1
+log=$(mktemp "$RUNNER_TEMP/apois-compose.XXXXXXXX")
+phase=staged-inputs
+# Report only fixed phase names and numeric script line/exit status.
+# No shell commands, exception strings, compiler output or private file contents.
+trap 'rc=$?; printf "BHO244_COMPOSITION_ERROR phase=%s line=%d exit=%d\n" "$phase" "$LINENO" "$rc" >&3' ERR
+trap 'rc=$?; if [ "$rc" -ne 0 ]; then printf "BHO238_COMPOSITION_FAILED_NO_APK phase=%s\n" "$phase" >&3; marker=$(grep -oE "BHO300_STEP_[A-Z0-9_]+" "$log" | tail -1 || true); if [ -n "$marker" ]; then printf "%s\n" "$marker" >&3; fi; web_line=$(grep -oE "BHO300_WEB_LINE=[0-9]+" "$log" | tail -1 || true); if [ -n "$web_line" ]; then printf "%s\n" "$web_line" >&3; fi; ux_diag=$(grep -oE "BHO305_(UX_(CONFIRMATION|PASSENGER|CANCEL|CONTROLS|CONTRACT|MARKER)_BEGIN|MARKER_(POSITION|DEPENDENCIES)_REJECTED)" "$log" | tail -1 || true); if [ -n "$ux_diag" ]; then printf "%s\n" "$ux_diag" >&3; fi; history_diag=$(grep -oE "BHO302_HISTORY_DURATION_[A-Z0-9_=.-]+" "$log" | tail -1 || true); if [ -n "$history_diag" ]; then printf "%s\n" "$history_diag" >&3; fi; if grep -qE "error TS[0-9]{4,5}" "$log"; then grep -oE "error TS[0-9]{4,5}" "$log" | sort -u | head -12 >&3; loc=$(grep -oE "src/[^[:space:]]+(\\([0-9]+,[0-9]+\\)|:[0-9]+:[0-9]+): error TS[0-9]{4,5}" "$log" | sort -u | head -12 || true); if [ -n "$loc" ]; then printf "BHO298_TS_LOCATIONS=%s\\n" "$loc" >&3; fi; if [ -f "$stage/.work/partner-motorista/src/routes/motorista.app.tsx" ]; then for n in $(grep -oE "motorista.app.tsx\\([0-9]+,[0-9]+\\): error TS[0-9]{4,5}" "$log" | sed -E "s/.*\\(([0-9]+),.*/\\1/" | sort -u); do shape=$(sed -n "${n}p" "$stage/.work/partner-motorista/src/routes/motorista.app.tsx" | tr -d "[:space:]"); case "$shape" in "}") kind=closing-brace;; "</div>") kind=jsx-close-div;; "</>") kind=jsx-close-fragment;; *) kind=other;; esac; printf "BHO298_TS_LINE_SHAPE=%s:%s\\n" "$n" "$kind" >&3; owner=$(sed -n "1,${n}p" "$stage/.work/partner-motorista/src/routes/motorista.app.tsx" | grep -E "^[[:space:]]*(async )?function [A-Za-z0-9_]+" | tail -1 | sed -E "s/^[[:space:]]*(async )?function ([A-Za-z0-9_]+).*/\\2/"); printf "BHO298_TS_LINE_OWNER=%s:%s\\n" "$n" "$owner" >&3; done; fi; missing=$(grep -oE "Cannot find name .[A-Za-z0-9_]+." "$log" | sort -u | head -12 || true); if [ -n "$missing" ]; then printf "BHO298_TS_MISSING_IDENTIFIERS=%s\\n" "$missing" >&3; fi; elif grep -q "BHO29[5-8] anchor drift" "$log"; then echo BHO298_PATCH_ANCHOR_REJECTED >&3; elif grep -q "SyntaxError" "$log"; then echo BHO298_SYNTAX_FAILURE >&3; elif grep -q "TypeError" "$log"; then echo BHO298_RUNTIME_TYPE_FAILURE >&3; elif grep -qF "BHO298 destination passenger banner boundary" "$log"; then echo BHO298_FAILURE_BANNER_BOUNDARY >&3; elif grep -qF "BHO298 passenger banner marker" "$log"; then echo BHO298_FAILURE_BANNER_MARKER >&3; elif grep -qF "BHO298 passenger profile row mismatch" "$log"; then echo BHO298_FAILURE_PROFILE_ROW_MISMATCH >&3; elif grep -qF "BHO298 unexpected " "$log"; then echo BHO298_FAILURE_ROUTE_BUTTON_COUNT >&3; elif grep -qF "BHO298 incomplete hide" "$log"; then echo BHO298_FAILURE_ROUTE_BUTTON_HIDE >&3; elif grep -qF "BHO298 pickup overlay boundary" "$log"; then echo BHO298_FAILURE_PICKUP_BOUNDARY >&3; elif grep -qF "BHO298 cancel state anchor" "$log"; then echo BHO298_FAILURE_CANCEL_STATE >&3; elif grep -qF "BHO298 pickup HUD class anchor" "$log"; then echo BHO298_FAILURE_HUD_CLASS >&3; elif grep -qF "BHO298 visible cancel button anchor" "$log"; then echo BHO298_FAILURE_CANCEL_BUTTON >&3; elif grep -qF "BHO298 expected " "$log"; then echo BHO298_FAILURE_ROUTE_BUTTON_COUNT >&3; elif grep -qF "BHO298 button boundary" "$log"; then echo BHO298_FAILURE_ROUTE_BUTTON_BOUNDARY >&3; elif grep -qF "BHO298 label mismatch" "$log"; then echo BHO298_FAILURE_ROUTE_BUTTON_LABEL >&3; elif grep -qF "BHO298 passenger identity still visible" "$log"; then echo BHO298_FAILURE_PASSENGER_PRIVACY >&3; elif grep -qF "BHO298 contextual contact missing" "$log"; then echo BHO298_FAILURE_CONTACT >&3; elif grep -qF "BHO298 cancellation menu contract" "$log"; then echo BHO298_FAILURE_CANCEL_MENU >&3; elif grep -qF "BHO298 manual retry remains" "$log"; then echo BHO298_FAILURE_RETRY_BUTTON >&3; elif grep -qF "BHO298 redundant route controls not hidden" "$log"; then echo BHO298_FAILURE_REDUNDANT_CONTROLS >&3; elif grep -qF "BHO297 anchor drift" "$log"; then echo BHO297_FAILURE_ANCHOR >&3; elif grep -qF "Error:" "$log"; then echo BHO298_BUILD_ERROR_PRESENT >&3; fi; fi; rm -f -- "$log"' EXIT
+exec >"$log" 2>&1
+# Staged inputs are NOT approved for publication. Preserve original non-driver bytes.
+# This candidate cannot run without the existing reviewed inputs supplied separately.
+dest="$RUNNER_TEMP/partner-original-private"
+# BHO137 staging creates this directory with old.zip. Extraction consumes that
+# archive and creates original.apk and shell; it must not start from an empty path.
+test -d "$dest" && test ! -L "$dest"
+test "$(realpath "$dest")" = "$dest"
+test -f "$dest/old.zip" && test ! -L "$dest/old.zip"
+test "$(sha256sum "$dest/old.zip" | cut -d' ' -f1)" = 104a1652c7ae32f727acfaa232d6cf8536d66774535f66723cd9488d8b07dcf5
+test ! -e "$dest/original.apk" && test ! -e "$dest/shell"
+for receipt in initial final shell; do
+  test -s "$RUNNER_TEMP/app15-reviewed/$receipt/receipt.json"
+  test -s "$RUNNER_TEMP/app15-reviewed/$receipt/bun.lock"
+done
+test -d "$RUNNER_TEMP/apois-vale-runtime-assets/apois-regional"
+phase=original-shell-extract
+python3 "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/reuse-private-partner-shell.py" extract "$dest"
+phase=original-certificate
+signer="$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
+proof="$RUNNER_TEMP/partner-original-cert-proof.txt"
+"$signer" verify --verbose --print-certs "$dest/original.apk" > "$proof"
+grep -Fxq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$proof"
+grep -Fiq '4a3476b91674301eb066146b6f3b8384d9827ab4bdb287b6f00cbbeab56a33f4' "$proof"
+test "$(sha256sum "$dest/original.apk" | cut -d' ' -f1)" = 4e3398f363e8e0eedad40862f9d55ec90c3c514914733c14119970ee1c770640
+export APP15_DRIVER_INITIAL_RECEIPT="$RUNNER_TEMP/app15-reviewed/initial/receipt.json"
+export APP15_DRIVER_FINAL_RECEIPT="$RUNNER_TEMP/app15-reviewed/final/receipt.json"
+export APP15_SHELL_RECEIPT="$RUNNER_TEMP/app15-reviewed/shell/receipt.json"
+phase=stage-move
+stage="$RUNNER_TEMP/apois-qa307-official"
+test ! -e "$stage"
+mv "$GITHUB_WORKSPACE/official-qa307" "$stage"
+phase=network-fence
+for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com; do
+  printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+done
+phase=web-generator
+# The historical migration checkout was verified clean above; overlay only these
+# four reviewed files in the ephemeral runner before generating Driver sources.
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/RegionalMapSurface.bho308.candidate.tsx")" = 3b4b65d560b3e366339d2fd80071cca6aa2a21a9
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/regional-map-model.ts")" = 150e879cb44d5d7a297bbb95752db780182a5146
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs")" = ba682fcb636ed7aa941e91d4f9f229276420a9e4
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-navigation/apply-driver-history-duration.mjs")" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-navigation/driver-history-duration.ts")" = c4318eaf66288d68260e850032ae4b766563adee
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs")" = db87d5ca0816196eb7bac106415a76e89880a9cc
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/driver-history-duration.ts")" = c4318eaf66288d68260e850032ae4b766563adee
+node --check "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs"
+node --check "$GITHUB_WORKSPACE/scripts/hml-navigation/apply-driver-history-duration.mjs"
+cp -- "$GITHUB_WORKSPACE/scripts/hml-map-migration/RegionalMapSurface.bho308.candidate.tsx" "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/RegionalMapSurface.tsx"
+cp -- "$GITHUB_WORKSPACE/scripts/hml-map-migration/regional-map-model.ts" "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/regional-map-model.ts"
+cp -- "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs" "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/apply-driver-regional-renderer.mjs"
+cp -- "$GITHUB_WORKSPACE/scripts/hml-navigation/apply-driver-history-duration.mjs" "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs"
+test "$(git -C "$GITHUB_WORKSPACE/migration" diff --name-only | LC_ALL=C sort)" = "$(printf '%s\n' scripts/hml-map-migration/RegionalMapSurface.tsx scripts/hml-map-migration/regional-map-model.ts scripts/hml-navigation/apply-driver-history-duration.mjs)"
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/RegionalMapSurface.tsx")" = 3b4b65d560b3e366339d2fd80071cca6aa2a21a9
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/regional-map-model.ts")" = 150e879cb44d5d7a297bbb95752db780182a5146
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/apply-driver-regional-renderer.mjs")" = ba682fcb636ed7aa941e91d4f9f229276420a9e4
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs")" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
+echo BHO303_REVIEWED_PATCHERS_STAGED >&3
+echo BHO300_MAP_OVERLAY_STAGED >&3
+node "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/prepare-qa307-official-web.mjs" "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/transport"
+phase=video-overlay
+node "$GITHUB_WORKSPACE/scripts/prepare-driver-video-20261207.candidate.mjs" "$stage"
+# BHO300: execute the reviewed navigation patch before the UX patch, exactly once.
+# dependencies/typecheck. Do not modify the historical official emission recipe.
+phase=refinement-overlay
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs")" = d56079930882e61592e60665040c756edaaae174
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs")" = b139c512ef009f2fa0c691120db9a1be0e80450d
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs")" = b8cd30a84179da84d0c3fa3638e93f1aec42369f
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 07955f29ea8d13ca1f943f9a424a44c714ef462a
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs"
+node --check "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs"
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs"
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs"
+node "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs" --vehicle-self-test
+python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" --self-test
+python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" "$stage/.apois-qa307-vps-web.sh" "$GITHUB_WORKSPACE"
+
+# Reuse only the exact tested transformation, not its QA-only entrypoint.
+phase=maps-requirement-removal
+export BHO219_STAGE="$stage"
+node --input-type=module - <<'JS'
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,realpathSync,lstatSync} from 'node:fs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
+const stage=realpathSync(process.env.BHO219_STAGE);
+assert.equal(stage,join(realpathSync(process.env.RUNNER_TEMP),'apois-qa307-official'));
+const helper=join(process.env.GITHUB_WORKSPACE,'scripts/driver-no-google-maps-key-bho218.candidate.mjs');
+const raw=readFileSync(helper);
+assert.equal(createHash('sha1').update('blob '+raw.length+'\0').update(raw).digest('hex'),'30b96bf37fd3aaab7c0094ef5ceece71a34ff756');
+const {removeLegacyMapsRequirement}=await import(pathToFileURL(helper).href);
+const p=join(stage,'.apois-qa307-vps-web.sh'),st=lstatSync(p);
+assert.ok(st.isFile()&&!st.isSymbolicLink()&&st.size<=1024*1024);
+writeFileSync(p,removeLegacyMapsRequirement(readFileSync(p,'utf8')));
+JS
+unset BHO219_STAGE
+cd "$stage"
+phase=web-script-syntax
+bash -n .apois-qa307-vps-web.sh
+phase=web-build
+# BHO301: add a numeric-only DEBUG line marker to the disposable generated shell.
+# This identifies the failing build-script line without publishing commands or compiler output.
+python3 -B - "$stage/.apois-qa307-vps-web.sh" <<'PY'
+import pathlib,sys
+p=pathlib.Path(sys.argv[1])
+s=p.read_text()
+needle='set -euo pipefail\n'
+assert s.count(needle)==1 and s.startswith('#!/usr/bin/env bash\n')
+s=s.replace(needle,needle+'trap \'printf "BHO300_WEB_LINE=%s\\\\n" "$LINENO"\' DEBUG\n',1)
+p.write_text(s)
+PY
+bash -n .apois-qa307-vps-web.sh
+bash .apois-qa307-vps-web.sh
+phase=web-output-validation
+grep -Fxq 'VITE_GOOGLE_MAPS_API_KEY=' .work/partner-motorista/.env.mobile.local
+grep -Fxq 'VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY=' .work/partner-motorista/.env.mobile.local
+if grep -R -Eq 'AIza[0-9A-Za-z_-]{35}' .work/partner-motorista/dist/client/assets; then exit 1; else test "$?" = 1; fi
+test ! -d .work/partner-entregador/dist
+test ! -d .work/partner-entregador/.output
+phase=refinement-contract
+root=.work/partner-motorista
+grep -Fq 'APOIS_DRIVER_HUD_BHO293' "$root/src/styles.css"
+grep -Fq 'pickupAtSamePoint' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'roadPreviewKey.current!==routeRequestKey' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'onConfirm={submitPin}' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'onConfirm={handleComplete}' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'function confirmMotoristaAction' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'data-apois-contextual-passenger-contact' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'data-apois-navigation-redundant-control' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'Mais opções' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'driverVehicleSvg' "$root/src/components/maps/RegionalMapSurface.tsx"
+grep -Fq 'dataset.apoisVehicleMarker' "$root/src/components/maps/RegionalMapSurface.tsx"
+grep -Fq 'vehicle?:RegionalVehicleKind' "$root/src/components/maps/regional-map-model.ts"
+python3 -B - "$root/src/routes/motorista.app.tsx" <<'PY'
+import pathlib,sys
+s=pathlib.Path(sys.argv[1]).read_text()
+a=s.index("function ActiveTripNavOverlay(");b=s.index("\n}\n",a);trip=s[a:b]
+assert "passenger?.name" not in trip and "passenger?.avatar_url" not in trip and "ride.destination_name" not in trip
+assert "data-apois-contextual-passenger-contact" in trip and "passenger?.phone" in trip
+p=s.index("function PickupNavOverlay(");q=s.index("function CircleAction(",p);pickup=s[p:q]
+assert "Mais opções" in pickup and "Cancelar corrida" in pickup and 'aria-label="Cancelar corrida"' not in pickup
+assert "confirmMotoristaAction" in pickup
+for handler,label in [("onShowRoute","Ver rota"),("onRecenter","Seguir")]:
+ i=s.index("onClick={"+handler+"}");o=s.rfind("<button",0,i);e=s.index(">",i)
+ opening=s[o:e+1]
+ assert "data-apois-navigation-redundant-control" in opening and "hidden" in opening
+ assert label.lower() in s[o:s.index("</button>",e)].lower()
+assert "Tentar rota</button>" not in s and "onRetryRoute" not in s
+assert 'navigationProfile==="auto"?"car":navigationProfile==="motorcycle"?"motorcycle":undefined' in s
+assert "window.confirm(" not in s
+PY
+test -z "$(find .work -name '*.apk' -print -quit)"
+echo BHO300_DRIVER_REFINEMENT_TYPECHECK_WEB_OK_NO_APK >&3
+phase=preserved-module-copy
+mkdir -p .work/partner-entregador/.output/public
+cp -a "$RUNNER_TEMP/partner-original-private/shell/modules/entregador/." .work/partner-entregador/.output/public/
+phase=shell-build
+node superapp/partner-shell/build.mjs
+phase=shell-restore
+python3 "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/reuse-private-partner-shell.py" restore "$RUNNER_TEMP/partner-original-private" superapp/partner-shell/dist
+phase=shell-validation
+node scripts/qa/verify-partner-static-assets-v1.mjs superapp/partner-shell/dist
+test "$VITE_APOIS_DRIVER_NAVIGATION_PILOT" = 0
+grep -R -Fq 'data-apois-regional-provider' superapp/partner-shell/dist/modules/motorista
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py")" = 6c8bee98924cc244e3af797658a3ad4fbb7e2684
+python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py" superapp/partner-shell/dist/modules/motorista
+echo EXACT_ORIGINAL_NON_DRIVER_WEB_ASSETS_REUSED
+cd superapp/partner-shell
+phase=shell-dependency-install
+node "$GITHUB_WORKSPACE/scripts/driver-app15-lock.candidate.mjs" install-reviewed shell "$PWD" "${APP15_SHELL_RECEIPT:?reviewed shell lock required}"
+phase=capacitor-add
+bunx --no-install cap add android
+phase=capacitor-sync
+bunx --no-install cap sync android
+cd ../..
+phase=native-config
+node scripts/configure-partner-android.mjs
+phase=native-launcher
+node scripts/install-partner-launcher.mjs
+phase=native-splash
+node scripts/install-partner-splash.mjs
+phase=native-plugins
+node scripts/install-partner-native-qa280.mjs
+phase=native-navigation-overlay
+node "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/prepare-qa307-official-shell.mjs" "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$RUNNER_TEMP/apois-vale-runtime-assets/apois-regional" --compile-enabled
+unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64
+phase=native-gradle
+gradle -p superapp/partner-shell/android :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace
+phase=native-asset-validation
+python3 "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation/cartography/verify_merged_assets.py" superapp/partner-shell/android/navigation-probe/src/main/assets/apois-regional superapp/partner-shell/android/app/build
+test -z "$(find superapp/partner-shell/android -name '*.apk' -print -quit)"
+echo BHO308_REFINED_DRIVER_NATIVE_COMPILE_OK_NO_APK >&3
