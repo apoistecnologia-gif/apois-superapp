@@ -1,5 +1,6 @@
 name: BHO240 — Motorista corrected Android composition
-# Original authorized QA environment, no environment policy change.
+# BHO243: owner authorized the exact operational branch in the existing protected QA environment.
+# Fresh run required because the first attempt was denied before runner allocation.
 # Native compile only; no packaging, signing, artifact, deploy or ledger writes.
 on:
   push:
@@ -137,6 +138,7 @@ jobs:
           checkout apois-superapp 3a5b96747a233103ac6d352fc802d051e4236ef2 pinned-navigation-lab
           checkout movvi-go-connect 064419827a87c19991dab47d424b02a6c24a577d transport
           git -C official-qa307 -c credential.helper= -c http.extraHeader= submodule update --init --recursive
+          python3 -B build-center/scripts/verify-source-provenance.py --role driver --baseline "$GITHUB_WORKSPACE/official-qa307" --migration "$GITHUB_WORKSPACE/migration" --transport "$GITHUB_WORKSPACE/transport" --auxiliary "$GITHUB_WORKSPACE/pinned-navigation-lab"
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
