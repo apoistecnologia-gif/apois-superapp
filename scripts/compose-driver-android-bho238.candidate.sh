@@ -84,7 +84,11 @@ PY
 # Keep all compiler output out of public logs, including failures.
 exec 3>&1
 log=$(mktemp "$RUNNER_TEMP/apois-compose.XXXXXXXX")
-trap 'rc=$?; rm -f -- "$log"; if [ "$rc" -ne 0 ]; then echo BHO238_COMPOSITION_FAILED_NO_APK >&3; fi' EXIT
+phase=staged-inputs
+# Report only fixed phase names and numeric script line/exit status.
+# No shell commands, exception strings, compiler output or private file contents.
+trap 'rc=$?; printf "BHO244_COMPOSITION_ERROR phase=%s line=%d exit=%d\n" "$phase" "$LINENO" "$rc" >&3' ERR
+trap 'rc=$?; rm -f -- "$log"; if [ "$rc" -ne 0 ]; then printf "BHO238_COMPOSITION_FAILED_NO_APK phase=%s\n" "$phase" >&3; fi' EXIT
 exec >"$log" 2>&1
 # Staged inputs are NOT approved for publication. Preserve original non-driver bytes.
 # This candidate cannot run without the existing reviewed inputs supplied separately.
@@ -101,7 +105,9 @@ for receipt in initial final shell; do
   test -s "$RUNNER_TEMP/app15-reviewed/$receipt/bun.lock"
 done
 test -d "$RUNNER_TEMP/apois-vale-runtime-assets/apois-regional"
+phase=original-shell-extract
 python3 "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/reuse-private-partner-shell.py" extract "$dest"
+phase=original-certificate
 signer="$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
 proof="$RUNNER_TEMP/partner-original-cert-proof.txt"
 "$signer" verify --verbose --print-certs "$dest/original.apk" > "$proof"
@@ -111,15 +117,20 @@ test "$(sha256sum "$dest/original.apk" | cut -d' ' -f1)" = 4e3398f363e8e0eedad40
 export APP15_DRIVER_INITIAL_RECEIPT="$RUNNER_TEMP/app15-reviewed/initial/receipt.json"
 export APP15_DRIVER_FINAL_RECEIPT="$RUNNER_TEMP/app15-reviewed/final/receipt.json"
 export APP15_SHELL_RECEIPT="$RUNNER_TEMP/app15-reviewed/shell/receipt.json"
+phase=stage-move
 stage="$RUNNER_TEMP/apois-qa307-official"
 test ! -e "$stage"
 mv "$GITHUB_WORKSPACE/official-qa307" "$stage"
+phase=network-fence
 for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com; do
   printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
 done
+phase=web-generator
 node "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/prepare-qa307-official-web.mjs" "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/transport"
+phase=video-overlay
 node "$GITHUB_WORKSPACE/scripts/prepare-driver-video-20261207.candidate.mjs" "$stage"
 # Reuse only the exact tested transformation, not its QA-only entrypoint.
+phase=maps-requirement-removal
 export BHO219_STAGE="$stage"
 node --input-type=module - <<'JS'
 import assert from 'node:assert/strict';
@@ -139,33 +150,50 @@ writeFileSync(p,removeLegacyMapsRequirement(readFileSync(p,'utf8')));
 JS
 unset BHO219_STAGE
 cd "$stage"
+phase=web-script-syntax
 bash -n .apois-qa307-vps-web.sh
+phase=web-build
 bash .apois-qa307-vps-web.sh
+phase=web-output-validation
 grep -Fxq 'VITE_GOOGLE_MAPS_API_KEY=' .work/partner-motorista/.env.mobile.local
 grep -Fxq 'VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY=' .work/partner-motorista/.env.mobile.local
-! grep -R -Eq 'AIza[0-9A-Za-z_-]{35}' .work/partner-motorista/dist/client/assets
+if grep -R -Eq 'AIza[0-9A-Za-z_-]{35}' .work/partner-motorista/dist/client/assets; then exit 1; else test "$?" = 1; fi
 test ! -d .work/partner-entregador/dist
 test ! -d .work/partner-entregador/.output
+phase=preserved-module-copy
 mkdir -p .work/partner-entregador/.output/public
 cp -a "$RUNNER_TEMP/partner-original-private/shell/modules/entregador/." .work/partner-entregador/.output/public/
+phase=shell-build
 node superapp/partner-shell/build.mjs
+phase=shell-restore
 python3 "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/reuse-private-partner-shell.py" restore "$RUNNER_TEMP/partner-original-private" superapp/partner-shell/dist
+phase=shell-validation
 node scripts/qa/verify-partner-static-assets-v1.mjs superapp/partner-shell/dist
 test "$VITE_APOIS_DRIVER_NAVIGATION_PILOT" = 0
 grep -R -Fq 'data-apois-regional-provider' superapp/partner-shell/dist/modules/motorista
 echo EXACT_ORIGINAL_NON_DRIVER_WEB_ASSETS_REUSED
 cd superapp/partner-shell
+phase=shell-dependency-install
 node "$GITHUB_WORKSPACE/scripts/driver-app15-lock.candidate.mjs" install-reviewed shell "$PWD" "${APP15_SHELL_RECEIPT:?reviewed shell lock required}"
+phase=capacitor-add
 bunx --no-install cap add android
+phase=capacitor-sync
 bunx --no-install cap sync android
 cd ../..
+phase=native-config
 node scripts/configure-partner-android.mjs
+phase=native-launcher
 node scripts/install-partner-launcher.mjs
+phase=native-splash
 node scripts/install-partner-splash.mjs
+phase=native-plugins
 node scripts/install-partner-native-qa280.mjs
+phase=native-navigation-overlay
 node "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/prepare-qa307-official-shell.mjs" "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$RUNNER_TEMP/apois-vale-runtime-assets/apois-regional" --compile-enabled
 unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64
+phase=native-gradle
 gradle -p superapp/partner-shell/android :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace
+phase=native-asset-validation
 python3 "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation/cartography/verify_merged_assets.py" superapp/partner-shell/android/navigation-probe/src/main/assets/apois-regional superapp/partner-shell/android/app/build
 test -z "$(find superapp/partner-shell/android -name '*.apk' -print -quit)"
 echo BHO238_NATIVE_COMPOSITION_ONLY_NO_APK_NO_EMISSION >&3
