@@ -56,7 +56,7 @@ replace('  const phase = active?.status;\n  const hasRideUI = !!active || !!inco
 '    const normalizedCategory=(driverCategory??"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();',
 '    const vehicle:NonNullable<RegionalMarker["vehicle"]>=normalizedCategory.includes("moto")?"motorcycle":normalizedCategory.includes("envio")?"delivery":"car";',
 '    if(isRegionalPoint(position)){',
-'      const heading=navigationHeadingFor(position,active?polyline:EMPTY_ROUTE,activeNavigationDestination);',
+'      const heading=normalizeHeading(position.heading)??(polyline.length>=2?routeHeadingFrom(position,polyline):null);',
 '      points.push({lat:position.lat,lng:position.lng,kind:"driver",vehicle,online,...(heading!==null?{heading}:{})});',
 '    }',
 '    if(showDemandZones)for(const zone of demandZones){if(isRegionalPoint(zone))points.push({lat:zone.lat,lng:zone.lng,kind:"demand",level:zone.level});}',
