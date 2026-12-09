@@ -89,7 +89,13 @@ exec >"$log" 2>&1
 # Staged inputs are NOT approved for publication. Preserve original non-driver bytes.
 # This candidate cannot run without the existing reviewed inputs supplied separately.
 dest="$RUNNER_TEMP/partner-original-private"
-test ! -e "$dest"
+# BHO137 staging creates this directory with old.zip. Extraction consumes that
+# archive and creates original.apk and shell; it must not start from an empty path.
+test -d "$dest" && test ! -L "$dest"
+test "$(realpath "$dest")" = "$dest"
+test -f "$dest/old.zip" && test ! -L "$dest/old.zip"
+test "$(sha256sum "$dest/old.zip" | cut -d' ' -f1)" = 104a1652c7ae32f727acfaa232d6cf8536d66774535f66723cd9488d8b07dcf5
+test ! -e "$dest/original.apk" && test ! -e "$dest/shell"
 for receipt in initial final shell; do
   test -s "$RUNNER_TEMP/app15-reviewed/$receipt/receipt.json"
   test -s "$RUNNER_TEMP/app15-reviewed/$receipt/bun.lock"
