@@ -21,7 +21,9 @@ test -z "${APOIS_REPO_TOKEN:-}"
 test -z "${APOIS_DRIVER_SOURCE_READONLY:-}"
 test -z "${APOIS_DRIVER_SOURCE_QA_ONLY:-}"
 test -z "${APOIS_DRIVER_NO_GOOGLE_MAPS_QA_ONLY:-}"
-test "${PARTNER_VERSION_CODE:-}" != 14032
+# Exact historical BHO140 compile-only fixture. No issuance or APK packaging.
+test "${PARTNER_VERSION_CODE:-}" = 1
+test "${PARTNER_VERSION_NAME:-}" = 0.0.0-qa
 case "${CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY:-}" in sb_publishable_*) ;; *) exit 1;; esac
 test "$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" != sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
 test -n "${FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64:-}"
