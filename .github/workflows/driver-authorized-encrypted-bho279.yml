@@ -164,8 +164,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git hash-object scripts/assemble-corrected-driver-bho278.candidate.sh)" = 17a7e421c851e58c8e568b51f7fca7a7a8471cce
-          bash -n scripts/compose-driver-android-bho238.candidate.sh
-          bash scripts/compose-driver-android-bho238.candidate.sh
+          bash -n scripts/assemble-corrected-driver-bho278.candidate.sh
+          bash scripts/assemble-corrected-driver-bho278.candidate.sh
       - name: Verify encrypted handoff only
         shell: bash
         run: |
