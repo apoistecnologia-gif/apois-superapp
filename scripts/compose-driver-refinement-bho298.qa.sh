@@ -156,10 +156,10 @@ ux=os.environ["GITHUB_WORKSPACE"]+"/scripts/apply-driver-ux-bho298.candidate.mjs
 import json
 a="node "+json.dumps(base)+' "$MOTORISTA"'
 assert s.count(a)==1 and refine not in s and ux not in s
-s=s.replace(a,"echo BHO298_STEP_BHO295\\n"+a+"\\necho BHO298_STEP_BHO298\\nnode "+json.dumps(ux)+' "$MOTORISTA"')
-s=s.replace('cd "$MOTORISTA"\\nbun install --lockfile-only','echo BHO298_STEP_DEPENDENCIES\\ncd "$MOTORISTA"\\nbun install --lockfile-only')
-s=s.replace('bun run typecheck','echo BHO298_STEP_TYPECHECK\\nbun run typecheck')
-s=s.replace('npm run build:motorista','echo BHO298_STEP_WEB_BUILD\\nnpm run build:motorista')
+s=s.replace(a,"echo BHO298_STEP_BHO295\n"+a+"\necho BHO298_STEP_BHO298\nnode "+json.dumps(ux)+' "$MOTORISTA"')
+s=s.replace('cd "$MOTORISTA"\nbun install --lockfile-only','echo BHO298_STEP_DEPENDENCIES\ncd "$MOTORISTA"\nbun install --lockfile-only')
+s=s.replace('bun run typecheck','echo BHO298_STEP_TYPECHECK\nbun run typecheck')
+s=s.replace('npm run build:motorista','echo BHO298_STEP_WEB_BUILD\nnpm run build:motorista')
 p.write_text(s)
 PY
 
