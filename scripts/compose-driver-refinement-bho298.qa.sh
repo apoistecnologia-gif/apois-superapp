@@ -138,7 +138,7 @@ node "$GITHUB_WORKSPACE/scripts/prepare-driver-video-20261207.candidate.mjs" "$s
 # BHO298: insert the reviewed HUD, custom confirmations and contextual UX before typecheck
 # dependencies/typecheck. Do not modify the historical official emission recipe.
 phase=refinement-overlay
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs")" = 54fc2d627fdd0c6c87f3348fe6968ddb98fc330c
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs")" = d56079930882e61592e60665040c756edaaae174
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs")" = b139c512ef009f2fa0c691120db9a1be0e80450d
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho298.candidate.mjs")" = c66ae40073ae01cf04db47afb3ef4841349626f6
