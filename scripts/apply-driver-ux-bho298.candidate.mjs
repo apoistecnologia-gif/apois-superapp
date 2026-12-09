@@ -112,6 +112,15 @@ export function patchDriverUxBho298(route,css){
  if(trip.includes('passenger?.name')||trip.includes('passenger?.avatar_url')||trip.includes('ride.destination_name'))throw Error('BHO298 passenger identity still visible in destination HUD');
  if(!trip.includes('data-apois-contextual-passenger-contact={ride.id}')||!trip.includes('Contato')||!trip.includes('tel:'))throw Error('BHO298 contextual contact missing');
  if(!pickup.includes('Mais opções')||!pickup.includes('Cancelar corrida')||pickup.includes('aria-label="Cancelar corrida"'))throw Error('BHO298 cancellation menu contract');
+ let retryAt=-1;
+ while((retryAt=route.indexOf('Tentar rota</button>'))>=0){
+  const retryStart=route.lastIndexOf('<button',retryAt),retryEnd=route.indexOf('</button>',retryAt)+9;
+  if(retryStart<0||retryEnd<=retryStart)throw Error('BHO298 manual retry boundary');
+  const wrapperStart=route.lastIndexOf('<div',retryStart),wrapperOpenEnd=route.indexOf('>',wrapperStart),wrapperClose=route.indexOf('</div>',retryEnd);
+  if(wrapperStart>=0&&wrapperOpenEnd<retryStart&&wrapperClose>=retryEnd&&route.slice(wrapperOpenEnd+1,retryStart).trim()===''&&route.slice(retryEnd,wrapperClose).trim()===''){
+   const lineStart=route.lastIndexOf('\n',wrapperStart)+1;route=route.slice(0,lineStart)+route.slice(wrapperClose+6);
+  }else{const lineStart=route.lastIndexOf('\n',retryStart)+1;route=route.slice(0,lineStart)+route.slice(retryEnd);}
+ }
  if(route.includes('Tentar rota</button>'))throw Error('BHO298 manual retry remains');
  if(!route.includes('data-apois-navigation-redundant-control="true"'))throw Error('BHO298 redundant route controls not hidden');
  return {route,css:cssNext};
