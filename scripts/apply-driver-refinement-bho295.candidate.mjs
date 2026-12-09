@@ -18,7 +18,7 @@ export function patchNavigationBho295(source){
  exact('  const previewTargetRef=useRef<string|null>(null);',
        '  const activePickupSeparation=active?.status==="motorista_a_caminho"&&isRegionalPoint(position)&&isRegionalPoint(activeNavigationDestination)&&roadFixIsCurrent(position,roadFix,Date.now())?driverOfferSeparation(position,activeNavigationDestination):null;\n  const pickupAtSamePoint=activePickupSeparation!==null&&activePickupSeparation<1;\n  const previewTargetRef=useRef<string|null>(null);');
  exact('previewTargetKey&&roadPreviewKey.current===previewTargetKey&&guidanceRoute?.key===previewTargetKey&&roadFixIsCurrent(position,roadFix,Date.now())?',
-       'previewTargetKey&&roadPreviewKey.current===previewTargetKey&&guidanceRoute?.key===previewTargetKey&&navigator.onLine&&!pickupAtSamePoint&&roadFixIsCurrent(position,roadFix,Date.now())?');
+       'previewTargetKey&&roadPreviewKey.current===previewTargetKey&&guidanceRoute?.key===previewTargetKey&&typeof navigator!=="undefined"&&navigator.onLine&&!pickupAtSamePoint&&roadFixIsCurrent(position,roadFix,Date.now())?');
  exact('const remainingRoad=remainingRoadMetrics(roadGuidance,legKm,etaSeconds);',
        'const remainingRoad=roadGuidance?remainingRoadMetrics(roadGuidance,legKm,etaSeconds):{km:null,seconds:null};');
  // Preserve verified geometry on transient invalidation only when exact scope
