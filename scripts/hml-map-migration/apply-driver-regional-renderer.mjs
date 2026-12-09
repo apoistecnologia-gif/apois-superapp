@@ -53,7 +53,12 @@ replace('  const phase = active?.status;\n  const hasRideUI = !!active || !!inco
 '  const hasRideUI = !!active || !!incoming || !!ratingRide;',
 '  const regionalDriverMarkers=useMemo(()=>{',
 '    const points:RegionalMarker[]=[];',
-'    if(isRegionalPoint(position))points.push({lat:position.lat,lng:position.lng,kind:"driver",online,...(typeof position.heading==="number"&&Number.isFinite(position.heading)?{heading:position.heading}:{})});',
+'    const normalizedCategory=(driverCategory??"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();',
+'    const vehicle:NonNullable<RegionalMarker["vehicle"]>=normalizedCategory.includes("moto")?"motorcycle":normalizedCategory.includes("envio")?"delivery":"car";',
+'    if(isRegionalPoint(position)){',
+'      const heading=navigationHeadingFor(position,active?polyline:EMPTY_ROUTE,activeNavigationDestination);',
+'      points.push({lat:position.lat,lng:position.lng,kind:"driver",vehicle,online,...(heading!==null?{heading}:{})});',
+'    }',
 '    if(showDemandZones)for(const zone of demandZones){if(isRegionalPoint(zone))points.push({lat:zone.lat,lng:zone.lng,kind:"demand",level:zone.level});}',
 '    if(active){',
 '      const pickup={lat:active.origin_lat,lng:active.origin_lng},dropoff={lat:active.destination_lat,lng:active.destination_lng};',
@@ -61,7 +66,7 @@ replace('  const phase = active?.status;\n  const hasRideUI = !!active || !!inco
 '      if(isRegionalPoint(dropoff))points.push({...dropoff,kind:"destination"});',
 '    }',
 '    return points;',
-'  },[position,online,showDemandZones,demandZones,active]);'].join('\n'));
+'  },[position,online,driverCategory,showDemandZones,demandZones,active,polyline,activeNavigationDestination]);'].join('\\n'));
 section('        <MovviMap navigationMode={inNavigationMode}','        </DriverMapErrorBoundary>',[
 '        <RegionalMapSurface recoverOnReconnect awaitLocation center={position??(initialMapCenter?stableMapCenter:null)} zoom={stableMapZoom}',
 '          markers={regionalDriverMarkers} route={active?polyline:EMPTY_ROUTE} allowPerspective={!active&&!incoming&&!ratingRide}',
