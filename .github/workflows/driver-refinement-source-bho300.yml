@@ -1,4 +1,5 @@
 name: BHO300 — Motorista refinement source QA
+# BHO302 trigger retry after correcting the shell-step indentation
 # Existing protected environment and public runner; no APK, signing, ledger, artifact or deployment.
 on:
   push:
