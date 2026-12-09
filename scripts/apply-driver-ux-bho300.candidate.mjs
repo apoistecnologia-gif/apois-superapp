@@ -8,17 +8,17 @@ import {patchDriverConfirmationBho297} from './apply-driver-confirmation-bho297.
 // BHO304: preserve the historical road-preview anchor until navigation is composed.
 // Apply the vehicle only after the validated projected position and profile exist.
 export function patchDriverVehicleBho304(source){
- const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error('BHO304 vehicle marker anchor rejected');return s.replace(a,()=>b);};
+ const once=(s,a,b,label)=>{if(s.split(a).length!==2){console.log('BHO305_MARKER_'+label+'_REJECTED');throw Error('BHO304 vehicle marker anchor rejected');}return s.replace(a,()=>b);};
  const original="    if(isRegionalPoint(displayPosition))points.push({lat:displayPosition.lat,lng:displayPosition.lng,kind:\"driver\",online,...(typeof position?.heading===\"number\"&&Number.isFinite(position.heading)?{heading:position.heading}:{})});";
  const changed="    const normalizedCategory=(driverCategory??\"\").normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g,\"\").toLowerCase();\n    const vehicle:RegionalMarker[\"vehicle\"]=active?.category===\"carros\"?\"car\":active?.category===\"motos\"?\"motorcycle\":active?.category===\"envios\"?(navigationProfile===\"auto\"?\"car\":navigationProfile===\"motorcycle\"?\"motorcycle\":undefined):active?undefined:normalizedCategory.includes(\"moto\")?\"motorcycle\":normalizedCategory.includes(\"car\")?\"car\":undefined;\n    if(isRegionalPoint(displayPosition)){\n      const heading=normalizeHeading(position?.heading);\n      points.push({lat:displayPosition.lat,lng:displayPosition.lng,kind:\"driver\",online,...(vehicle?{vehicle}:{}),...(heading!==null?{heading}:{})});\n    }";
- const deps="  },[position,online,showDemandZones,demandZones,active,roadGuidance]);";
- const nextDeps="  },[position,online,showDemandZones,demandZones,active,roadGuidance,driverCategory,navigationProfile]);";
- return once(once(source,original,changed),deps,nextDeps);
+ const deps="  },[position,online,showDemandZones,demandZones,active,roadGuidance,offerMapKey]);";
+ const nextDeps="  },[position,online,showDemandZones,demandZones,active,roadGuidance,offerMapKey,driverCategory,navigationProfile]);";
+ return once(once(source,original,changed,'POSITION'),deps,nextDeps,'DEPENDENCIES');
 }
 function testDriverVehicleBho304(){
- const fixture="const displayPosition=roadGuidance?.projectedPosition??position;\n    if(isRegionalPoint(displayPosition))points.push({lat:displayPosition.lat,lng:displayPosition.lng,kind:\"driver\",online,...(typeof position?.heading===\"number\"&&Number.isFinite(position.heading)?{heading:position.heading}:{})});\n  },[position,online,showDemandZones,demandZones,active,roadGuidance]);";
+ const fixture="const displayPosition=roadGuidance?.projectedPosition??position;\n    if(isRegionalPoint(displayPosition))points.push({lat:displayPosition.lat,lng:displayPosition.lng,kind:\"driver\",online,...(typeof position?.heading===\"number\"&&Number.isFinite(position.heading)?{heading:position.heading}:{})});\n  },[position,online,showDemandZones,demandZones,active,roadGuidance,offerMapKey]);";
  const result=patchDriverVehicleBho304(fixture);
- if(!result.includes('displayPosition.lat')||!result.includes('navigationProfile==="auto"?"car":navigationProfile==="motorcycle"?"motorcycle":undefined')||!result.includes('roadGuidance,driverCategory,navigationProfile'))throw Error('BHO304 marker contract');
+ if(!result.includes('displayPosition.lat')||!result.includes('navigationProfile==="auto"?"car":navigationProfile==="motorcycle"?"motorcycle":undefined')||!result.includes('roadGuidance,offerMapKey,driverCategory,navigationProfile'))throw Error('BHO304 marker contract');
  for(const invalid of ['',result,fixture+'\n'+fixture]){
   let rejected=false;try{patchDriverVehicleBho304(invalid);}catch{rejected=true;}
   if(!rejected)throw Error('BHO304 marker anchor accepted unexpectedly');
@@ -27,7 +27,9 @@ function testDriverVehicleBho304(){
 }
 
 export function patchDriverUxBho298(route,css){
+ console.log('BHO305_UX_CONFIRMATION_BEGIN');
  const confirmed=patchDriverConfirmationBho297(route,css);route=confirmed.route;css=confirmed.css;
+ console.log('BHO305_UX_PASSENGER_BEGIN');
  const once=(a,b)=>{if(route.split(a).length!==2)throw Error('BHO298 anchor drift: '+a.slice(0,110));route=route.replace(a,()=>b);};
  const imported='  ChevronRight,\n';
  if(!route.includes('MoreHorizontal'))once(imported,'  ChevronRight,\n  MoreHorizontal,\n');
@@ -57,6 +59,7 @@ export function patchDriverUxBho298(route,css){
  ].join('\n');
  route=route.slice(0,rowStart)+contactRow+'\n\n'+route.slice(rowEnd);
 
+ console.log('BHO305_UX_CANCEL_BEGIN');
  // Cancellation remains available, but is moved out of the ordinary navigation HUD.
  const pickupStart=route.indexOf('function PickupNavOverlay('),pickupEnd=route.indexOf('function CircleAction(',pickupStart);
  if(pickupStart<0||pickupEnd<=pickupStart)throw Error('BHO298 pickup overlay boundary');
@@ -103,6 +106,7 @@ export function patchDriverUxBho298(route,css){
 
  route=route.slice(0,pickupStart)+pickup+route.slice(pickupEnd);
 
+ console.log('BHO305_UX_CONTROLS_BEGIN');
  // Hide only the two redundant navigation actions; the route and automatic camera remain active.
  function hideHandler(handler,expectedLabel){
   const token='onClick={'+handler+'}';
@@ -128,6 +132,7 @@ export function patchDriverUxBho298(route,css){
  hideHandler('onShowRoute','Ver rota');
  hideHandler('onRecenter','Seguir');
 
+ console.log('BHO305_UX_CONTRACT_BEGIN');
  const cssNext=css+'\n/* BHO298: remove duplicate route controls from normal navigation. */\n[data-apois-navigation-redundant-control="true"]{display:none!important;}\n/* BHO298: keep pickup options visible outside the full-width HUD. */\n[data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] [data-apois-qa221-pickup-hud][data-apois-driver-options-menu-owner="true"]{overflow:visible!important;}\n#apois-driver-pickup-options{z-index:50;}\n[data-apois-fullscreen-navigation="true"] [data-apois-contextual-passenger-contact] :is(button,a){background:#fff!important;color:#111827!important;border:1px solid #E5E7EB!important;box-shadow:0 2px 8px #0003!important;border-radius:12px!important;min-height:44px;}\n';
  const activeTripAt=route.indexOf('function ActiveTripNavOverlay(');
  const tripEnd=route.indexOf('\n}\n',activeTripAt);
@@ -137,6 +142,7 @@ export function patchDriverUxBho298(route,css){
  if(!pickup.includes('Mais opções')||!pickup.includes('Cancelar corrida')||pickup.includes('aria-label="Cancelar corrida"'))throw Error('BHO298 cancellation menu contract');
  if(route.includes('Tentar rota</button>')||route.includes('onRetryRoute'))throw Error('BHO300 manual retry must be removed by BHO295 before UX');
  if(!route.includes('data-apois-navigation-redundant-control="true"'))throw Error('BHO298 redundant route controls not hidden');
+ console.log('BHO305_UX_MARKER_BEGIN');
  return {route:patchDriverVehicleBho304(route),css:cssNext};
 }
 
