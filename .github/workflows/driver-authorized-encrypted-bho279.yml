@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   authorized-unsigned:
-    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/hml/superapp-driver-public-build-20261209' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false }}
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/hml/superapp-driver-public-build-20261209' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false && startsWith(github.event.head_commit.message, 'APOIS official Driver request ') }}
     environment: apois-public-qa
     runs-on: ubuntu-latest
     timeout-minutes: 50
@@ -30,6 +30,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      - name: Verify a new request-only commit before credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git diff-tree --no-commit-id --name-status -r HEAD^ HEAD)" = "$(printf 'A\trelease/driver-build-request.json')"
+          test -f release/driver-build-request.json && test ! -L release/driver-build-request.json
       - name: Confirm existing dedicated QA credential is available
         env:
           QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
@@ -163,9 +170,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/assemble-corrected-driver-bho278.candidate.sh)" = 17a7e421c851e58c8e568b51f7fca7a7a8471cce
-          bash -n scripts/assemble-corrected-driver-bho278.candidate.sh
-          bash scripts/assemble-corrected-driver-bho278.candidate.sh
+          test "$(git hash-object scripts/assemble-refined-driver-bho308.candidate.sh)" = 4c46fd430dc1629e90e4385ad462f9a31ad06df2
+          bash -n scripts/assemble-refined-driver-bho308.candidate.sh
+          bash scripts/assemble-refined-driver-bho308.candidate.sh
       - name: Verify encrypted handoff only
         shell: bash
         run: |
