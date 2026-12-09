@@ -129,18 +129,26 @@ for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co ca
 done
 phase=web-generator
 # The historical migration checkout was verified clean above; overlay only these
-# three reviewed files in the ephemeral runner before generating Driver sources.
+# four reviewed files in the ephemeral runner before generating Driver sources.
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/RegionalMapSurface.bho300.candidate.tsx")" = f569e77cc07b66f6c13ebf46fa0c0d46b583043c
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/regional-map-model.ts")" = 150e879cb44d5d7a297bbb95752db780182a5146
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs")" = 59de69ed67e5c163995fc354e7d92f470598217b
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-navigation/apply-driver-history-duration.mjs")" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-navigation/driver-history-duration.ts")" = c4318eaf66288d68260e850032ae4b766563adee
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs")" = db87d5ca0816196eb7bac106415a76e89880a9cc
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/driver-history-duration.ts")" = c4318eaf66288d68260e850032ae4b766563adee
 node --check "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs"
+node --check "$GITHUB_WORKSPACE/scripts/hml-navigation/apply-driver-history-duration.mjs"
 cp -- "$GITHUB_WORKSPACE/scripts/hml-map-migration/RegionalMapSurface.bho300.candidate.tsx" "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/RegionalMapSurface.tsx"
 cp -- "$GITHUB_WORKSPACE/scripts/hml-map-migration/regional-map-model.ts" "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/regional-map-model.ts"
 cp -- "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs" "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/apply-driver-regional-renderer.mjs"
-test "$(git -C "$GITHUB_WORKSPACE/migration" diff --name-only | LC_ALL=C sort)" = "$(printf '%s\n' scripts/hml-map-migration/RegionalMapSurface.tsx scripts/hml-map-migration/apply-driver-regional-renderer.mjs scripts/hml-map-migration/regional-map-model.ts)"
+cp -- "$GITHUB_WORKSPACE/scripts/hml-navigation/apply-driver-history-duration.mjs" "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs"
+test "$(git -C "$GITHUB_WORKSPACE/migration" diff --name-only | LC_ALL=C sort)" = "$(printf '%s\n' scripts/hml-map-migration/RegionalMapSurface.tsx scripts/hml-map-migration/apply-driver-regional-renderer.mjs scripts/hml-map-migration/regional-map-model.ts scripts/hml-navigation/apply-driver-history-duration.mjs)"
 test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/RegionalMapSurface.tsx")" = f569e77cc07b66f6c13ebf46fa0c0d46b583043c
 test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/regional-map-model.ts")" = 150e879cb44d5d7a297bbb95752db780182a5146
 test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/apply-driver-regional-renderer.mjs")" = 59de69ed67e5c163995fc354e7d92f470598217b
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs")" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
+echo BHO303_REVIEWED_PATCHERS_STAGED >&3
 echo BHO300_MAP_OVERLAY_STAGED >&3
 node "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/prepare-qa307-official-web.mjs" "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/transport"
 phase=video-overlay
