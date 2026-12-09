@@ -119,14 +119,14 @@ export function patchDriverUxBho298(route,css){
   if(retryStart<0||retryEnd<=retryStart)throw Error('BHO298 manual retry boundary');
   const wrapperStart=route.lastIndexOf('<div',retryStart),wrapperOpenEnd=route.indexOf('>',wrapperStart),wrapperClose=route.indexOf('</div>',retryEnd);
   if(wrapperStart>=0&&wrapperOpenEnd<retryStart&&wrapperClose>=retryEnd&&route.slice(wrapperOpenEnd+1,retryStart).trim()===''&&route.slice(retryEnd,wrapperClose).trim()===''){
-   let expressionEnd=wrapperClose+6;while(expressionEnd<route.length&&/\\s/.test(route[expressionEnd]))expressionEnd++;
+   let expressionEnd=wrapperClose+6;while(expressionEnd<route.length&&/\s/.test(route[expressionEnd]))expressionEnd++;
    const expressionStart=route.lastIndexOf('{',wrapperStart);
    if(route[expressionEnd]==='}'&&expressionStart>=0&&route.slice(expressionStart,wrapperStart).includes('&&')){
-    const lineStart=route.lastIndexOf('\\n',expressionStart)+1;
+    const lineStart=route.lastIndexOf('\n',expressionStart)+1;
     const removeStart=route.slice(lineStart,expressionStart).trim()===''?lineStart:expressionStart;
     route=route.slice(0,removeStart)+route.slice(expressionEnd+1);
-   }else{const lineStart=route.lastIndexOf('\\n',wrapperStart)+1;route=route.slice(0,lineStart)+route.slice(wrapperClose+6);}
-  }else{const lineStart=route.lastIndexOf('\\n',retryStart)+1;route=route.slice(0,lineStart)+route.slice(retryEnd);}
+   }else{const lineStart=route.lastIndexOf('\n',wrapperStart)+1;route=route.slice(0,lineStart)+route.slice(wrapperClose+6);}
+  }else{const lineStart=route.lastIndexOf('\n',retryStart)+1;route=route.slice(0,lineStart)+route.slice(retryEnd);}
  }
  if(!route.includes('data-apois-navigation-redundant-control="true"'))throw Error('BHO298 redundant route controls not hidden');
  return {route,css:cssNext};
