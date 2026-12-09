@@ -1,0 +1,50 @@
+name: BHO239 — Android composition input readiness
+# New executor only: check the composition script and original client config.
+# No private backup, no original signing secret, no APK, no upload or deployment.
+on:
+  push:
+    branches: [hml/superapp-driver-public-build-20261209]
+    paths: [.github/workflows/driver-android-input-readiness-bho239.yml]
+permissions:
+  contents: read
+jobs:
+  readiness:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check new composition entrypoint without executing it
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=scripts/compose-driver-android-bho238.candidate.sh
+          test "$(git hash-object "$p")" = dc83a7cb1f93675a158d1d00209a8227f600a0ae
+          bash -n "$p"
+          echo BHO239_ANDROID_COMPOSITION_SYNTAX_OK
+      - name: Verify original client configuration shape only
+        env:
+          CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import os,json,base64,re
+          key=os.environ.get("CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY","")
+          firebase=os.environ.get("FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64","")
+          keyok=bool(re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]{12,}",key)) and "OFFLINE" not in key.upper()
+          try:
+              d=json.loads(firebase if firebase.lstrip().startswith("{") else base64.b64decode("".join(firebase.split()),validate=True))
+              p=d["project_info"]
+              clients=[c for c in d["client"] if c.get("client_info",{}).get("android_client_info",{}).get("package_name")=="br.com.apois.parceiro"]
+              fbok=p["project_id"]=="movvi-4d041" and str(p["project_number"]).isdigit() and int(p["project_number"])>0 and len(clients)==1 and bool(clients[0]["client_info"]["mobilesdk_app_id"]) and bool(clients[0]["api_key"]) and all(k.get("current_key") and "OFFLINE" not in k["current_key"].upper() for k in clients[0]["api_key"])
+          except Exception:
+              fbok=False
+          print("SUPABASE_PUBLISHABLE_CONFIG", "VALID_SHAPE" if keyok else "MISSING_OR_INVALID")
+          print("PARTNER_FIREBASE_CONFIG", "VALID_SHAPE" if fbok else "MISSING_OR_INVALID")
+          if not keyok or not fbok: raise SystemExit("ORIGINAL_CLIENT_CONFIG_REQUIRED_NO_BUILD")
+          print("BHO239_SUPERAPP_CLIENT_CONFIG_SHAPE_OK_NO_BUILD")
+          PY
