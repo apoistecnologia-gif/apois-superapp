@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# BHO238 — original Android composition, separated from emission.
+# Candidate entrypoint only: no workflow activation, APK packaging, ledger,
+# signing, transfer, deployment or private-input retrieval. Requires a separately
+# approved staging mechanism; never substitute fixtures for commercial inputs.
+set -euo pipefail
+umask 077
+test "${GITHUB_ACTIONS:-}" = true
+test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+test "${GITHUB_REPOSITORY:-}" = apoistecnologia-gif/apois-superapp
+test "${GITHUB_REF:-}" = refs/heads/hml/superapp-driver-public-build-20261209
+test "${GITHUB_RUN_ATTEMPT:-}" = 1
+test "$(id -u)" -ne 0
+test ! -d /opt/apois-cartography-hml-20261201
+test "${PARTNER_APP_PACKAGE:-}" = br.com.apois.parceiro
+test "${PARTNER_FIREBASE_PROJECT_ID:-}" = movvi-4d041
+test "${CORRIDAS_VITE_SUPABASE_URL:-}" = https://tbbzkrfupmqdywnzgnms.supabase.co
+test "${VITE_APOIS_DRIVER_NAVIGATION_PILOT:-}" = 0
+test -z "${CORRIDAS_WEB_MAPS_API_KEY:-}"
+test -z "${APOIS_REPO_TOKEN:-}"
+test -z "${APOIS_DRIVER_SOURCE_READONLY:-}"
+test -z "${APOIS_DRIVER_SOURCE_QA_ONLY:-}"
+test -z "${APOIS_DRIVER_NO_GOOGLE_MAPS_QA_ONLY:-}"
+test "${PARTNER_VERSION_CODE:-}" != 14032
+case "${CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY:-}" in sb_publishable_*) ;; *) exit 1;; esac
+test "$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" != sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE
+test -n "${FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64:-}"
+# No network retrieval of private inputs in this entrypoint. Verify repository,
+# exact public sources and staged original assets before composing.
+python3 -B - <<'PY'
+import json,os
+with open(os.environ["GITHUB_EVENT_PATH"]) as f: r=json.load(f)["repository"]
+assert r["id"]==1338599783 and r["full_name"]=="apoistecnologia-gif/apois-superapp" and r["private"] is False
+PY
+check_source() {
+  local dir="$1" commit="$2" tree="$3"
+  test "$(git -C "$dir" rev-parse HEAD)" = "$commit"
+  test "$(git -C "$dir" rev-parse 'HEAD^{tree}')" = "$tree"
+  test -z "$(git -C "$dir" status --porcelain=v1 --untracked-files=all --ignore-submodules=all)"
+  test -z "$(git -C "$dir" ls-files --others --ignored --exclude-standard)"
+}
+check_source "$GITHUB_WORKSPACE/migration" ad2a09d8ec9d80d5012db5a4c57b9561f77222a4 ddd68310f8d0b33eeda0d40d81e28f9be55f3c58
+check_source "$GITHUB_WORKSPACE/official-qa307" 328172f7a14101300de6adba8159436899c2ddd9 db66cc4ffa64a93ab8e65da0ea17fa595f29e65a
+check_source "$GITHUB_WORKSPACE/pinned-navigation-lab" 3a5b96747a233103ac6d352fc802d051e4236ef2 68cda9d0faa6bfd624a263ecdad3633a82ab577f
+check_source "$GITHUB_WORKSPACE/transport" 064419827a87c19991dab47d424b02a6c24a577d eed13e53d08b6d9ee30980e57f9286a8e1144dd3
+check_source "$GITHUB_WORKSPACE/official-qa307/sources/apois-corridas-motorista-admin" 9fc171050d8b5703540c49d19a8f1e9f5162775f 3e76d3b2b6334a4292659516b0b4dea01ed07190
+check_source "$GITHUB_WORKSPACE/official-qa307/sources/apois-entregas" 2f4606e0fb52dffb49f2e6aebbe921ce687ab625 f1fadbab983ba351c433fea880687195ad597775
+# Staged inputs are NOT approved for publication. Preserve original non-driver bytes.
+# This candidate cannot run without the existing reviewed inputs supplied separately.
+dest="$RUNNER_TEMP/partner-original-private"
+test ! -e "$dest"
+for receipt in initial final shell; do
+  test -s "$RUNNER_TEMP/app15-reviewed/$receipt/receipt.json"
+  test -s "$RUNNER_TEMP/app15-reviewed/$receipt/bun.lock"
+done
+test -d "$RUNNER_TEMP/apois-vale-runtime-assets/apois-regional"
+python3 "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/reuse-private-partner-shell.py" extract "$dest"
+signer="$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
+proof="$RUNNER_TEMP/partner-original-cert-proof.txt"
+"$signer" verify --verbose --print-certs "$dest/original.apk" > "$proof"
+grep -Fxq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$proof"
+grep -Fiq '4a3476b91674301eb066146b6f3b8384d9827ab4bdb287b6f00cbbeab56a33f4' "$proof"
+test "$(sha256sum "$dest/original.apk" | cut -d' ' -f1)" = 4e3398f363e8e0eedad40862f9d55ec90c3c514914733c14119970ee1c770640
+export APP15_DRIVER_INITIAL_RECEIPT="$RUNNER_TEMP/app15-reviewed/initial/receipt.json"
+export APP15_DRIVER_FINAL_RECEIPT="$RUNNER_TEMP/app15-reviewed/final/receipt.json"
+export APP15_SHELL_RECEIPT="$RUNNER_TEMP/app15-reviewed/shell/receipt.json"
+stage="$RUNNER_TEMP/apois-qa307-official"
+test ! -e "$stage"
+mv "$GITHUB_WORKSPACE/official-qa307" "$stage"
+for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com; do
+  printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+done
+node "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/prepare-qa307-official-web.mjs" "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/transport"
+node "$GITHUB_WORKSPACE/scripts/prepare-driver-video-20261207.candidate.mjs" "$stage"
+# Reuse only the exact tested transformation, not its QA-only entrypoint.
+export BHO219_STAGE="$stage"
+node --input-type=module - <<'JS'
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,realpathSync,lstatSync} from 'node:fs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
+const stage=realpathSync(process.env.BHO219_STAGE);
+assert.equal(stage,join(realpathSync(process.env.RUNNER_TEMP),'apois-qa307-official'));
+const helper=join(process.env.GITHUB_WORKSPACE,'build-center/scripts/driver-no-google-maps-key-bho218.candidate.mjs');
+const raw=readFileSync(helper);
+assert.equal(createHash('sha1').update('blob '+raw.length+'\0').update(raw).digest('hex'),'30b96bf37fd3aaab7c0094ef5ceece71a34ff756');
+const {removeLegacyMapsRequirement}=await import(pathToFileURL(helper).href);
+const p=join(stage,'.apois-qa307-vps-web.sh'),st=lstatSync(p);
+assert.ok(st.isFile()&&!st.isSymbolicLink()&&st.size<=1024*1024);
+writeFileSync(p,removeLegacyMapsRequirement(readFileSync(p,'utf8')));
+JS
+unset BHO219_STAGE
+cd "$stage"
+bash -n .apois-qa307-vps-web.sh
+bash .apois-qa307-vps-web.sh
+grep -Fxq 'VITE_GOOGLE_MAPS_API_KEY=' .work/partner-motorista/.env.mobile.local
+grep -Fxq 'VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY=' .work/partner-motorista/.env.mobile.local
+! grep -R -Eq 'AIza[0-9A-Za-z_-]{35}' .work/partner-motorista/dist/client/assets
+test ! -d .work/partner-entregador/dist
+test ! -d .work/partner-entregador/.output
+mkdir -p .work/partner-entregador/.output/public
+cp -a "$RUNNER_TEMP/partner-original-private/shell/modules/entregador/." .work/partner-entregador/.output/public/
+node superapp/partner-shell/build.mjs
+python3 "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/reuse-private-partner-shell.py" restore "$RUNNER_TEMP/partner-original-private" superapp/partner-shell/dist
+node scripts/qa/verify-partner-static-assets-v1.mjs superapp/partner-shell/dist
+test "$VITE_APOIS_DRIVER_NAVIGATION_PILOT" = 0
+grep -R -Fq 'data-apois-regional-provider' superapp/partner-shell/dist/modules/motorista
+echo EXACT_ORIGINAL_NON_DRIVER_WEB_ASSETS_REUSED
+cd superapp/partner-shell
+node "$GITHUB_WORKSPACE/scripts/driver-app15-lock.candidate.mjs" install-reviewed shell "$PWD" "${APP15_SHELL_RECEIPT:?reviewed shell lock required}"
+bunx --no-install cap add android
+bunx --no-install cap sync android
+cd ../..
+node scripts/configure-partner-android.mjs
+node scripts/install-partner-launcher.mjs
+node scripts/install-partner-splash.mjs
+node scripts/install-partner-native-qa280.mjs
+node "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/prepare-qa307-official-shell.mjs" "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$RUNNER_TEMP/apois-vale-runtime-assets/apois-regional" --compile-enabled
+unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64
+gradle -p superapp/partner-shell/android :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace
+python3 "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation/cartography/verify_merged_assets.py" superapp/partner-shell/android/navigation-probe/src/main/assets/apois-regional superapp/partner-shell/android/app/build
+test -z "$(find superapp/partner-shell/android -name '*.apk' -print -quit)"
+echo BHO238_NATIVE_COMPOSITION_ONLY_NO_APK_NO_EMISSION
+
