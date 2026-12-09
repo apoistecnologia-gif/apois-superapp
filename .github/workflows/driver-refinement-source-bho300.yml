@@ -43,10 +43,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-refinement-bho300.qa.sh)" = 10611cc5975d59335868dea9de83d00e38eabc9b
+          test "$(git hash-object scripts/compose-driver-refinement-bho300.qa.sh)" = 7841a96cf52184dc5f1eb038d3a77c8213243fcb
+test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = 07955f29ea8d13ca1f943f9a424a44c714ef462a
           test "$(git hash-object scripts/apply-driver-ux-bho300.candidate.mjs)" = 4d7e3b1caa5ee0278a8b03b623f17ac2307207c2
           test "$(git hash-object scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs)" = 59de69ed67e5c163995fc354e7d92f470598217b
+          test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           bash -n scripts/compose-driver-refinement-bho300.qa.sh
           node --check scripts/apply-driver-ux-bho300.candidate.mjs
           node --check scripts/apply-driver-refinement-bho295.candidate.mjs
@@ -169,7 +171,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-refinement-bho300.qa.sh)" = 10611cc5975d59335868dea9de83d00e38eabc9b
+          test "$(git hash-object scripts/compose-driver-refinement-bho300.qa.sh)" = 7841a96cf52184dc5f1eb038d3a77c8213243fcb
           bash -n scripts/compose-driver-refinement-bho300.qa.sh
           bash scripts/compose-driver-refinement-bho300.qa.sh
       - name: Remove staged inputs and generated files
