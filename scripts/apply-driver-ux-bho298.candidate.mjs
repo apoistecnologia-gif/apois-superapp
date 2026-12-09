@@ -86,8 +86,9 @@ export function patchDriverUxBho298(route,css){
  hideHandler('onRecenter','Seguir');
 
  const cssNext=css+'\n/* BHO298: remove duplicate route controls from normal navigation. */\n[data-apois-navigation-redundant-control="true"]{display:none!important;}\n/* BHO298: restrained contextual menu, only on pickup navigation. */\n#apois-driver-pickup-options{z-index:50;}\n';
- const tripEnd=route.indexOf('\n}\n',tripStart);
- const trip=route.slice(tripStart,tripEnd);
+ const activeTripAt=route.indexOf('function ActiveTripNavOverlay(');
+ const tripEnd=route.indexOf('\n}\n',activeTripAt);
+ const trip=route.slice(activeTripAt,tripEnd);
  if(trip.includes('passenger?.name')||trip.includes('passenger?.avatar_url')||trip.includes('ride.destination_name'))throw Error('BHO298 passenger identity still visible in destination HUD');
  if(!trip.includes('data-apois-contextual-passenger-contact={ride.id}')||!trip.includes('Contato')||!trip.includes('tel:'))throw Error('BHO298 contextual contact missing');
  if(!pickup.includes('Mais opções')||!pickup.includes('Cancelar corrida')||pickup.includes('aria-label="Cancelar corrida"'))throw Error('BHO298 cancellation menu contract');
