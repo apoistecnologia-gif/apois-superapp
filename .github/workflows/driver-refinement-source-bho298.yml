@@ -156,7 +156,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-refinement-bho298.qa.sh)" = f1d58d2fe321589d75eb3749c12cef9ce767310d
+          test "$(git hash-object scripts/compose-driver-refinement-bho298.qa.sh)" = 7f38cdb698ccaef15b7306c81846a65dcf9b60b3
           bash -n scripts/compose-driver-refinement-bho298.qa.sh
           bash scripts/compose-driver-refinement-bho298.qa.sh
       - name: Remove staged inputs and generated files
