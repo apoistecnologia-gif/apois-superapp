@@ -13,6 +13,10 @@ export function patchDriverHudBho293(route,css){
  replace("const [roadRetryNonce,setRoadRetryNonce]=useState(0);","const [roadRetryNonce]=useState(0);",1);
  replace('legKm===null?"Rota rodoviária indisponível":legKm<1?','legKm===null?null:legKm<1?',2);
  if(route.includes("Tentar rota</button>")||route.includes("onRetryRoute"))throw Error("BHO293 unexpected remaining manual retry");
+ // BHO324 physical 14035: Tailwind v4 uses independent CSS translate.
+ // Remove both old centering utilities, not just the transform property.
+ replace('className="pointer-events-none fixed left-1/2 z-40 w-full max-w-md -translate-x-1/2 px-3"',
+         'className="pointer-events-none absolute inset-x-0 z-40 w-full"',2);
  const style=`
 /* APOIS_DRIVER_HUD_BHO293 — only active Motorista navigation */
 [data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] :is([data-apois-qa221-pickup-hud],[data-apois-qa221-trip-hud]){
@@ -31,6 +35,22 @@ export function patchDriverHudBho293(route,css){
 [data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] [data-apois-nav-guidance-v2]>div:first-child{
  min-height:60px!important;padding:8px 14px!important;
 }
+/* APOIS_DRIVER_HUD_BHO324 — physical 14035 full-width navigation regression */
+[data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] :is([data-apois-qa221-pickup-hud],[data-apois-qa221-trip-hud]){
+ position:absolute!important;inset:0 0 auto 0!important;width:100%!important;max-width:none!important;
+ translate:none!important;transform:none!important;--tw-translate-x:0px!important;--tw-translate-y:0px!important;
+ margin:0!important;padding:0!important;padding-top:max(36px,env(safe-area-inset-top))!important;
+ padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)!important;box-sizing:border-box!important;border-radius:0!important;
+}
+[data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] :is([data-apois-qa221-pickup-hud],[data-apois-qa221-trip-hud])>div{
+ width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;
+ margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;
+}
+[data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] [data-apois-nav-guidance-v2]{
+ width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;border-radius:0!important;box-sizing:border-box!important;
+}
+[data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] [data-apois-nav-guidance-v2] :is(p,span){overflow-wrap:anywhere;}
+[data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] :is([data-apois-qa221-pickup-hud],[data-apois-qa221-trip-hud])>div>div.flex.min-h-10{padding-inline:12px;}
 `;
  return {route,css:css+"\n"+style};
 }
