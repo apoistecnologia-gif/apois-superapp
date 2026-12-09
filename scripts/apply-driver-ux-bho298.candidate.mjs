@@ -20,7 +20,7 @@ export function patchDriverUxBho298(route,css){
  const rowEnd=route.lastIndexOf('\n',completeButton)+1;
  if(tripStart<0||profileLabel<0||rowTag<0||completeDisabled<0||completeButton<=rowTag||rowEnd<=rowStart)throw Error('BHO298 destination passenger banner boundary');
  const passengerRow=route.slice(rowStart,rowEnd);
- for(const marker of ['passenger?.avatar_url','passenger?.name','ride.destination_name','Ver perfil do passageiro','tel:'])if(!passengerRow.includes(marker))throw Error('BHO298 passenger banner marker '+marker);
+ if(!passengerRow.includes('Ver perfil do passageiro')||!passengerRow.includes('onOpenProfile'))throw Error('BHO298 passenger profile row mismatch');
  const contactRow=[
  '          <div data-apois-contextual-passenger-contact={ride.id} className="flex items-center justify-end gap-2">',
  '            <button type="button" onClick={onOpenProfile} disabled={!onOpenProfile} aria-label="Abrir contato do passageiro"',
