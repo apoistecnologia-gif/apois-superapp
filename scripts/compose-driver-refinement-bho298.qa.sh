@@ -141,7 +141,7 @@ phase=refinement-overlay
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs")" = d56079930882e61592e60665040c756edaaae174
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs")" = b139c512ef009f2fa0c691120db9a1be0e80450d
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho298.candidate.mjs")" = 2ffce85245c24998dc3e328d24e55e10838e41cb
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho298.candidate.mjs")" = d1948534a6ff7dc3d0a963feb25e6b7375765924
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs"
 node --check "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs"
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs"
