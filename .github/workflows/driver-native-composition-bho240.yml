@@ -21,6 +21,8 @@ jobs:
       PARTNER_APP_PACKAGE: br.com.apois.parceiro
       PARTNER_APP_LABEL: APOIS Parceiro
       PARTNER_FIREBASE_PROJECT_ID: movvi-4d041
+      PARTNER_VERSION_CODE: '1' # BHO140 compile-only fixture; never a reserved or distributable version.
+      PARTNER_VERSION_NAME: '0.0.0-qa'
       CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
       VITE_APOIS_PARTNER_VECTOR_MAP_ID: 1af3628136c58ef870ba9d1a
       VITE_APOIS_PARTNER_CLOUD_STYLE_VERIFIED: 'true'
@@ -156,7 +158,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-android-bho238.candidate.sh)" = aec121e71be92ac6334d0bd5d2b00e758fd4f66f
+          test "$(git hash-object scripts/compose-driver-android-bho238.candidate.sh)" = 510878d9375b1bee8187207aab5fc4602708860d
           bash -n scripts/compose-driver-android-bho238.candidate.sh
           bash scripts/compose-driver-android-bho238.candidate.sh
       - name: Remove staged inputs and generated files
