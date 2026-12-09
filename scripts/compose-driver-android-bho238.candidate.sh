@@ -33,18 +33,59 @@ with open(os.environ["GITHUB_EVENT_PATH"]) as f: r=json.load(f)["repository"]
 assert r["id"]==1338599783 and r["full_name"]=="apoistecnologia-gif/apois-superapp" and r["private"] is False
 PY
 check_source() {
-  local dir="$1" commit="$2" tree="$3"
+  local dir="$1" commit="$2" tree="$3" repo="$4" dirty ignored origin root
+  test -d "$dir" && test ! -L "$dir"
+  root=$(git -C "$dir" rev-parse --show-toplevel)
+  test "$(realpath "$dir")" = "$dir" && test "$root" = "$dir"
   test "$(git -C "$dir" rev-parse HEAD)" = "$commit"
   test "$(git -C "$dir" rev-parse 'HEAD^{tree}')" = "$tree"
-  test -z "$(git -C "$dir" status --porcelain=v1 --untracked-files=all --ignore-submodules=all)"
-  test -z "$(git -C "$dir" ls-files --others --ignored --exclude-standard)"
+  if git -C "$dir" symbolic-ref -q HEAD; then exit 1; else test "$?" = 1; fi
+  origin=$(git -C "$dir" remote get-url origin)
+  case "$origin" in "https://github.com/$repo"|"https://github.com/$repo.git") ;; *) exit 1;; esac
+  dirty=$(git -C "$dir" status --porcelain=v1 --untracked-files=all --ignore-submodules=all)
+  ignored=$(git -C "$dir" ls-files --others --ignored --exclude-standard)
+  test -z "$dirty" && test -z "$ignored"
 }
-check_source "$GITHUB_WORKSPACE/migration" ad2a09d8ec9d80d5012db5a4c57b9561f77222a4 ddd68310f8d0b33eeda0d40d81e28f9be55f3c58
-check_source "$GITHUB_WORKSPACE/official-qa307" 328172f7a14101300de6adba8159436899c2ddd9 db66cc4ffa64a93ab8e65da0ea17fa595f29e65a
-check_source "$GITHUB_WORKSPACE/pinned-navigation-lab" 3a5b96747a233103ac6d352fc802d051e4236ef2 68cda9d0faa6bfd624a263ecdad3633a82ab577f
-check_source "$GITHUB_WORKSPACE/transport" 064419827a87c19991dab47d424b02a6c24a577d eed13e53d08b6d9ee30980e57f9286a8e1144dd3
-check_source "$GITHUB_WORKSPACE/official-qa307/sources/apois-corridas-motorista-admin" 9fc171050d8b5703540c49d19a8f1e9f5162775f 3e76d3b2b6334a4292659516b0b4dea01ed07190
-check_source "$GITHUB_WORKSPACE/official-qa307/sources/apois-entregas" 2f4606e0fb52dffb49f2e6aebbe921ce687ab625 f1fadbab983ba351c433fea880687195ad597775
+check_source "$GITHUB_WORKSPACE/migration" ad2a09d8ec9d80d5012db5a4c57b9561f77222a4 ddd68310f8d0b33eeda0d40d81e28f9be55f3c58 apoistecnologia-gif/apois-superapp
+check_source "$GITHUB_WORKSPACE/official-qa307" 328172f7a14101300de6adba8159436899c2ddd9 db66cc4ffa64a93ab8e65da0ea17fa595f29e65a apoistecnologia-gif/apois-superapp
+check_source "$GITHUB_WORKSPACE/pinned-navigation-lab" 3a5b96747a233103ac6d352fc802d051e4236ef2 68cda9d0faa6bfd624a263ecdad3633a82ab577f apoistecnologia-gif/apois-superapp
+check_source "$GITHUB_WORKSPACE/transport" 064419827a87c19991dab47d424b02a6c24a577d eed13e53d08b6d9ee30980e57f9286a8e1144dd3 apoistecnologia-gif/movvi-go-connect
+check_source "$GITHUB_WORKSPACE/official-qa307/sources/apois-corridas-motorista-admin" 9fc171050d8b5703540c49d19a8f1e9f5162775f 3e76d3b2b6334a4292659516b0b4dea01ed07190 apoistecnologia-gif/movvi-go-connect
+check_source "$GITHUB_WORKSPACE/official-qa307/sources/apois-entregas" 2f4606e0fb52dffb49f2e6aebbe921ce687ab625 f1fadbab983ba351c433fea880687195ad597775 apoistecnologia-gif/apois-entregas
+# Verify gitlinks without building the Passenger module.
+baseline="$GITHUB_WORKSPACE/official-qa307"
+check_link() {
+  local module="$1" commit="$2" repo="$3"
+  test "$(git -C "$baseline" ls-tree HEAD -- "$module")" = "$(printf '160000 commit %s\t%s' "$commit" "$module")"
+  test "$(git -C "$baseline" config -f .gitmodules --get "submodule.$module.url")" = "https://github.com/$repo.git"
+}
+check_link sources/apois-corridas-motorista-admin 9fc171050d8b5703540c49d19a8f1e9f5162775f apoistecnologia-gif/movvi-go-connect
+check_link sources/apois-corridas-passageiro 7b047f75a1a919a5336c0df6e0d60b14b02f2618 apoistecnologia-gif/say-hello-buddy-23-84b5dcbf
+check_link sources/apois-entregas 2f4606e0fb52dffb49f2e6aebbe921ce687ab625 apoistecnologia-gif/apois-entregas
+# Validate the BHO232 overlays and APP15 entrypoint in the current checkout.
+python3 -B - <<'PY'
+import os, pathlib, hashlib
+root=pathlib.Path(os.environ["GITHUB_WORKSPACE"])/"scripts"
+pins={
+"apply-driver-video-20261207.candidate.mjs":"0cbbaf314d27b5667c7ccad7dbb0e59a8615b2c7",
+"driver-offer-map.candidate.mjs":"0c07202f23048b6d96b01182d729f9ec08cfbb80",
+"driver-offer-reverse-bho231.candidate.ts":"fd0b00e0dba71f92e27a578c07171dc3fe81be37",
+"driver-offer-proximity-bho232.test.mjs":"2f296fe4c64f696d78f49c97f18e17320171094b",
+"driver-no-google-maps-key-bho218.candidate.mjs":"30b96bf37fd3aaab7c0094ef5ceece71a34ff756",
+"prepare-driver-video-20261207.candidate.mjs":"b21cc5f9875862dac331ccd2440fd42a8887ffdd",
+"driver-app15-lock.candidate.mjs":"7daed70e161ccffd407f732abbbe5aa5131805bc",
+"verify-tanstack-security.mjs":"0958af233ecf1fe3097dc7cff19fa467c0ff3168"}
+for name,sha in pins.items():
+    p=root/name
+    assert p.is_file() and not p.is_symlink()
+    data=p.read_bytes()
+    assert hashlib.sha1(("blob "+str(len(data))).encode()+b"\x00"+data).hexdigest()==sha
+PY
+# Keep all compiler output out of public logs, including failures.
+exec 3>&1
+log=$(mktemp "$RUNNER_TEMP/apois-compose.XXXXXXXX")
+trap 'rc=$?; rm -f -- "$log"; if [ "$rc" -ne 0 ]; then echo BHO238_COMPOSITION_FAILED_NO_APK >&3; fi' EXIT
+exec >"$log" 2>&1
 # Staged inputs are NOT approved for publication. Preserve original non-driver bytes.
 # This candidate cannot run without the existing reviewed inputs supplied separately.
 dest="$RUNNER_TEMP/partner-original-private"
@@ -82,7 +123,7 @@ import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 const stage=realpathSync(process.env.BHO219_STAGE);
 assert.equal(stage,join(realpathSync(process.env.RUNNER_TEMP),'apois-qa307-official'));
-const helper=join(process.env.GITHUB_WORKSPACE,'build-center/scripts/driver-no-google-maps-key-bho218.candidate.mjs');
+const helper=join(process.env.GITHUB_WORKSPACE,'scripts/driver-no-google-maps-key-bho218.candidate.mjs');
 const raw=readFileSync(helper);
 assert.equal(createHash('sha1').update('blob '+raw.length+'\0').update(raw).digest('hex'),'30b96bf37fd3aaab7c0094ef5ceece71a34ff756');
 const {removeLegacyMapsRequirement}=await import(pathToFileURL(helper).href);
@@ -121,5 +162,5 @@ unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64
 gradle -p superapp/partner-shell/android :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace
 python3 "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation/cartography/verify_merged_assets.py" superapp/partner-shell/android/navigation-probe/src/main/assets/apois-regional superapp/partner-shell/android/app/build
 test -z "$(find superapp/partner-shell/android -name '*.apk' -print -quit)"
-echo BHO238_NATIVE_COMPOSITION_ONLY_NO_APK_NO_EMISSION
+echo BHO238_NATIVE_COMPOSITION_ONLY_NO_APK_NO_EMISSION >&3
 
