@@ -156,7 +156,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-android-bho238.candidate.sh)" = dc83a7cb1f93675a158d1d00209a8227f600a0ae
+          test "$(git hash-object scripts/compose-driver-android-bho238.candidate.sh)" = aec121e71be92ac6334d0bd5d2b00e758fd4f66f
+          bash -n scripts/compose-driver-android-bho238.candidate.sh
           bash scripts/compose-driver-android-bho238.candidate.sh
       - name: Remove staged inputs and generated files
         if: ${{ always() }}
