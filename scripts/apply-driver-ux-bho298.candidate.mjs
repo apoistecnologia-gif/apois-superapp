@@ -48,7 +48,7 @@ export function patchDriverUxBho298(route,css){
  let topOpening=pickup.slice(topTagStart,topTagEnd+1);
  const topClasses=topOpening.match(/className="([^"]*)"/);
  if(!topClasses)throw Error('BHO298 pickup HUD class anchor');
- const topClassList=topClasses[1].split(/\\s+/).filter(Boolean);
+ const topClassList=topClasses[1].split(/\s+/).filter(Boolean);
  if(!topClassList.includes('relative'))topClassList.unshift('relative');
  topOpening=topOpening.replace(topClasses[0],'className="'+topClassList.join(' ')+'"');
  topOpening=topOpening.replace('<div','<div data-apois-driver-options-menu-anchor="true"');
@@ -103,7 +103,7 @@ export function patchDriverUxBho298(route,css){
  hideHandler('onShowRoute','Ver rota');
  hideHandler('onRecenter','Seguir');
 
- const cssNext=css+'\\n/* BHO298: remove duplicate route controls from normal navigation. */\\n[data-apois-navigation-redundant-control="true"]{display:none!important;}\\n/* BHO298: keep pickup options visible outside the full-width HUD. */\\n[data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] [data-apois-qa221-pickup-hud][data-apois-driver-options-menu-owner="true"]{overflow:visible!important;}\\n#apois-driver-pickup-options{z-index:50;}\\n';
+ const cssNext=css+'\n/* BHO298: remove duplicate route controls from normal navigation. */\n[data-apois-navigation-redundant-control="true"]{display:none!important;}\n/* BHO298: keep pickup options visible outside the full-width HUD. */\n[data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] [data-apois-qa221-pickup-hud][data-apois-driver-options-menu-owner="true"]{overflow:visible!important;}\n#apois-driver-pickup-options{z-index:50;}\n';
  const activeTripAt=route.indexOf('function ActiveTripNavOverlay(');
  const tripEnd=route.indexOf('\n}\n',activeTripAt);
  const trip=route.slice(activeTripAt,tripEnd);
