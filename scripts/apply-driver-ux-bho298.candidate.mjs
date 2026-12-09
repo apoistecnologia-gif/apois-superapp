@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {patchDriverConfirmationBho297} from './apply-driver-confirmation-bho297.candidate.mjs';
 
 export function patchDriverUxBho298(route,css){
+ const confirmed=patchDriverConfirmationBho297(route,css);route=confirmed.route;css=confirmed.css;
  const once=(a,b)=>{if(route.split(a).length!==2)throw Error('BHO298 anchor drift: '+a.slice(0,110));route=route.replace(a,()=>b);};
  const imported='  ChevronRight,\n';
  if(!route.includes('MoreHorizontal'))once(imported,'  ChevronRight,\n  MoreHorizontal,\n');
