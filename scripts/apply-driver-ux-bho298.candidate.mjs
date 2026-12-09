@@ -59,13 +59,14 @@ export function patchDriverUxBho298(route,css){
  let hudOpening=pickup.slice(hudStart,hudEnd+1);
  if(!hudOpening.includes('data-apois-driver-options-menu-owner'))hudOpening=hudOpening.replace('<div','<div data-apois-driver-options-menu-owner="true"');
  pickup=pickup.slice(0,hudStart)+hudOpening+pickup.slice(hudEnd+1);
- const cancelAt=pickup.indexOf('onClick={handleCancel}');
- const cancelStart=pickup.lastIndexOf('<button',cancelAt);
- const cancelEndTag=pickup.indexOf('</button>',cancelAt);
+ const cancelLabelAt=pickup.indexOf('aria-label="Cancelar corrida"');
+ const cancelStart=pickup.lastIndexOf('<button',cancelLabelAt);
+ const cancelOpenEnd=pickup.indexOf('>',cancelLabelAt);
+ const cancelEndTag=pickup.indexOf('</button>',cancelOpenEnd);
  const cancelEnd=cancelEndTag+'</button>'.length;
- const cancelLine=pickup.lastIndexOf('\n',cancelStart)+1;
+ const cancelLine=pickup.lastIndexOf('\\n',cancelStart)+1;
  const cancelBlock=pickup.slice(cancelLine,cancelEnd);
- if(cancelAt<0||cancelStart<0||cancelEndTag<0||!cancelBlock.includes('aria-label="Cancelar corrida"')||!cancelBlock.includes('handleCancel'))throw Error('BHO298 visible cancel button anchor');
+ if(cancelLabelAt<0||cancelStart<0||cancelOpenEnd<cancelLabelAt||cancelEndTag<cancelOpenEnd||!cancelBlock.includes('aria-label="Cancelar corrida"')||!cancelBlock.includes('onClick='))throw Error('BHO298 visible cancel button anchor');
  const options=[
  '            <button type="button" onClick={()=>setOptionsOpen(value=>!value)} aria-label="Mais opções" aria-expanded={optionsOpen} aria-controls="apois-driver-pickup-options" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-black/10 bg-white/70 text-[#334155] transition active:scale-[0.96]">',
  '              <MoreHorizontal className="h-5 w-5" strokeWidth={2} />',
