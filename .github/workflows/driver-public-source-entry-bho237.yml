@@ -1,0 +1,72 @@
+name: BHO237 Superapp public driver source entry
+# Validate the migrated source entry point without private inputs, signing or APK issuance.
+on:
+  push:
+    branches: [hml/superapp-driver-public-build-20261209]
+    paths: [.github/workflows/driver-public-source-entry-bho237.yml]
+permissions:
+  contents: read
+jobs:
+  public-source:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify identical migrated source and run its regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import subprocess
+          pins = {
+            'apply-driver-video-20261207.candidate.mjs':'0cbbaf314d27b5667c7ccad7dbb0e59a8615b2c7',
+            'driver-offer-map.candidate.mjs':'0c07202f23048b6d96b01182d729f9ec08cfbb80',
+            'driver-offer-reverse-bho231.candidate.ts':'fd0b00e0dba71f92e27a578c07171dc3fe81be37',
+            'driver-offer-proximity-bho232.test.mjs':'2f296fe4c64f696d78f49c97f18e17320171094b',
+            'driver-no-google-maps-key-bho218.candidate.mjs':'30b96bf37fd3aaab7c0094ef5ceece71a34ff756',
+            'prepare-driver-video-20261207.candidate.mjs':'b21cc5f9875862dac331ccd2440fd42a8887ffdd',
+            'driver-app15-lock.candidate.mjs':'7daed70e161ccffd407f732abbbe5aa5131805bc',
+            'verify-tanstack-security.mjs':'0958af233ecf1fe3097dc7cff19fa467c0ff3168',
+          }
+          for name,sha in pins.items():
+              assert subprocess.check_output(['git','hash-object','scripts/'+name],text=True).strip()==sha
+          print('BHO237_EIGHT_MIGRATED_SOURCE_BLOBS_IDENTICAL')
+          PY
+          for file in scripts/{apply-driver-video-20261207,driver-offer-map,driver-no-google-maps-key-bho218,prepare-driver-video-20261207,driver-app15-lock}.candidate.mjs scripts/verify-tanstack-security.mjs; do node --check "$file"; done
+          node --test scripts/driver-offer-proximity-bho232.test.mjs
+      - name: Retrieve exact public source commits without private credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          root=$(mktemp -d "$RUNNER_TEMP/apois-bho237.XXXXXXXX")
+          trap 'rm -rf -- "$root"' EXIT
+          check() {
+            local repo="$1" commit="$2" tree="$3" folder="$4"
+            git init -q "$root/$folder"
+            git -C "$root/$folder" -c credential.helper= -c http.extraHeader= fetch --quiet --no-tags --depth=1 "https://github.com/apoistecnologia-gif/$repo.git" "$commit"
+            test "$(git -C "$root/$folder" rev-parse FETCH_HEAD)" = "$commit"
+            test "$(git -C "$root/$folder" rev-parse 'FETCH_HEAD^{tree}')" = "$tree"
+            printf 'PUBLIC_SOURCE_OK %s\n' "$folder"
+          }
+          check apois-superapp ad2a09d8ec9d80d5012db5a4c57b9561f77222a4 ddd68310f8d0b33eeda0d40d81e28f9be55f3c58 migration
+          check apois-superapp 328172f7a14101300de6adba8159436899c2ddd9 db66cc4ffa64a93ab8e65da0ea17fa595f29e65a baseline
+          check apois-superapp 3a5b96747a233103ac6d352fc802d051e4236ef2 68cda9d0faa6bfd624a263ecdad3633a82ab577f lab
+          check movvi-go-connect 9fc171050d8b5703540c49d19a8f1e9f5162775f 3e76d3b2b6334a4292659516b0b4dea01ed07190 driver
+          check movvi-go-connect 064419827a87c19991dab47d424b02a6c24a577d eed13e53d08b6d9ee30980e57f9286a8e1144dd3 transport
+          check say-hello-buddy-23-84b5dcbf 7b047f75a1a919a5336c0df6e0d60b14b02f2618 dfe140aa36957661bef1dd98521b0fc89ba80f8b passenger-source-only
+          check apois-entregas 2f4606e0fb52dffb49f2e6aebbe921ce687ab625 f1fadbab983ba351c433fea880687195ad597775 courier-source-only
+          echo BHO237_PUBLIC_SOURCE_CHAIN_OK_NO_PRIVATE_TOKEN
+      - name: Confirm cartography gateway network and authentication boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint='https://cartografia-hml.apoisbrasil.com.br/maps/v3/reverse?lat=-9.39&lng=-40.50'
+          probe() { expected="$1"; shift; actual=$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "$@"); printf 'Gateway status %s expected %s\n' "$actual" "$expected"; test "$actual" = "$expected"; }
+          probe 401 -H 'Origin: https://localhost' "$endpoint"
+          probe 204 -X OPTIONS -H 'Origin: https://localhost' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization' "$endpoint"
+          probe 403 -H 'Origin: https://invalid.example' "$endpoint"
+          echo BHO237_SUPERAPP_TO_VPS_HTTPS_OK_NO_APK
