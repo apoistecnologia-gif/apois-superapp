@@ -1,5 +1,5 @@
 name: BHO403 — Motorista offline GPS, guidance and geometry QA
-# BHO302 trigger retry after correcting the shell-step indentation
+# BHO404: remove only consumed request from current tree; preserve no-request guard.
 # Existing protected environment and public runner; no APK, signing, ledger, artifact or deployment.
 on:
   push:
