@@ -44,9 +44,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = 0755c686bb409c7d839b0b6940553d9558a3f898
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = b87978924e29955105ef8d92530005722adf4b73
           test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = 07955f29ea8d13ca1f943f9a424a44c714ef462a
-          test "$(git hash-object scripts/apply-driver-ux-bho300.candidate.mjs)" = b8cd30a84179da84d0c3fa3638e93f1aec42369f
+          test "$(git hash-object scripts/apply-driver-ux-bho300.candidate.mjs)" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
           test "$(git hash-object scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs)" = 6cf93c964bfd186762846ea8d907f3cf2f14e3e9
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
@@ -56,7 +56,10 @@ jobs:
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           node --check scripts/apply-driver-ux-bho300.candidate.mjs
           node scripts/apply-driver-ux-bho300.candidate.mjs --vehicle-self-test
+          test "$(git hash-object scripts/apply-driver-refinement-bho295.candidate.mjs)" = e2ae5310e6ceb54809da90cba4157f45bbf1ecf1
+          test "$(git hash-object scripts/driver-guidance-recovery-bho366.test.mjs)" = 3502d1446955473e8c2006a5615161ef2d48d200
           node --check scripts/apply-driver-refinement-bho295.candidate.mjs
+          node --test scripts/driver-guidance-recovery-bho366.test.mjs
           node --check scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs
           python3 -B scripts/insert-driver-refinement-bho300.py --self-test
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
@@ -177,7 +180,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = 0755c686bb409c7d839b0b6940553d9558a3f898
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = b87978924e29955105ef8d92530005722adf4b73
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
           bash -n scripts/compose-driver-hud-bho324.qa.sh
