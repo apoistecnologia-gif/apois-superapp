@@ -57,10 +57,25 @@ function patchCamera(source){
  if((s.match(/applyNavigationCamera\s*\(/g)||[]).length!==6)throw Error("BHO402 camera call coverage");
  return "// APOIS_BHO402_CAMERA — same real course for all camera calls, including asynchronous fit.\n"+s;
 }
+// BHO414: unknown course is presentation-only, not absence of a vehicle.
+// The neutral icon is screen-aligned; zero here is not GPS north or telemetry.
+function presentVehicle(marker,point,coordinate){
+ const heading=point.heading;
+ const known=typeof heading==="number"&&Number.isFinite(heading)&&heading>=0;
+ const element=marker.getElement();
+ element.dataset.apoisHeadingKnown=String(known);
+ element.style.opacity=point.online===false?".88":"1";
+ marker.setRotationAlignment(known?"map":"viewport").setLngLat(coordinate).setRotation(known?heading:0);
+}
+const surfaceAnchor='/** Provider surface only. No ride mutation or production JWT forwarding. */';
+const surfaceHeading='const heading=typeof point.heading==="number"&&Number.isFinite(point.heading)&&point.heading>=0?point.heading:0;';
+const surfaceDisplay='owner.marker.getElement().style.opacity=point.online===false?".88":"1";\n   owner.marker.setLngLat(lngLat(point)).setRotation(heading);';
 function patchSurface(source){
  let s=replaceChecked(source,oldFilter,newFilter,2);
- s=replaceChecked(s,'if(!point?.vehicle){','if(!point?.vehicle||typeof point.heading!=="number"||!Number.isFinite(point.heading)||point.heading<0){');
- s=replaceChecked(s,'const heading=typeof point.heading==="number"&&Number.isFinite(point.heading)&&point.heading>=0?point.heading:0;','const heading=point.heading!;');
+ if(s.split('if(!point?.vehicle){').length!==2)throw Error("BHO402 anchor drift: vehicle eligibility");
+ s=replaceChecked(s,surfaceHeading,'// APOIS_BHO414_VEHICLE_VISIBLE_WITHOUT_COURSE');
+ s=replaceChecked(s,surfaceDisplay,'bho414PresentVehicle(owner.marker,point,lngLat(point));');
+ s=replaceChecked(s,surfaceAnchor,'const bho414PresentVehicle:(marker:LibreMarker,point:RegionalMarker,coordinate:ReturnType<typeof lngLat>)=>void='+presentVehicle.toString()+';\n'+surfaceAnchor);
  return s;
 }
 function patchModel(source){return replaceChecked(source,oldModel,newModel);}
@@ -92,14 +107,27 @@ function checkedStage(stage,fn){
 function tests(){
  const fixture=['// APOIS_BHO401_TRACKING','  const roadFixRef=useRef<RoadFix|null>(null);',oldCamera,oldHeadingBlock,oldMove,'function applyNavigationCamera(', 'applyNavigationCamera( map, '+cameraPairs[0][0]+', route, destination);',...cameraPairs.slice(1).map(x=>x[0]),followDeps,'p.timestamp<=lastWatchFixAt||','  type BHO401Course=unknown;\n  const bho401Heading=bho401Course?.scope===userId?bho401Course.heading:null;\n  const regionalDriverMarkers=useMemo(()=>{'].join("\n");
  const result=patchCamera(fixture);
- const surface=[oldFilter,oldFilter,'if(!point?.vehicle){','const heading=typeof point.heading==="number"&&Number.isFinite(point.heading)&&point.heading>=0?point.heading:0;'].join("\n");
+ const surface=[surfaceAnchor,oldFilter,oldFilter,'if(!point?.vehicle){',surfaceHeading,surfaceDisplay].join("\n");
  const assert=(b,m)=>{if(!b)throw Error(m)};
  let n=0;
  for(const [,b] of cameraPairs){assert(result.includes(b),"camera call");n++;}
  assert(result.indexOf("type BHO401Course=")<result.indexOf(newCamera),"hook moved before camera references");n++;
  assert(result.includes(newCamera)&&!result.includes(oldMove),"no fake direction");n++;
  assert(result.includes("Math.max(lastWatchFixAt,roadFixRef.current?.at??0)"),"watch order");n++;
- assert(patchSurface(surface).includes(newFilter)&&patchSurface(surface).includes('point.heading<0'),"unknown course neutral");n++;
+ const rendered=patchSurface(surface);
+ assert(rendered.includes(newFilter)&&rendered.includes('if(!point?.vehicle){')&&!rendered.includes('if(!point?.vehicle||')&&rendered.includes("APOIS_BHO414_VEHICLE_VISIBLE_WITHOUT_COURSE"),"vehicle survives unknown course");n++;
+ const element={dataset:{},style:{}},calls={};
+ const marker={getElement:()=>element,setRotationAlignment:v=>{calls.alignment=v;return marker;},setLngLat:v=>{calls.coordinate=v;return marker;},setRotation:v=>{calls.rotation=v;return marker;}};
+ const coord=[-40,-9];
+ for(const heading of [null,undefined,NaN,Infinity,-1,0,90,180,270,359,null]){
+  const known=typeof heading==="number"&&Number.isFinite(heading)&&heading>=0;
+  presentVehicle(marker,{heading,online:true},coord);
+  assert(calls.coordinate===coord&&calls.alignment===(known?"map":"viewport")&&calls.rotation===(known?heading:0)&&element.dataset.apoisHeadingKnown===String(known)&&element.style.opacity==="1","marker presentation");
+ }
+ presentVehicle(marker,{heading:null,online:false},coord);
+ assert(element.style.opacity===".88"&&calls.alignment==="viewport","offline presentation");
+ assert(rendered.includes('bho414PresentVehicle(owner.marker,point,lngLat(point));'),"actual vehicle effect delegates presentation");
+ console.log("BHO414_VEHICLE_VISIBILITY_12_TESTS_OK");
  assert(patchModel(oldModel).includes("headingKnown:"),"geojson contract");n++;
  assert(result.includes(newHeadingBlock)&&!result.includes(oldHeadingBlock),"real camera uses measured course");
  assert(result.includes("position.heading===undefined?routeHeadingFrom")&&!result.includes("let heading=requestedHeading"),"no second heading smoothing");

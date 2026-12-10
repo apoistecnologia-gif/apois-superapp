@@ -2,6 +2,7 @@ name: BHO403 — Motorista offline GPS, guidance and geometry QA
 # BHO404: remove only consumed request from current tree; preserve no-request guard.
 # BHO405: allowlisted stage diagnostics only; preserve private compiler log and all gates.
 # BHO406: align actual historical camera heading helper and effective selection.
+# BHO414: keep vehicle icon visible when course is unknown; no synthetic heading.
 # Existing protected environment and public runner; no APK, signing, ledger, artifact or deployment.
 on:
   push:
@@ -46,7 +47,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = eadee36d0faaf291a4be4c03035718fa6b283177
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = be272c421d4a95a03339a9664007df175b24c4b3
           test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = 735e7280f5f384afb22e968410007f883bfcc239
           test "$(git hash-object scripts/apply-driver-menu-bho381.candidate.mjs)" = f952fb504d89d15bcf7ff768facfa14bd592db69
           node --check scripts/apply-driver-menu-bho381.candidate.mjs
@@ -61,8 +62,8 @@ jobs:
           python3 -B scripts/verify-refined-private-shell-bho318.candidate.py --self-test
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = cec3972c6173cfb8c959a6f7f6687a8c87609dd9
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = dfe75dce16dfdb26f21ff6f5c8f69af388c6773b
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 87699d5709b1b644dab1525d5046858a56a1139a
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = d2e09031980ea52905f6c0e903b69ceca1f93a04
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           echo BHO407_OFFICIAL_RECIPE_PINS_AND_SYNTAX_OK_NO_EMISSION
           test ! -e release/driver-build-request.json
@@ -193,7 +194,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = eadee36d0faaf291a4be4c03035718fa6b283177
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = be272c421d4a95a03339a9664007df175b24c4b3
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
           bash -n scripts/compose-driver-hud-bho324.qa.sh

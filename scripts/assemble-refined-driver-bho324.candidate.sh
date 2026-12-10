@@ -187,7 +187,7 @@ node "$GITHUB_WORKSPACE/scripts/apply-driver-offline-guidance-bho400.candidate.m
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-tracking-bho401.candidate.mjs")" = 188e388b1dd6aa96536d7bd75b0292be8e9b8b05
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-tracking-bho401.candidate.mjs"
 node "$GITHUB_WORKSPACE/scripts/apply-driver-tracking-bho401.candidate.mjs" --self-test >&3
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-camera-bho402.candidate.mjs")" = fdf17ae3e035ea643bf69a67bf4a4b17834727e5
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-camera-bho402.candidate.mjs")" = 587e8f662a6a67272c2ba9798cd9e452a1bdeba5
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-camera-bho402.candidate.mjs"
 node "$GITHUB_WORKSPACE/scripts/apply-driver-camera-bho402.candidate.mjs" --self-test >&3
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs")" = f952fb504d89d15bcf7ff768facfa14bd592db69
@@ -256,6 +256,11 @@ grep -Fq 'bho402CourseRef.current' "$root/src/routes/motorista.app.tsx"
 grep -Fq 'acceptWatchFix(nativePosition)' "$root/src/routes/motorista.app.tsx"
 grep -Fq 'headingKnown' "$root/src/components/maps/regional-map-model.ts"
 grep -Fq 'headingKnown' "$root/src/components/maps/RegionalMapSurface.tsx"
+grep -Fq 'APOIS_BHO414_VEHICLE_VISIBLE_WITHOUT_COURSE' "$root/src/components/maps/RegionalMapSurface.tsx"
+grep -Fq 'if(!point?.vehicle){' "$root/src/components/maps/RegionalMapSurface.tsx"
+if grep -Fq 'if(!point?.vehicle||' "$root/src/components/maps/RegionalMapSurface.tsx"; then exit 1; fi
+grep -Fq 'bho414PresentVehicle(owner.marker,point,lngLat(point));' "$root/src/components/maps/RegionalMapSurface.tsx"
+echo BHO414_VEHICLE_VISIBILITY_SOURCE_CONTRACT_OK >&3
 echo BHO407_OFFICIAL_TRACKING_SOURCE_CONTRACT_OK >&3
 python3 -B - "$root" <<'BHO381PY'
 import pathlib,sys
