@@ -47,8 +47,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = a1d99a9565f1ea02eecec78bbf502bdbeff23b82
-          test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = 2278278a71617b6b008191eb2ed3b81746ed8b46
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = ad186f3b6bb8a96defaff9dae46e2ea0d83b52d6
+          test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = 7f562ce0a5326192c1fe86781a712f50bd9b6dbf
           test "$(git hash-object scripts/apply-driver-menu-bho381.candidate.mjs)" = f952fb504d89d15bcf7ff768facfa14bd592db69
           node --check scripts/apply-driver-menu-bho381.candidate.mjs
           test "$(git hash-object scripts/driver-menu-bho383.test.mjs)" = da737c46fee3f472f5c55bc395549dc1c8a9f563
@@ -61,6 +61,15 @@ jobs:
           node --check scripts/apply-driver-history-address-bho420.candidate.mjs
           test "$(git hash-object scripts/driver-history-address-bho420.test.mjs)" = 191b78fef3dae9acd572d8aded19ab7f8017f6b7
           node --test scripts/driver-history-address-bho420.test.mjs
+          test "$(git hash-object scripts/driver-watchdog-bho421.mjs)" = df1f87a4ade29ca7d42ec7ef61c879d3095865e3
+          node --check scripts/driver-watchdog-bho421.mjs
+          test "$(git hash-object scripts/driver-watchdog-bho421.d.mts)" = 76119269fdf5f5fa6e753bdd2f31693e15b1b35e
+          test "$(git hash-object scripts/apply-driver-watchdog-bho421.candidate.mjs)" = 09b379eb225beeec476a626e7bf01d2b571368db
+          node --check scripts/apply-driver-watchdog-bho421.candidate.mjs
+          test "$(git hash-object scripts/driver-watchdog-bho421.test.mjs)" = 18f2a12bcc5ed5fbd78be8abc015e4ce3f653cb6
+          node --test scripts/driver-watchdog-bho421.test.mjs
+          test "$(git hash-object scripts/driver-watchdog-lifecycle-bho422.test.mjs)" = c8fa1674a9c025561d2cd9519d7f44ebb688cc1b
+          node --test scripts/driver-watchdog-lifecycle-bho422.test.mjs
           test "$(git hash-object scripts/apply-driver-ux-bho300.candidate.mjs)" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
           test "$(git hash-object scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs)" = d059b86ff973c048d9c8b5630bca824fd32798f3
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
@@ -70,8 +79,8 @@ jobs:
           python3 -B scripts/verify-refined-private-shell-bho318.candidate.py --self-test
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = aae0b73c241195311324186e853ff5d3ad5396a9
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 9afd902ff982e755f9f1fdbe50d1effd8ff2cd2c
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 6832d701ce2e2345398c035623e0ff61f3a1dfaf
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 47984344494aaa87f2657ef8de6fb84401fa41c5
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           echo BHO407_OFFICIAL_RECIPE_PINS_AND_SYNTAX_OK_NO_EMISSION
           test ! -e release/driver-build-request.json
@@ -202,7 +211,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = a1d99a9565f1ea02eecec78bbf502bdbeff23b82
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = ad186f3b6bb8a96defaff9dae46e2ea0d83b52d6
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
           bash -n scripts/compose-driver-hud-bho324.qa.sh

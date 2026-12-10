@@ -180,7 +180,7 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho29
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs")" = 7a16de632fa97d696eddaef24b36053a374eb3fb
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs")" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 2278278a71617b6b008191eb2ed3b81746ed8b46
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 7f562ce0a5326192c1fe86781a712f50bd9b6dbf
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-offline-guidance-bho400.candidate.mjs")" = 9f08c58f41c0eba96fdb94edeee15442ff76858b
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-offline-guidance-bho400.candidate.mjs"
 node "$GITHUB_WORKSPACE/scripts/apply-driver-offline-guidance-bho400.candidate.mjs" --self-test >&3
@@ -202,6 +202,15 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-history-address-
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-history-address-bho420.candidate.mjs"
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-history-address-bho420.test.mjs")" = 191b78fef3dae9acd572d8aded19ab7f8017f6b7
 node --test "$GITHUB_WORKSPACE/scripts/driver-history-address-bho420.test.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-watchdog-bho421.mjs")" = df1f87a4ade29ca7d42ec7ef61c879d3095865e3
+node --check "$GITHUB_WORKSPACE/scripts/driver-watchdog-bho421.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-watchdog-bho421.d.mts")" = 76119269fdf5f5fa6e753bdd2f31693e15b1b35e
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-watchdog-bho421.candidate.mjs")" = 09b379eb225beeec476a626e7bf01d2b571368db
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-watchdog-bho421.candidate.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-watchdog-bho421.test.mjs")" = 18f2a12bcc5ed5fbd78be8abc015e4ce3f653cb6
+node --test "$GITHUB_WORKSPACE/scripts/driver-watchdog-bho421.test.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-watchdog-lifecycle-bho422.test.mjs")" = c8fa1674a9c025561d2cd9519d7f44ebb688cc1b
+node --test "$GITHUB_WORKSPACE/scripts/driver-watchdog-lifecycle-bho422.test.mjs"
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs"
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-guidance-recovery-bho366.test.mjs")" = 3502d1446955473e8c2006a5615161ef2d48d200
 node --test "$GITHUB_WORKSPACE/scripts/driver-guidance-recovery-bho366.test.mjs"
@@ -262,6 +271,12 @@ grep -Fq 'APOIS_BHO401_TRACKING' "$root/src/routes/motorista.app.tsx"
 grep -Fq 'APOIS_BHO402_CAMERA' "$root/src/routes/motorista.app.tsx"
 grep -Fq 'bho402CourseRef.current' "$root/src/routes/motorista.app.tsx"
 grep -Fq 'acceptWatchFix(nativePosition)' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'APOIS_BHO421_WATCHDOG' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'createSharedWatchdog' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'bho422StopRef.current' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'startWatch(true);' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'supabase.auth.onAuthStateChange' "$root/src/routes/motorista.app.tsx"
+echo BHO422_SHARED_WATCHDOG_SOURCE_CONTRACT_OK >&3
 grep -Fq 'headingKnown' "$root/src/components/maps/regional-map-model.ts"
 grep -Fq 'headingKnown' "$root/src/components/maps/RegionalMapSurface.tsx"
 grep -Fq 'APOIS_BHO414_VEHICLE_VISIBLE_WITHOUT_COURSE' "$root/src/components/maps/RegionalMapSurface.tsx"

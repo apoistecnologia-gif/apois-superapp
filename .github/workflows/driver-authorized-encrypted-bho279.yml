@@ -170,7 +170,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = aae0b73c241195311324186e853ff5d3ad5396a9
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 6832d701ce2e2345398c035623e0ff61f3a1dfaf
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           bash scripts/assemble-refined-driver-bho324.candidate.sh
       - name: Verify encrypted handoff only
