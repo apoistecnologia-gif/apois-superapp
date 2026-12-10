@@ -45,6 +45,12 @@ export function createWatchRegistry({now=Date.now,schedule=(fn,ms)=>setTimeout(f
      }
      void pump();
     },
+    // Explicit confirmed one-shot recovery retains the new measured fix.
+    restart(){
+     if(l.disposed||l.serial<newest)return;
+     if(active!==l){this.start();return;}
+     l.generation++;l.last=now();l.cooldown=now()+90000;void pump();
+    },
     stop,
     dispose(){if(l.disposed)return;stop();l.disposed=true;l.config=null;},
     tick(visible){

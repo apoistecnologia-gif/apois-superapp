@@ -31,9 +31,12 @@ export function patchWatchdog(s){
   const bho421Controller=useRef<{scope:string;watch:ReturnType<typeof createSharedWatchdog<BHO421Sample>>}|null>(null);
   const bho422Scope=useRef<string|null>(userId);bho422Scope.current=userId;
   const bho422Mounted=useRef(true);
+  const bho422AuthRevoked=useRef(false);
+  const bho422Online=useRef(online);bho422Online.current=online;
   const stopDriverWatch=useCallback(()=>{bho421Controller.current?.watch.stop();},[]);
-  const startWatch=useCallback(()=>{
-    if(!bho422Mounted.current||!userId||bho422Scope.current!==userId)return;
+  bho422StopRef.current=stopDriverWatch;
+  const startWatch=useCallback((forceRestart=false)=>{
+    if(!bho422Mounted.current||bho422AuthRevoked.current||!userId||bho422Scope.current!==userId)return;
     if(bho421Controller.current?.scope!==userId){
       bho421Controller.current?.watch.dispose();bho421Controller.current=null;
       let lastWatchFixAt=0;
@@ -48,7 +51,7 @@ ${apply}
         close:async id=>{if(typeof id==="string")await Geolocation.clearWatch({id});else navigator.geolocation.clearWatch(id);},
         onInvalid:()=>{if(bho422Mounted.current&&bho422Scope.current===userId)recordRoadFix(null);},
         onFix:nativePosition=>{
-          if(!bho422Mounted.current||bho422Scope.current!==userId)return false;
+          if(!bho422Mounted.current||bho422AuthRevoked.current||bho422Scope.current!==userId)return false;
           if(!nativePosition){recordRoadFix(null);return false;}
           const acceptWatchFix=(p:BHO421Sample)=>{
             if(!Number.isFinite(p.timestamp)||p.timestamp<=Math.max(lastWatchFixAt,roadFixRef.current?.at??0)||p.timestamp>Date.now()||Date.now()-p.timestamp>=15000||!isBrazilCoordinate(p.coords.latitude,p.coords.longitude))return false;
@@ -60,19 +63,40 @@ ${apply}
       });
       bho421Controller.current={scope:userId,watch};
     }
-    bho421Controller.current?.watch.start();
+    const current=bho421Controller.current?.watch;
+    if(forceRestart)current?.restart();else current?.start();
   },[recordRoadFix,userId]);
   useEffect(()=>{
-    bho422Mounted.current=true;
-    const tick=()=>bho421Controller.current?.watch.tick(document.visibilityState==="visible");
+    bho422Mounted.current=true;bho422StopRef.current=stopDriverWatch;
+    let authId:string|null=null;
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+      if(!bho422Mounted.current)return;
+      const next=session?.user.id??null;
+      if(event==="SIGNED_OUT"||(authId!==null&&next!==authId&&next!==null)){
+        bho422AuthRevoked.current=true;
+        bho421Controller.current?.watch.dispose();bho421Controller.current=null;
+        recordRoadFix(null);
+      }
+      if(next)authId=next;
+    });
+    const tick=()=>bho421Controller.current?.watch.tick(bho422Online.current&&!bho422AuthRevoked.current&&document.visibilityState==="visible");
     const timer=window.setInterval(tick,10000);
     document.addEventListener("visibilitychange",tick);
-    return()=>{bho422Mounted.current=false;window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);bho421Controller.current?.watch.dispose();bho421Controller.current=null;};
-  },[]);
+    return()=>{bho422Mounted.current=false;subscription.unsubscribe();window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);bho421Controller.current?.watch.dispose();bho421Controller.current=null;bho422StopRef.current=null;};
+  },[recordRoadFix,stopDriverWatch]);
   useEffect(()=>()=>{const current=bho421Controller.current;if(current?.scope===userId){current.watch.dispose();bho421Controller.current=null;}},[userId]);
 `;
  let result=s.slice(0,a)+replacement+s.slice(end);
  for(const ref of refs)result=result.replace(ref,"");
+ const once=(from,to,key)=>{guard(result.split(from).length===2,key);result=result.replace(from,()=>to);};
+ const presence='  const setDesiredOnline = useCallback((value: boolean) => {';
+ once(presence,'  const bho422StopRef=useRef<(()=>void)|null>(null);\n'+presence+'\n    if(!value)bho422StopRef.current?.();',"PRESENCE_STOP");
+ const recoverStart=result.indexOf("  const recoverActiveRideGps = useCallback(async () => {");
+ const recoverEnd=result.indexOf("  }, [userId,online,qa280Recovering,setDesiredOnline,startWatch]);",recoverStart);
+ guard(recoverStart>=0&&recoverEnd>recoverStart,"MANUAL_RECOVERY_BOUNDS");
+ const manual=result.slice(recoverStart,recoverEnd);
+ guard(manual.includes("recordRoadFix(fix);")&&manual.includes("if (data?.is_online !== true)")&&manual.split("startWatch();").length===2,"MANUAL_RECOVERY_CONTRACT");
+ result=result.slice(0,recoverStart)+manual.replace("startWatch();","startWatch(true);")+result.slice(recoverEnd);
  return 'import {createSharedWatchdog} from "@/lib/driver-watchdog-bho421.mjs";\n'+result;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
