@@ -5,8 +5,28 @@ import {fileURLToPath} from 'node:url';
 import {patchOfflineGuidance} from './apply-driver-offline-guidance-bho400.candidate.mjs';
 import {patchTracking} from './apply-driver-tracking-bho401.candidate.mjs';
 const cameraPairs=[["{ ...position, heading: normalizeHeading(position.heading) ?? movementHeading }","{ ...position, heading: bho402CourseRef.current }"],["applyNavigationCamera(map, position, cameraPolyline, activeNavigationDestination, true);","applyNavigationCamera(map, {...position,heading:bho402CourseRef.current}, cameraPolyline, activeNavigationDestination, true);"],["applyNavigationCamera(map, pos, points, dest, true);","applyNavigationCamera(map, {...pos,heading:bho402CourseRef.current}, points, dest, true);"],["applyNavigationCamera(mapRef.current, pos, cameraPolyline, activeNavigationDestination, true);","applyNavigationCamera(mapRef.current, {...pos,heading:bho402CourseRef.current}, cameraPolyline, activeNavigationDestination, true);"],["applyNavigationCamera(m,position,polyline,activeNavigationDestination,true);","applyNavigationCamera(m,{...position,heading:bho402CourseRef.current},polyline,activeNavigationDestination,true);"]];
-const oldCamera="return normalizeHeading(position.heading) ?? routeHeadingFrom(position, route, destination);";
+const oldCamera="return routeHeadingFrom(position, route, destination) ?? normalizeHeading(position.heading);";
 const newCamera="return normalizeHeading(position.heading) ?? (position.heading===undefined?routeHeadingFrom(position,route,destination):null);";
+// The actual historical camera helper was revised by QA209 and VIDEO_20261112.
+// Keep the center offset, gesture ownership and rate guards, but use the same
+// measured course as the marker, rather than another independently chosen bearing.
+const oldHeadingBlock=[
+ '  const routeBearing=routeHeadingFrom(position,route,destination);',
+ '  const movementBearing=previous && movedMeters >= 12 ? bearingBetween(previous.origin,position) : null;',
+ '  const gpsCourse=normalizeHeading(position.heading);',
+ '  const movingCourse=movementBearing != null ? (gpsCourse ?? movementBearing) : null;',
+ '  const requestedHeading=nearDestination',
+ '    ? (previous?.heading ?? gpsCourse ?? routeBearing)',
+ '    : (movingCourse ?? routeBearing ?? gpsCourse);',
+ '  let heading=requestedHeading ?? previous?.heading ?? null;',
+ '  if (previous?.heading != null && heading != null) {',
+ '    const delta=((heading-previous.heading+540)%360)-180;',
+ '    const limit=immediate && movedMeters >= 20 ? 42 : 22;',
+ '    heading=normalizeHeading(previous.heading+Math.max(-limit,Math.min(limit,delta)));',
+ '  }',
+ '  if (nearDestination && previous?.heading != null) heading=previous.heading;'
+].join("\n");
+const newHeadingBlock='  const heading=navigationHeadingFor(position,route,destination);';
 const oldMove="      const previous = lastNavigationPositionRef.current;\n      const movementHeading = previous && haversineKm(previous, position) > 0.006\n        ? bearingBetween(previous, position)\n        : null;\n";
 const followDeps="  }, [position?.lat, position?.lng, position?.heading, active?.id, active?.status, polyline, activeNavigationDestination, inNavigationMode]);";
 const oldFilter="[\"==\",[\"get\",\"kind\"],\"driver\"]";
@@ -24,11 +44,17 @@ function patchCamera(source){
  s=s.slice(0,start)+s.slice(end);
  const anchor='  const roadFixRef=useRef<RoadFix|null>(null);';
  s=replaceChecked(s,anchor,anchor+"\n"+block);
- s=replaceChecked(s,oldCamera,newCamera);
- s=replaceChecked(s,oldMove,"");
- for(const [a,b] of cameraPairs)s=replaceChecked(s,a,b);
- s=replaceChecked(s,followDeps,followDeps.replace('position?.heading,','bho401Heading,'));
- s=replaceChecked(s,'p.timestamp<=lastWatchFixAt||','p.timestamp<=Math.max(lastWatchFixAt,roadFixRef.current?.at??0)||');
+ const cameraAnchor=(id,a,b)=>{
+  try{return replaceChecked(s,a,b);}
+  catch(error){console.error("BHO406_CAMERA_ANCHOR_"+id+"_REJECTED");throw error;}
+ };
+ s=cameraAnchor("HEADING_HELPER",oldCamera,newCamera);
+ s=cameraAnchor("HEADING_SELECTION",oldHeadingBlock,newHeadingBlock);
+ s=cameraAnchor("MOVEMENT",oldMove,"");
+ for(const [i,[a,b]] of cameraPairs.entries())s=cameraAnchor("CALL_"+(i+1),a,b);
+ s=cameraAnchor("FOLLOW_DEPS",followDeps,followDeps.replace('position?.heading,','bho401Heading,'));
+ s=cameraAnchor("WATCH_ORDER",'p.timestamp<=lastWatchFixAt||','p.timestamp<=Math.max(lastWatchFixAt,roadFixRef.current?.at??0)||');
+ if((s.match(/applyNavigationCamera\s*\(/g)||[]).length!==6)throw Error("BHO402 camera call coverage");
  return "// APOIS_BHO402_CAMERA — same real course for all camera calls, including asynchronous fit.\n"+s;
 }
 function patchSurface(source){
@@ -64,7 +90,7 @@ function checkedStage(stage,fn){
  catch(error){console.error("BHO405_DIAG_"+stage+"_"+diagnosticReason(stage,error?.message));throw error;}
 }
 function tests(){
- const fixture=['// APOIS_BHO401_TRACKING','  const roadFixRef=useRef<RoadFix|null>(null);',oldCamera,oldMove,...cameraPairs.map(x=>x[0]),followDeps,'p.timestamp<=lastWatchFixAt||','  type BHO401Course=unknown;\n  const bho401Heading=bho401Course?.scope===userId?bho401Course.heading:null;\n  const regionalDriverMarkers=useMemo(()=>{'].join("\n");
+ const fixture=['// APOIS_BHO401_TRACKING','  const roadFixRef=useRef<RoadFix|null>(null);',oldCamera,oldHeadingBlock,oldMove,'function applyNavigationCamera(', 'applyNavigationCamera( map, '+cameraPairs[0][0]+', route, destination);',...cameraPairs.slice(1).map(x=>x[0]),followDeps,'p.timestamp<=lastWatchFixAt||','  type BHO401Course=unknown;\n  const bho401Heading=bho401Course?.scope===userId?bho401Course.heading:null;\n  const regionalDriverMarkers=useMemo(()=>{'].join("\n");
  const result=patchCamera(fixture);
  const surface=[oldFilter,oldFilter,'if(!point?.vehicle){','const heading=typeof point.heading==="number"&&Number.isFinite(point.heading)&&point.heading>=0?point.heading:0;'].join("\n");
  const assert=(b,m)=>{if(!b)throw Error(m)};
@@ -75,6 +101,9 @@ function tests(){
  assert(result.includes("Math.max(lastWatchFixAt,roadFixRef.current?.at??0)"),"watch order");n++;
  assert(patchSurface(surface).includes(newFilter)&&patchSurface(surface).includes('point.heading<0'),"unknown course neutral");n++;
  assert(patchModel(oldModel).includes("headingKnown:"),"geojson contract");n++;
+ assert(result.includes(newHeadingBlock)&&!result.includes(oldHeadingBlock),"real camera uses measured course");
+ assert(result.includes("position.heading===undefined?routeHeadingFrom")&&!result.includes("let heading=requestedHeading"),"no second heading smoothing");
+ console.log("BHO406_EFFECTIVE_CAMERA_2_TESTS_OK");
  for(const bad of [fixture.replace(oldMove,""),result]){let rejected=false;try{patchCamera(bad)}catch{rejected=true}assert(rejected,"guard");n++;}
  for(const [stage,msg,expected] of [["OFFLINE","BHO400 anchor drift: PRIVATE_SENTINEL","ANCHOR"],["TRACKING","missing boundary PRIVATE_SENTINEL","BOUNDARY"],["CAMERA","BHO402 course block","COURSE_BLOCK"],["SURFACE","unexpected PRIVATE_SENTINEL","OTHER"],["MODEL","BHO402 anchor drift: PRIVATE_SENTINEL","ANCHOR"]]){
   assert(diagnosticReason(stage,msg)===expected&&!diagnosticReason(stage,msg).includes("PRIVATE_SENTINEL"),"diagnostic allowlist");
