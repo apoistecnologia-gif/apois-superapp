@@ -284,6 +284,9 @@ python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-private-shell-bho318.candid
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = 79bb5dfcc2ee5d716c09a66e5c6b364d7d71343c
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py" superapp/partner-shell/dist/modules/motorista >&3
 echo BHO324_COMPILED_HUD_GEOMETRY_OK >&3
+test "$(git hash-object "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py")" = 7f13977050a6de0e473bdc8dad171833b0984e3e
+python3 -B "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py" --self-test >&3 2>&3
+python3 -B "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py" --web superapp/partner-shell/dist/modules/motorista >&3
 echo BHO319_WEB_SESSION_PRECHECK_OK >&3
 echo EXACT_ORIGINAL_NON_DRIVER_WEB_ASSETS_REUSED
 cd superapp/partner-shell
@@ -324,7 +327,7 @@ assert n==1
 p.write_text(s)
 PY
 test "$(git hash-object "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle")" = bdd5e9bde7c97da7b97fe3a6844a2d174a0eb0fe
-test "$(git hash-object "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho263.candidate.py")" = 85da542041f9180c48693b5dd3e8cc8be04dc496
+test "$(git hash-object "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py")" = 7f13977050a6de0e473bdc8dad171833b0984e3e
 gradle -I "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle" -p "$APOIS_DRIVER_ANDROID_ROOT" :app:assembleDebug --no-daemon --stacktrace
 mapfile -t apks < <(find "$APOIS_DRIVER_ANDROID_ROOT/app/build/outputs/apk/debug" -maxdepth 1 -type f -name '*.apk')
 test "${#apks[@]}" = 1
@@ -333,7 +336,9 @@ test -s "$apk"
 signer="$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
 aapt="$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt"
 if "$signer" verify --verbose "$apk"; then exit 1; else test "$?" = 1; fi
-python3 -B "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho263.candidate.py" "$apk"
+phase=final-shared-asset-guard
+python3 -B "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py" "$apk" >&3
+phase=final-refined-asset-guard
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py" "$apk"
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py" "$apk" >&3
 echo BHO324_FINAL_APK_HUD_GEOMETRY_OK >&3

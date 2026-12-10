@@ -73,7 +73,7 @@ jobs:
               'verify-tanstack-security.mjs':'0958af233ecf1fe3097dc7cff19fa467c0ff3168',
               'verify-official-driver-allocation-bho279.py':'9a61512466ec970a26cfb77ad566896240824ec1',
               'android-unsigned-driver.candidate.init.gradle':'bdd5e9bde7c97da7b97fe3a6844a2d174a0eb0fe',
-              'verify-final-driver-corrections-bho263.candidate.py':'85da542041f9180c48693b5dd3e8cc8be04dc496',
+              'verify-final-driver-corrections-bho349.candidate.py':'7f13977050a6de0e473bdc8dad171833b0984e3e',
           }
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, *args, **kwargs):
@@ -99,7 +99,7 @@ jobs:
               sys.exit(1)
           staged={}
           for name,sha in files.items():
-              selected_pin = newer_pin if name in ('verify-official-driver-allocation-bho279.py','android-unsigned-driver.candidate.init.gradle','verify-final-driver-corrections-bho263.candidate.py') else pin
+              selected_pin = 'b31c4c36705a52d875cb607c484c016e69e1141d' if name=='verify-final-driver-corrections-bho349.candidate.py' else (newer_pin if name in ('verify-official-driver-allocation-bho279.py','android-unsigned-driver.candidate.init.gradle') else pin)
               item=content if name=='source-lock.json' else get('/contents/scripts/'+name+'?ref='+selected_pin,'PINNED_FILE')
               if not item or item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha:
                   sys.exit('PINNED_FILE_REJECTED')
@@ -170,7 +170,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 8656bb5b3ec72a0316b596fae0d29548feba2f0e
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 3bd4bd419f39783f63410a5c8300e2ae4eb6900e
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           bash scripts/assemble-refined-driver-bho324.candidate.sh
       - name: Verify encrypted handoff only

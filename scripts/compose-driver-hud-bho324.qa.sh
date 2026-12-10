@@ -265,6 +265,9 @@ python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py"
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = 79bb5dfcc2ee5d716c09a66e5c6b364d7d71343c
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py" superapp/partner-shell/dist/modules/motorista >&3
 echo BHO324_COMPILED_HUD_GEOMETRY_OK >&3
+test "$(git hash-object "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py")" = 7f13977050a6de0e473bdc8dad171833b0984e3e
+python3 -B "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py" --self-test >&3 2>&3
+python3 -B "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py" --web superapp/partner-shell/dist/modules/motorista >&3
 echo EXACT_ORIGINAL_NON_DRIVER_WEB_ASSETS_REUSED
 cd superapp/partner-shell
 # BHO318 targeted compiled-web and original shell custody check. No native
