@@ -143,7 +143,14 @@ export function patchDriverUxBho298(route,css){
  if(route.includes('Tentar rota</button>')||route.includes('onRetryRoute'))throw Error('BHO300 manual retry must be removed by BHO295 before UX');
  if(!route.includes('data-apois-navigation-redundant-control="true"'))throw Error('BHO298 redundant route controls not hidden');
  console.log('BHO305_UX_MARKER_BEGIN');
- return {route:patchDriverVehicleBho304(route),css:cssNext};
+ return {route:patchDriverVehicleBho304(route),css:cssNext+`
+/* BHO367: restore existing recenter control at idle, preserve active ride control. */
+[data-apois-driver-idle="true"] button[aria-label="Centralizar mapa"]{display:flex!important;align-items:center;justify-content:center;position:absolute!important;top:50%!important;bottom:auto!important;right:max(12px,env(safe-area-inset-right))!important;left:auto!important;transform:translateY(-50%)!important;width:44px!important;height:44px!important;z-index:35!important;background:#fff!important;color:#111827!important;border:1px solid #E5E7EB!important;}
+/* Offer margins account for device cutouts without shrinking action targets. */
+[data-apois-driver-offer-card-v2]{left:max(12px,env(safe-area-inset-left))!important;right:max(12px,env(safe-area-inset-right))!important;}
+[data-apois-fullscreen-navigation="true"] [data-apois-contextual-passenger-contact]{flex-wrap:wrap;align-items:center;}
+[data-apois-fullscreen-navigation="true"] [data-apois-contextual-passenger-contact] :is(button,a){min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+`};
 }
 
 export function applyDriverUxBho298(route,css){return patchDriverUxBho298(route,css);}
