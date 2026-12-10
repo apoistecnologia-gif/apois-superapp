@@ -8,7 +8,8 @@ export function createIdleZoomMemory(){
   },
   read(scope,now){
    if(!saved)return 16;
-   if(!scope||scope!==saved.scope||!Number.isFinite(now)||now<saved.at||now-saved.at>600000){saved=null;return 16;}
+   if(!scope)return 16;
+   if(scope!==saved.scope||!Number.isFinite(now)||now<saved.at||now-saved.at>600000){saved=null;return 16;}
    return saved.zoom;
   },
   clear(){saved=null;}
