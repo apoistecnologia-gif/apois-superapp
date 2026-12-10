@@ -274,7 +274,7 @@ node superapp/partner-shell/build.mjs
 phase=shell-restore
 python3 "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/reuse-private-partner-shell.py" restore "$RUNNER_TEMP/partner-original-private" superapp/partner-shell/dist
 phase=shell-validation
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = e9ca09808ce16e5d8ae2c6098b987b2e6f364d29
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = abc1bd71c3104b4a8219b953a7323b2d852fc12a
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py" --install-compat superapp/partner-shell/dist/modules/motorista >&3
 node scripts/qa/verify-partner-static-assets-v1.mjs superapp/partner-shell/dist
 test "$VITE_APOIS_DRIVER_NAVIGATION_PILOT" = 0
@@ -283,7 +283,7 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py" superapp/partner-shell/dist/modules/motorista
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-refined-private-shell-bho318.candidate.py")" = 9a65bb3d52ed79d584ca29d7d748cb668b111efc
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-private-shell-bho318.candidate.py" --web superapp/partner-shell/dist/modules/motorista
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = e9ca09808ce16e5d8ae2c6098b987b2e6f364d29
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = abc1bd71c3104b4a8219b953a7323b2d852fc12a
 test "$(git hash-object "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py")" = 7f13977050a6de0e473bdc8dad171833b0984e3e
 python3 -B "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py" --self-test >&3 2>&3
 python3 -B "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py" --web superapp/partner-shell/dist/modules/motorista >&3
