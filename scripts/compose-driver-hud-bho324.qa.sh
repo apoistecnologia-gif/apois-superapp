@@ -161,7 +161,16 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho29
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs")" = 7a16de632fa97d696eddaef24b36053a374eb3fb
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs")" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 75361e0251cc986259e11bcc806fc759a2325fee
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 735e7280f5f384afb22e968410007f883bfcc239
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-offline-guidance-bho400.candidate.mjs")" = 9f08c58f41c0eba96fdb94edeee15442ff76858b
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-offline-guidance-bho400.candidate.mjs"
+node "$GITHUB_WORKSPACE/scripts/apply-driver-offline-guidance-bho400.candidate.mjs" --self-test >&3
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-tracking-bho401.candidate.mjs")" = 188e388b1dd6aa96536d7bd75b0292be8e9b8b05
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-tracking-bho401.candidate.mjs"
+node "$GITHUB_WORKSPACE/scripts/apply-driver-tracking-bho401.candidate.mjs" --self-test >&3
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-camera-bho402.candidate.mjs")" = e80941875c6b3490e10f340374370c48cd9fb618
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-camera-bho402.candidate.mjs"
+node "$GITHUB_WORKSPACE/scripts/apply-driver-camera-bho402.candidate.mjs" --self-test >&3
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs")" = f952fb504d89d15bcf7ff768facfa14bd592db69
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs"
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-menu-bho383.test.mjs")" = da737c46fee3f472f5c55bc395549dc1c8a9f563
@@ -247,6 +256,14 @@ print("BHO381_SOURCE_MENU_MAP_SWITCH_CONTRACT_OK")
 BHO381PY
 grep -Fq 'APOIS_DRIVER_HUD_BHO293' "$root/src/styles.css"
 grep -Fq 'pickupAtSamePoint' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'APOIS_BHO400_LOCAL_GUIDANCE' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'APOIS_BHO401_TRACKING' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'APOIS_BHO402_CAMERA' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'bho402CourseRef.current' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'acceptWatchFix(nativePosition)' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'headingKnown' "$root/src/components/maps/regional-map-model.ts"
+grep -Fq 'headingKnown' "$root/src/components/maps/RegionalMapSurface.tsx"
+echo BHO402_SOURCE_TRACKING_CONTRACT_OK_NO_APK >&3
 grep -Fq 'roadPreviewKey.current!==routeRequestKey' "$root/src/routes/motorista.app.tsx"
 grep -Fq 'onConfirm={submitPin}' "$root/src/routes/motorista.app.tsx"
 grep -Fq 'onConfirm={handleComplete}' "$root/src/routes/motorista.app.tsx"
