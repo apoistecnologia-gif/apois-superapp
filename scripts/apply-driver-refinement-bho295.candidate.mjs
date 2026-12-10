@@ -66,11 +66,6 @@ export function patchNavigationBho295(source){
  exact('    const routeRequestKey = previewTargetKey;',
        '    const routeRequestKey = previewTargetKey;\n    if(pickupAtSamePoint){routeRequestEpochRef.current+=1;setRoadRequestBusy(false);routeRefreshRef.current=null;lastRouteRequestKeyRef.current=null;roadPreviewKey.current=null;roadDeviationRef.current=null;lastFitKeyRef.current=null;setPolyline(previous=>previous.length?[]:previous);setLegKm(null);setEtaSeconds(null);return;}');
  exact('prior?.failed===true && elapsedMs >= 60000','prior?.failed===true && prior.failures<3 && elapsedMs >= 60000');
- // BHO376: avoid advising a connection check when valid GPS places the
- // driver very close to the pickup, or when a routable road is absent.
- // No synthetic road, distance, ETA or arrival authorization.
- exact('"Rota rodoviária indisponível. Confira a conexão."','(activePickupSeparation!==null&&activePickupSeparation<=25?"Embarque próximo · confira o ponto com o passageiro":"Rota rodoviária indisponível. Confira o trajeto e a conexão.")');
- exact('"Não foi possível atualizar a rota rodoviária. Confira a conexão."','(activePickupSeparation!==null&&activePickupSeparation<=25?"Embarque próximo · confira o ponto com o passageiro":"Não foi possível atualizar a rota rodoviária. Confira o trajeto e a conexão.")');
  // Explicit proximity is not a road distance, ETA, PIN or arrival confirmation.
  exact('roadRequestBusy?"Calculando rota…":roadRetrySeen.current!==roadRetryNonce?"Nova tentativa de rota pendente":previewTargetKey&&roadPreviewKey.current===previewTargetKey?(roadGuidance?null:guidanceRoute?.key===previewTargetKey&&!guidanceRoute.value?"Rota sem instruções válidas":"Localizando veículo na rota"):"Rota indisponível"',
        'pickupAtSamePoint?"Ponto de embarque muito próximo · confirme com o PIN":roadRequestBusy?"Calculando rota…":previewTargetKey&&roadPreviewKey.current===previewTargetKey?(roadGuidance?null:guidanceRoute?.key===previewTargetKey&&!guidanceRoute.value?"Rota sem instruções válidas":rawRoadGuidance?"Confirmando posição na rota":"Localizando veículo na rota"):activePickupSeparation!==null&&activePickupSeparation<=25?"Embarque próximo · distância GPS aproximada":"Rota indisponível"',2);
