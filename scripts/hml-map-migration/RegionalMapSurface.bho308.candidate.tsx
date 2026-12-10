@@ -311,7 +311,8 @@ export function RegionalMapSurface(props:Props){
   const map=ref.current;if(!map||!loaded)return;
   if(props.isStatic){map.dragPan.disable();map.scrollZoom.disable();map.doubleClickZoom.disable();map.touchZoomRotate.disable();map.boxZoom.disable();map.keyboard.disable();}
   else{map.dragPan.enable();map.scrollZoom.enable();map.doubleClickZoom.enable();map.touchZoomRotate.enable();map.boxZoom.enable();map.keyboard.enable();}
-  const rotate=perspective&&props.allowPerspective&&!props.selectionMode&&!props.isStatic;
+  // Driver rotation is independent of the optional 3D perspective.
+  const rotate=!props.selectionMode&&!props.isStatic;
   if(rotate){map.dragRotate.enable();map.touchZoomRotate.enableRotation();}
   else{map.dragRotate.disable();map.touchZoomRotate.disableRotation();}
  },[loaded,props.isStatic,perspective,props.allowPerspective,props.selectionMode]);
