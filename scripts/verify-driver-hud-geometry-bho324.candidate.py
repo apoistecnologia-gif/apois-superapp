@@ -16,6 +16,44 @@ NEW="pointer-events-none absolute inset-x-0 z-40 w-full"
 PHASES=("pickup","trip")
 WIDTHS=(320,360,412,540,800)
 
+# BHO337: the optimizer removes CSS individual translate from compiled rules.
+# A small local compatibility stylesheet is intentionally copied after Vite
+# and linked by the real Motorista entry point; no hashed asset is rewritten.
+COMPAT_NAME="assets/apois-driver-hud-compat-bho337.css"
+COMPAT_LINK='<link rel="stylesheet" href="./'+COMPAT_NAME+'">'
+COMPAT_CSS="""/* APOIS_BHO337_HUD_COMPAT */
+[data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] :is([data-apois-qa221-pickup-hud],[data-apois-qa221-trip-hud]){
+ translate:none!important;transform:none!important;
+ --tw-translate-x:0px!important;--tw-translate-y:0px!important;
+}
+"""
+
+def install_compat(path):
+    assert path.name=="motorista" and path.is_dir() and not path.is_symlink(),"BHO337_MODULE_REQUIRED"
+    entry=path/"index.html"
+    assets=path/"assets"
+    assert entry.is_file() and not entry.is_symlink() and assets.is_dir() and not assets.is_symlink(),"BHO337_ENTRY_REQUIRED"
+    raw=entry.read_text(encoding="utf-8")
+    assert raw.count("</head>")==1 and "./assets/" in raw and COMPAT_NAME not in raw,"BHO337_ENTRY_ANCHOR_MISSING"
+    assert not re.search(r"<base\b",raw,re.I),"BHO337_UNEXPECTED_BASE"
+    target=path/COMPAT_NAME
+    with target.open("x",encoding="utf-8",newline="") as out:out.write(COMPAT_CSS)
+    entry.write_text(raw.replace("</head>",COMPAT_LINK+"\n</head>",1),encoding="utf-8")
+    verify_compat(path)
+    print("BHO337_LOCAL_HUD_STYLESHEET_LINKED",flush=True)
+
+def verify_compat(path):
+    if path.is_dir():
+        entry=(path/"index.html").read_bytes()
+        raw=(path/COMPAT_NAME).read_bytes()
+    else:
+        with zipfile.ZipFile(path) as z:
+            prefix="assets/public/modules/motorista/"
+            assert z.namelist().count(prefix+"index.html")==1 and z.namelist().count(prefix+COMPAT_NAME)==1,"BHO337_APK_COMPAT_ENTRY_MISSING"
+            entry=z.read(prefix+"index.html")
+            raw=z.read(prefix+COMPAT_NAME)
+    assert entry.count(COMPAT_LINK.encode())==1 and raw==COMPAT_CSS.encode(),"BHO337_COMPAT_INTEGRITY_MISMATCH"
+
 def contents(path):
     limit=64*1024*1024
     if path.is_dir():
@@ -28,6 +66,7 @@ def contents(path):
             [b.decode() for n,b in entries if n.endswith(".css")])
 
 def verify(path):
+    verify_compat(path)
     js,css=contents(path)
     for phase in PHASES:
         marker="data-apois-qa221-"+phase+"-hud"
@@ -54,7 +93,7 @@ def verify(path):
         for width in WIDTHS:
             body=f'''<!doctype html><html data-app-role="motorista"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>{stylesheet}</style></head><body style="margin:0"><main data-apois-driver-main-map-owner="true" data-apois-fullscreen-navigation="true" style="position:fixed;inset:0"><div data-apois-qa221-{phase}-hud="true" class="{NEW}" style="top:max(8px,calc(env(safe-area-inset-top) + 8px))"><div class="relative pointer-events-auto rounded-2xl border border-[#E5E7EB] bg-white/95 px-3 py-2 text-[#111827] shadow-sm"><section data-apois-nav-guidance-v2="true" class="mb-2 overflow-hidden rounded-2xl bg-[#202124] text-white"><div class="flex min-h-[76px] items-center gap-3 px-3 py-3"><span class="w-12 shrink-0">↑</span><div class="min-w-0 flex-1"><p class="break-words text-[20px] font-bold leading-tight">Siga em direção ao norte pela Avenida Monsenhor Ângelo Sampaio.</p></div></div><div class="flex items-center gap-2 border-t border-white/20 bg-[#34363A] px-3 py-2 text-sm font-semibold"><span>Depois</span><span>→</span><span class="min-w-0 break-words">Vire à direita.</span></div></section><div class="flex min-h-10 items-center justify-between gap-2"><button>Mais opções</button></div></div></div></main></body></html>'''
             frames.append(f'<iframe data-phase="{phase}" data-width="{width}" style="display:block;width:{width}px;height:420px;border:0" srcdoc="{html.escape(body,quote=True)}"></iframe>')
-    script="""<script>window.addEventListener('load',()=>{try{let n=0; for(const f of document.querySelectorAll('iframe')){const d=f.contentDocument; const w=Number(f.dataset.width);const a=d.querySelector('[data-apois-qa221-'+f.dataset.phase+'-hud]'); const s=a.querySelector('section'); const x=a.getBoundingClientRect();const y=s.getBoundingClientRect(); const p=s.querySelector('p');const z=p.getBoundingClientRect(); const c=f.contentWindow.getComputedStyle(a);const translateZero=v=>v==='none'||/^(?:0(?:px|%)?)(?: 0(?:px|%)?){0,2}$/.test(v);if(Math.abs(x.left)>1||Math.abs(x.right-w)>1||Math.abs(y.left)>1||Math.abs(y.right-w)>1||z.left<0||z.right>w||p.scrollWidth>p.clientWidth+1||!translateZero(c.translate)||c.transform!=='none')throw Error('geometry');a.style.translate='-50%';a.style.transform='translateX(-50%)';const stress=a.getBoundingClientRect();if(Math.abs(stress.left)>1||Math.abs(stress.right-w)>1||!translateZero(c.translate)||c.transform!=='none')throw Error('override');n++;}if(n!==10)throw Error('case count');document.body.dataset.result='BHO324_BROWSER_GEOMETRY_OK';}catch(e){document.body.dataset.result='BHO324_BROWSER_GEOMETRY_FAILED';}});</script>"""
+    script="""<script>window.addEventListener('load',()=>{try{let n=0; for(const f of document.querySelectorAll('iframe')){const d=f.contentDocument; const w=Number(f.dataset.width);const a=d.querySelector('[data-apois-qa221-'+f.dataset.phase+'-hud]'); const s=a.querySelector('section'); const x=a.getBoundingClientRect();const y=s.getBoundingClientRect(); const p=s.querySelector('p');const z=p.getBoundingClientRect(); const c=f.contentWindow.getComputedStyle(a);const translateZero=v=>v==='none'||/^(?:0(?:px|%)?)(?: 0(?:px|%)?){0,2}$/.test(v);if(Math.abs(x.left)>1||Math.abs(x.right-w)>1||Math.abs(y.left)>1||Math.abs(y.right-w)>1||z.left<0||z.right>w||p.scrollWidth>p.clientWidth+1||!translateZero(c.translate)||c.transform!=='none'){document.body.dataset.result='BHO337_GEOMETRY_'+f.dataset.phase.toUpperCase()+'_'+w+'_BASE';throw Error('geometry');}a.style.translate='-50%';a.style.transform='translateX(-50%)';const stress=a.getBoundingClientRect();if(Math.abs(stress.left)>1||Math.abs(stress.right-w)>1||!translateZero(c.translate)||c.transform!=='none'){document.body.dataset.result='BHO337_GEOMETRY_'+f.dataset.phase.toUpperCase()+'_'+w+'_OVERRIDE';throw Error('override');}n++;}if(n!==10)throw Error('case count');document.body.dataset.result='BHO324_BROWSER_GEOMETRY_OK';}catch(e){if(!document.body.dataset.result?.startsWith('BHO337_GEOMETRY_'))document.body.dataset.result='BHO324_BROWSER_GEOMETRY_FAILED';}});</script>"""
     chrome=next((p for n in ("google-chrome","google-chrome-stable","chromium","chromium-browser") if (p:=shutil.which(n))),None)
     assert chrome,"BHO324_BROWSER_REQUIRED"
     with tempfile.TemporaryDirectory(prefix="apois-bho324-") as temp:
@@ -62,7 +101,7 @@ def verify(path):
         page.write_text("<!doctype html><html><head><meta charset='utf-8'></head><body>"+"".join(frames)+script+"</body></html>")
         # CDP reads the live DOM rather than relying on dump-dom virtual time.
         runner=pathlib.Path(temp)/"geometry.mjs"
-        runner.write_text("\nimport {spawn} from \"node:child_process\";\nimport {readFile} from \"node:fs/promises\";\nimport {join} from \"node:path\";\nconst [chrome,profile,url]=process.argv.slice(2);\nconst child=spawn(chrome,[\"--headless\",\"--no-sandbox\",\"--disable-gpu\",\"--disable-dev-shm-usage\",\"--disable-background-networking\",\"--host-resolver-rules=MAP * ~NOTFOUND\",\"--no-first-run\",\"--no-default-browser-check\",\"--remote-debugging-port=0\",\"--user-data-dir=\"+profile,\"about:blank\"],{stdio:\"ignore\"});\nlet socket;\nconst sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));\nlet stage=\"CHROME_START\";\ntry{\n let port;\n for(let i=0;i<80;i++){\n  if(child.exitCode!==null)throw Error(\"chrome exited\");\n  try{port=Number((await readFile(join(profile,\"DevToolsActivePort\"),\"utf8\")).split(\"\\n\")[0]);if(port>0)break;}catch{}\n  await sleep(100);\n }\n if(!port)throw Error(\"no port\");\n stage=\"CDP_CONNECT\";\n const targets=await (await fetch(\"http://127.0.0.1:\"+port+\"/json/list\",{signal:AbortSignal.timeout(3000)})).json();\n const target=targets.find(t=>t.type===\"page\");\n if(!target)throw Error(\"no page\");\n socket=new WebSocket(target.webSocketDebuggerUrl);\n await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(\"socket timeout\")),5000);socket.onopen=()=>{clearTimeout(timer);resolve()};socket.onerror=()=>{clearTimeout(timer);reject(Error(\"socket error\"))};});\n let id=0;const pending=new Map();\n socket.onmessage=e=>{const message=JSON.parse(e.data);const p=pending.get(message.id);if(p){pending.delete(message.id);clearTimeout(p.timer);message.error?p.reject(Error(\"cdp error\")):p.resolve(message.result);}};\n const send=(method,params={})=>new Promise((resolve,reject)=>{const key=++id;const timer=setTimeout(()=>{pending.delete(key);reject(Error(\"cdp timeout\"));},5000);pending.set(key,{resolve,reject,timer});socket.send(JSON.stringify({id:key,method,params}));});\n stage=\"CDP_NAVIGATE\";\n await send(\"Page.enable\");const nav=await send(\"Page.navigate\",{url});if(nav.errorText)throw Error(\"navigation\");\n stage=\"CDP_GEOMETRY_RESULT\";\n for(let i=0;i<100;i++){\n  const result=await send(\"Runtime.evaluate\",{expression:\"document.body?.dataset.result || ''\",returnByValue:true});\n  const value=result.result?.value;\n  if(typeof value===\"string\"&&/^BHO324_BROWSER_GEOMETRY_(?:OK|FAILED)$/.test(value)){process.stdout.write(value);process.exitCode=value.endsWith(\"_OK\")?0:1;stage=\"DONE\";break;}\n  await sleep(100);\n }\n if(stage!==\"DONE\")throw Error(\"no result\");\n}catch{process.stdout.write(\"BHO328_\"+stage+\"_FAILED\");process.exitCode=1;}\nfinally{try{socket?.close();}catch{}child.kill(\"SIGTERM\");}\n")
+        runner.write_text("\nimport {spawn} from \"node:child_process\";\nimport {readFile} from \"node:fs/promises\";\nimport {join} from \"node:path\";\nconst [chrome,profile,url]=process.argv.slice(2);\nconst child=spawn(chrome,[\"--headless\",\"--no-sandbox\",\"--disable-gpu\",\"--disable-dev-shm-usage\",\"--disable-background-networking\",\"--host-resolver-rules=MAP * ~NOTFOUND\",\"--no-first-run\",\"--no-default-browser-check\",\"--remote-debugging-port=0\",\"--user-data-dir=\"+profile,\"about:blank\"],{stdio:\"ignore\"});\nlet socket;\nconst sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));\nlet stage=\"CHROME_START\";\ntry{\n let port;\n for(let i=0;i<80;i++){\n  if(child.exitCode!==null)throw Error(\"chrome exited\");\n  try{port=Number((await readFile(join(profile,\"DevToolsActivePort\"),\"utf8\")).split(\"\\n\")[0]);if(port>0)break;}catch{}\n  await sleep(100);\n }\n if(!port)throw Error(\"no port\");\n stage=\"CDP_CONNECT\";\n const targets=await (await fetch(\"http://127.0.0.1:\"+port+\"/json/list\",{signal:AbortSignal.timeout(3000)})).json();\n const target=targets.find(t=>t.type===\"page\");\n if(!target)throw Error(\"no page\");\n socket=new WebSocket(target.webSocketDebuggerUrl);\n await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(\"socket timeout\")),5000);socket.onopen=()=>{clearTimeout(timer);resolve()};socket.onerror=()=>{clearTimeout(timer);reject(Error(\"socket error\"))};});\n let id=0;const pending=new Map();\n socket.onmessage=e=>{const message=JSON.parse(e.data);const p=pending.get(message.id);if(p){pending.delete(message.id);clearTimeout(p.timer);message.error?p.reject(Error(\"cdp error\")):p.resolve(message.result);}};\n const send=(method,params={})=>new Promise((resolve,reject)=>{const key=++id;const timer=setTimeout(()=>{pending.delete(key);reject(Error(\"cdp timeout\"));},5000);pending.set(key,{resolve,reject,timer});socket.send(JSON.stringify({id:key,method,params}));});\n stage=\"CDP_NAVIGATE\";\n await send(\"Page.enable\");const nav=await send(\"Page.navigate\",{url});if(nav.errorText)throw Error(\"navigation\");\n stage=\"CDP_GEOMETRY_RESULT\";\n for(let i=0;i<100;i++){\n  const result=await send(\"Runtime.evaluate\",{expression:\"document.body?.dataset.result || ''\",returnByValue:true});\n  const value=result.result?.value;\n  if(typeof value===\"string\"&&/^(?:BHO324_BROWSER_GEOMETRY_(?:OK|FAILED)|BHO337_GEOMETRY_(?:PICKUP|TRIP)_(?:320|360|412|540|800)_(?:BASE|OVERRIDE))$/.test(value)){process.stdout.write(value);process.exitCode=value.endsWith(\"_OK\")?0:1;stage=\"DONE\";break;}\n  await sleep(100);\n }\n if(stage!==\"DONE\")throw Error(\"no result\");\n}catch{process.stdout.write(\"BHO328_\"+stage+\"_FAILED\");process.exitCode=1;}\nfinally{try{socket?.close();}catch{}child.kill(\"SIGTERM\");}\n")
         node=shutil.which("node")
         assert node,"BHO328_NODE_REQUIRED"
         try:
@@ -71,16 +110,17 @@ def verify(path):
             raise AssertionError("BHO328_CDP_PROCESS_TIMEOUT") from None
         code=proc.stdout.decode(errors="replace").strip()
         allowed={"BHO328_CHROME_START_FAILED","BHO328_CDP_CONNECT_FAILED","BHO328_CDP_NAVIGATE_FAILED","BHO328_CDP_GEOMETRY_RESULT_FAILED","BHO324_BROWSER_GEOMETRY_FAILED"}
-        assert proc.returncode==0 and code=="BHO324_BROWSER_GEOMETRY_OK",code if code in allowed else "BHO328_CDP_UNEXPECTED_RESULT"
+        assert proc.returncode==0 and code=="BHO324_BROWSER_GEOMETRY_OK",code if code in allowed or re.fullmatch(r"BHO337_GEOMETRY_(?:PICKUP|TRIP)_(?:320|360|412|540|800)_(?:BASE|OVERRIDE)",code) else "BHO328_CDP_UNEXPECTED_RESULT"
     print("BHO324_COMPILED_HUD_FULL_WIDTH_10_CASES_OK_NOT_PHYSICAL_APPROVAL")
 
 if __name__=="__main__":
-    assert len(sys.argv)==2
+    assert len(sys.argv)==2 or (len(sys.argv)==3 and sys.argv[1]=="--install-compat")
     try:
-        verify(pathlib.Path(sys.argv[1]))
+        if len(sys.argv)==3:install_compat(pathlib.Path(sys.argv[2]))
+        else:verify(pathlib.Path(sys.argv[1]))
     except AssertionError as e:
         code=str(e)
-        print(code if re.fullmatch(r"BHO(?:324|328|330|333)_[A-Z0-9_]+",code) else "BHO328_STATIC_ASSERTION_FAILED",flush=True)
+        print(code if re.fullmatch(r"BHO(?:324|328|330|333|337)_[A-Z0-9_]+",code) else "BHO328_STATIC_ASSERTION_FAILED",flush=True)
         sys.exit(1)
     except Exception:
         print("BHO328_VERIFIER_UNEXPECTED_ERROR",flush=True)
