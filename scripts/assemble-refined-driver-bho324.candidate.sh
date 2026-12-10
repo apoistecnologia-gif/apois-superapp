@@ -177,7 +177,7 @@ node "$GITHUB_WORKSPACE/scripts/prepare-driver-video-20261207.candidate.mjs" "$s
 # dependencies/typecheck. Do not modify the historical official emission recipe.
 phase=refinement-overlay
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs")" = d56079930882e61592e60665040c756edaaae174
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs")" = 5775adda341f5f92a199c2d770a0d8ad318d2f98
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs")" = 7a16de632fa97d696eddaef24b36053a374eb3fb
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs")" = b8cd30a84179da84d0c3fa3638e93f1aec42369f
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 07955f29ea8d13ca1f943f9a424a44c714ef462a
@@ -279,7 +279,7 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py" superapp/partner-shell/dist/modules/motorista
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-refined-private-shell-bho318.candidate.py")" = 9a65bb3d52ed79d584ca29d7d748cb668b111efc
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-private-shell-bho318.candidate.py" --web superapp/partner-shell/dist/modules/motorista
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = b17556dc96960fe77605f66dabe1e2b16dcdcd45
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = 8d758f92c3f3369ab4436d9c71441427d01e14ce
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py" superapp/partner-shell/dist/modules/motorista >&3
 echo BHO324_COMPILED_HUD_GEOMETRY_OK >&3
 echo BHO319_WEB_SESSION_PRECHECK_OK >&3

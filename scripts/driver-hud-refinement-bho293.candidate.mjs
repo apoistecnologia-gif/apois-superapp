@@ -38,7 +38,7 @@ export function patchDriverHudBho293(route,css){
 /* APOIS_DRIVER_HUD_BHO324 — physical 14035 full-width navigation regression */
 [data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] :is([data-apois-qa221-pickup-hud],[data-apois-qa221-trip-hud]){
  position:absolute!important;inset:0 0 auto 0!important;width:100%!important;max-width:none!important;
- translate:none!important;transform:none!important;--tw-translate-x:0px!important;--tw-translate-y:0px!important;
+ translate:0px 0px!important;transform:none!important;--tw-translate-x:0px!important;--tw-translate-y:0px!important;
  margin:0!important;padding:0!important;padding-top:max(36px,env(safe-area-inset-top))!important;
  padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)!important;box-sizing:border-box!important;border-radius:0!important;
 }
