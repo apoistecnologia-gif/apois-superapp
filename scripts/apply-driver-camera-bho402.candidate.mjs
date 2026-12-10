@@ -38,6 +38,31 @@ function patchSurface(source){
  return s;
 }
 function patchModel(source){return replaceChecked(source,oldModel,newModel);}
+// BHO405: public diagnostics are fixed codes, never source lines or error messages.
+function diagnosticReason(stage,message){
+ const m=typeof message==="string"?message:"";
+ if(stage==="OFFLINE"){
+  if(m.startsWith("BHO400 missing boundary: "))return "BOUNDARY";
+  if(m.startsWith("BHO400 anchor drift: "))return "ANCHOR";
+  if(m==="BHO400 input rejected")return "INPUT";
+ }
+ if(stage==="TRACKING"){
+  if(m.startsWith("missing boundary "))return "BOUNDARY";
+  if(m.startsWith("BHO401 anchor drift: "))return "ANCHOR";
+  if(m==="invalid source")return "INPUT";
+ }
+ if(stage==="CAMERA"||stage==="SURFACE"||stage==="MODEL"){
+  if(m==="BHO402 wrong input")return "INPUT";
+  if(m==="BHO402 course block")return "COURSE_BLOCK";
+  if(m.startsWith("BHO402 anchor drift: "))return "ANCHOR";
+ }
+ return "OTHER";
+}
+function checkedStage(stage,fn){
+ console.log("BHO405_STAGE_"+stage+"_BEGIN");
+ try{const result=fn();console.log("BHO405_STAGE_"+stage+"_OK");return result;}
+ catch(error){console.error("BHO405_DIAG_"+stage+"_"+diagnosticReason(stage,error?.message));throw error;}
+}
 function tests(){
  const fixture=['// APOIS_BHO401_TRACKING','  const roadFixRef=useRef<RoadFix|null>(null);',oldCamera,oldMove,...cameraPairs.map(x=>x[0]),followDeps,'p.timestamp<=lastWatchFixAt||','  type BHO401Course=unknown;\n  const bho401Heading=bho401Course?.scope===userId?bho401Course.heading:null;\n  const regionalDriverMarkers=useMemo(()=>{'].join("\n");
  const result=patchCamera(fixture);
@@ -51,6 +76,10 @@ function tests(){
  assert(patchSurface(surface).includes(newFilter)&&patchSurface(surface).includes('point.heading<0'),"unknown course neutral");n++;
  assert(patchModel(oldModel).includes("headingKnown:"),"geojson contract");n++;
  for(const bad of [fixture.replace(oldMove,""),result]){let rejected=false;try{patchCamera(bad)}catch{rejected=true}assert(rejected,"guard");n++;}
+ for(const [stage,msg,expected] of [["OFFLINE","BHO400 anchor drift: PRIVATE_SENTINEL","ANCHOR"],["TRACKING","missing boundary PRIVATE_SENTINEL","BOUNDARY"],["CAMERA","BHO402 course block","COURSE_BLOCK"],["SURFACE","unexpected PRIVATE_SENTINEL","OTHER"],["MODEL","BHO402 anchor drift: PRIVATE_SENTINEL","ANCHOR"]]){
+  assert(diagnosticReason(stage,msg)===expected&&!diagnosticReason(stage,msg).includes("PRIVATE_SENTINEL"),"diagnostic allowlist");
+ }
+ console.log("BHO405_DIAGNOSTIC_ALLOWLIST_5_TESTS_OK");
  return n;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
@@ -60,7 +89,9 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const paths=["src/routes/motorista.app.tsx","src/components/maps/RegionalMapSurface.tsx","src/components/maps/regional-map-model.ts"].map(p=>join(root,p));
  for(const p of paths){const st=lstatSync(p);if(!st.isFile()||st.isSymbolicLink()||st.size>4*1024*1024||!realpathSync(p).startsWith(root+"/"))throw Error("unsafe input");}
  const [route,surface,model]=paths.map(p=>readFileSync(p,"utf8"));
- const outputs=[patchCamera(patchTracking(patchOfflineGuidance(route))),patchSurface(surface),patchModel(model)];
+ const guided=checkedStage("OFFLINE",()=>patchOfflineGuidance(route));
+ const tracked=checkedStage("TRACKING",()=>patchTracking(guided));
+ const outputs=[checkedStage("CAMERA",()=>patchCamera(tracked)),checkedStage("SURFACE",()=>patchSurface(surface)),checkedStage("MODEL",()=>patchModel(model))];
  for(let i=0;i<paths.length;i++)writeFileSync(paths[i],outputs[i]);
  console.log("BHO402_OFFLINE_TRACKING_CAMERA_OVERLAYS_APPLIED_NO_EMISSION");
  }

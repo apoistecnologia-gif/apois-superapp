@@ -1,5 +1,6 @@
 name: BHO403 — Motorista offline GPS, guidance and geometry QA
 # BHO404: remove only consumed request from current tree; preserve no-request guard.
+# BHO405: allowlisted stage diagnostics only; preserve private compiler log and all gates.
 # Existing protected environment and public runner; no APK, signing, ledger, artifact or deployment.
 on:
   push:
@@ -44,7 +45,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = 5965e4914a8c8cc85bfb1ee52dc5e3f80f471b53
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = c4e44c82eb0738d624ad4169ac36cd0b12a73d03
           test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = 735e7280f5f384afb22e968410007f883bfcc239
           test "$(git hash-object scripts/apply-driver-menu-bho381.candidate.mjs)" = f952fb504d89d15bcf7ff768facfa14bd592db69
           node --check scripts/apply-driver-menu-bho381.candidate.mjs
@@ -186,7 +187,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = 5965e4914a8c8cc85bfb1ee52dc5e3f80f471b53
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = c4e44c82eb0738d624ad4169ac36cd0b12a73d03
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
           bash -n scripts/compose-driver-hud-bho324.qa.sh
