@@ -102,7 +102,14 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  if(!root.replaceAll('\\','/').endsWith('/.work/partner-motorista'))throw Error('BHO381_WORKSPACE_REJECTED');
  const paths=['src/routes/motorista.app.tsx','src/components/DriverSideMenu.tsx','src/styles.css'].map(p=>join(root,p));
  for(const p of paths){const st=lstatSync(p);if(!st.isFile()||st.isSymbolicLink()||st.size>4*1024*1024||!realpathSync(p).startsWith(root+'/'))throw Error('BHO381_INPUT_REJECTED');}
- const result=patchMenuBho381(...paths.map(p=>readFileSync(p,'utf8')));
+ let result;
+ try {result=patchMenuBho381(...paths.map(p=>readFileSync(p,'utf8')));}
+ catch(error){
+   // Only an assertion category, never source, stack or environment values.
+   const reason=error instanceof Error&&/^BHO381_MENU_[A-Za-z0-9_]{1,70}$/.test(error.message)?error.message:"BHO381_MENU_UNCLASSIFIED";
+   console.error("BHO382_REJECTED_"+reason);
+   process.exit(1);
+ }
  for(const [i,k] of ['route','menu','css'].entries())writeFileSync(paths[i],result[k]);
  console.log('BHO381_DRIVER_MENU_AND_MAP_SWITCH_APPLIED_NO_APK');
 }

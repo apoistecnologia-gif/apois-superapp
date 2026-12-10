@@ -181,7 +181,7 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs")" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 75361e0251cc986259e11bcc806fc759a2325fee
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs")" = d0fc4d22a2fd9b1b89fc2a23ad3d67d22102076a
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs")" = c830698bfb0780bcb3fb89900ade7e0970bba361
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs"
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs"
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-guidance-recovery-bho366.test.mjs")" = 3502d1446955473e8c2006a5615161ef2d48d200
