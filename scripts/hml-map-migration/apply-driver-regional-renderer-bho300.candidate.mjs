@@ -41,10 +41,30 @@ replace('  const driverRouteOverlayRefs = useRef<Set<google.maps.Polyline>>(new 
 replace('if (!initialMapCenter && position && isBrazilCoordinate(position.lat, position.lng))','if (!initialMapCenter && isRegionalPoint(position))');
 replace('() => initialMapCenter ?? BRAZIL_CENTER,','() => initialMapCenter ?? REGIONAL_DEFAULT_CENTER,');
 replace('    const listener = google.maps.event.addListener(map, "dragstart", onDragStart);\n    return () => { google.maps.event.removeListener(listener); };\n  }, [initialMapCenter]);','    const onZoomStart=(event:{originalEvent?:unknown})=>{if(event.originalEvent)onDragStart();};\n    map.on("dragstart",onDragStart);\n    map.on("zoomstart",onZoomStart);\n    map.on("rotatestart",onZoomStart);\n    return () => { map.off("dragstart",onDragStart); map.off("zoomstart",onZoomStart); map.off("rotatestart",onZoomStart); };\n  }, [initialMapCenter,mapReadyNonce]);');
+// BHO376: gesture ownership applies during every ride phase. Never let an
+// asynchronous first route fit take the camera back from a manual gesture.
+{
+ const from=s.indexOf('    const onDragStart = () => {');
+ const end=s.indexOf('    const onZoomStart=',from);
+ assert.ok(from>=0&&end>from&&end-from<600,'BHO376 gesture callback boundary');
+ const block=s.slice(from,end);
+ assert.match(block,/autoFollowRef\.current\s*=\s*false/);
+ assert.doesNotMatch(block,/\b(fetch|callComplete|setActive|submitPin)\b/);
+ s=s.slice(0,from)+'    const onDragStart = () => { autoFollowRef.current = false; };\n'+s.slice(end);
+}
 replace('haversineKm({ lat: center.lat(), lng: center.lng() }, position)','haversineKm({ lat: center.lat, lng: center.lng }, position)');
 replace('    mapRef.current.panTo(position);','    if(isRegionalPoint(position))mapRef.current.panTo(lngLat(position));');
 replace('    const navMap = map as google.maps.Map & { setHeading?: (heading: number) => void; setTilt?: (tilt: number) => void };\n','');
-replace('      navMap.setHeading?.(0);\n      navMap.setTilt?.(0);','      map.setBearing(0);\n      map.setPitch(0);');
+replace('      navMap.setHeading?.(0);\n      navMap.setTilt?.(0);','      if(autoFollowRef.current&&map.getPitch()!==0)map.setPitch(0);');
+// A response arriving after a manual gesture may update the route, but not the camera.
+{
+ const from=s.indexOf('    const focusRoute = (points: LatLng[]) => {');
+ const end=s.indexOf('      if (isNavigationRideStatus(active.status)) {',from);
+ assert.ok(from>=0&&end>from&&end-from<400,'BHO376 route focus boundary');
+ const block=s.slice(from,end);
+ assert.ok(block.includes('lastFitKeyRef.current = fitKey;'),'BHO376 route scope');
+ s=s.slice(0,end)+'      if(!autoFollowRef.current)return;\n'+s.slice(end);
+}
 replace('      const b = new google.maps.LatLngBounds();\n      b.extend(pos);\n      b.extend(dest);\n      points.forEach((p) => b.extend(p));\n      map.fitBounds(b, { top: 110, bottom: Math.round(window.innerHeight * 0.62), left: 56, right: 56 });','      const b=regionalBounds([pos,dest,...points]);\n      if(b){const el=map.getContainer();map.fitBounds(b,{padding:boundedPadding(el.clientWidth,el.clientHeight,{top:110,bottom:Math.round(window.innerHeight*0.62),left:56,right:56}),maxZoom:16,duration:450});}');
 replace('            const b=new google.maps.LatLngBounds();\n            b.extend(position);\n            b.extend({lat:active.destination_lat,lng:active.destination_lng});\n            polyline.forEach((p)=>b.extend(p));','            const b=regionalBounds([position,{lat:active.destination_lat,lng:active.destination_lng},...polyline]);\n            if(!b)return;');
 replace('            m.fitBounds(b,{top:155,right:32,bottom:220,left:32});','            const el=m.getContainer();m.fitBounds(b,{padding:boundedPadding(el.clientWidth,el.clientHeight,{top:155,right:32,bottom:220,left:32}),maxZoom:16,duration:450});');
@@ -90,12 +110,12 @@ replace('  }, [initialMapCenter,mapReadyNonce]);','  }, [initialMapCenter,mapRea
 '    const map=mapRef.current;',
 '    if(active||incoming){idleCameraMapRef.current=null;return;}',
 '    if(!map||!isRegionalPoint(position))return;',
+'    if(!autoFollowRef.current)return;',
 '    if(idleCameraMapRef.current!==map){',
 '      smoothPanZoom(map,position,16,450);',
 '      idleCameraMapRef.current=map;',
 '      return;',
 '    }',
-'    if(!autoFollowRef.current)return;',
 '    const center=map.getCenter();',
 '    if(haversineKm({lat:center.lat,lng:center.lng},position)>0.025){',
 '      map.easeTo({center:lngLat(position),duration:450});',
