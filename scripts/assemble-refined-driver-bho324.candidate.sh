@@ -89,7 +89,7 @@ import os, pathlib, hashlib
 root=pathlib.Path(os.environ["GITHUB_WORKSPACE"])/"scripts"
 pins={
 "apply-driver-video-20261207.candidate.mjs":"363edf23a3ada90acf9c7afafcc77944417cf099",
-"driver-offer-map.candidate.mjs":"bb3124449f5477cda11312926d3fd565ce889e09",
+"driver-offer-map.candidate.mjs":"671cb525f17cec048fc20218c3ce4717b6a0a1ec",
 "driver-offer-reverse-bho231.candidate.ts":"fd0b00e0dba71f92e27a578c07171dc3fe81be37",
 "driver-offer-proximity-bho232.test.mjs":"d33b56a78e07b3b5a758f19fd9c4f0dd0a1c2394",
 "driver-no-google-maps-key-bho218.candidate.mjs":"30b96bf37fd3aaab7c0094ef5ceece71a34ff756",
@@ -151,7 +151,7 @@ phase=web-generator
 # four reviewed files in the ephemeral runner before generating Driver sources.
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/RegionalMapSurface.bho308.candidate.tsx")" = 184eb4a851324fae9706b0bf04490afac4f25ffe
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/regional-map-model.ts")" = 150e879cb44d5d7a297bbb95752db780182a5146
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs")" = 6cf93c964bfd186762846ea8d907f3cf2f14e3e9
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs")" = d059b86ff973c048d9c8b5630bca824fd32798f3
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-navigation/apply-driver-history-duration.mjs")" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-navigation/driver-history-duration.ts")" = c4318eaf66288d68260e850032ae4b766563adee
 test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs")" = db87d5ca0816196eb7bac106415a76e89880a9cc
@@ -165,7 +165,7 @@ cp -- "$GITHUB_WORKSPACE/scripts/hml-navigation/apply-driver-history-duration.mj
 test "$(git -C "$GITHUB_WORKSPACE/migration" diff --name-only | LC_ALL=C sort)" = "$(printf '%s\n' scripts/hml-map-migration/RegionalMapSurface.tsx scripts/hml-map-migration/apply-driver-regional-renderer.mjs scripts/hml-map-migration/regional-map-model.ts scripts/hml-navigation/apply-driver-history-duration.mjs)"
 test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/RegionalMapSurface.tsx")" = 184eb4a851324fae9706b0bf04490afac4f25ffe
 test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/regional-map-model.ts")" = 150e879cb44d5d7a297bbb95752db780182a5146
-test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/apply-driver-regional-renderer.mjs")" = 6cf93c964bfd186762846ea8d907f3cf2f14e3e9
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/apply-driver-regional-renderer.mjs")" = d059b86ff973c048d9c8b5630bca824fd32798f3
 test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs")" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
 echo BHO303_REVIEWED_PATCHERS_STAGED >&3
 echo BHO300_MAP_OVERLAY_STAGED >&3
@@ -176,7 +176,7 @@ node "$GITHUB_WORKSPACE/scripts/prepare-driver-video-20261207.candidate.mjs" "$s
 # BHO300: execute the reviewed navigation patch before the UX patch, exactly once.
 # dependencies/typecheck. Do not modify the historical official emission recipe.
 phase=refinement-overlay
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs")" = e2ae5310e6ceb54809da90cba4157f45bbf1ecf1
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs")" = 4793744a9f2baa296eed3d9ae190e57126f1d611
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs")" = 7a16de632fa97d696eddaef24b36053a374eb3fb
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs")" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
