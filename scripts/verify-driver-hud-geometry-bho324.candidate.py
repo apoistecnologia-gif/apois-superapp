@@ -137,6 +137,15 @@ def verify(path):
         except subprocess.TimeoutExpired:
             raise AssertionError("BHO328_CDP_PROCESS_TIMEOUT") from None
         code=proc.stdout.decode(errors="replace").strip()
+        # A fresh browser profile may recover from a transient launch failure.
+        # Never retry a failed geometry assertion or bypass a CDP failure.
+        if proc.returncode!=0 and code=="BHO328_CHROME_START_FAILED":
+            print("BHO379_CHROME_START_RETRY_FRESH_PROFILE",flush=True)
+            try:
+                proc=subprocess.run([node,str(runner),chrome,temp+"/profile-retry",page.as_uri()],capture_output=True,timeout=90)
+            except subprocess.TimeoutExpired:
+                raise AssertionError("BHO328_CDP_PROCESS_TIMEOUT") from None
+            code=proc.stdout.decode(errors="replace").strip()
         allowed={"BHO328_CHROME_START_FAILED","BHO328_CDP_CONNECT_FAILED","BHO328_CDP_NAVIGATE_FAILED","BHO328_CDP_GEOMETRY_RESULT_FAILED","BHO324_BROWSER_GEOMETRY_FAILED"}
         assert proc.returncode==0 and code=="BHO324_BROWSER_GEOMETRY_OK",code if code in allowed or re.fullmatch(r"BHO337_GEOMETRY_(?:PICKUP|TRIP)_(?:320|360|412|540|800)_(?:BASE|OVERRIDE)",code) else "BHO328_CDP_UNEXPECTED_RESULT"
     print("BHO324_COMPILED_HUD_FULL_WIDTH_10_CASES_OK_NOT_PHYSICAL_APPROVAL")
