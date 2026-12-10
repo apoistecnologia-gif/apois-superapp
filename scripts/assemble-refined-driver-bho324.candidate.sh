@@ -180,7 +180,7 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho29
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs")" = 7a16de632fa97d696eddaef24b36053a374eb3fb
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs")" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 735e7280f5f384afb22e968410007f883bfcc239
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 2278278a71617b6b008191eb2ed3b81746ed8b46
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-offline-guidance-bho400.candidate.mjs")" = 9f08c58f41c0eba96fdb94edeee15442ff76858b
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-offline-guidance-bho400.candidate.mjs"
 node "$GITHUB_WORKSPACE/scripts/apply-driver-offline-guidance-bho400.candidate.mjs" --self-test >&3
@@ -194,6 +194,14 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.cand
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs"
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-menu-bho383.test.mjs")" = da737c46fee3f472f5c55bc395549dc1c8a9f563
 node --test "$GITHUB_WORKSPACE/scripts/driver-menu-bho383.test.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-video-polish-bho419.candidate.mjs")" = 1d8e375614b7a63099a56c220a4ca2d961e4dfff
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-video-polish-bho419.candidate.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-video-polish-bho419.test.mjs")" = 6de3197c92d47008f668d28f05dd4d30838aa078
+node --test "$GITHUB_WORKSPACE/scripts/driver-video-polish-bho419.test.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-history-address-bho420.candidate.mjs")" = 5bcae5e817711f33ffb0a95496328b3c4d8de87a
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-history-address-bho420.candidate.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-history-address-bho420.test.mjs")" = 191b78fef3dae9acd572d8aded19ab7f8017f6b7
+node --test "$GITHUB_WORKSPACE/scripts/driver-history-address-bho420.test.mjs"
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs"
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-guidance-recovery-bho366.test.mjs")" = 3502d1446955473e8c2006a5615161ef2d48d200
 node --test "$GITHUB_WORKSPACE/scripts/driver-guidance-recovery-bho366.test.mjs"
@@ -329,7 +337,7 @@ python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidat
 node scripts/qa/verify-partner-static-assets-v1.mjs superapp/partner-shell/dist
 test "$VITE_APOIS_DRIVER_NAVIGATION_PILOT" = 0
 grep -R -Fq 'data-apois-regional-provider' superapp/partner-shell/dist/modules/motorista
-for marker in data-apois-driver-availability-bho381 data-apois-driver-menu-bho381 data-apois-driver-menu-group-bho381; do
+for marker in data-apois-driver-availability-bho381 data-apois-driver-menu-bho381 data-apois-driver-menu-group-bho381 data-apois-driver-empty-notice-bho419 data-apois-driver-stats-bho419 apois-bho419-stat-label; do
   grep -R -Fq -- "$marker" superapp/partner-shell/dist/modules/motorista
 done
 echo BHO381_COMPILED_MENU_MARKERS_OK_NOT_PHYSICAL_APPROVAL >&3
