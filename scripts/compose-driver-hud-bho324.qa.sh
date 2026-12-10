@@ -157,7 +157,7 @@ node "$GITHUB_WORKSPACE/scripts/prepare-driver-video-20261207.candidate.mjs" "$s
 # BHO300: execute the reviewed navigation patch before the UX patch, exactly once.
 # dependencies/typecheck. Do not modify the historical official emission recipe.
 phase=refinement-overlay
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs")" = 4793744a9f2baa296eed3d9ae190e57126f1d611
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs")" = e2ae5310e6ceb54809da90cba4157f45bbf1ecf1
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs")" = 7a16de632fa97d696eddaef24b36053a374eb3fb
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs")" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
