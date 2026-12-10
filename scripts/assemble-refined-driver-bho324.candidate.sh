@@ -88,10 +88,10 @@ python3 -B - <<'PY'
 import os, pathlib, hashlib
 root=pathlib.Path(os.environ["GITHUB_WORKSPACE"])/"scripts"
 pins={
-"apply-driver-video-20261207.candidate.mjs":"0cbbaf314d27b5667c7ccad7dbb0e59a8615b2c7",
-"driver-offer-map.candidate.mjs":"0c07202f23048b6d96b01182d729f9ec08cfbb80",
+"apply-driver-video-20261207.candidate.mjs":"363edf23a3ada90acf9c7afafcc77944417cf099",
+"driver-offer-map.candidate.mjs":"bb3124449f5477cda11312926d3fd565ce889e09",
 "driver-offer-reverse-bho231.candidate.ts":"fd0b00e0dba71f92e27a578c07171dc3fe81be37",
-"driver-offer-proximity-bho232.test.mjs":"2f296fe4c64f696d78f49c97f18e17320171094b",
+"driver-offer-proximity-bho232.test.mjs":"d33b56a78e07b3b5a758f19fd9c4f0dd0a1c2394",
 "driver-no-google-maps-key-bho218.candidate.mjs":"30b96bf37fd3aaab7c0094ef5ceece71a34ff756",
 "prepare-driver-video-20261207.candidate.mjs":"b21cc5f9875862dac331ccd2440fd42a8887ffdd",
 "driver-app15-lock.candidate.mjs":"7daed70e161ccffd407f732abbbe5aa5131805bc",
@@ -151,7 +151,7 @@ phase=web-generator
 # four reviewed files in the ephemeral runner before generating Driver sources.
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/RegionalMapSurface.bho308.candidate.tsx")" = 3b4b65d560b3e366339d2fd80071cca6aa2a21a9
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/regional-map-model.ts")" = 150e879cb44d5d7a297bbb95752db780182a5146
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs")" = ba682fcb636ed7aa941e91d4f9f229276420a9e4
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs")" = c9b1a267f745b10ee4f82319608bd4d34113372a
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-navigation/apply-driver-history-duration.mjs")" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/hml-navigation/driver-history-duration.ts")" = c4318eaf66288d68260e850032ae4b766563adee
 test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs")" = db87d5ca0816196eb7bac106415a76e89880a9cc
@@ -162,15 +162,16 @@ cp -- "$GITHUB_WORKSPACE/scripts/hml-map-migration/RegionalMapSurface.bho308.can
 cp -- "$GITHUB_WORKSPACE/scripts/hml-map-migration/regional-map-model.ts" "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/regional-map-model.ts"
 cp -- "$GITHUB_WORKSPACE/scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs" "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/apply-driver-regional-renderer.mjs"
 cp -- "$GITHUB_WORKSPACE/scripts/hml-navigation/apply-driver-history-duration.mjs" "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs"
-test "$(git -C "$GITHUB_WORKSPACE/migration" diff --name-only | LC_ALL=C sort)" = "$(printf '%s\n' scripts/hml-map-migration/RegionalMapSurface.tsx scripts/hml-map-migration/regional-map-model.ts scripts/hml-navigation/apply-driver-history-duration.mjs)"
+test "$(git -C "$GITHUB_WORKSPACE/migration" diff --name-only | LC_ALL=C sort)" = "$(printf '%s\n' scripts/hml-map-migration/RegionalMapSurface.tsx scripts/hml-map-migration/apply-driver-regional-renderer.mjs scripts/hml-map-migration/regional-map-model.ts scripts/hml-navigation/apply-driver-history-duration.mjs)"
 test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/RegionalMapSurface.tsx")" = 3b4b65d560b3e366339d2fd80071cca6aa2a21a9
 test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/regional-map-model.ts")" = 150e879cb44d5d7a297bbb95752db780182a5146
-test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/apply-driver-regional-renderer.mjs")" = ba682fcb636ed7aa941e91d4f9f229276420a9e4
+test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-map-migration/apply-driver-regional-renderer.mjs")" = c9b1a267f745b10ee4f82319608bd4d34113372a
 test "$(git hash-object "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/apply-driver-history-duration.mjs")" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
 echo BHO303_REVIEWED_PATCHERS_STAGED >&3
 echo BHO300_MAP_OVERLAY_STAGED >&3
 node "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/prepare-qa307-official-web.mjs" "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/transport"
 phase=video-overlay
+node --test "$GITHUB_WORKSPACE/scripts/driver-offer-proximity-bho232.test.mjs"
 node "$GITHUB_WORKSPACE/scripts/prepare-driver-video-20261207.candidate.mjs" "$stage"
 # BHO300: execute the reviewed navigation patch before the UX patch, exactly once.
 # dependencies/typecheck. Do not modify the historical official emission recipe.
@@ -278,8 +279,8 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py" superapp/partner-shell/dist/modules/motorista
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-refined-private-shell-bho318.candidate.py")" = 9a65bb3d52ed79d584ca29d7d748cb668b111efc
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-private-shell-bho318.candidate.py" --web superapp/partner-shell/dist/modules/motorista
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = 8736013a351809a0d0e5a7285f74c003adf82710
-python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py" superapp/partner-shell/dist/modules/motorista
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = f980c3323cd443ec9c2f6d6a1335bdea5224632a
+python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py" superapp/partner-shell/dist/modules/motorista >&3
 echo BHO324_COMPILED_HUD_GEOMETRY_OK >&3
 echo BHO319_WEB_SESSION_PRECHECK_OK >&3
 echo EXACT_ORIGINAL_NON_DRIVER_WEB_ASSETS_REUSED
@@ -332,7 +333,7 @@ aapt="$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt"
 if "$signer" verify --verbose "$apk"; then exit 1; else test "$?" = 1; fi
 python3 -B "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho263.candidate.py" "$apk"
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py" "$apk"
-python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py" "$apk"
+python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py" "$apk" >&3
 echo BHO324_FINAL_APK_HUD_GEOMETRY_OK >&3
 "$aapt" dump badging "$apk" | node scripts/qa/verify-android-apk-badging-v1.mjs br.com.apois.parceiro "$PARTNER_VERSION_CODE" "$PARTNER_VERSION_NAME"
 "$aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/partner-final-manifest.txt"

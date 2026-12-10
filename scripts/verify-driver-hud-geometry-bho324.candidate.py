@@ -32,7 +32,7 @@ def verify(path):
     for phase in PHASES:
         marker="data-apois-qa221-"+phase+"-hud"
         windows=[s[m.start():m.start()+600] for s in js for m in re.finditer(re.escape(marker),s)]
-        assert len(windows)==1 and NEW in windows[0] and OLD not in windows[0], "BHO324_HUD_CLASS_MISMATCH"
+        assert len(windows)==1 and NEW in windows[0] and OLD not in windows[0], "BHO324_HUD_CLASS_MISMATCH_"+phase.upper()
     relevant=[s for s in css if "data-apois-qa221-pickup-hud" in s and "data-apois-nav-guidance-v2" in s]
     assert relevant and any("translate:none!important" in s or "translate: none !important" in s for s in relevant), "BHO324_TRANSLATE_RESET_MISSING"
     stylesheet="\n".join(relevant)
@@ -48,10 +48,28 @@ def verify(path):
     with tempfile.TemporaryDirectory(prefix="apois-bho324-") as temp:
         page=pathlib.Path(temp)/"geometry.html"
         page.write_text("<!doctype html><html><head><meta charset='utf-8'></head><body>"+"".join(frames)+script+"</body></html>")
-        proc=subprocess.run([chrome,"--headless","--no-sandbox","--disable-gpu","--disable-dev-shm-usage","--disable-background-networking","--host-resolver-rules=MAP * ~NOTFOUND","--no-first-run","--no-default-browser-check","--user-data-dir="+temp+"/profile","--dump-dom","--virtual-time-budget=8000",page.as_uri()],capture_output=True,timeout=60)
-        assert proc.returncode==0 and b'<body data-result="BHO324_BROWSER_GEOMETRY_OK">' in proc.stdout,"BHO324_BROWSER_GEOMETRY_FAILED"
+        # CDP reads the live DOM rather than relying on dump-dom virtual time.
+        runner=pathlib.Path(temp)/"geometry.mjs"
+        runner.write_text("\nimport {spawn} from \"node:child_process\";\nimport {readFile} from \"node:fs/promises\";\nimport {join} from \"node:path\";\nconst [chrome,profile,url]=process.argv.slice(2);\nconst child=spawn(chrome,[\"--headless\",\"--no-sandbox\",\"--disable-gpu\",\"--disable-dev-shm-usage\",\"--disable-background-networking\",\"--host-resolver-rules=MAP * ~NOTFOUND\",\"--no-first-run\",\"--no-default-browser-check\",\"--remote-debugging-port=0\",\"--user-data-dir=\"+profile,\"about:blank\"],{stdio:\"ignore\"});\nlet socket;\nconst sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));\nlet stage=\"CHROME_START\";\ntry{\n let port;\n for(let i=0;i<80;i++){\n  if(child.exitCode!==null)throw Error(\"chrome exited\");\n  try{port=Number((await readFile(join(profile,\"DevToolsActivePort\"),\"utf8\")).split(\"\\n\")[0]);if(port>0)break;}catch{}\n  await sleep(100);\n }\n if(!port)throw Error(\"no port\");\n stage=\"CDP_CONNECT\";\n const targets=await (await fetch(\"http://127.0.0.1:\"+port+\"/json/list\",{signal:AbortSignal.timeout(3000)})).json();\n const target=targets.find(t=>t.type===\"page\");\n if(!target)throw Error(\"no page\");\n socket=new WebSocket(target.webSocketDebuggerUrl);\n await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(\"socket timeout\")),5000);socket.onopen=()=>{clearTimeout(timer);resolve()};socket.onerror=()=>{clearTimeout(timer);reject(Error(\"socket error\"))};});\n let id=0;const pending=new Map();\n socket.onmessage=e=>{const message=JSON.parse(e.data);const p=pending.get(message.id);if(p){pending.delete(message.id);clearTimeout(p.timer);message.error?p.reject(Error(\"cdp error\")):p.resolve(message.result);}};\n const send=(method,params={})=>new Promise((resolve,reject)=>{const key=++id;const timer=setTimeout(()=>{pending.delete(key);reject(Error(\"cdp timeout\"));},5000);pending.set(key,{resolve,reject,timer});socket.send(JSON.stringify({id:key,method,params}));});\n stage=\"CDP_NAVIGATE\";\n await send(\"Page.enable\");const nav=await send(\"Page.navigate\",{url});if(nav.errorText)throw Error(\"navigation\");\n stage=\"CDP_GEOMETRY_RESULT\";\n for(let i=0;i<100;i++){\n  const result=await send(\"Runtime.evaluate\",{expression:\"document.body?.dataset.result || ''\",returnByValue:true});\n  const value=result.result?.value;\n  if(typeof value===\"string\"&&/^BHO324_BROWSER_GEOMETRY_(?:OK|FAILED)$/.test(value)){process.stdout.write(value);process.exitCode=value.endsWith(\"_OK\")?0:1;stage=\"DONE\";break;}\n  await sleep(100);\n }\n if(stage!==\"DONE\")throw Error(\"no result\");\n}catch{process.stdout.write(\"BHO328_\"+stage+\"_FAILED\");process.exitCode=1;}\nfinally{try{socket?.close();}catch{}child.kill(\"SIGTERM\");}\n")
+        node=shutil.which("node")
+        assert node,"BHO328_NODE_REQUIRED"
+        try:
+            proc=subprocess.run([node,str(runner),chrome,temp+"/profile",page.as_uri()],capture_output=True,timeout=60)
+        except subprocess.TimeoutExpired:
+            raise AssertionError("BHO328_CDP_PROCESS_TIMEOUT") from None
+        code=proc.stdout.decode(errors="replace").strip()
+        allowed={"BHO328_CHROME_START_FAILED","BHO328_CDP_CONNECT_FAILED","BHO328_CDP_NAVIGATE_FAILED","BHO328_CDP_GEOMETRY_RESULT_FAILED","BHO324_BROWSER_GEOMETRY_FAILED"}
+        assert proc.returncode==0 and code=="BHO324_BROWSER_GEOMETRY_OK",code if code in allowed else "BHO328_CDP_UNEXPECTED_RESULT"
     print("BHO324_COMPILED_HUD_FULL_WIDTH_10_CASES_OK_NOT_PHYSICAL_APPROVAL")
 
 if __name__=="__main__":
     assert len(sys.argv)==2
-    verify(pathlib.Path(sys.argv[1]))
+    try:
+        verify(pathlib.Path(sys.argv[1]))
+    except AssertionError as e:
+        code=str(e)
+        print(code if re.fullmatch(r"BHO(?:324|328)_[A-Z0-9_]+",code) else "BHO328_STATIC_ASSERTION_FAILED",flush=True)
+        sys.exit(1)
+    except Exception:
+        print("BHO328_VERIFIER_UNEXPECTED_ERROR",flush=True)
+        sys.exit(1)

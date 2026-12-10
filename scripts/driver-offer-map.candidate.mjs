@@ -14,7 +14,9 @@ export function usableOfferAddress(...values){
  for(const value of values){
   if(typeof value!=="string")continue;
   const text=value.trim();
-  if(!text||/^(?:ponto de embarque(?: no mapa)?|localiza[çc][ãa]o atual|local selecionado(?: no mapa)?|endereço (?:indisponível|não identificado)|não identificado|embarque|gps|—|-|null|undefined)(?:[. ]*)$/i.test(text))continue;
+  // Reject complete generic labels and compounds consisting solely of placeholders.
+  const generic=/^(?:ponto de embarque(?:(?: marcado)? no mapa)?|localiza[çc][ãa]o (?:atual|disponível)|local selecionado(?: no mapa)?|endereço (?:indisponível|não identificado(?: nesta região)?|não confirmado)|não identificado(?: nesta região)?|embarque|gps|—|-|null|undefined)(?:[. ]*)$/i;
+  if(!text||generic.test(text)||text.split(/\s*(?:[—–·|]|\s-\s)\s*/u).every(part=>!part.trim()||generic.test(part.trim())))continue;
   return text;
  }
  return null;
@@ -27,6 +29,14 @@ export function offerPickupSeparation(origin,pickup){
  const x=Math.sin((origin.lat-pickup.lat)*rad/2)**2+Math.cos(origin.lat*rad)*Math.cos(pickup.lat*rad)*Math.sin((origin.lng-pickup.lng)*rad/2)**2;
  const meters=12742017.6*Math.asin(Math.sqrt(Math.min(1,Math.max(0,x))));
  return Number.isFinite(meters)?meters:null;
+}
+// BHO328: presentation only; existing GPS age and accuracy policy remains authoritative.
+export function offerPickupPresentation(separation,leg,online,profile,routeKey,routeError){
+ if(!online)return {metric:"—",status:"Sem conexão"};
+ const near=separation!==null&&Number.isFinite(separation)&&separation>=0&&separation<=25;
+ if(leg&&(!near||leg.km>0.025||leg.minutes>1))return {metric:leg.minutes+" min · "+(leg.km<0.1?Math.round(leg.km*1000)+" m":leg.km.toFixed(1)+" km"),status:"Estimativa pela rota viária"};
+ if(near)return {metric:"Embarque próximo",status:leg?"GPS · rota viária curta; confira o ponto":!profile?"GPS · confirme o veículo":routeKey&&routeError===routeKey?"GPS · rota indisponível; confira o ponto":separation===0?"GPS · pontos coincidentes; confira o ponto":"GPS · proximidade aproximada; confira o ponto"};
+ return {metric:"—",status:!profile?"Confirme o veículo":!routeKey?"Aguardando GPS preciso":routeError===routeKey?"Rota indisponível · ponto marcado no mapa":"Calculando rota de embarque…"};
 }
 export function patchOfferMap(route,surface,adapter){
  const state=[
@@ -47,7 +57,7 @@ export function patchOfferMap(route,surface,adapter){
  '  const offerTripKey=offerMapKey&&offerProfile&&offerNetwork.online&&offerStops&&offerStops.every(isRegionalPoint)?JSON.stringify([offerMapKey,offerProfile,offerNetwork.epoch]):null;',
  '  const offerPickupBaseKey=offerTripKey&&isRegionalPoint(position)&&roadFixIsCurrent(position,roadFix,offerNow)?JSON.stringify([offerTripKey,Math.round(position.lat*1000),Math.round(position.lng*1000)]):null;',
  '  const pickupSeparation=offerLive&&offerNetwork.online&&isRegionalPoint(position)&&isRegionalPoint(offerPickup)&&roadFixIsCurrent(position,roadFix,offerNow)?driverOfferSeparation(position,offerPickup):null;',
- '  const pickupCoincident=pickupSeparation!==null&&pickupSeparation<1;',
+ '  const pickupCoincident=pickupSeparation===0;',
  '  const pickupNear=pickupSeparation!==null&&pickupSeparation<=25;',
  '  const offerPickupKey=!pickupCoincident&&offerPickupBaseKey?JSON.stringify([offerPickupBaseKey,pickupNear]):null;',
  '  type OfferLeg={points:LatLng[];km:number;minutes:number};',
@@ -90,7 +100,7 @@ export function patchOfferMap(route,surface,adapter){
  '    const profile=offerProfile==="motorcycle"?{navigationProfile:"motorcycle" as const}:{};',
  '    let retry:number|undefined;let attempts=0;',
  '    const live=()=>!disposed&&!controller.signal.aborted&&offerKeysRef.current.pickup===key&&Date.now()<offerDeadline&&navigator.onLine&&document.visibilityState!=="hidden"&&roadFixIsCurrent(positionRef.current,roadFixRef.current,Date.now());',
- '    const attempt=()=>{if(!live()||!positionRef.current)return;const current=positionRef.current;const origin={lat:current.lat,lng:current.lng};const separation=driverOfferSeparation(origin,offerPickup);if(separation===null||separation<1)return;attempts++;',
+ '    const attempt=()=>{if(!live()||!positionRef.current)return;const current=positionRef.current;const origin={lat:current.lat,lng:current.lng};const separation=driverOfferSeparation(origin,offerPickup);if(separation===null||separation===0)return;attempts++;',
  '      void computeDriverRoute({data:{origin,destination:offerPickup,...profile},signal:controller.signal}).then(r=>{',
  '        if(!live())return;setPickupPreview({key,leg:convertOfferLeg(r)});setOfferPickupError(null);',
  '      }).catch(()=>{if(!live())return;if(attempts<3&&offerDeadline-Date.now()>1500){retry=window.setTimeout(attempt,800*attempts);}else{setPickupPreview(null);setOfferPickupError(key);}});',
@@ -98,8 +108,7 @@ export function patchOfferMap(route,surface,adapter){
  '    const start=window.setTimeout(attempt,0);',
  '    return()=>{disposed=true;controller.abort();window.clearTimeout(deadlineTimer);window.clearTimeout(start);if(retry!==undefined)window.clearTimeout(retry);};',
  '  },[offerPickupKey]);',
- '  const pickupStatus=visiblePickup?"Estimativa pela rota viária":!offerNetwork.online?"Sem conexão":pickupCoincident?"GPS indica pontos coincidentes · confira o embarque":pickupNear?"Embarque próximo · distância em linha reta (GPS)":!offerProfile?"Confirme o veículo":!offerPickupKey?"Aguardando GPS preciso":offerPickupError===offerPickupKey?"Rota indisponível · ponto marcado no mapa":"Calculando rota de embarque…";',
- '  const pickupMetric=visiblePickup?visiblePickup.minutes+" min · "+(visiblePickup.km<0.1?Math.round(visiblePickup.km*1000)+" m":visiblePickup.km.toFixed(1)+" km"):pickupNear&&pickupSeparation!==null?(pickupCoincident?"Menos de 1 m pelo GPS":Math.round(pickupSeparation)+" m pelo GPS"):"—";',
+ '  const {status:pickupStatus,metric:pickupMetric}=driverOfferPickupPresentation(pickupSeparation,visiblePickup,offerNetwork.online,offerProfile,offerPickupKey,offerPickupError);',
  '  const tripStatus=visibleTrip?"Estimativa pela rota viária":!offerNetwork.online?"Sem conexão":!offerProfile?"Confirme o veículo":!offerTripKey||offerTripError===offerTripKey?"Rota de viagem indisponível":"Calculando rota de viagem…";',
  '  const offerManualCamera=useRef<{key:string;manual:boolean}|null>(null);',
  '  useEffect(()=>{if(!offerMapKey){offerManualCamera.current=null;return;}const map=mapRef.current;if(!map)return;if(offerManualCamera.current?.key!==offerMapKey)offerManualCamera.current={key:offerMapKey,manual:false};',
@@ -112,7 +121,7 @@ export function patchOfferMap(route,surface,adapter){
  '  },[offerMapKey,mapReadyNonce,visibleOffer]);'
  ].join("\n");
  route=once(route,'  const regionalDriverMarkers=useMemo(()=>{',state+'\n  const regionalDriverMarkers=useMemo(()=>{');
- route='import {createReverseClient as createDriverOfferReverse,ORIGIN as DRIVER_OFFER_MAPS_ORIGIN} from "@/lib/driver-offer-reverse";\nimport {chooseDriverOfferAddress,driverOfferSeparation} from "@/lib/driver-offer-address";\nimport {decodeRegionalRoute as decodeOfferRoute} from "@/lib/hml-regional-route-client";\nimport {deadlineMs as offerDeadlineMs} from "@/lib/offer-deadline.mjs";\n'+route;
+ route='import {createReverseClient as createDriverOfferReverse,ORIGIN as DRIVER_OFFER_MAPS_ORIGIN} from "@/lib/driver-offer-reverse";\nimport {chooseDriverOfferAddress,driverOfferSeparation,driverOfferPickupPresentation} from "@/lib/driver-offer-address";\nimport {decodeRegionalRoute as decodeOfferRoute} from "@/lib/hml-regional-route-client";\nimport {deadlineMs as offerDeadlineMs} from "@/lib/offer-deadline.mjs";\n'+route;
  route=once(route,'    return points;\n  },[position,online,showDemandZones,demandZones,active,roadGuidance]);','    if(offerMapKey&&isRegionalPoint(offerPickup)&&isRegionalPoint(offerDestination)){points.push({...offerPickup,kind:"pickup"},{...offerDestination,kind:"destination"});(offerStops??[]).forEach((p,i)=>{if(isRegionalPoint(p))points.push({...p,kind:"stop",order:i+1});});}\n    return points;\n  },[position,online,showDemandZones,demandZones,active,roadGuidance,offerMapKey]);');
  route=once(route,'markers={regionalDriverMarkers}','markers={regionalDriverMarkers} offerPickupRoute={visibleOffer?.pickup?.points} offerTripRoute={visibleOffer?.trip?.points}');
  route=once(route,'<IncomingOffer key={incoming.id}','<IncomingOffer key={incoming.id} offerRoad={visibleOffer} pickupDisplay={pickupDisplay} pickupMetric={pickupMetric} pickupStatus={pickupStatus} tripStatus={tripStatus} offerVehicle={offerProfile} onOfferVehicle={profile=>{if(userId&&incomingRef.current?.id===incoming.id&&incomingRef.current?.category==="envios"&&computeOfferCountdown(incomingRef.current)>0){setEnviosVehicle({userId,rideId:incoming.id,profile});}}} onOfferBusy={busy=>setOfferBusy(previous=>busy?incoming.id:previous===incoming.id?null:previous)}');
