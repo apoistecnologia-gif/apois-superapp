@@ -44,8 +44,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = 23dac3086b23aa58a05b95d62d61244f7b667dbe
-          test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = 07955f29ea8d13ca1f943f9a424a44c714ef462a
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = df0b0e1b61dec8ea554460bdf1bf9d5f9c1a79f0
+          test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = 75361e0251cc986259e11bcc806fc759a2325fee
+          test "$(git hash-object scripts/apply-driver-menu-bho381.candidate.mjs)" = d0fc4d22a2fd9b1b89fc2a23ad3d67d22102076a
+          node --check scripts/apply-driver-menu-bho381.candidate.mjs
           test "$(git hash-object scripts/apply-driver-ux-bho300.candidate.mjs)" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
           test "$(git hash-object scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs)" = d059b86ff973c048d9c8b5630bca824fd32798f3
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
@@ -182,7 +184,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = 23dac3086b23aa58a05b95d62d61244f7b667dbe
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = df0b0e1b61dec8ea554460bdf1bf9d5f9c1a79f0
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
           bash -n scripts/compose-driver-hud-bho324.qa.sh

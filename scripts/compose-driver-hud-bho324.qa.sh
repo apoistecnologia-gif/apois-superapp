@@ -161,7 +161,9 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho29
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs")" = 7a16de632fa97d696eddaef24b36053a374eb3fb
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs")" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 07955f29ea8d13ca1f943f9a424a44c714ef462a
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 75361e0251cc986259e11bcc806fc759a2325fee
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs")" = d0fc4d22a2fd9b1b89fc2a23ad3d67d22102076a
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs"
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs"
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-guidance-recovery-bho366.test.mjs")" = 3502d1446955473e8c2006a5615161ef2d48d200
 node --test "$GITHUB_WORKSPACE/scripts/driver-guidance-recovery-bho366.test.mjs"
@@ -217,6 +219,30 @@ test ! -d .work/partner-entregador/dist
 test ! -d .work/partner-entregador/.output
 phase=refinement-contract
 root=.work/partner-motorista
+python3 -B - "$root" <<'BHO381PY'
+import pathlib,sys
+root=pathlib.Path(sys.argv[1])
+route=(root/"src/routes/motorista.app.tsx").read_text()
+menu=(root/"src/components/DriverSideMenu.tsx").read_text()
+css=(root/"src/styles.css").read_text()
+assert route.count('data-apois-driver-availability-bho381="true"')==1
+assert route.count('onClick={toggleOnline}')==1
+a=route.index('data-apois-driver-availability-bho381="true"');b=route.index('</button>',a)
+assert 'aria-checked={online}' in route[a:b] and 'disabled={(!online&&!!effectiveStatusBlock)||gpsStatus==="loading"}' in route[a:b]
+assert '!active && !incoming && !ratingRide' in route[max(0,a-100):a]
+a=route.index('homeControls=');b=route.index('</div>:null}',a)
+assert 'onClick={toggleOnline}' not in route[a:b] and 'effectiveStatusBlock' in route[a:b] and '<IdleBottomPanel' in route[a:b]
+assert 'data-apois-driver-search-footer' in route and 'ApoisDriverSearchStatus' in route
+assert menu.count('data-apois-driver-menu-group-bho381')==3
+assert menu.count('openOperationalTool("calls")')==1 and menu.count('openOperationalTool("status")')==1
+for label in ('Operação','Conta e aplicativo','Segurança e suporte','Ganhos','Carteira'):
+    assert label in menu
+for marker in ('data-apois-driver-sidebar-profile-v3','profile?.rating','profile?.total_ratings','handleSwitchPartnerProfile','onLogout','onOpenChange={onOpenChange}'):
+    assert marker in menu
+assert menu.count('{homeControls}')==1 and menu.index('data-apois-driver-sidebar-profile-v3')<menu.index('{homeControls}')
+assert 'APOIS_DRIVER_MENU_BHO381' in css
+print("BHO381_SOURCE_MENU_MAP_SWITCH_CONTRACT_OK")
+BHO381PY
 grep -Fq 'APOIS_DRIVER_HUD_BHO293' "$root/src/styles.css"
 grep -Fq 'pickupAtSamePoint' "$root/src/routes/motorista.app.tsx"
 grep -Fq 'roadPreviewKey.current!==routeRequestKey' "$root/src/routes/motorista.app.tsx"
@@ -262,6 +288,10 @@ python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidat
 node scripts/qa/verify-partner-static-assets-v1.mjs superapp/partner-shell/dist
 test "$VITE_APOIS_DRIVER_NAVIGATION_PILOT" = 0
 grep -R -Fq 'data-apois-regional-provider' superapp/partner-shell/dist/modules/motorista
+for marker in data-apois-driver-availability-bho381 data-apois-driver-menu-bho381 data-apois-driver-menu-group-bho381; do
+  grep -R -Fq -- "$marker" superapp/partner-shell/dist/modules/motorista
+done
+echo BHO381_COMPILED_MENU_MARKERS_OK_NOT_PHYSICAL_APPROVAL >&3
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py")" = 6c8bee98924cc244e3af797658a3ad4fbb7e2684
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py" superapp/partner-shell/dist/modules/motorista
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = abc1bd71c3104b4a8219b953a7323b2d852fc12a
