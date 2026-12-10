@@ -16,10 +16,12 @@ def transform(source, workspace):
     polish = invocation("apply-driver-video-polish-bho419.candidate.mjs")
     history = invocation("apply-driver-history-address-bho420.candidate.mjs")
     watchdog = invocation("apply-driver-watchdog-bho421.candidate.mjs")
-    if source.count(base) != 1 or nav in source or ux in source or menu in source or tracking in source or polish in source or history in source or watchdog in source:
+    idle_zoom = invocation("apply-driver-idle-zoom-bho423.candidate.mjs")
+    photo_preview = invocation("apply-driver-photo-preview-bho423.candidate.mjs")
+    if source.count(base) != 1 or nav in source or ux in source or menu in source or tracking in source or polish in source or history in source or watchdog in source or idle_zoom in source or photo_preview in source:
         raise ValueError("BHO300_OVERLAY_INPUT_REJECTED")
     block = "\n".join((base, "echo BHO300_STEP_NAVIGATION", nav,
-                       "echo BHO300_STEP_UX", ux, "echo BHO381_STEP_MENU", menu, "echo BHO402_STEP_TRACKING", tracking, "echo BHO419_STEP_POLISH", polish, "echo BHO420_STEP_HISTORY", history, "echo BHO422_STEP_WATCHDOG", watchdog))
+                       "echo BHO300_STEP_UX", ux, "echo BHO381_STEP_MENU", menu, "echo BHO402_STEP_TRACKING", tracking, "echo BHO419_STEP_POLISH", polish, "echo BHO420_STEP_HISTORY", history, "echo BHO422_STEP_WATCHDOG", watchdog, "echo BHO423_STEP_IDLE_ZOOM", idle_zoom, "echo BHO423_STEP_PHOTO", photo_preview))
     result = source.replace(base, block)
     for token, marker in (
         ("cd \"$MOTORISTA\"\nbun install --lockfile-only", "BHO300_STEP_DEPENDENCIES"),
@@ -28,10 +30,10 @@ def transform(source, workspace):
     ):
         if token in result:
             result = result.replace(token, "echo " + marker + "\n" + token)
-    for call in (base, nav, ux, menu, tracking, polish, history, watchdog):
+    for call in (base, nav, ux, menu, tracking, polish, history, watchdog, idle_zoom, photo_preview):
         if result.count(call) != 1:
             raise ValueError("BHO300_OVERLAY_DUPLICATE")
-    if not result.index(base) < result.index(nav) < result.index(ux) < result.index(menu) < result.index(tracking) < result.index(polish) < result.index(history) < result.index(watchdog):
+    if not result.index(base) < result.index(nav) < result.index(ux) < result.index(menu) < result.index(tracking) < result.index(polish) < result.index(history) < result.index(watchdog) < result.index(idle_zoom) < result.index(photo_preview):
         raise ValueError("BHO300_OVERLAY_ORDER_REJECTED")
     return result
 
@@ -40,7 +42,7 @@ def self_test():
     base = "node " + json.dumps(root + "/scripts/apply-driver-video-20261207.candidate.mjs") + ' "$MOTORISTA"'
     source = "#!/bin/bash\n" + base + "\nbun run typecheck\nnpm run build:motorista\n"
     output = transform(source, root)
-    assert output.index(base) < output.index("apply-driver-refinement-bho295.candidate.mjs") < output.index("apply-driver-ux-bho300.candidate.mjs") < output.index("apply-driver-menu-bho381.candidate.mjs") < output.index("apply-driver-camera-bho402.candidate.mjs") < output.index("apply-driver-video-polish-bho419.candidate.mjs") < output.index("apply-driver-history-address-bho420.candidate.mjs") < output.index("apply-driver-watchdog-bho421.candidate.mjs") < output.index("bun run typecheck")
+    assert output.index(base) < output.index("apply-driver-refinement-bho295.candidate.mjs") < output.index("apply-driver-ux-bho300.candidate.mjs") < output.index("apply-driver-menu-bho381.candidate.mjs") < output.index("apply-driver-camera-bho402.candidate.mjs") < output.index("apply-driver-video-polish-bho419.candidate.mjs") < output.index("apply-driver-history-address-bho420.candidate.mjs") < output.index("apply-driver-watchdog-bho421.candidate.mjs") < output.index("apply-driver-idle-zoom-bho423.candidate.mjs") < output.index("apply-driver-photo-preview-bho423.candidate.mjs") < output.index("bun run typecheck")
     assert 'node "' + root + '/scripts/apply-driver-refinement-bho295.candidate.mjs" "$MOTORISTA"' in output
     assert "BHO300_STEP_TYPECHECK" in output and "BHO300_STEP_WEB_BUILD" in output
     for bad in ("", source + base, output):

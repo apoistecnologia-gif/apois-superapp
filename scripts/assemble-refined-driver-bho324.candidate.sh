@@ -180,7 +180,7 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho29
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.candidate.mjs")" = 7a16de632fa97d696eddaef24b36053a374eb3fb
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs")" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 7f562ce0a5326192c1fe86781a712f50bd9b6dbf
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = faac5ce4df0c3e96fad4f9b59ba85d29c3a267fb
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-offline-guidance-bho400.candidate.mjs")" = 9f08c58f41c0eba96fdb94edeee15442ff76858b
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-offline-guidance-bho400.candidate.mjs"
 node "$GITHUB_WORKSPACE/scripts/apply-driver-offline-guidance-bho400.candidate.mjs" --self-test >&3
@@ -211,6 +211,20 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-watchdog-bho421.test.m
 node --test "$GITHUB_WORKSPACE/scripts/driver-watchdog-bho421.test.mjs"
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-watchdog-lifecycle-bho422.test.mjs")" = c8fa1674a9c025561d2cd9519d7f44ebb688cc1b
 node --test "$GITHUB_WORKSPACE/scripts/driver-watchdog-lifecycle-bho422.test.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-idle-zoom-bho423.mjs")" = aaebea22a25ab7943fb93f5ebc1a8acd1d2cd2da
+node --check "$GITHUB_WORKSPACE/scripts/driver-idle-zoom-bho423.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-idle-zoom-bho423.d.mts")" = 40f9e43a1f4b083936d7edd6392b09928934f507
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-idle-zoom-bho423.candidate.mjs")" = 839514b2a441a6dfec3739a77dbdeb32fe0d2845
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-idle-zoom-bho423.candidate.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-idle-zoom-bho423.test.mjs")" = acfd6a961a5508e53d128d97f6b2cfd101208058
+node --test "$GITHUB_WORKSPACE/scripts/driver-idle-zoom-bho423.test.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-photo-preview-bho423.mjs")" = 5fcec9dd5c894becfba108631a93f8073d029765
+node --check "$GITHUB_WORKSPACE/scripts/driver-photo-preview-bho423.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-photo-preview-bho423.d.mts")" = bf91c560f0cfc45724e2fb98f5679e5b3cd896d0
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-photo-preview-bho423.candidate.mjs")" = 3cee4ede7bac3d7025629392679fff2703742f3d
+node --check "$GITHUB_WORKSPACE/scripts/apply-driver-photo-preview-bho423.candidate.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-photo-preview-bho423.test.mjs")" = 4bb8ce99ecdde451b49315594916cc943f69438f
+node --test "$GITHUB_WORKSPACE/scripts/driver-photo-preview-bho423.test.mjs"
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs"
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-guidance-recovery-bho366.test.mjs")" = 3502d1446955473e8c2006a5615161ef2d48d200
 node --test "$GITHUB_WORKSPACE/scripts/driver-guidance-recovery-bho366.test.mjs"
@@ -277,6 +291,12 @@ grep -Fq 'bho422StopRef.current' "$root/src/routes/motorista.app.tsx"
 grep -Fq 'startWatch(true);' "$root/src/routes/motorista.app.tsx"
 grep -Fq 'supabase.auth.onAuthStateChange' "$root/src/routes/motorista.app.tsx"
 echo BHO422_SHARED_WATCHDOG_SOURCE_CONTRACT_OK >&3
+grep -Fq 'APOIS_BHO423_IDLE_ZOOM' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'bho423Zoom.save(userId,map.getZoom(),Date.now())' "$root/src/routes/motorista.app.tsx"
+grep -Fq 'APOIS_BHO423_PHOTO_PREVIEW' "$root/src/components/ProfilePhotoUploader.tsx"
+grep -Fq 'if(ready)setPreview(signedUrl)' "$root/src/components/ProfilePhotoUploader.tsx"
+grep -Fq '<ProfilePhotoUploader key={userId} userId={userId}' "$root/src/routes/motorista.perfil.tsx"
+echo BHO423_IDLE_ZOOM_AND_PHOTO_SOURCE_CONTRACT_OK >&3
 grep -Fq 'headingKnown' "$root/src/components/maps/regional-map-model.ts"
 grep -Fq 'headingKnown' "$root/src/components/maps/RegionalMapSurface.tsx"
 grep -Fq 'APOIS_BHO414_VEHICLE_VISIBLE_WITHOUT_COURSE' "$root/src/components/maps/RegionalMapSurface.tsx"

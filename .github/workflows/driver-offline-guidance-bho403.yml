@@ -47,8 +47,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = ad186f3b6bb8a96defaff9dae46e2ea0d83b52d6
-          test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = 7f562ce0a5326192c1fe86781a712f50bd9b6dbf
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = cf8f50e66767c49852e9c50072cd328973df47f8
+          test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = faac5ce4df0c3e96fad4f9b59ba85d29c3a267fb
           test "$(git hash-object scripts/apply-driver-menu-bho381.candidate.mjs)" = f952fb504d89d15bcf7ff768facfa14bd592db69
           node --check scripts/apply-driver-menu-bho381.candidate.mjs
           test "$(git hash-object scripts/driver-menu-bho383.test.mjs)" = da737c46fee3f472f5c55bc395549dc1c8a9f563
@@ -70,6 +70,20 @@ jobs:
           node --test scripts/driver-watchdog-bho421.test.mjs
           test "$(git hash-object scripts/driver-watchdog-lifecycle-bho422.test.mjs)" = c8fa1674a9c025561d2cd9519d7f44ebb688cc1b
           node --test scripts/driver-watchdog-lifecycle-bho422.test.mjs
+          test "$(git hash-object scripts/driver-idle-zoom-bho423.mjs)" = aaebea22a25ab7943fb93f5ebc1a8acd1d2cd2da
+          node --check scripts/driver-idle-zoom-bho423.mjs
+          test "$(git hash-object scripts/driver-idle-zoom-bho423.d.mts)" = 40f9e43a1f4b083936d7edd6392b09928934f507
+          test "$(git hash-object scripts/apply-driver-idle-zoom-bho423.candidate.mjs)" = 839514b2a441a6dfec3739a77dbdeb32fe0d2845
+          node --check scripts/apply-driver-idle-zoom-bho423.candidate.mjs
+          test "$(git hash-object scripts/driver-idle-zoom-bho423.test.mjs)" = acfd6a961a5508e53d128d97f6b2cfd101208058
+          node --test scripts/driver-idle-zoom-bho423.test.mjs
+          test "$(git hash-object scripts/driver-photo-preview-bho423.mjs)" = 5fcec9dd5c894becfba108631a93f8073d029765
+          node --check scripts/driver-photo-preview-bho423.mjs
+          test "$(git hash-object scripts/driver-photo-preview-bho423.d.mts)" = bf91c560f0cfc45724e2fb98f5679e5b3cd896d0
+          test "$(git hash-object scripts/apply-driver-photo-preview-bho423.candidate.mjs)" = 3cee4ede7bac3d7025629392679fff2703742f3d
+          node --check scripts/apply-driver-photo-preview-bho423.candidate.mjs
+          test "$(git hash-object scripts/driver-photo-preview-bho423.test.mjs)" = 4bb8ce99ecdde451b49315594916cc943f69438f
+          node --test scripts/driver-photo-preview-bho423.test.mjs
           test "$(git hash-object scripts/apply-driver-ux-bho300.candidate.mjs)" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
           test "$(git hash-object scripts/hml-map-migration/apply-driver-regional-renderer-bho300.candidate.mjs)" = d059b86ff973c048d9c8b5630bca824fd32798f3
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
@@ -79,8 +93,8 @@ jobs:
           python3 -B scripts/verify-refined-private-shell-bho318.candidate.py --self-test
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 6832d701ce2e2345398c035623e0ff61f3a1dfaf
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 47984344494aaa87f2657ef8de6fb84401fa41c5
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 17e30f90d8e5d21c9100828b30761f05f71fef75
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 01ec55617819fa6713b35bfae71d66d3193a8fb6
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           echo BHO407_OFFICIAL_RECIPE_PINS_AND_SYNTAX_OK_NO_EMISSION
           test ! -e release/driver-build-request.json
@@ -211,7 +225,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = ad186f3b6bb8a96defaff9dae46e2ea0d83b52d6
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = cf8f50e66767c49852e9c50072cd328973df47f8
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
           bash -n scripts/compose-driver-hud-bho324.qa.sh
