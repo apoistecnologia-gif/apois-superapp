@@ -10,9 +10,13 @@ import {patchDriverHudBho293} from './driver-hud-refinement-bho293.candidate.mjs
 // loss of a valid match. Initial verified route is immediate; recovery needs
 // two distinct valid fixes. Never hold a stale maneuver, distance or voice.
 export const advanceGuidanceRecovery=(prev,scope,route,at,valid)=>{
- if(!scope||!route||!Number.isFinite(at)||at<=0)return null;
+ if(!scope||!route)return null;
  const same=prev?.scope===scope&&prev?.route===route;
- if(!valid){if(same&&prev.count===0&&prev.at===at)return prev;return {scope,route,at,count:0};}
+ if(!Number.isFinite(at)||at<=0||!valid){
+   const last=Math.max(same?prev.at:0,Number.isFinite(at)&&at>0?at:0);
+   if(same&&prev.count===0&&prev.at===last)return prev;
+   return {scope,route,at:last,count:0};
+ }
  if(!same)return {scope,route,at,count:2};
  if(at<=prev.at)return prev;
  return {scope,route,at,count:Math.min(2,prev.count+1)};
@@ -43,7 +47,7 @@ export function patchNavigationBho295(source){
  'const guidanceFixAt=roadFix?.at??0;',
  'const guidanceMatchValid=rawRoadGuidance!==null;',
  'useEffect(()=>{setGuidanceRecovery(prev=>advanceGuidanceRecovery(prev,previewTargetKey,guidanceScopeRoute,guidanceFixAt,guidanceMatchValid));},[previewTargetKey,guidanceScopeRoute,guidanceFixAt,guidanceMatchValid]);',
- 'const roadGuidance=rawRoadGuidance&&guidanceRecovery?.scope===previewTargetKey&&guidanceRecovery?.route===guidanceScopeRoute&&guidanceRecovery.count>=2?rawRoadGuidance:null;',
+ 'const roadGuidance=rawRoadGuidance&&guidanceRecovery!==null&&guidanceRecovery.scope===previewTargetKey&&guidanceRecovery.route===guidanceScopeRoute&&guidanceRecovery.count>=2?rawRoadGuidance:null;',
  'const [,refreshRoadFixExpiry]=useState(0);',
  'useEffect(()=>{if(!previewTargetKey||!Number.isFinite(guidanceFixAt)||guidanceFixAt<=0)return;const remaining=15000-(Date.now()-guidanceFixAt);if(remaining<=0)return;const timer=window.setTimeout(()=>refreshRoadFixExpiry(n=>n+1),remaining+10);return ()=>window.clearTimeout(timer);},[previewTargetKey,guidanceFixAt]);',
  'const remainingRoad=roadGuidance?remainingRoadMetrics(roadGuidance,legKm,etaSeconds):{km:null,seconds:null};'
