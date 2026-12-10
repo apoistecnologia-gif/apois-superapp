@@ -60,6 +60,11 @@ jobs:
           test "$(git hash-object scripts/verify-refined-private-shell-bho318.candidate.py)" = 9a65bb3d52ed79d584ca29d7d748cb668b111efc
           python3 -B scripts/verify-refined-private-shell-bho318.candidate.py --self-test
           bash -n scripts/compose-driver-hud-bho324.qa.sh
+          # BHO407: attest the exact synchronized official recipe, never execute it in QA.
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = cec3972c6173cfb8c959a6f7f6687a8c87609dd9
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = dfe75dce16dfdb26f21ff6f5c8f69af388c6773b
+          bash -n scripts/assemble-refined-driver-bho324.candidate.sh
+          echo BHO407_OFFICIAL_RECIPE_PINS_AND_SYNTAX_OK_NO_EMISSION
           test ! -e release/driver-build-request.json
           echo "BHO379_REVIEWED_RECIPE_TREE=$(git rev-parse 'HEAD^{tree}')"
           node --check scripts/apply-driver-ux-bho300.candidate.mjs
