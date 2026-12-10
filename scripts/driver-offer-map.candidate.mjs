@@ -116,8 +116,8 @@ export function patchOfferMap(route,surface,adapter){
  '    const fit=()=>{if(offerManualCamera.current?.manual||!offerMapKey)return;const bounds=regionalBounds([position,offerPickup,offerDestination,...(offerStops??[]),...(visibleOffer?.pickup?.points??[]),...(visibleOffer?.trip?.points??[])]);if(!bounds)return;',
  '      const el=map.getContainer(),card=document.querySelector("[data-apois-driver-offer-card-v2] > section");const bottom=card?Math.max(0,el.getBoundingClientRect().bottom-card.getBoundingClientRect().top)+12:Math.round(el.clientHeight*.45);',
  '      map.fitBounds(bounds,{padding:boundedPadding(el.clientWidth,el.clientHeight,{top:24,right:24,bottom,left:24}),bearing:0,pitch:0,maxZoom:16,duration:350});};',
- '    map.on("dragstart",drag);map.on("zoomstart",zoom);fit();const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(fit):null;const card=document.querySelector("[data-apois-driver-offer-card-v2] > section");if(card)observer?.observe(card);observer?.observe(map.getContainer());',
- '    return()=>{observer?.disconnect();map.off("dragstart",drag);map.off("zoomstart",zoom);};',
+ '    map.on("dragstart",drag);map.on("zoomstart",zoom);map.on("rotatestart",zoom);fit();const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(fit):null;const card=document.querySelector("[data-apois-driver-offer-card-v2] > section");if(card)observer?.observe(card);observer?.observe(map.getContainer());',
+ '    return()=>{observer?.disconnect();map.off("dragstart",drag);map.off("zoomstart",zoom);map.off("rotatestart",zoom);};',
  '  },[offerMapKey,mapReadyNonce,visibleOffer]);'
  ].join("\n");
  route=once(route,'  const regionalDriverMarkers=useMemo(()=>{',state+'\n  const regionalDriverMarkers=useMemo(()=>{');
