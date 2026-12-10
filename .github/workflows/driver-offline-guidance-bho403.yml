@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = cf8f50e66767c49852e9c50072cd328973df47f8
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = 94a2fe1355742d26d8af2c3b84c789380b94558b
           test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = faac5ce4df0c3e96fad4f9b59ba85d29c3a267fb
           test "$(git hash-object scripts/apply-driver-menu-bho381.candidate.mjs)" = f952fb504d89d15bcf7ff768facfa14bd592db69
           node --check scripts/apply-driver-menu-bho381.candidate.mjs
@@ -92,9 +92,11 @@ jobs:
           test "$(git hash-object scripts/verify-refined-private-shell-bho318.candidate.py)" = 9a65bb3d52ed79d584ca29d7d748cb668b111efc
           python3 -B scripts/verify-refined-private-shell-bho318.candidate.py --self-test
           bash -n scripts/compose-driver-hud-bho324.qa.sh
+          test "$(git hash-object scripts/verify-driver-hud-geometry-bho324.candidate.py)" = ea92bb834f387449656ee6f0331911534f3fdbd0
+          python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("scripts/verify-driver-hud-geometry-bho324.candidate.py").read_text())'
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 17e30f90d8e5d21c9100828b30761f05f71fef75
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 01ec55617819fa6713b35bfae71d66d3193a8fb6
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 5fac4ad184db7c35b748b773f429c21a04dbd59f
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 164eae0d87c425e95f43fba69eaafaecf7516b6a
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           echo BHO407_OFFICIAL_RECIPE_PINS_AND_SYNTAX_OK_NO_EMISSION
           test ! -e release/driver-build-request.json
@@ -225,7 +227,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = cf8f50e66767c49852e9c50072cd328973df47f8
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = 94a2fe1355742d26d8af2c3b84c789380b94558b
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
           bash -n scripts/compose-driver-hud-bho324.qa.sh
