@@ -47,11 +47,15 @@ ${apply}
         },
         close:async id=>{if(typeof id==="string")await Geolocation.clearWatch({id});else navigator.geolocation.clearWatch(id);},
         onInvalid:()=>{if(bho422Mounted.current&&bho422Scope.current===userId)recordRoadFix(null);},
-        onFix:p=>{
+        onFix:nativePosition=>{
           if(!bho422Mounted.current||bho422Scope.current!==userId)return false;
-          if(!p){recordRoadFix(null);return false;}
-          if(!Number.isFinite(p.timestamp)||p.timestamp<=Math.max(lastWatchFixAt,roadFixRef.current?.at??0)||p.timestamp>Date.now()||Date.now()-p.timestamp>=15000||!isBrazilCoordinate(p.coords.latitude,p.coords.longitude))return false;
-          lastWatchFixAt=p.timestamp;recordRoadFix(p);applyCoords(p.coords);return true;
+          if(!nativePosition){recordRoadFix(null);return false;}
+          const acceptWatchFix=(p:BHO421Sample)=>{
+            if(!Number.isFinite(p.timestamp)||p.timestamp<=Math.max(lastWatchFixAt,roadFixRef.current?.at??0)||p.timestamp>Date.now()||Date.now()-p.timestamp>=15000||!isBrazilCoordinate(p.coords.latitude,p.coords.longitude))return false;
+            lastWatchFixAt=p.timestamp;return true;
+          };
+          if(!acceptWatchFix(nativePosition))return false;
+          recordRoadFix(nativePosition);applyCoords(nativePosition.coords);return true;
         }
       });
       bho421Controller.current={scope:userId,watch};

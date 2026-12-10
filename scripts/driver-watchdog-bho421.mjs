@@ -34,7 +34,7 @@ export function createWatchRegistry({now=Date.now,schedule=(fn,ms)=>setTimeout(f
  };
  return {lease(config){
    const l={serial:++serial,config,generation:0,last:0,cooldown:0,disposed:false};
-   const stop=()=>{if(active!==l)return;active=null;invalidate(l);void pump();cleanupLater();};
+   const stop=()=>{if(active!==l)return;active=null;invalidate(l);void pump();if(!busy&&slot&&retryAt>now())cleanupLater();};
    return {
     start(){
      if(l.disposed||l.serial<newest)return;
@@ -49,6 +49,7 @@ export function createWatchRegistry({now=Date.now,schedule=(fn,ms)=>setTimeout(f
     dispose(){if(l.disposed)return;stop();l.disposed=true;l.config=null;},
     tick(visible){
      if(!visible||l.disposed||active!==l||busy)return;
+     if(l.config.enabled===false&&(!slot||slot.lease===l&&slot.generation===l.generation))return;
      if(l.config.enabled!==false&&slot&&slot.lease===l&&slot.generation===l.generation&&now()-l.last>=45000&&now()>=l.cooldown){
       l.cooldown=now()+90000;invalidate(l);
      }
