@@ -54,8 +54,18 @@ export function patchMenuBho381(route,menu,css){
  const map=nav[0].slice(nav[0].indexOf('>')+1,nav[0].lastIndexOf('</nav>')).trim();
  assert(map.startsWith('{NAV_LINKS.map((item) => (')&&map.endsWith('))}'),'NAV_MAP');
  const paths=['/motorista/app','/motorista/corridas','/motorista/ganhos','/motorista/carteira','/motorista/perfil','/motorista/status','/motorista/notificacoes','/motorista/configuracoes','/motorista/seguranca','/motorista/suporte'];
- const navDef=menu.slice(menu.indexOf('const NAV_LINKS ='),menu.indexOf('function normalizeApprovalStatus'));
- assert(navDef.startsWith('const NAV_LINKS =')&&paths.every(p=>navDef.includes('"'+p+'"')),'NAV_ROUTES');
+ const navDefs=[...menu.matchAll(/\bconst\s+NAV_LINKS\s*=\s*\[([\s\S]*?)\]\s*as\s+const\s*;/g)];
+ assert(navDefs.length===1,'NAV_DECLARATION');
+ const navDef=navDefs[0][1];
+ const actual=[...navDef.matchAll(/\bto\s*:\s*(['"])(\/motorista\/[a-z-]+)\1/g)].map(m=>m[2]);
+ assert(actual.length>0&&actual.length===new Set(actual).size,'NAV_ROUTE_UNIQUENESS');
+ assert(actual.length===(navDef.match(/\bto\s*:/g)||[]).length,'NAV_ROUTE_FORMAT');
+ // Historical primary-navigation contract: carteira is a compatibility redirect to ganhos.
+ // Preserve it if still listed; never reintroduce a duplicate removed by that contract.
+ for(const path of paths.filter(p=>p!=='/motorista/carteira'))assert(actual.includes(path),'NAV_REQUIRED_'+path.split('/').pop().toUpperCase());
+ const classified=['app','corridas','ganhos','carteira','perfil','status','notificacoes','configuracoes','seguranca','suporte'].map(k=>'/motorista/'+k);
+ const groupsFor=(p)=>Number(classified.slice(0,4).includes(p))+Number(classified.slice(4,8).includes(p)||!classified.includes(p))+Number(classified.slice(8).includes(p));
+ assert(actual.every(p=>groupsFor(p)===1),'NAV_ROUTE_PARTITION');
  const groupMap=(expr)=>map.replace('NAV_LINKS.map','NAV_LINKS.filter((item) => '+expr+').map');
  const expr=(keys)=>JSON.stringify(keys.map(k=>'/motorista/'+k))+'.includes(item.to)';
  const group=(title,body)=>`<section data-apois-driver-menu-group-bho381 aria-label="${title}">
@@ -72,7 +82,9 @@ export function patchMenuBho381(route,menu,css){
  const oldSummary=menu.match(/(<div data-apois-driver-menu-scroll-v5 className="[^"]+">)\s*\{homeControls\}/g);
  assert(oldSummary?.length===1,'SUMMARY_POSITION');
  menu=once(menu,oldSummary[0],oldSummary[0].replace(/\s*\{homeControls\}$/,''),'MOVE_SUMMARY');
- menu=once(menu,'label: "Financeiro"','label: "Ganhos"','EARNINGS_LABEL');
+ const earnings=navDef.match(/to\s*:\s*(['"])\/motorista\/ganhos\1\s*,\s*label\s*:\s*(['"])(Financeiro|Ganhos)\2/);
+ assert(earnings,'EARNINGS_LABEL');
+ if(earnings[3]==='Financeiro')menu=once(menu,earnings[0],earnings[0].replace('Financeiro','Ganhos'),'EARNINGS_LABEL_REPLACE');
  for(const marker of ['data-apois-driver-sidebar-profile-v3','profile?.rating','profile?.total_ratings','handleSwitchPartnerProfile','onLogout','onOpenChange={onOpenChange}','onClick={() => openOperationalTool("calls")}','onClick={() => openOperationalTool("status")}'])assert(menu.includes(marker),'PRESERVE_'+marker.replace(/[^a-zA-Z]/g,'').slice(0,36));
  const extra=`
 /* APOIS_DRIVER_MENU_BHO381 — scoped to the driver drawer, preserving Radix semantics. */

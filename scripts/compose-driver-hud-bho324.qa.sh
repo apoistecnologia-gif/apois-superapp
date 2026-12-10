@@ -162,8 +162,10 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs")" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 75361e0251cc986259e11bcc806fc759a2325fee
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs")" = c830698bfb0780bcb3fb89900ade7e0970bba361
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs")" = 4548e50e8bc04a29e2e0821016ace07218bf2e36
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs"
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-menu-bho383.test.mjs")" = 9399194ec8477686cc4b295e5784ce3796c6ea90
+node --test "$GITHUB_WORKSPACE/scripts/driver-menu-bho383.test.mjs"
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs"
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-guidance-recovery-bho366.test.mjs")" = 3502d1446955473e8c2006a5615161ef2d48d200
 node --test "$GITHUB_WORKSPACE/scripts/driver-guidance-recovery-bho366.test.mjs"
@@ -235,7 +237,7 @@ assert 'onClick={toggleOnline}' not in route[a:b] and 'effectiveStatusBlock' in 
 assert 'data-apois-driver-search-footer' in route and 'ApoisDriverSearchStatus' in route
 assert menu.count('data-apois-driver-menu-group-bho381')==3
 assert menu.count('openOperationalTool("calls")')==1 and menu.count('openOperationalTool("status")')==1
-for label in ('Operação','Conta e aplicativo','Segurança e suporte','Ganhos','Carteira'):
+for label in ('Operação','Conta e aplicativo','Segurança e suporte','Ganhos'):
     assert label in menu
 for marker in ('data-apois-driver-sidebar-profile-v3','profile?.rating','profile?.total_ratings','handleSwitchPartnerProfile','onLogout','onOpenChange={onOpenChange}'):
     assert marker in menu
