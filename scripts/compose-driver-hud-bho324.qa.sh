@@ -260,7 +260,7 @@ test "$VITE_APOIS_DRIVER_NAVIGATION_PILOT" = 0
 grep -R -Fq 'data-apois-regional-provider' superapp/partner-shell/dist/modules/motorista
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py")" = 6c8bee98924cc244e3af797658a3ad4fbb7e2684
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py" superapp/partner-shell/dist/modules/motorista
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = f980c3323cd443ec9c2f6d6a1335bdea5224632a
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = b17556dc96960fe77605f66dabe1e2b16dcdcd45
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py" superapp/partner-shell/dist/modules/motorista >&3
 echo BHO324_COMPILED_HUD_GEOMETRY_OK >&3
 echo EXACT_ORIGINAL_NON_DRIVER_WEB_ASSETS_REUSED
