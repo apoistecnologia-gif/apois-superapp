@@ -6,6 +6,17 @@ import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {patchDriverHudBho293} from './driver-hud-refinement-bho293.candidate.mjs';
 
+// BHO366: avoid flickering back to actionable directions after a transient
+// loss of a valid match. Initial verified route is immediate; recovery needs
+// two distinct valid fixes. Never hold a stale maneuver, distance or voice.
+export const advanceGuidanceRecovery=(prev,scope,route,at,valid)=>{
+ if(!scope||!route||!Number.isFinite(at)||at<=0)return null;
+ const same=prev?.scope===scope&&prev?.route===route;
+ if(!valid){if(same&&prev.count===0&&prev.at===at)return prev;return {scope,route,at,count:0};}
+ if(!same)return {scope,route,at,count:2};
+ if(at<=prev.at)return prev;
+ return {scope,route,at,count:Math.min(2,prev.count+1)};
+};
 export function patchNavigationBho295(source){
  let s=source;
  const exact=(a,b,n=1)=>{if(s.split(a).length!==n+1)throw Error('BHO295 anchor drift: '+a.slice(0,100));s=s.replaceAll(a,()=>b);};
@@ -21,6 +32,22 @@ export function patchNavigationBho295(source){
        'previewTargetKey&&roadPreviewKey.current===previewTargetKey&&guidanceRoute?.key===previewTargetKey&&typeof navigator!=="undefined"&&navigator.onLine&&!pickupAtSamePoint&&roadFixIsCurrent(position,roadFix,Date.now())?');
  exact('const remainingRoad=remainingRoadMetrics(roadGuidance,legKm,etaSeconds);',
        'const remainingRoad=roadGuidance?remainingRoadMetrics(roadGuidance,legKm,etaSeconds):{km:null,seconds:null};');
+ // BHO366: the same gate drives visual instructions, voice and metrics.
+ // GPS matching, ambiguity checks, proximity, PIN and server authority stay intact.
+ exact('const roadGuidance=stopGuidance(', 'const rawRoadGuidance=stopGuidance(');
+ exact('const remainingRoad=roadGuidance?remainingRoadMetrics(roadGuidance,legKm,etaSeconds):{km:null,seconds:null};', [
+ 'type BHO366Recovery={scope:string;route:GuidanceRoute;at:number;count:number};',
+ 'const advanceGuidanceRecovery:(prev:BHO366Recovery|null,scope:string|null,route:GuidanceRoute|null,at:number,valid:boolean)=>BHO366Recovery|null='+advanceGuidanceRecovery.toString()+';',
+ 'const [guidanceRecovery,setGuidanceRecovery]=useState<BHO366Recovery|null>(null);',
+ 'const guidanceScopeRoute=guidanceRoute?.key===previewTargetKey?guidanceRoute?.value??null:null;',
+ 'const guidanceFixAt=roadFix?.at??0;',
+ 'const guidanceMatchValid=rawRoadGuidance!==null;',
+ 'useEffect(()=>{setGuidanceRecovery(prev=>advanceGuidanceRecovery(prev,previewTargetKey,guidanceScopeRoute,guidanceFixAt,guidanceMatchValid));},[previewTargetKey,guidanceScopeRoute,guidanceFixAt,guidanceMatchValid]);',
+ 'const roadGuidance=rawRoadGuidance&&guidanceRecovery?.scope===previewTargetKey&&guidanceRecovery?.route===guidanceScopeRoute&&guidanceRecovery.count>=2?rawRoadGuidance:null;',
+ 'const [,refreshRoadFixExpiry]=useState(0);',
+ 'useEffect(()=>{if(!previewTargetKey||!Number.isFinite(guidanceFixAt)||guidanceFixAt<=0)return;const remaining=15000-(Date.now()-guidanceFixAt);if(remaining<=0)return;const timer=window.setTimeout(()=>refreshRoadFixExpiry(n=>n+1),remaining+10);return ()=>window.clearTimeout(timer);},[previewTargetKey,guidanceFixAt]);',
+ 'const remainingRoad=roadGuidance?remainingRoadMetrics(roadGuidance,legKm,etaSeconds):{km:null,seconds:null};'
+ ].join('\n'));
  // Preserve verified geometry on transient invalidation only when exact scope
  // matches. Existing epoch invalidation still rejects in-flight stale answers.
  exact('      roadPreviewKey.current=null;roadDeviationRef.current=null;\n      setPolyline(previous=>previous.length?[]:previous);\n      setLegKm(null);setEtaSeconds(null);return;',
@@ -37,7 +64,7 @@ export function patchNavigationBho295(source){
  exact('prior?.failed===true && elapsedMs >= 60000','prior?.failed===true && prior.failures<3 && elapsedMs >= 60000');
  // Explicit proximity is not a road distance, ETA, PIN or arrival confirmation.
  exact('roadRequestBusy?"Calculando rota…":roadRetrySeen.current!==roadRetryNonce?"Nova tentativa de rota pendente":previewTargetKey&&roadPreviewKey.current===previewTargetKey?(roadGuidance?null:guidanceRoute?.key===previewTargetKey&&!guidanceRoute.value?"Rota sem instruções válidas":"Localizando veículo na rota"):"Rota indisponível"',
-       'pickupAtSamePoint?"Ponto de embarque muito próximo · confirme com o PIN":roadRequestBusy?"Calculando rota…":previewTargetKey&&roadPreviewKey.current===previewTargetKey?(roadGuidance?null:guidanceRoute?.key===previewTargetKey&&!guidanceRoute.value?"Rota sem instruções válidas":"Localizando veículo na rota"):activePickupSeparation!==null&&activePickupSeparation<=25?"Embarque próximo · distância GPS aproximada":"Rota indisponível"',2);
+       'pickupAtSamePoint?"Ponto de embarque muito próximo · confirme com o PIN":roadRequestBusy?"Calculando rota…":previewTargetKey&&roadPreviewKey.current===previewTargetKey?(roadGuidance?null:guidanceRoute?.key===previewTargetKey&&!guidanceRoute.value?"Rota sem instruções válidas":rawRoadGuidance?"Confirmando posição na rota":"Localizando veículo na rota"):activePickupSeparation!==null&&activePickupSeparation<=25?"Embarque próximo · distância GPS aproximada":"Rota indisponível"',2);
  return s;
 }
 
