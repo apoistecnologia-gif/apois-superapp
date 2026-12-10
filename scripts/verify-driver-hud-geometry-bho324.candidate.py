@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """BHO324: test actual compiled Motorista classes and CSS in offline Chromium."""
 import html
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit
 import json
 import os
 import pathlib
@@ -20,13 +22,38 @@ WIDTHS=(320,360,412,540,800)
 # A small local compatibility stylesheet is intentionally copied after Vite
 # and linked by the real Motorista entry point; no hashed asset is rewritten.
 COMPAT_NAME="assets/apois-driver-hud-compat-bho337.css"
-COMPAT_LINK='<link rel="stylesheet" href="./'+COMPAT_NAME+'">'
+COMPAT_LINK='<link rel="stylesheet" href="/modules/motorista/'+COMPAT_NAME+'">'
 COMPAT_CSS="""/* APOIS_BHO337_HUD_COMPAT */
 [data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"] :is([data-apois-qa221-pickup-hud],[data-apois-qa221-trip-hud]){
  translate:none!important;transform:none!important;
  --tw-translate-x:0px!important;--tw-translate-y:0px!important;
 }
 """
+
+class EntryLinks(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.bases=[]
+        self.styles=[]
+    def handle_starttag(self,tag,attrs):
+        d=dict(attrs)
+        if tag=="base" and "href" in d:
+            self.bases.append(d["href"])
+        if tag=="link" and "stylesheet" in (d.get("rel") or "").lower().split():
+            self.styles.append(d.get("href"))
+
+def check_entry_link(raw, require_link):
+    parser=EntryLinks()
+    parser.feed(raw)
+    assert len(parser.bases)<=1,"BHO338_AMBIGUOUS_BASE"
+    origin="https://localhost"
+    document=origin+"/modules/motorista/index.html"
+    base=urljoin(document,parser.bases[0]) if parser.bases else document
+    b=urlsplit(base)
+    assert (b.scheme,b.netloc)==("https","localhost") and not b.username and not b.password,"BHO338_NONLOCAL_BASE"
+    if require_link:
+        resolved=[urljoin(base,s) for s in parser.styles if s]
+        assert resolved.count(origin+"/modules/motorista/"+COMPAT_NAME)==1,"BHO338_COMPAT_RESOLUTION_MISMATCH"
 
 def install_compat(path):
     assert path.name=="motorista" and path.is_dir() and not path.is_symlink(),"BHO337_MODULE_REQUIRED"
@@ -35,7 +62,7 @@ def install_compat(path):
     assert entry.is_file() and not entry.is_symlink() and assets.is_dir() and not assets.is_symlink(),"BHO337_ENTRY_REQUIRED"
     raw=entry.read_text(encoding="utf-8")
     assert raw.count("</head>")==1 and "./assets/" in raw and COMPAT_NAME not in raw,"BHO337_ENTRY_ANCHOR_MISSING"
-    assert not re.search(r"<base\b",raw,re.I),"BHO337_UNEXPECTED_BASE"
+    check_entry_link(raw,False)
     target=path/COMPAT_NAME
     with target.open("x",encoding="utf-8",newline="") as out:out.write(COMPAT_CSS)
     entry.write_text(raw.replace("</head>",COMPAT_LINK+"\n</head>",1),encoding="utf-8")
@@ -53,6 +80,7 @@ def verify_compat(path):
             entry=z.read(prefix+"index.html")
             raw=z.read(prefix+COMPAT_NAME)
     assert entry.count(COMPAT_LINK.encode())==1 and raw==COMPAT_CSS.encode(),"BHO337_COMPAT_INTEGRITY_MISMATCH"
+    check_entry_link(entry.decode("utf-8"),True)
 
 def contents(path):
     limit=64*1024*1024
@@ -120,7 +148,7 @@ if __name__=="__main__":
         else:verify(pathlib.Path(sys.argv[1]))
     except AssertionError as e:
         code=str(e)
-        print(code if re.fullmatch(r"BHO(?:324|328|330|333|337)_[A-Z0-9_]+",code) else "BHO328_STATIC_ASSERTION_FAILED",flush=True)
+        print(code if re.fullmatch(r"BHO(?:324|328|330|333|337|338)_[A-Z0-9_]+",code) else "BHO328_STATIC_ASSERTION_FAILED",flush=True)
         sys.exit(1)
     except Exception:
         print("BHO328_VERIFIER_UNEXPECTED_ERROR",flush=True)
