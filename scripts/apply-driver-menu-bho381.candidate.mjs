@@ -105,7 +105,20 @@ export function patchMenuBho381(route,menu,css){
 [data-apois-driver-menu-bho381] [data-apois-driver-menu-list-bho381] .driver-menu-link p:first-child,[data-apois-driver-menu-bho381] [data-apois-driver-menu-list-bho381] .driver-menu-link span.block:first-child{font-size:13px!important;font-weight:600!important;}
 [data-apois-driver-menu-bho381] [data-apois-driver-menu-list-bho381] .driver-menu-link p:nth-child(2),[data-apois-driver-menu-bho381] [data-apois-driver-menu-list-bho381] .driver-menu-link span.block:nth-child(2){font-size:11px!important;line-height:15px!important;}
 [data-apois-driver-menu-bho381] [data-apois-driver-menu-list-bho381] .driver-menu-active{background:#FFF1F2!important;}
-[data-apois-driver-availability-bho381]{max-width:calc(100% - 84px);pointer-events:auto;}
+/* APOIS_BHO390_IDLE_CONTROL_SEPARATION — independent safe-area anchors; map only. */
+[data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"][data-apois-driver-idle="true"] :is([data-apois-driver-idle-menu],[data-apois-driver-availability-bho381]){
+ position:absolute!important;top:calc(env(safe-area-inset-top) + 10px)!important;bottom:auto!important;
+ margin:0!important;box-sizing:border-box!important;transform:none!important;
+ --tw-translate-x:0px!important;--tw-translate-y:0px!important;pointer-events:auto!important;z-index:40!important;
+}
+[data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"][data-apois-driver-idle="true"] [data-apois-driver-idle-menu]{
+ left:max(12px,env(safe-area-inset-left))!important;right:auto!important;width:48px!important;height:48px!important;
+}
+[data-apois-driver-main-map-owner][data-apois-fullscreen-navigation="true"][data-apois-driver-idle="true"] [data-apois-driver-availability-bho381]{
+ left:auto!important;right:max(12px,env(safe-area-inset-right))!important;width:max-content!important;
+ min-width:44px!important;min-height:44px!important;max-width:calc(100% - max(12px,env(safe-area-inset-left)) - 48px - 12px - max(12px,env(safe-area-inset-right)))!important;
+ white-space:nowrap;
+}
 `;
  return {route,menu,css:css+extra};
 }

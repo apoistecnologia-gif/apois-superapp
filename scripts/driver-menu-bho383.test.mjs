@@ -18,3 +18,5 @@ for(const [label,rs,earnings] of [['historical full list',paths,'Financeiro'],['
 test('required route missing',()=>assert.throws(()=>patchMenuBho381(fixtureRoute(),fixtureMenu(paths.filter(x=>x!=='perfil')),''),/NAV_REQUIRED_PERFIL/));
 test('duplicate destination rejected',()=>assert.throws(()=>patchMenuBho381(fixtureRoute(),fixtureMenu(paths.concat('perfil')),''),/NAV_ROUTE_UNIQUENESS/));
 test('duplicate patch rejected',()=>{const r=patchMenuBho381(fixtureRoute(),fixtureMenu(paths),'');assert.throws(()=>patchMenuBho381(r.route,r.menu,r.css),/ALREADY_APPLIED/);});
+
+test('BHO390 explicit opposite anchors preserve original click handlers',()=>{const r=patchMenuBho381(fixtureRoute(),fixtureMenu(paths),'');assert.equal(r.route.split('onClick={toggleOnline}').length,2);assert.equal(r.route.split('data-apois-driver-idle-menu="true"').length,2);assert.match(r.css,/APOIS_BHO390_IDLE_CONTROL_SEPARATION/);assert.ok(r.css.includes('left:auto!important;right:max(12px,env(safe-area-inset-right))!important'));assert.ok(r.css.includes('left:max(12px,env(safe-area-inset-left))!important;right:auto!important'));});

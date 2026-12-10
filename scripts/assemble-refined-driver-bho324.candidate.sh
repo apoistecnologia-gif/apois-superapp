@@ -181,9 +181,9 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-hud-refinement-bho293.
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-confirmation-bho297.candidate.mjs")" = 4d02460d33b94875572202a67e2c5a533995b290
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs")" = 3c46536dc16e0f1430f2b014f61cbdff167faf14
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py")" = 75361e0251cc986259e11bcc806fc759a2325fee
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs")" = 4548e50e8bc04a29e2e0821016ace07218bf2e36
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs")" = f952fb504d89d15bcf7ff768facfa14bd592db69
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-menu-bho381.candidate.mjs"
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-menu-bho383.test.mjs")" = 9399194ec8477686cc4b295e5784ce3796c6ea90
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-menu-bho383.test.mjs")" = da737c46fee3f472f5c55bc395549dc1c8a9f563
 node --test "$GITHUB_WORKSPACE/scripts/driver-menu-bho383.test.mjs"
 node --check "$GITHUB_WORKSPACE/scripts/apply-driver-refinement-bho295.candidate.mjs"
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-guidance-recovery-bho366.test.mjs")" = 3502d1446955473e8c2006a5615161ef2d48d200
@@ -302,7 +302,7 @@ node superapp/partner-shell/build.mjs
 phase=shell-restore
 python3 "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/reuse-private-partner-shell.py" restore "$RUNNER_TEMP/partner-original-private" superapp/partner-shell/dist
 phase=shell-validation
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = abc1bd71c3104b4a8219b953a7323b2d852fc12a
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = 2b207b840ac5d7be61bd3aacd152380839fd6603
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py" --install-compat superapp/partner-shell/dist/modules/motorista >&3
 node scripts/qa/verify-partner-static-assets-v1.mjs superapp/partner-shell/dist
 test "$VITE_APOIS_DRIVER_NAVIGATION_PILOT" = 0
@@ -315,7 +315,7 @@ test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py" superapp/partner-shell/dist/modules/motorista
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-refined-private-shell-bho318.candidate.py")" = 9a65bb3d52ed79d584ca29d7d748cb668b111efc
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-private-shell-bho318.candidate.py" --web superapp/partner-shell/dist/modules/motorista
-test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = abc1bd71c3104b4a8219b953a7323b2d852fc12a
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py")" = 2b207b840ac5d7be61bd3aacd152380839fd6603
 test "$(git hash-object "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py")" = 7f13977050a6de0e473bdc8dad171833b0984e3e
 python3 -B "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py" --self-test >&3 2>&3
 python3 -B "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py" --web superapp/partner-shell/dist/modules/motorista >&3
