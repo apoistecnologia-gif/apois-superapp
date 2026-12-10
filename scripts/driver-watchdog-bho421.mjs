@@ -1,39 +1,63 @@
-// BHO421: serialized GPS watch ownership; no presence, network or financial operation.
-export function createWatchdog({now,close,open,onFix,onInvalid,enabled=true}){
- let wanted=false,handle=null,busy=false,generation=0,owner=-1,last=0,retryAt=0,cooldown=0;
- const invalidate=()=>{generation++;onInvalid();};
+// BHO422: one foreground watch lease registry per JS realm. No GPS sample or identity persisted.
+export function createWatchRegistry({now=Date.now,schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id)}={}){
+ let active=null,slot=null,busy=false,serial=0,newest=0,retryAt=0,cleanupTimer=null,cleanupTries=0;
+ const clearTimer=()=>{if(cleanupTimer!==null){cancel(cleanupTimer);cleanupTimer=null;}};
+ const invalidate=l=>{l.generation++;if(l.config)l.config.onInvalid();};
+ const cleanupLater=()=>{
+  if(active||!slot||cleanupTimer!==null||cleanupTries>=3)return;
+  cleanupTries++;
+  cleanupTimer=schedule(()=>{cleanupTimer=null;void pump();},Math.max(0,retryAt-now()));
+ };
  const pump=async()=>{
   if(busy||now()<retryAt)return;
-  if(handle!==null&&(!wanted||owner!==generation)){
+  if(slot&&(!active||slot.lease!==active||slot.generation!==active.generation)){
    busy=true;
-   try{await close(handle);handle=null;owner=-1;retryAt=0;}
-   catch{retryAt=now()+60000;return;}
+   try{await slot.close(slot.id);slot=null;retryAt=0;cleanupTries=0;clearTimer();}
+   catch{retryAt=now()+60000;cleanupLater();return;}
    finally{busy=false;}
-   if(wanted)await pump();
+   if(active)await pump();
    return;
   }
-  if(!wanted||handle!==null)return;
-  const token=generation;busy=true;last=now();
+  if(!active||slot)return;
+  const lease=active,config=lease.config,token=lease.generation;
+  if(!config)return;
+  busy=true;lease.last=now();
   try{
-   handle=await open((sample)=>{
-    if(!wanted||generation!==token)return;
-    if(onFix(sample)){last=now();cooldown=0;}
+   const id=await config.open(sample=>{
+    if(active!==lease||lease.generation!==token||!lease.config)return;
+    if(lease.config.onFix(sample)){lease.last=now();lease.cooldown=0;}
    });
-   owner=token;retryAt=0;
+   slot={id,close:config.close,lease,generation:token};retryAt=0;
   }catch{retryAt=now()+60000;}
   finally{busy=false;}
-  if(handle!==null&&(!wanted||owner!==generation))await pump();
+  if(slot&&(!active||slot.lease!==active||slot.generation!==active.generation))await pump();
  };
- return {
-  start(){wanted=true;void pump();},
-  stop(){wanted=false;invalidate();retryAt=0;void pump();},
-  tick(visible){
-   if(!enabled||!visible||busy)return;
-   if(handle!==null&&wanted&&owner===generation&&now()-last>=45000&&now()>=cooldown){
-    cooldown=now()+90000;invalidate();
-   }
-   if((wanted&&(handle===null||owner!==generation))||(!wanted&&handle!==null))void pump();
-  },
-  snapshot(){return {wanted,handle,busy,generation,owner,last,retryAt,cooldown};}
- };
+ return {lease(config){
+   const l={serial:++serial,config,generation:0,last:0,cooldown:0,disposed:false};
+   const stop=()=>{if(active!==l)return;active=null;invalidate(l);void pump();cleanupLater();};
+   return {
+    start(){
+     if(l.disposed||l.serial<newest)return;
+     if(active!==l){
+      if(active)invalidate(active);
+      active=l;newest=l.serial;l.generation++;l.last=now();l.cooldown=0;clearTimer();
+      if(!slot&&!busy)retryAt=0;
+     }
+     void pump();
+    },
+    stop,
+    dispose(){if(l.disposed)return;stop();l.disposed=true;l.config=null;},
+    tick(visible){
+     if(!visible||l.disposed||active!==l||busy)return;
+     if(l.config.enabled!==false&&slot&&slot.lease===l&&slot.generation===l.generation&&now()-l.last>=45000&&now()>=l.cooldown){
+      l.cooldown=now()+90000;invalidate(l);
+     }
+     if(!slot||slot.lease!==l||slot.generation!==l.generation)void pump();
+    },
+    snapshot(){return {wanted:active===l,handle:slot?.lease===l?slot.id:null,busy,generation:l.generation,last:l.last,retryAt,cooldown:l.cooldown};}
+   };
+  }};
 }
+const shared=createWatchRegistry();
+export const createSharedWatchdog=config=>shared.lease(config);
+export const createWatchdog=config=>createWatchRegistry({now:config.now}).lease(config);

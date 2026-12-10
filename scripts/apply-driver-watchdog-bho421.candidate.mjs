@@ -28,13 +28,17 @@ export function patchWatchdog(s){
  guard(!/watchStopRequestedRef|watchStartingRef|watchIdRef/.test(apply),"APPLY_SCOPE");
  const replacement=`  // APOIS_BHO421_WATCHDOG — preserve measured fixes, serialize close/open.
   type BHO421Sample={timestamp:number;coords:{latitude:number;longitude:number;accuracy:number;heading?:number|null;speed?:number|null}};
-  const bho421Controller=useRef<ReturnType<typeof createWatchdog<BHO421Sample>>|null>(null);
-  const stopDriverWatch=useCallback(()=>{bho421Controller.current?.stop();},[]);
+  const bho421Controller=useRef<{scope:string;watch:ReturnType<typeof createSharedWatchdog<BHO421Sample>>}|null>(null);
+  const bho422Scope=useRef<string|null>(userId);bho422Scope.current=userId;
+  const bho422Mounted=useRef(true);
+  const stopDriverWatch=useCallback(()=>{bho421Controller.current?.watch.stop();},[]);
   const startWatch=useCallback(()=>{
-    if(!bho421Controller.current){
+    if(!bho422Mounted.current||!userId||bho422Scope.current!==userId)return;
+    if(bho421Controller.current?.scope!==userId){
+      bho421Controller.current?.watch.dispose();bho421Controller.current=null;
       let lastWatchFixAt=0;
 ${apply}
-      bho421Controller.current=createWatchdog<BHO421Sample>({
+      const watch=createSharedWatchdog<BHO421Sample>({
         now:Date.now,
         enabled:isNativeDriverAndroid(),
         open:async emit=>{
@@ -42,26 +46,30 @@ ${apply}
           return navigator.geolocation.watchPosition(p=>emit(p),()=>emit(null),{enableHighAccuracy:true,maximumAge:4000,timeout:15000});
         },
         close:async id=>{if(typeof id==="string")await Geolocation.clearWatch({id});else navigator.geolocation.clearWatch(id);},
-        onInvalid:()=>recordRoadFix(null),
+        onInvalid:()=>{if(bho422Mounted.current&&bho422Scope.current===userId)recordRoadFix(null);},
         onFix:p=>{
+          if(!bho422Mounted.current||bho422Scope.current!==userId)return false;
           if(!p){recordRoadFix(null);return false;}
           if(!Number.isFinite(p.timestamp)||p.timestamp<=Math.max(lastWatchFixAt,roadFixRef.current?.at??0)||p.timestamp>Date.now()||Date.now()-p.timestamp>=15000||!isBrazilCoordinate(p.coords.latitude,p.coords.longitude))return false;
           lastWatchFixAt=p.timestamp;recordRoadFix(p);applyCoords(p.coords);return true;
         }
       });
+      bho421Controller.current={scope:userId,watch};
     }
-    bho421Controller.current.start();
-  },[recordRoadFix]);
+    bho421Controller.current?.watch.start();
+  },[recordRoadFix,userId]);
   useEffect(()=>{
-    const tick=()=>bho421Controller.current?.tick(document.visibilityState==="visible");
+    bho422Mounted.current=true;
+    const tick=()=>bho421Controller.current?.watch.tick(document.visibilityState==="visible");
     const timer=window.setInterval(tick,10000);
     document.addEventListener("visibilitychange",tick);
-    return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);bho421Controller.current?.stop();};
+    return()=>{bho422Mounted.current=false;window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);bho421Controller.current?.watch.dispose();bho421Controller.current=null;};
   },[]);
+  useEffect(()=>()=>{const current=bho421Controller.current;if(current?.scope===userId){current.watch.dispose();bho421Controller.current=null;}},[userId]);
 `;
  let result=s.slice(0,a)+replacement+s.slice(end);
  for(const ref of refs)result=result.replace(ref,"");
- return 'import {createWatchdog} from "@/lib/driver-watchdog-bho421.mjs";\n'+result;
+ return 'import {createSharedWatchdog} from "@/lib/driver-watchdog-bho421.mjs";\n'+result;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const root=realpathSync(process.argv[2]),here=dirname(fileURLToPath(import.meta.url));
