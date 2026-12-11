@@ -38,7 +38,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='4c5423aa6982b24fa4308d2f6547526c5563d984'
+          pin='c4f4a3909ead1fd4d7c1eb2fb940448d219f3b78'
           files={
               'compose-passenger-independent-bho442.qa.mjs':'beb2b4fb89005dc6f859837cad5f7a2487684135',
               'apply-passenger-home-bho435.candidate.mjs':'9d687940be73efffd30ac14223cccf7686a15c1e',
@@ -50,8 +50,8 @@ jobs:
               'quote-storage-postgres-bho451.test.py':'efae657d64fbe83520a2e0c0674715545d687e2a',
               'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
               'quote-postgres-adapter-bho452.mjs':'ec95b683186378591b01fc7c91d2abe723aa2699',
-              'quote-postgres-adapter-bho452.test.mjs':'55eb36ad183939c2931b5ee3abab4f36679bd644',
-              'official-quote-service-bho444.mjs':'9d0cbfd3576e8fc9744b70561c7d50689cbf7f8c',
+              'quote-postgres-adapter-bho452.test.mjs':'8079d7cd9f6a2078e611281d09aa09f0bfe08ad8',
+              'official-quote-service-bho444.mjs':'0edcaad1a031d58ca442d74ddec875441198ace0',
               'official-quote-token-bho443.mjs':'e134b6680cbeccb2796864198de879ad54cd5e9a',
               'official-quote-wire-bho446.mjs':'e50b8d1756110a7b9934ad03fe04e1ee450437c4',
           }
@@ -98,10 +98,11 @@ jobs:
           private="$RUNNER_TEMP/bho447-private"
           if ! env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$bin/psql" -X -q -v ON_ERROR_STOP=1 -h "$root/socket" -p 55451 -d postgres -f "$private/quote-storage-postgres-bho451.sql" -f "$private/quote-postgres-adapter-bho452.sql" >"$log" 2>&1; then echo BHO452_SCHEMA_FAILED; exit 1; fi
           if env -i PATH="$PATH" HOME="$HOME" USER="$(id -un)" RUNNER_TEMP="$RUNNER_TEMP" BHO451_PG_ROOT="$root" timeout 120 bun "$private/quote-postgres-adapter-bho452.test.mjs" >"$log" 2>&1; then
-            grep -Ex 'BHO452_FULL_STACK_PG_ASSERTIONS=[0-9]+' "$log"
+            grep -Ex 'BHO452_FULL_STACK_PG_ASSERTIONS=28' "$log"
+            grep -Ex 'BHO455_RECOVERY_NEW_ASSERTIONS=8' "$log"
           else
             grep -oE 'BHO452_LOCAL_ONLY|ERR_POSTGRES_[A-Z_]+|ERR_ASSERTION|storage_invariant|quote_invalid|ineligible|quote_conditions_changed|price_changed' "$log" | sort -u | head -12 || true
-            grep -Ex 'BHO453_DIAG_PHASE=(CONNECT|SEED|CODEC|ESTIMATE|DENIAL_PRICE|DENIAL_SESSION|DENIAL_TOKEN|ROLLBACK|CONCURRENT|CONSUMED|METADATA|REPLAY|FRESH_ESTIMATE|REVISION|ELIGIBILITY|FINAL_CREATE) ASSERTIONS=[0-9]{1,3} SQLSTATE=([0-9A-Z]{5}|UNKNOWN)|BHO453_DIAG_STORAGE_INVARIANT' "$log" || true
+            grep -Ex 'BHO453_DIAG_PHASE=(CONNECT|SEED|CODEC|ESTIMATE|DENIAL_PRICE|DENIAL_SESSION|DENIAL_TOKEN|ROLLBACK|CONCURRENT|CONSUMED|METADATA|REPLAY|FRESH_ESTIMATE|REVISION|ELIGIBILITY|FINAL_CREATE|RECOVERY) ASSERTIONS=[0-9]{1,3} SQLSTATE=([0-9A-Z]{5}|UNKNOWN)|BHO453_DIAG_STORAGE_INVARIANT' "$log" || true
             echo BHO452_FULL_STACK_PG_FAILED
             exit 1
           fi
