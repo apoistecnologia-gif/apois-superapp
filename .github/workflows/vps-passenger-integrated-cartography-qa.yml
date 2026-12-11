@@ -105,28 +105,8 @@ jobs:
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
           if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/driver-acceptance-bho510.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
-            grep -E '^BHO506_PERSISTENT_DISPATCH_ASSERTIONS=21
-          else
-            grep -E '^(BHO506_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
-            echo BHO506_DISPATCH_TEST_FAILED
-            exit 1
-          fi
-      - name: Remove ephemeral private sources
-        if: ${{ always() }}
-        shell: bash
-        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
- "$root/test.log"
-            grep -E '^BHO510_DRIVER_ACCEPT_ASSERTIONS=[1-9][0-9]*
-          else
-            grep -E '^(BHO506_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
-            echo BHO506_DISPATCH_TEST_FAILED
-            exit 1
-          fi
-      - name: Remove ephemeral private sources
-        if: ${{ always() }}
-        shell: bash
-        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
- "$root/test.log"
+            grep -E '^BHO506_PERSISTENT_DISPATCH_ASSERTIONS=21$' "$root/test.log"
+            grep -E '^BHO510_DRIVER_ACCEPT_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
