@@ -38,10 +38,10 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='56c38207f50582234f773b24ae950bc84d39dc2f'
+          pin='2cdbadfeec367b75d9627f16699b0e3a29f11c59'
           files={
               'compose-passenger-active-bho468.qa.mjs':'836033233fde364739604a7c2e3a8a81a8bee5f3',
-              'prepare-passenger-numbered-browser-bho482.qa.mjs':'52784156bb83bcc90193d81be702dd72833003cf',
+              'prepare-passenger-numbered-browser-bho482.qa.mjs':'27d1d85fcc4a8e1298bbbfadcf63229d7f36af03',
               'apply-passenger-numbered-entrance-bho481.candidate.mjs':'e979b53d842dac69fba7086612bd71e181361100',
               'passenger-numbered-entrance-bho480.mjs':'299c102f0c17ca13fa6a9819f7f8f7e2e3452ac9',
               'apply-passenger-numbered-address-bho479.candidate.mjs':'d55731b14aa4d2cc6396a561dc4da46a2c689513',
@@ -234,10 +234,13 @@ jobs:
           if ! env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$bin/psql" -X -q -v ON_ERROR_STOP=1 -h "$root/socket" -p 55451 -d postgres -f "$private/quote-storage-postgres-bho451.sql" -f "$private/quote-postgres-adapter-bho452.sql" -f "$private/quote-request-terminal-bho457.sql" >"$log" 2>&1; then echo BHO452_SCHEMA_FAILED; exit 1; fi
           if (node "$private/prepare-passenger-numbered-browser-bho482.qa.mjs" "$source/migration/qa-visual/hml-public-composition.mjs" "$private/bho468-browser.mjs" && node --check "$private/bho468-browser.mjs" && env -i PATH="$PATH" HOME="$HOME" USER="$(id -un)" RUNNER_TEMP="$RUNNER_TEMP" BHO451_PG_ROOT="$root" timeout 240 bun "$private/bho468-browser.mjs" passenger "$source/baseline/superapp/shell/dist" modules/corridas/index.html) >"$log" 2>&1; then
             for mark in 150_CAMERA_READY 151_CAMERA_READY MISSING_REQUIRES_MANUAL FINAL_PIN_OK ROUTE_QUOTE_POINT_OK CREATE_POINT_OK; do grep -Fx "BHO482_$mark" "$log"; done
+            grep -Fx BHO483_OLD_CONFIRM_BLOCKED "$log"
           else
             grep -Ex 'BHO471_SYNTHETIC_MAP_READY|BHO470_DESTINATION_PIN_PANEL_OK|BHO468_(PICKUP_OK|DESTINATION_OK|CATALOG_PRICES_OK|PAYMENT_OK|REVIEW_PRICE_OK|SINGLE_CONFIRM_PG_OK|HTTP_STATUS=[0-9]{3})' "$log" || true
             grep -oE 'BHO468_(ARGS|HARNESS_PIN|HARNESS_ANCHOR|HARNESS_ORDER|PICKUP|OPEN_SEARCH|RECENT|SELECT_DESTINATION|DESTINATION_PIN_PANEL|DESTINATION_NUMBER|DESTINATION_MAP_READY|DESTINATION_CONFIRM_PIN|DESTINATION|PRICE_READY|CATALOG_PRICES|PAYMENT_OPEN|PIX_PREVIEW|PIX_DISABLED|CASH_SELECT|SELECT_CAR|CAR_READY|CONTINUE|REVIEW|REVIEW_PRICE|SUBMIT|CREATE_RESULT)\b|ERR_POSTGRES_[A-Z_]+|ERR_ASSERTION|SyntaxError|TypeError|CDP timeout|CDP error|Chromium unavailable|Synthetic storage seed absent' "$log" | sort -u | head -15 || true
             grep -oE 'BHO482_([A-Z0-9_]+)' "$log" | sort -u | head -25 || true
+            grep -Ex 'BHO483_EDIT_(151|152)_(FOCUSED|VALUE|FINISHED)|BHO483_OLD_CONFIRM_BLOCKED|BHO483_EDIT_DIAG_FIELD=[01] VALUE=[01] DISABLED=[01] FOCUS=[01] CONFIRM=[01] CALLS=[0-9]+|BHO483_UNCLASSIFIED_EDIT_FAILURE' "$log" || true
+            grep -oE 'BHO(468_BHO483|483)_[A-Z0-9_]+' "$log" | sort -u | head -20 || true
             echo BHO482_NUMBERED_BROWSER_FAILED_NO_APK
             exit 1
           fi
