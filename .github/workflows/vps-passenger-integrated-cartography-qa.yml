@@ -1,4 +1,4 @@
-name: BHO496 isolated PostgreSQL stop progression QA
+name: BHO499 isolated service and Driver contract QA
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -32,12 +32,18 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='0b3be9c85088c4c1f8fea4c7bf0af89e17bae547'
+          pin='315f01bfda4aa2a1d2726d3a22576dedeaa764ce'
           files={
               'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
               'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
               'driver-stop-projection-bho496.qa.sql':'85f690dd02cf6a62b9e02a9efd929367c4e5b688',
-              'driver-stop-projection-bho496.test.py':'5e06d816445aafb924a3e0e6fed1d72e2e843bb2',
+              'driver-stop-service-integration-bho499.test.mjs':'acaa712633ffe69c4ea6806e0b47dff8f7674e2c',
+              'official-quote-service-bho444.mjs':'dc41d9e8a9a6b9b94446a42bc0ac859b7d0e80dc',
+              'official-quote-token-bho443.mjs':'e134b6680cbeccb2796864198de879ad54cd5e9a',
+              'official-quote-wire-bho446.mjs':'e50b8d1756110a7b9934ad03fe04e1ee450437c4',
+              'official-quote-core-bho441.mjs':'8acbac2316bca6df5dc9a0c8d1cf369296f82e24',
+              'quote-postgres-adapter-bho452.mjs':'e62935bfb4a1d09f7bbadd59f6b66faf538a5c95',
+              'quote-request-terminal-bho457.sql':'7df10e91013a9d1f5c25c83948d1d3f2d1d19104',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -62,7 +68,24 @@ jobs:
               raise SystemExit('BHO447_PRIVATE_INPUT_REJECTED') from None
           print('BHO447_PINNED_PRIVATE_INPUTS_OK')
           PY
-      - name: Verify transactional projection and stop RPCs in disposable PostgreSQL
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.3.14'
+      - name: Retrieve exact original Driver parser
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export GIT_TERMINAL_PROMPT=0
+          root="$RUNNER_TEMP/bho499-driver-source"
+          git init -q "$root"
+          git -C "$root" remote add origin https://github.com/apoistecnologia-gif/apois-superapp.git
+          git -C "$root" -c credential.helper= -c http.extraHeader= fetch --quiet --no-tags --depth=1 origin ad2a09d8ec9d80d5012db5a4c57b9561f77222a4
+          git -C "$root" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$root" rev-parse HEAD)" = ad2a09d8ec9d80d5012db5a4c57b9561f77222a4
+          test "$(git hash-object "$root/scripts/hml-navigation/driver-road-guidance.ts")" = ee9621e4c61020d0f6c524233e34e6a63d7fd7ce
+          cp "$root/scripts/hml-navigation/driver-road-guidance.ts" "$RUNNER_TEMP/bho447-private/driver-road-guidance.ts"
+      - name: Verify actual creation service through original Driver parser
         shell: bash
         run: |
           set -euo pipefail
@@ -72,7 +95,7 @@ jobs:
             if test -x "$candidate/initdb" && test -x "$candidate/pg_ctl" && test -x "$candidate/psql"; then bin="$candidate"; fi
           done
           test -n "$bin" || { echo BHO496_LOCAL_PG_UNAVAILABLE; exit 1; }
-          root=$(mktemp -d "$RUNNER_TEMP/bho496-pg.XXXXXXXX")
+          root=$(mktemp -d "$RUNNER_TEMP/bho499-pg.XXXXXXXX")
           log="$root/private.log"
           cleanup() { "$bin/pg_ctl" -D "$root/data" -m immediate -w stop >>"$log" 2>&1 || true; rm -rf -- "$root"; }
           trap cleanup EXIT
@@ -80,14 +103,16 @@ jobs:
           mkdir -m 700 "$root/socket"
           if ! "$bin/initdb" -D "$root/data" --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8 >"$log" 2>&1; then echo BHO496_INITDB_FAILED; exit 1; fi
           if ! "$bin/pg_ctl" -D "$root/data" -l "$root/server.log" -o "-c listen_addresses='' -c unix_socket_directories='$root/socket' -c unix_socket_permissions=0700 -p 55451" -w start >>"$log" 2>&1; then echo BHO496_LOCAL_START_FAILED; exit 1; fi
-          if env -i PATH="$PATH" HOME="$HOME" LC_ALL=C PYTHONUTF8=1 BHO451_PG_ROOT="$root" BHO451_PG_BIN="$bin" python3 -B "$RUNNER_TEMP/bho447-private/driver-stop-projection-bho496.test.py" >"$log" 2>&1; then
-            grep -E '^BHO496_PG_PROJECTION_STOP_PROGRESS_ASSERTIONS=[0-9]+$' "$log"
+          private="$RUNNER_TEMP/bho447-private"
+          if ! env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$bin/psql" -X -q -v ON_ERROR_STOP=1 -h "$root/socket" -p 55451 -d postgres -f "$private/quote-storage-postgres-bho451.sql" -f "$private/quote-postgres-adapter-bho452.sql" -f "$private/quote-request-terminal-bho457.sql" -f "$private/driver-stop-projection-bho496.qa.sql" >"$log" 2>&1; then echo BHO499_SCHEMA_FAILED; exit 1; fi
+          if env -i PATH="$PATH" HOME="$HOME" USER="$(id -un)" RUNNER_TEMP="$RUNNER_TEMP" BHO451_PG_ROOT="$root" timeout 90 bun "$private/driver-stop-service-integration-bho499.test.mjs" >"$log" 2>&1; then
+            grep -E '^BHO499_SERVICE_PG_DRIVER_CONTRACT_ASSERTIONS=[0-9]+$' "$log"
           else
-            grep -oE 'BHO496_(SQL_FAILED|ASSERT_[0-9]+|EXPECTED_[A-Za-z0-9_]+)|BHO497_SQL_[A-Z0-9]+_STATE_[A-Z0-9]+_COUNT_[0-9]+' "$log" | sort -u | head -10 || true
-            echo BHO496_PG_TEST_FAILED
+            grep -oE 'BHO499_(FAILURE_STAGE_[A-Z]+_COUNT_[0-9]+|ASSERT_[A-Z]+_[0-9]+)|ERR_[A-Z_]+' "$log" | sort -u | head -15 || true
+            echo BHO499_INTEGRATION_FAILED
             exit 1
           fi
       - name: Remove ephemeral private sources
         if: ${{ always() }}
         shell: bash
-        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
+        run: rm -rf -- "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho499-driver-source"
