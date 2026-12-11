@@ -38,7 +38,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='59cae5e3f3818b02f5c3e38575d9cd9b967aae17'
+          pin='4c5423aa6982b24fa4308d2f6547526c5563d984'
           files={
               'compose-passenger-independent-bho442.qa.mjs':'beb2b4fb89005dc6f859837cad5f7a2487684135',
               'apply-passenger-home-bho435.candidate.mjs':'9d687940be73efffd30ac14223cccf7686a15c1e',
@@ -49,7 +49,7 @@ jobs:
               'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
               'quote-storage-postgres-bho451.test.py':'efae657d64fbe83520a2e0c0674715545d687e2a',
               'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
-              'quote-postgres-adapter-bho452.mjs':'25fc54d31f231a1b2f306f2848308e2afbd5e0db',
+              'quote-postgres-adapter-bho452.mjs':'ec95b683186378591b01fc7c91d2abe723aa2699',
               'quote-postgres-adapter-bho452.test.mjs':'55eb36ad183939c2931b5ee3abab4f36679bd644',
               'official-quote-service-bho444.mjs':'9d0cbfd3576e8fc9744b70561c7d50689cbf7f8c',
               'official-quote-token-bho443.mjs':'e134b6680cbeccb2796864198de879ad54cd5e9a',
