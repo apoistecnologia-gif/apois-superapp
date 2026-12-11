@@ -38,10 +38,10 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='b2e34c7eae6d67b0a9d428a00f208a0eeafd21b8'
+          pin='5b2ad8663d8c0c35d12822549cfc09a518204093'
           files={
               'compose-passenger-active-bho468.qa.mjs':'836033233fde364739604a7c2e3a8a81a8bee5f3',
-              'prepare-passenger-pickup-stop-browser-bho485.qa.mjs':'d2b5c864ef13e63ae2b371c7a3a796fa9ee98d06',
+              'prepare-passenger-pickup-stop-browser-bho485.qa.mjs':'e20c994108a9f49c0680a52ef5878cdb091bd3fe',
               'apply-passenger-numbered-entrance-bho481.candidate.mjs':'e979b53d842dac69fba7086612bd71e181361100',
               'passenger-numbered-entrance-bho480.mjs':'299c102f0c17ca13fa6a9819f7f8f7e2e3452ac9',
               'apply-passenger-numbered-address-bho479.candidate.mjs':'d55731b14aa4d2cc6396a561dc4da46a2c689513',
@@ -242,6 +242,8 @@ jobs:
             grep -oE 'BHO(468_BHO483|483)_[A-Z0-9_]+' "$log" | sort -u | head -20 || true
             grep -oE 'BHO(468_BHO484|484)_[A-Z0-9_]+' "$log" | sort -u | head -25 || true
             grep -oE 'BHO(468_BHO485|485)_[A-Z0-9_]+' "$log" | sort -u | head -25 || true
+            grep -Ex 'BHO486_STOP_(OPEN|SAVE)_OK|BHO486_BUTTON_DIAG_COUNT=[0-9]+ VISIBLE=[0-9]+ ENABLED=[0-9]+' "$log" || true
+            grep -oE 'BHO(468_BHO486|486)_[A-Z0-9_]+' "$log" | sort -u | head -15 || true
             echo BHO485_PICKUP_STOP_BROWSER_FAILED_NO_APK
             exit 1
           fi
