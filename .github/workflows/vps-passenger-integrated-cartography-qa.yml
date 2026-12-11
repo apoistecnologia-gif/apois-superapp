@@ -32,11 +32,11 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='cd05d7f7cd6ef07262fcbf0cec0a0bc7a24bd427'
+          pin='0b3be9c85088c4c1f8fea4c7bf0af89e17bae547'
           files={
               'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
               'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
-              'driver-stop-projection-bho496.qa.sql':'f35202319e0592f4eee46fcfc76b981f52c92406',
+              'driver-stop-projection-bho496.qa.sql':'85f690dd02cf6a62b9e02a9efd929367c4e5b688',
               'driver-stop-projection-bho496.test.py':'5e06d816445aafb924a3e0e6fed1d72e2e843bb2',
           }
           def get(path):
