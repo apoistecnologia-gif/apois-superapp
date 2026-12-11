@@ -1,4 +1,4 @@
-name: BHO447 Passenger independent composition QA
+name: BHO492 confirmed-point arrival module QA
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -20,9 +20,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: '1.3.14'
       - name: Stage only pinned private QA source files
         env:
           QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
@@ -38,48 +35,9 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='6c9bc59469c987932e4c7d39fa805506f3399204'
+          pin='9bfce929d600766904aa0af9b424e312a13cdf0f'
           files={
-              'compose-passenger-active-bho468.qa.mjs':'836033233fde364739604a7c2e3a8a81a8bee5f3',
-              'prepare-passenger-unmapped-browser-bho489.qa.mjs':'f11ea0fd46f106c2754724f8a4b3557dd2899bcb',
-              'apply-passenger-numbered-entrance-bho481.candidate.mjs':'e979b53d842dac69fba7086612bd71e181361100',
-              'passenger-numbered-entrance-bho480.mjs':'299c102f0c17ca13fa6a9819f7f8f7e2e3452ac9',
-              'apply-passenger-numbered-address-bho479.candidate.mjs':'d55731b14aa4d2cc6396a561dc4da46a2c689513',
-              'apply-passenger-rural-retry-bho474.candidate.mjs':'a7545f56ca60e5d850f7efcffedd9e838ecdffce',
-              'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
-              'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
-              'quote-request-terminal-bho457.sql':'7df10e91013a9d1f5c25c83948d1d3f2d1d19104',
-              'quote-postgres-adapter-bho452.mjs':'e62935bfb4a1d09f7bbadd59f6b66faf538a5c95',
-              'official-quote-service-bho444.mjs':'dc41d9e8a9a6b9b94446a42bc0ac859b7d0e80dc',
-              'official-quote-token-bho443.mjs':'e134b6680cbeccb2796864198de879ad54cd5e9a',
-              'official-quote-wire-bho446.mjs':'e50b8d1756110a7b9934ad03fe04e1ee450437c4',
-              'official-quote-http-bho458.mjs':'611510f6a5858302c97331189eca5ff47b972f79',
-              'apply-passenger-catalog-scope-bho465.candidate.mjs':'444556d4b259948646d400049feb4d39c10b38e5',
-              'passenger-catalog-scope-bho465.mjs':'1f6ec60cf11550e782b1244601eb595fd348403e',
-              'passenger-catalog-scope-bho465.d.mts':'6c67df93fd1aa32b5fa374ccad0ac7befd477d87',
-              'apply-passenger-review-scope-bho464.candidate.mjs':'b9bda91b5fc4a29f5a3e319f98488bd793e3fd63',
-              'passenger-review-scope-bho464.mjs':'bcab28f661520bc40b3bb8672a7c9a4d81ea7f1d',
-              'passenger-review-scope-bho464.d.mts':'f2a67c599f7934d0df4dc04293b48e940fdeeb2b',
-              'apply-passenger-quote-clock-bho463.candidate.mjs':'b7c574e74937bc11e25584a506a0a6df7c3b7ecf',
-              'passenger-quote-clock-bho463.mjs':'a3ce289d9953bcd6b5a1798557671b37ea14f556',
-              'passenger-quote-clock-bho463.d.mts':'bbd71c587916a210ddcbc0740c8b15079273512f',
-              'apply-passenger-pricing-bho462.candidate.mjs':'cc83e826464f94c748ef72c1dffece05e5edadea',
-              'passenger-official-pricing-bho462.mjs':'2d83470b423f761b03bedd3ec1dc8ab58e8b6ce2',
-              'passenger-official-pricing-bho462.d.mts':'0961a5676bfb434df60740cc1145220d3e17cbed',
-              'apply-passenger-single-price-bho436.candidate.mjs':'07fc9a3252b421ec184201de2cbafbfab9f87183',
-              'apply-passenger-pay-preview-bho437.candidate.mjs':'4f9f07c7e280574d4b26f25746d4ea30599bfdf5',
-              'apply-passenger-price-snapshot-bho438.candidate.mjs':'533949b899c6a274dedb154c23646a9ca564bdac',
-              'apois-pay-preview-methods.mjs':'3adffc2e65a1efbebaf1d255a29ce3837dff4062',
-              'apply-passenger-recovery-bho459.candidate.mjs':'210621b0007ab391cdd2a6ca03a06d87ef44ca71',
-              'passenger-pending-ride-bho456.mjs':'c8e1d10ed64a056b5d5fa0060bc1dfa592ae1941',
-              'passenger-pending-ride-bho456.d.mts':'54c95cf18294a3916f64eb9eff563fb9dfb6e981',
-              'passenger-quote-transport-bho458.mjs':'b39a45f28dc556d3df767d04cf0ad5f571d6e81d',
-              'passenger-quote-transport-bho458.d.mts':'f526e0662a839d5fcb5e52fba0b9eed5c25a7c27',
-              'passenger-quote-browser-bho459.ts':'68a449a55a65217ef9ed8bbee23145eb399dcc06',
-              'passenger-pending-panel-bho459.tsx':'e4d313aefbcea08a86cb2cdba12e7f4c4fca1cc5',
-              'apply-passenger-home-bho435.candidate.mjs':'9d687940be73efffd30ac14223cccf7686a15c1e',
-              'apply-passenger-gps-retry-bho439.candidate.mjs':'c4ddd7c0833e4a8e3c5b6306b95d8dbf10547405',
-              'official-quote-core-bho441.mjs':'8acbac2316bca6df5dc9a0c8d1cf369296f82e24',
+              'apply-driver-confirmed-arrival-bho492.candidate.mjs':'83048cdd05239e87234f447fc5f6e03cf7d46085',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -104,7 +62,7 @@ jobs:
               raise SystemExit('BHO447_PRIVATE_INPUT_REJECTED') from None
           print('BHO447_PINNED_PRIVATE_INPUTS_OK')
           PY
-      - name: Stage public source commits, only Passenger submodule
+      - name: Retrieve pinned public guidance and reviewed overlays
         shell: bash
         run: |
           set -euo pipefail
@@ -113,144 +71,32 @@ jobs:
           root="$RUNNER_TEMP/bho447-source"
           mkdir "$root"
           checkout() {
-            local repo="$1" commit="$2" dir="$3"
+            local commit="$1" dir="$2"
             git init -q "$dir"
-            git -C "$dir" remote add origin "https://github.com/apoistecnologia-gif/$repo.git"
+            git -C "$dir" remote add origin https://github.com/apoistecnologia-gif/apois-superapp.git
             git -C "$dir" -c credential.helper= -c http.extraHeader= fetch --quiet --no-tags --depth=1 origin "$commit"
             git -C "$dir" checkout -q --detach FETCH_HEAD
             test "$(git -C "$dir" rev-parse HEAD)" = "$commit"
           }
-          checkout apois-superapp c96395de164e78109c0153d33b1276560a506771 "$root/baseline"
-          checkout apois-superapp ad2a09d8ec9d80d5012db5a4c57b9561f77222a4 "$root/migration"
-          checkout say-hello-buddy-23-84b5dcbf 81ba01c1fc82f40b7129cd22c4c66c2ab725655b "$root/transport"
-          checkout apois-superapp d1d0b75258c3b3a39ab73af2f11b475a95d6508c "$root/cnefe-verified"
-          git -C "$root/baseline" -c credential.helper= -c http.extraHeader= submodule update --init --depth 1 -- sources/apois-corridas-passageiro
-          test "$(git -C "$root/baseline/sources/apois-corridas-passageiro" rev-parse HEAD)" = 7b047f75a1a919a5336c0df6e0d60b14b02f2618
-          echo BHO447_PUBLIC_SOURCE_PINS_OK
-      - name: Isolate operational hosts and compose web only
+          checkout ad2a09d8ec9d80d5012db5a4c57b9561f77222a4 "$root/migration"
+          checkout e820fe15fc2ff67904bc8fb40e88d6b77fa86c26 "$root/official"
+          echo BHO492_PINNED_GUIDANCE_SOURCES_OK
+      - name: Test arrival semantics using actual pinned TypeScript module
         shell: bash
         run: |
           set -euo pipefail
-          umask 077
-          for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org; do
-            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
-          done
-          log=$(mktemp "$RUNNER_TEMP/bho447-log.XXXXXXXX")
-          trap 'rm -f "$log"' EXIT
-          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-active-bho468.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
-            grep -Fxq BHO468_ACTIVE_TYPECHECK_WEB_OK_NO_APK "$log"
-            grep -Fxq BHO474_RURAL_RETRY_BOUNDARY_OK "$log"
-            grep -Fxq BHO479_PE_NUMBERED_CONTRACT_8_CASES_OK "$log"
-            grep -Fxq BHO479_NUMBERED_ADDRESS_BOUNDARY_OK "$log"
-            grep -Fxq BHO481_ENTRANCE_SOURCE_WIRING_OK "$log"
-            grep -Fxq BHO481_ENTRANCE_BOUNDARY_OK "$log"
-            echo BHO479_PE_NUMBERED_CONTRACT_8_CASES_OK
-            echo BHO479_NUMBERED_ADDRESS_BOUNDARY_OK
-            echo BHO481_ENTRANCE_SOURCE_WIRING_OK
-            echo BHO481_ENTRANCE_BOUNDARY_OK
-            echo BHO474_RURAL_RETRY_BOUNDARY_OK
-            echo BHO468_ACTIVE_TYPECHECK_WEB_OK_NO_APK
-          else
-            if grep -q BHO442_INDEPENDENT_OVERLAYS_SOURCE_BOUNDARY_OK "$log"; then echo BHO447_OVERLAY_SOURCE_BOUNDARY_OK; fi
-            if grep -q BHO435_HOME "$log"; then
-              echo BHO447_HOME_PATCH_FAILURE
-              # Exact allowlisted failure labels, never print source, paths or raw exceptions.
-              python3 -B - "$log" <<'PY'
-          import pathlib,sys
-          raw=pathlib.Path(sys.argv[1]).read_text(errors='replace')
-          checks={
-              'already patched':'DUPLICATE',
-              'missing or ambiguous data-apois-reference-home-v2':'REFERENCE_MARKER',
-              'missing or ambiguous <section className="apois-kit-home-panel ':'PANEL_ANCHOR',
-              'section opening':'PANEL_OPEN',
-              'section closing':'PANEL_CLOSE',
-              'original scroll contract':'SCROLL_CONTRACT',
-              'missing or ambiguous onClick={handleReview}':'CTA_HANDLER',
-              'missing or ambiguous disabled={deviceOffline || !checkout.readiness || !!routeError}':'CTA_GATE',
-              'CTA bounds':'CTA_BOUNDS',
-              'CTA contract':'CTA_CONTRACT',
-              'unexpected content after CTA':'CTA_TAIL',
-              'required content <CategorySelector':'CATEGORY',
-              'required content <RideStopsInput':'STOPS',
-              'required content <PaymentMethodSelector':'PAYMENT',
-              'required content <CouponInput':'COUPON',
-              'required content <FareDetails':'FARE',
-              'required content <CheckoutSummary':'SUMMARY',
-          }
-          found=[code for msg,code in checks.items() if 'Error: BHO435_HOME: '+msg in raw]
-          print('BHO448_HOME_DIAG_'+(found[0] if len(found)==1 else 'UNKNOWN'))
-          if found==['SCROLL_CONTRACT']:
-              import os,re
-              p=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-source/baseline/.work/corridas/src/routes/_authenticated.inicio.tsx'
-              if p.is_file():
-                  m=re.search(r'<section className="apois-kit-home-panel ([^"]+)">',p.read_text())
-                  if m:
-                      tokens=m.group(1).split()
-                      print('BHO449_SCROLL_HEIGHT_COUNT='+str(sum(bool(re.fullmatch(r'max-h-\[(?:[3-5]\d|60)dvh\]',t)) for t in tokens)))
-                      print('BHO449_SCROLL_Y_COUNT='+str(sum(t in ('overflow-y-auto','overflow-y-scroll') for t in tokens)))
-                      print('BHO449_OVERSCROLL_COUNT='+str(sum(t in ('overscroll-contain','overscroll-y-contain') for t in tokens)))
-                      for token,label in [('overflow-auto','OVERFLOW_AUTO'),('overflow-hidden','OVERFLOW_HIDDEN'),('overflow-y-hidden','OVERFLOW_Y_HIDDEN'),('max-h-[38dvh]','HEIGHT_38'),('max-h-[42dvh]','HEIGHT_42'),('flex','FLEX'),('flex-col','FLEX_COL'),('min-h-0','MIN_H_0'),('shrink-0','SHRINK_0')]:
-                          if token in tokens: print('BHO449_PRESENT_'+label)
-          PY
-            fi
-            if grep -q 'BHO439 GPS' "$log"; then echo BHO447_GPS_PATCH_FAILURE; fi
-            if grep -q 'operational host not fenced' "$log"; then echo BHO447_NETWORK_FENCE_FAILURE; fi
-            if grep -q 'dirty checkout' "$log"; then echo BHO447_CHECKOUT_DIRTY; fi
-            if grep -q 'error TS[0-9]' "$log"; then grep -oE 'error TS[0-9]{4,5}' "$log" | sort -u | head -12 || true; fi
-            grep -oE 'BHO459_(BOUNDARY|AUTH_ANCHOR|SIGNED_SUBMIT|REVIEW_CTA|REVIEW_BUTTON|TRIP_ACK|FILE_BOUNDARY|REACT_SOURCE_WIRING_OK_FLAG_OFF|RECOVERY_SOURCE_BOUNDARY_OK)' "$log" | sort -u | head -12 || true
-            grep -oE 'BHO(436|437|438) (anchor drift|anchor|requires|missing existing quote guard|duplicate|legacy catalog drift|review legacy anchor|selector contract|disposable workspace only)|BHO460_PRICE_PAYMENT_SOURCE_BOUNDARY_OK' "$log" | sort -u | head -12 || true
-            grep -oE 'BHO461_(ANCHOR_[0-9]{1,2}|DEPENDENCY_CONTRACT)' "$log" | sort -u | head -12 || true
-            grep -oE 'BHO462_(ANCHOR_[0-9]{1,2}|CALLBACK|DEPS|BOUNDARY|DUPLICATE|PRICING_SOURCE_BOUNDARY_OK|PRICING_ASSERTIONS=[0-9]+)' "$log" | sort -u | head -12 || true
-            grep -oE 'BHO463_(ANCHOR_[0-9]{1,2}|EFFECT|BOUNDARY|DUPLICATE|CLOCK_SOURCE_BOUNDARY_OK|CLOCK_ASSERTIONS=[0-9]+)' "$log" | sort -u | head -12 || true
-            grep -oE 'BHO464_(ANCHOR_[0-9]{1,2}|BOUNDARY|DUPLICATE|SCOPE_SOURCE_BOUNDARY_OK|SCOPE_ASSERTIONS=[0-9]+)' "$log" | sort -u | head -12 || true
-            grep -oE 'BHO465_(ANCHOR|BOUNDARY|PROVIDER_BOUNDARY|IMPORT|DUPLICATE|CATALOG_SOURCE_BOUNDARY_OK|CATALOG_ASSERTIONS=[0-9]+)' "$log" | sort -u | head -12 || true
-            grep -oE 'src/hooks/use-ride-categories\.tsx\([0-9]+,[0-9]+\): error TS[0-9]+' "$log" | sort -u | head -12 || true
-            grep -oE 'BHO474_(BOUNDARY|DUPLICATE|ANCHOR|SUCCESS_ANCHOR|SCOPE_ANCHOR)' "$log" | sort -u || true
-            grep -oE 'BHO476_(BOUNDARY|ANCHOR_[a-z-]+\.tsx?)' "$log" | sort -u || true
-            grep -oE 'BHO479_(ANCHOR|PE_NUMBERED_CONTRACT_8_CASES_OK|NUMBERED_ADDRESS_BOUNDARY_OK)|ERR_ASSERTION|places_invalid_response' "$log" | sort -u || true
-            grep -oE 'BHO481_(ANCHOR_[0-9]{1,2}|BOUNDARY|DUPLICATE|ENTRANCE_SOURCE_WIRING_OK|ENTRANCE_BOUNDARY_OK)' "$log" | sort -u || true
-            echo BHO447_COMPOSITION_FAILED_NO_APK
-            exit 1
-          fi
-      - name: Validate numbered entrance and final ride points through browser and disposable PostgreSQL
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          root=$(mktemp -d "$RUNNER_TEMP/bho451-pg.XXXXXXXX")
-          log="$root/private.log"
-          bin=""
-          for candidate in /usr/lib/postgresql/*/bin; do
-            if test -x "$candidate/initdb" && test -x "$candidate/pg_ctl" && test -x "$candidate/psql"; then bin="$candidate"; fi
-          done
-          if test -z "$bin"; then rm -rf -- "$root"; echo BHO451_POSTGRES_NOT_PREINSTALLED; exit 1; fi
-          cleanup() { "$bin/pg_ctl" -D "$root/data" -m immediate -w stop >>"$log" 2>&1 || true; rm -rf -- "$root"; }
-          trap cleanup EXIT
-          mkdir -m 700 "$root/socket"
-          if ! "$bin/initdb" -D "$root/data" --auth-local=trust --auth-host=reject --no-locale >"$log" 2>&1; then echo BHO451_INITDB_FAILED; exit 1; fi
-          if ! "$bin/pg_ctl" -D "$root/data" -l "$root/server.log" -o "-c listen_addresses='' -c unix_socket_directories='$root/socket' -c unix_socket_permissions=0700 -p 55451" -w start >>"$log" 2>&1; then echo BHO451_LOCAL_START_FAILED; exit 1; fi
           private="$RUNNER_TEMP/bho447-private"
-          source="$RUNNER_TEMP/bho447-source"
-          if ! env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$bin/psql" -X -q -v ON_ERROR_STOP=1 -h "$root/socket" -p 55451 -d postgres -f "$private/quote-storage-postgres-bho451.sql" -f "$private/quote-postgres-adapter-bho452.sql" -f "$private/quote-request-terminal-bho457.sql" >"$log" 2>&1; then echo BHO452_SCHEMA_FAILED; exit 1; fi
-          if (node "$private/prepare-passenger-unmapped-browser-bho489.qa.mjs" "$source/migration/qa-visual/hml-public-composition.mjs" "$private/bho468-browser.mjs" && node --check "$private/bho468-browser.mjs" && env -i PATH="$PATH" HOME="$HOME" USER="$(id -un)" RUNNER_TEMP="$RUNNER_TEMP" BHO451_PG_ROOT="$root" timeout 240 bun "$private/bho468-browser.mjs" passenger "$source/baseline/superapp/shell/dist" modules/corridas/index.html) >"$log" 2>&1; then
-            for mark in TECHNICAL_NOT_UNMAPPED_OK EXPLICIT_UNMAPPED_POINT_OK UNMAPPED_ROUTE_QUOTE_POINT_OK UNMAPPED_CREATE_POINT_OK; do grep -Fx "BHO489_$mark" "$log"; done
+          root="$RUNNER_TEMP/bho447-source"
+          log=$(mktemp "$RUNNER_TEMP/bho492-log.XXXXXXXX")
+          trap 'rm -f "$log"' EXIT
+          if (node --check "$private/apply-driver-confirmed-arrival-bho492.candidate.mjs" && env -i PATH="$PATH" HOME="$HOME" node --experimental-strip-types "$private/apply-driver-confirmed-arrival-bho492.candidate.mjs" --self-test "$root/migration" "$root/official") >"$log" 2>&1; then
+            grep -Fx BHO492_ARRIVAL_MODULE_AND_WIRING_CONTRACT_OK_NO_APK "$log"
           else
-            grep -Ex 'BHO471_SYNTHETIC_MAP_READY|BHO470_DESTINATION_PIN_PANEL_OK|BHO468_(PICKUP_OK|DESTINATION_OK|CATALOG_PRICES_OK|PAYMENT_OK|REVIEW_PRICE_OK|SINGLE_CONFIRM_PG_OK|HTTP_STATUS=[0-9]{3})' "$log" || true
-            grep -oE 'BHO468_(ARGS|HARNESS_PIN|HARNESS_ANCHOR|HARNESS_ORDER|PICKUP|OPEN_SEARCH|RECENT|SELECT_DESTINATION|DESTINATION_PIN_PANEL|DESTINATION_NUMBER|DESTINATION_MAP_READY|DESTINATION_CONFIRM_PIN|DESTINATION|PRICE_READY|CATALOG_PRICES|PAYMENT_OPEN|PIX_PREVIEW|PIX_DISABLED|CASH_SELECT|SELECT_CAR|CAR_READY|CONTINUE|REVIEW|REVIEW_PRICE|SUBMIT|CREATE_RESULT)\b|ERR_POSTGRES_[A-Z_]+|ERR_ASSERTION|SyntaxError|TypeError|CDP timeout|CDP error|Chromium unavailable|Synthetic storage seed absent' "$log" | sort -u | head -15 || true
-            grep -oE 'BHO482_([A-Z0-9_]+)' "$log" | sort -u | head -25 || true
-            grep -Ex 'BHO483_EDIT_(151|152)_(FOCUSED|VALUE|FINISHED)|BHO483_OLD_CONFIRM_BLOCKED|BHO483_EDIT_DIAG_FIELD=[01] VALUE=[01] DISABLED=[01] FOCUS=[01] CONFIRM=[01] CALLS=[0-9]+|BHO483_UNCLASSIFIED_EDIT_FAILURE' "$log" || true
-            grep -oE 'BHO(468_BHO483|483)_[A-Z0-9_]+' "$log" | sort -u | head -20 || true
-            grep -oE 'BHO(468_BHO484|484)_[A-Z0-9_]+' "$log" | sort -u | head -25 || true
-            grep -oE 'BHO(468_BHO485|485)_[A-Z0-9_]+' "$log" | sort -u | head -25 || true
-            grep -Ex 'BHO486_STOP_(OPEN|SAVE)_OK|BHO486_BUTTON_DIAG_COUNT=[0-9]+ VISIBLE=[0-9]+ ENABLED=[0-9]+' "$log" || true
-            grep -oE 'BHO(468_BHO486|486)_[A-Z0-9_]+' "$log" | sort -u | head -15 || true
-            grep -Ex 'BHO487_STOP_REVERSE_OK|BHO487_ALREADY_CONFIRMED_CARD|BHO487_STOP_DIAG_HOME=[01] PANEL=[01] EDITOR=[01] DRAFT=[01] DEST=[01] CARD=[0-9]+ MATCH=[01] ADD=[01] DONE=[01]' "$log" || true
-            grep -oE 'BHO(468_BHO487|487)_[A-Z0-9_]+' "$log" | sort -u | head -15 || true
-            grep -oE 'BHO(468_BHO489|489)_[A-Z0-9_]+' "$log" | sort -u | head -25 || true
-            echo BHO489_UNMAPPED_BROWSER_FAILED_NO_APK
+            grep -oE 'BHO492_[A-Z_]+|AssertionError|SyntaxError|TypeError|ERR_[A-Z_]+' "$log" | sort -u | head -15 || true
+            echo BHO492_MODULE_TEST_FAILED_NO_APK
             exit 1
           fi
-      - name: Remove all ephemeral inputs and generated output
+      - name: Remove ephemeral source and private inputs
         if: ${{ always() }}
         shell: bash
-        run: rm -rf -- "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho447-source" "$RUNNER_TEMP/apois-hml-visual-passenger"
+        run: rm -rf -- "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho447-source"
