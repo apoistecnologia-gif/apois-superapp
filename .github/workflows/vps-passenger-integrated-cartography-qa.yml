@@ -38,7 +38,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='adb48322c34bde2327b58acf49e317a54b55af83'
+          pin='89aabb6c6b7ede83ba13ba4ed93d80fb041494dc'
           files={
               'compose-passenger-independent-bho442.qa.mjs':'beb2b4fb89005dc6f859837cad5f7a2487684135',
               'apply-passenger-home-bho435.candidate.mjs':'9d687940be73efffd30ac14223cccf7686a15c1e',
@@ -46,6 +46,8 @@ jobs:
               'official-quote-core-bho441.mjs':'8acbac2316bca6df5dc9a0c8d1cf369296f82e24',
               'official-quote-core-bho441.test.mjs':'b9e6f245a47be2fcc799228c0c9c65bd69903203',
               'prepare-passenger-home-geometry-bho450.mjs':'fd7ac38b4f0fbebce694be9af65ed434b241d2fe',
+              'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
+              'quote-storage-postgres-bho451.test.py':'efae657d64fbe83520a2e0c0674715545d687e2a',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -70,130 +72,28 @@ jobs:
               raise SystemExit('BHO447_PRIVATE_INPUT_REJECTED') from None
           print('BHO447_PINNED_PRIVATE_INPUTS_OK')
           PY
-      - name: Stage public source commits, only Passenger submodule
+      - name: Test actual local PostgreSQL disk and concurrent transactions
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          export GIT_TERMINAL_PROMPT=0
-          root="$RUNNER_TEMP/bho447-source"
-          mkdir "$root"
-          checkout() {
-            local repo="$1" commit="$2" dir="$3"
-            git init -q "$dir"
-            git -C "$dir" remote add origin "https://github.com/apoistecnologia-gif/$repo.git"
-            git -C "$dir" -c credential.helper= -c http.extraHeader= fetch --quiet --no-tags --depth=1 origin "$commit"
-            git -C "$dir" checkout -q --detach FETCH_HEAD
-            test "$(git -C "$dir" rev-parse HEAD)" = "$commit"
-          }
-          checkout apois-superapp c96395de164e78109c0153d33b1276560a506771 "$root/baseline"
-          checkout apois-superapp ad2a09d8ec9d80d5012db5a4c57b9561f77222a4 "$root/migration"
-          checkout say-hello-buddy-23-84b5dcbf 81ba01c1fc82f40b7129cd22c4c66c2ab725655b "$root/transport"
-          checkout apois-superapp d1d0b75258c3b3a39ab73af2f11b475a95d6508c "$root/cnefe-verified"
-          git -C "$root/baseline" -c credential.helper= -c http.extraHeader= submodule update --init --depth 1 -- sources/apois-corridas-passageiro
-          test "$(git -C "$root/baseline/sources/apois-corridas-passageiro" rev-parse HEAD)" = 7b047f75a1a919a5336c0df6e0d60b14b02f2618
-          echo BHO447_PUBLIC_SOURCE_PINS_OK
-      - name: Isolate operational hosts and compose web only
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org; do
-            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          root=$(mktemp -d "$RUNNER_TEMP/bho451-pg.XXXXXXXX")
+          log="$root/private.log"
+          bin=""
+          for candidate in /usr/lib/postgresql/*/bin; do
+            if test -x "$candidate/initdb" && test -x "$candidate/pg_ctl" && test -x "$candidate/psql"; then bin="$candidate"; fi
           done
-          log=$(mktemp "$RUNNER_TEMP/bho447-log.XXXXXXXX")
-          trap 'rm -f "$log"' EXIT
-          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-independent-bho442.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
-            grep -Fxq BHO442_INDEPENDENT_OVERLAYS_TYPECHECK_WEB_ONLY_NO_APK_NO_DEPLOY "$log"
-            echo BHO447_PASSENGER_INDEPENDENT_COMPOSITION_WEB_OK_NO_APK
+          if test -z "$bin"; then rm -rf -- "$root"; echo BHO451_POSTGRES_NOT_PREINSTALLED; exit 1; fi
+          cleanup() { "$bin/pg_ctl" -D "$root/data" -m immediate -w stop >>"$log" 2>&1 || true; rm -rf -- "$root"; }
+          trap cleanup EXIT
+          mkdir -m 700 "$root/socket"
+          if ! "$bin/initdb" -D "$root/data" --auth-local=trust --auth-host=reject --no-locale >"$log" 2>&1; then echo BHO451_INITDB_FAILED; exit 1; fi
+          if ! "$bin/pg_ctl" -D "$root/data" -l "$root/server.log" -o "-c listen_addresses='' -c unix_socket_directories='$root/socket' -c unix_socket_permissions=0700 -p 55451" -w start >>"$log" 2>&1; then echo BHO451_LOCAL_START_FAILED; exit 1; fi
+          if BHO451_PG_ROOT="$root" BHO451_PG_BIN="$bin" python3 -B "$RUNNER_TEMP/bho447-private/quote-storage-postgres-bho451.test.py" >"$log" 2>&1; then
+            grep -Ex 'BHO451_POSTGRES_DISK_ASSERTIONS=[0-9]+' "$log"
           else
-            if grep -q BHO442_INDEPENDENT_OVERLAYS_SOURCE_BOUNDARY_OK "$log"; then echo BHO447_OVERLAY_SOURCE_BOUNDARY_OK; fi
-            if grep -q BHO435_HOME "$log"; then
-              echo BHO447_HOME_PATCH_FAILURE
-              # Exact allowlisted failure labels, never print source, paths or raw exceptions.
-              python3 -B - "$log" <<'PY'
-          import pathlib,sys
-          raw=pathlib.Path(sys.argv[1]).read_text(errors='replace')
-          checks={
-              'already patched':'DUPLICATE',
-              'missing or ambiguous data-apois-reference-home-v2':'REFERENCE_MARKER',
-              'missing or ambiguous <section className="apois-kit-home-panel ':'PANEL_ANCHOR',
-              'section opening':'PANEL_OPEN',
-              'section closing':'PANEL_CLOSE',
-              'original scroll contract':'SCROLL_CONTRACT',
-              'missing or ambiguous onClick={handleReview}':'CTA_HANDLER',
-              'missing or ambiguous disabled={deviceOffline || !checkout.readiness || !!routeError}':'CTA_GATE',
-              'CTA bounds':'CTA_BOUNDS',
-              'CTA contract':'CTA_CONTRACT',
-              'unexpected content after CTA':'CTA_TAIL',
-              'required content <CategorySelector':'CATEGORY',
-              'required content <RideStopsInput':'STOPS',
-              'required content <PaymentMethodSelector':'PAYMENT',
-              'required content <CouponInput':'COUPON',
-              'required content <FareDetails':'FARE',
-              'required content <CheckoutSummary':'SUMMARY',
-          }
-          found=[code for msg,code in checks.items() if 'Error: BHO435_HOME: '+msg in raw]
-          print('BHO448_HOME_DIAG_'+(found[0] if len(found)==1 else 'UNKNOWN'))
-          if found==['SCROLL_CONTRACT']:
-              import os,re
-              p=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-source/baseline/.work/corridas/src/routes/_authenticated.inicio.tsx'
-              if p.is_file():
-                  m=re.search(r'<section className="apois-kit-home-panel ([^"]+)">',p.read_text())
-                  if m:
-                      tokens=m.group(1).split()
-                      print('BHO449_SCROLL_HEIGHT_COUNT='+str(sum(bool(re.fullmatch(r'max-h-\[(?:[3-5]\d|60)dvh\]',t)) for t in tokens)))
-                      print('BHO449_SCROLL_Y_COUNT='+str(sum(t in ('overflow-y-auto','overflow-y-scroll') for t in tokens)))
-                      print('BHO449_OVERSCROLL_COUNT='+str(sum(t in ('overscroll-contain','overscroll-y-contain') for t in tokens)))
-                      for token,label in [('overflow-auto','OVERFLOW_AUTO'),('overflow-hidden','OVERFLOW_HIDDEN'),('overflow-y-hidden','OVERFLOW_Y_HIDDEN'),('max-h-[38dvh]','HEIGHT_38'),('max-h-[42dvh]','HEIGHT_42'),('flex','FLEX'),('flex-col','FLEX_COL'),('min-h-0','MIN_H_0'),('shrink-0','SHRINK_0')]:
-                          if token in tokens: print('BHO449_PRESENT_'+label)
-          PY
-            fi
-            if grep -q 'BHO439 GPS' "$log"; then echo BHO447_GPS_PATCH_FAILURE; fi
-            if grep -q 'operational host not fenced' "$log"; then echo BHO447_NETWORK_FENCE_FAILURE; fi
-            if grep -q 'dirty checkout' "$log"; then echo BHO447_CHECKOUT_DIRTY; fi
-            if grep -q 'error TS[0-9]' "$log"; then grep -oE 'error TS[0-9]{4,5}' "$log" | sort -u | head -12 || true; fi
-            echo BHO447_COMPOSITION_FAILED_NO_APK
-            exit 1
-          fi
-      - name: Validate actual Passenger home geometry in offline Chromium
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          root="$RUNNER_TEMP/bho447-source"
-          private="$RUNNER_TEMP/bho447-private"
-          log=$(mktemp "$RUNNER_TEMP/bho450-log.XXXXXXXX")
-          trap 'rm -f "$log"' EXIT
-          if (
-            node "$private/prepare-passenger-home-geometry-bho450.mjs" "$root/migration/qa-visual/hml-public-composition.mjs" "$private/bho450-browser.mjs"
-            node --check "$private/bho450-browser.mjs"
-            timeout 180 node --unhandled-rejections=strict "$private/bho450-browser.mjs" passenger "$root/baseline/superapp/shell/dist" modules/corridas/index.html
-          ) >"$log" 2>&1; then
-            grep -Fxq BHO450_HOME_GEOMETRY_3_VIEWPORTS_OK_SYNTHETIC_OVERFLOW_NO_DEVICE_APPROVAL "$log"
-            echo BHO450_HOME_GEOMETRY_3_VIEWPORTS_OK_SYNTHETIC_OVERFLOW_NO_DEVICE_APPROVAL
-          else
-            python3 -B - "$log" <<'PY'
-          import pathlib,sys,re
-          raw=pathlib.Path(sys.argv[1]).read_text(errors='replace')
-          allowed=['ARGUMENTS','HARNESS_PIN','HARNESS_ANCHOR','HARNESS_ORDER','PASSENGER_ONLY','NAV','HOME_MISSING','GEOMETRY_REJECTED','SCROLL_REJECTED','FIXED_CTA_REJECTED','EMPTY_ROUTE_CTA_ENABLED','MUTATION_ATTEMPT']
-          for code in allowed:
-              if re.search(r'(?:Error|AssertionError[^:]*): BHO450_'+code+r'\b',raw): print('BHO450_DIAG_'+code)
-          if 'Chromium unavailable' in raw: print('BHO450_DIAG_CHROMIUM_UNAVAILABLE')
-          if 'Synthetic storage seed absent' in raw: print('BHO450_DIAG_FIXTURE_SEED')
-          if 'local Chromium health endpoint did not render' in raw: print('BHO450_DIAG_BROWSER_HEALTH')
-          for line in raw.splitlines():
-              if line.startswith('BHO450_GEOMETRY '):
-                  import json
-                  try:
-                      v=json.loads(line.split(' ',1)[1])
-                      if v.get('width') in (320,390,430):
-                          for phase in ('initial','before','after'):
-                              x=v.get(phase,{})
-                              print('BHO450_DIAG_GEOMETRY',v['width'],phase, 'hit='+str(x.get('hit') is True),'disabled='+str(x.get('disabled') is True),'button_h='+str(int(x.get('button',{}).get('h',0))),'panel_h='+str(int(x.get('panel',{}).get('h',0))),'scroll_h='+str(int(x.get('scroll',{}).get('h',0))),'scroll_top='+str(int(x.get('scrollTop',0))),'viewport='+str(int(x.get('viewport',0))))
-                  except Exception: pass
-          PY
-            echo BHO450_BROWSER_QA_FAILED_NO_APK
+            grep -oE 'BHO451_(ASSERT_[0-9]+|EXPECTED_[a-z_]+|SQL_FAILED|RACE_SQL_FAILED|LOCAL_PG_REQUIRED)' "$log" | sort -u || true
+            echo BHO451_POSTGRES_FIXTURE_FAILED
             exit 1
           fi
       - name: Remove all ephemeral inputs and generated output
