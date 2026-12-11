@@ -1,4 +1,4 @@
-name: BHO507 persistent dispatch failure diagnosis
+name: BHO508 normalized dispatch adapter QA
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -32,13 +32,13 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='eb585f3d7277dadb5de10a3a132e347968e6ed9e'
+          pin='44d56ae0faebf1af63eebe87c07b0766c99d8fb3'
           files={
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
-              'dispatch-worker-bho507-diagnostic.test.mjs':'cddcf605f6c8b0c705dfe220313f428c9de78723',
-              'dispatch-worker-bho506.mjs':'acaf4893111c3be505e6f1e701ecf0630bebf6eb',
+              'dispatch-worker-bho508.test.mjs':'054aa091d94910a5e780cedeb1448c094ccdb98e',
+              'dispatch-worker-bho508.mjs':'2f4fbd781d0e17191b6b935cd724cfa8c1be71c0',
               'dispatch-worker-bho506.qa.sql':'4e61c2e19310d95d5cc5609fb0c71e4ddcc64190',
               'dispatch-engine-bho506.ts':'5c7880e68e7334ad07d1e4460c3bd92c69fa5e2b',
               'ride-request-bho506.ts':'15c9aef7a7279812bbc484c7d4998788d71fe5df',
@@ -103,7 +103,7 @@ jobs:
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
-          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/dispatch-worker-bho507-diagnostic.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/dispatch-worker-bho508.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
             grep -E '^BHO506_PERSISTENT_DISPATCH_ASSERTIONS=[0-9]+$' "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
