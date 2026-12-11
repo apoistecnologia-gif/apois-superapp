@@ -38,9 +38,13 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='f02c8f3f9f50a40181bc31d6ae68bc557bf4b215'
+          pin='c8718d5332b128236b82199be8991fe4a829aa92'
           files={
-              'compose-passenger-quote-clock-bho463.qa.mjs':'6bb8a451499c16e4cadc6f94f5f48dc02356ec92',
+              'compose-passenger-review-scope-bho464.qa.mjs':'1dab543d304442bf850e0d05210adb1ae6d3a46d',
+              'apply-passenger-review-scope-bho464.candidate.mjs':'b9bda91b5fc4a29f5a3e319f98488bd793e3fd63',
+              'passenger-review-scope-bho464.mjs':'bcab28f661520bc40b3bb8672a7c9a4d81ea7f1d',
+              'passenger-review-scope-bho464.d.mts':'f2a67c599f7934d0df4dc04293b48e940fdeeb2b',
+              'passenger-review-scope-bho464.test.mjs':'023831dc7674e31fe2b04e5172979fc5ac8d8d81',
               'apply-passenger-quote-clock-bho463.candidate.mjs':'b7c574e74937bc11e25584a506a0a6df7c3b7ecf',
               'passenger-quote-clock-bho463.mjs':'a3ce289d9953bcd6b5a1798557671b37ea14f556',
               'passenger-quote-clock-bho463.d.mts':'bbd71c587916a210ddcbc0740c8b15079273512f',
@@ -121,11 +125,12 @@ jobs:
           done
           log=$(mktemp "$RUNNER_TEMP/bho447-log.XXXXXXXX")
           trap 'rm -f "$log"' EXIT
-          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-quote-clock-bho463.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
-            grep -Fxq BHO463_CLOCK_TYPECHECK_WEB_OK_FLAG_OFF_NO_APK "$log"
+          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-review-scope-bho464.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
+            grep -Fxq BHO464_SCOPE_TYPECHECK_WEB_OK_FLAG_OFF_NO_APK "$log"
             grep -Fx 'BHO462_PRICING_ASSERTIONS=20' "$log"
             grep -Fx 'BHO463_CLOCK_ASSERTIONS=22' "$log"
-            echo BHO463_CLOCK_TYPECHECK_WEB_OK_FLAG_OFF_NO_APK
+            grep -Fx 'BHO464_SCOPE_ASSERTIONS=21' "$log"
+            echo BHO464_SCOPE_TYPECHECK_WEB_OK_FLAG_OFF_NO_APK
           else
             if grep -q BHO442_INDEPENDENT_OVERLAYS_SOURCE_BOUNDARY_OK "$log"; then echo BHO447_OVERLAY_SOURCE_BOUNDARY_OK; fi
             if grep -q BHO435_HOME "$log"; then
@@ -178,6 +183,7 @@ jobs:
             grep -oE 'BHO461_(ANCHOR_[0-9]{1,2}|DEPENDENCY_CONTRACT)' "$log" | sort -u | head -12 || true
             grep -oE 'BHO462_(ANCHOR_[0-9]{1,2}|CALLBACK|DEPS|BOUNDARY|DUPLICATE|PRICING_SOURCE_BOUNDARY_OK|PRICING_ASSERTIONS=[0-9]+)' "$log" | sort -u | head -12 || true
             grep -oE 'BHO463_(ANCHOR_[0-9]{1,2}|EFFECT|BOUNDARY|DUPLICATE|CLOCK_SOURCE_BOUNDARY_OK|CLOCK_ASSERTIONS=[0-9]+)' "$log" | sort -u | head -12 || true
+            grep -oE 'BHO464_(ANCHOR_[0-9]{1,2}|BOUNDARY|DUPLICATE|SCOPE_SOURCE_BOUNDARY_OK|SCOPE_ASSERTIONS=[0-9]+)' "$log" | sort -u | head -12 || true
             echo BHO447_COMPOSITION_FAILED_NO_APK
             exit 1
           fi
