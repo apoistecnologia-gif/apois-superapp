@@ -1,4 +1,4 @@
-name: BHO499 isolated service and Driver contract QA
+name: BHO502 real disposable Supabase Auth QA
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -32,18 +32,10 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='315f01bfda4aa2a1d2726d3a22576dedeaa764ce'
+          pin='c7f4bf0737a593062183cac2bd3232556b3f5738'
           files={
-              'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
-              'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
-              'driver-stop-projection-bho496.qa.sql':'85f690dd02cf6a62b9e02a9efd929367c4e5b688',
-              'driver-stop-service-integration-bho499.test.mjs':'acaa712633ffe69c4ea6806e0b47dff8f7674e2c',
-              'official-quote-service-bho444.mjs':'dc41d9e8a9a6b9b94446a42bc0ac859b7d0e80dc',
-              'official-quote-token-bho443.mjs':'e134b6680cbeccb2796864198de879ad54cd5e9a',
-              'official-quote-wire-bho446.mjs':'e50b8d1756110a7b9934ad03fe04e1ee450437c4',
-              'official-quote-core-bho441.mjs':'8acbac2316bca6df5dc9a0c8d1cf369296f82e24',
-              'quote-postgres-adapter-bho452.mjs':'e62935bfb4a1d09f7bbadd59f6b66faf538a5c95',
-              'quote-request-terminal-bho457.sql':'7df10e91013a9d1f5c25c83948d1d3f2d1d19104',
+              'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
+              'auth-session-bho502.test.mjs':'bc5775618f2f66d67bbf4bf42d165701e6d8e488',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -71,48 +63,41 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: '1.3.14'
-      - name: Retrieve exact original Driver parser
+      - name: Run disposable local Supabase and verify real Auth session
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          export GIT_TERMINAL_PROMPT=0
-          root="$RUNNER_TEMP/bho499-driver-source"
-          git init -q "$root"
-          git -C "$root" remote add origin https://github.com/apoistecnologia-gif/apois-superapp.git
-          git -C "$root" -c credential.helper= -c http.extraHeader= fetch --quiet --no-tags --depth=1 origin ad2a09d8ec9d80d5012db5a4c57b9561f77222a4
-          git -C "$root" checkout -q --detach FETCH_HEAD
-          test "$(git -C "$root" rev-parse HEAD)" = ad2a09d8ec9d80d5012db5a4c57b9561f77222a4
-          test "$(git hash-object "$root/scripts/hml-navigation/driver-road-guidance.ts")" = ee9621e4c61020d0f6c524233e34e6a63d7fd7ce
-          cp "$root/scripts/hml-navigation/driver-road-guidance.ts" "$RUNNER_TEMP/bho447-private/driver-road-guidance.ts"
-      - name: Verify actual creation service through original Driver parser
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          bin=''
-          for candidate in /usr/lib/postgresql/*/bin; do
-            if test -x "$candidate/initdb" && test -x "$candidate/pg_ctl" && test -x "$candidate/psql"; then bin="$candidate"; fi
-          done
-          test -n "$bin" || { echo BHO496_LOCAL_PG_UNAVAILABLE; exit 1; }
-          root=$(mktemp -d "$RUNNER_TEMP/bho499-pg.XXXXXXXX")
+          root=$(mktemp -d "$RUNNER_TEMP/bho502-local.XXXXXXXX")
           log="$root/private.log"
-          cleanup() { "$bin/pg_ctl" -D "$root/data" -m immediate -w stop >>"$log" 2>&1 || true; rm -rf -- "$root"; }
+          mkdir -m 700 "$root/home" "$root/bin" "$root/project"
+          cli="$root/bin/supabase"
+          localcli() { env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" "$@"; }
+          cleanup() { if test -x "$cli"; then (cd "$root/project"; localcli stop --no-backup) >>"$log" 2>&1 || true; fi; rm -rf -- "$root"; }
           trap cleanup EXIT
-          test "$(id -u)" -ne 0
-          mkdir -m 700 "$root/socket"
-          if ! "$bin/initdb" -D "$root/data" --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8 >"$log" 2>&1; then echo BHO496_INITDB_FAILED; exit 1; fi
-          if ! "$bin/pg_ctl" -D "$root/data" -l "$root/server.log" -o "-c listen_addresses='' -c unix_socket_directories='$root/socket' -c unix_socket_permissions=0700 -p 55451" -w start >>"$log" 2>&1; then echo BHO496_LOCAL_START_FAILED; exit 1; fi
-          private="$RUNNER_TEMP/bho447-private"
-          if ! env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$bin/psql" -X -q -v ON_ERROR_STOP=1 -h "$root/socket" -p 55451 -d postgres -f "$private/quote-storage-postgres-bho451.sql" -f "$private/quote-postgres-adapter-bho452.sql" -f "$private/quote-request-terminal-bho457.sql" -f "$private/driver-stop-projection-bho496.qa.sql" >"$log" 2>&1; then echo BHO499_SCHEMA_FAILED; exit 1; fi
-          if env -i PATH="$PATH" HOME="$HOME" USER="$(id -un)" RUNNER_TEMP="$RUNNER_TEMP" BHO451_PG_ROOT="$root" timeout 90 bun "$private/driver-stop-service-integration-bho499.test.mjs" >"$log" 2>&1; then
-            grep -E '^BHO499_SERVICE_PG_DRIVER_CONTRACT_ASSERTIONS=[0-9]+$' "$log"
+          docker info >"$log" 2>&1 || { echo BHO502_DOCKER_UNAVAILABLE; exit 1; }
+          curl --proto '=https' --proto-redir '=https' -fsSL --max-time 180 -o "$root/cli.tar.gz" https://github.com/supabase/cli/releases/download/v3.6.0/supabase_3.6.0_linux_amd64.tar.gz
+          echo "cbba6a39960ff3b4ca8c8052c0ae41dd150d15f0fa50fe1d86e29e2e96890327  $root/cli.tar.gz" | sha256sum -c --status
+          tar -xzf "$root/cli.tar.gz" -C "$root/bin" supabase
+          cd "$root/project"
+          localcli --version >"$log" 2>&1
+          grep -q '3.6.0' "$log" || { echo BHO502_CLI_VERSION_REJECTED; exit 1; }
+          for cmd in init start status stop; do localcli "$cmd" --help >>"$log" 2>&1 || exit 1; done
+          localcli init >>"$log" 2>&1 || { echo BHO502_INIT_FAILED; exit 1; }
+          test ! -e supabase/.temp/project-ref || { echo BHO502_LINK_FORBIDDEN; exit 1; }
+          if ! timeout 900 env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" start --exclude studio,storage-api,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta >>"$log" 2>&1; then
+            echo BHO502_LOCAL_START_FAILED
+            exit 1
+          fi
+          localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/auth-session-bho502.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+            grep -E '^BHO502_REAL_LOCAL_AUTH_SESSION_ASSERTIONS=[0-9]+$' "$root/test.log"
           else
-            grep -oE 'BHO499_(FAILURE_STAGE_[A-Z]+_COUNT_[0-9]+|ASSERT_[A-Z]+_[0-9]+)|ERR_[A-Z_]+' "$log" | sort -u | head -15 || true
-            echo BHO499_INTEGRATION_FAILED
+            grep -E '^BHO502_FAILURE_STAGE_[A-Z]+_COUNT_[0-9]+$' "$root/test.log" || true
+            echo BHO502_AUTH_TEST_FAILED
             exit 1
           fi
       - name: Remove ephemeral private sources
         if: ${{ always() }}
         shell: bash
-        run: rm -rf -- "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho499-driver-source"
+        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
