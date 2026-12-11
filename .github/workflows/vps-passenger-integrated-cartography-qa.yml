@@ -38,12 +38,12 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='db76e1766cceccf35150528395c2bc12af7539d6'
+          pin='085861b36044638186416f0047d8d026f3d9a253'
           files={
               'compose-passenger-active-bho468.qa.mjs':'da2dc165984af6ab716c533064c09526dfbf3506',
               'instrument-passenger-rural-bho476.qa.mjs':'bd0598610fc32ee7a807813280df85bafcece58c',
               'apply-passenger-rural-retry-bho474.candidate.mjs':'a7545f56ca60e5d850f7efcffedd9e838ecdffce',
-              'prepare-passenger-rural-bho473.qa.mjs':'fb011499899ccc9967bfb8a548417036ad77816f',
+              'prepare-passenger-rural-bho473.qa.mjs':'7c8fd2700d49e2cf84130b492330146363055fc8',
               'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
               'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
               'quote-request-terminal-bho457.sql':'7df10e91013a9d1f5c25c83948d1d3f2d1d19104',
@@ -211,12 +211,14 @@ jobs:
           trap 'rm -f "$log"' EXIT
           if (node "$private/prepare-passenger-rural-bho473.qa.mjs" "$source/migration/qa-visual/hml-public-composition.mjs" "$private/bho473-browser.mjs" && node --check "$private/bho473-browser.mjs" && env -i PATH="$PATH" HOME="$HOME" USER="$(id -un)" RUNNER_TEMP="$RUNNER_TEMP" timeout 200 node "$private/bho473-browser.mjs" passenger "$source/baseline/superapp/shell/dist" modules/corridas/index.html) >"$log" 2>&1; then
             for mark in REGIONAL_GPS_AND_V3_OK RECOVERY_AND_RURAL_LABEL_OK RURAL_UI_OK_NO_RIDE_NO_APK; do grep -Fx "BHO473_$mark" "$log"; done
+            grep -Ex 'BHO477_CONTINUOUS_FIXES=[0-9]+' "$log"
             grep -Ex 'BHO475_DIAG_CALLS=[0-9]+ SUCCESS=[0-9]+ REJECTED=[0-9]+ FIX_REFRESH=[0-9]+ VISIBLE=[01] ROW=[01] GAMELEIRA=[01] MUNICIPALITY=[01] UF=[01] APPROX=[01] SOURCE=[01]' "$log" || true
           else
             grep -Ex 'BHO473_(REGIONAL_GPS_AND_V3_OK|RECOVERY_AND_RURAL_LABEL_OK|RURAL_UI_OK_NO_RIDE_NO_APK)' "$log" || true
             grep -oE 'BHO473_(ARGS|PIN|ANCHOR|ORDER|FIRST_REVERSE|AUTOMATIC_RECOVERY)\b|ERR_ASSERTION|SyntaxError|TypeError|CDP timeout|CDP error|Chromium unavailable|Synthetic storage seed absent' "$log" | sort -u | head -15 || true
             grep -Ex 'BHO475_DIAG_CALLS=[0-9]+ SUCCESS=[0-9]+ REJECTED=[0-9]+ FIX_REFRESH=[0-9]+ VISIBLE=[01] ROW=[01] GAMELEIRA=[01] MUNICIPALITY=[01] UF=[01] APPROX=[01] SOURCE=[01]|BHO475_MANUAL_REFERENCE_(OK_AUTO_FAILED|NOT_CONFIRMED)' "$log" || true
             grep -Ex 'BHO476_GATE_(MANUAL_ENTER|AUTO_ENTER|FIX_PRESENT|FIX_ABSENT|RUNNING_LOCK|BUSY_LOCK|SCOPE_REJECT|COOLDOWN60|REQUEST_START|CATCH_ENTER|CATCH_STALE|TECHNICAL_ERROR|OTHER_ERROR|FINALLY|TIMER_TICK|TIMER_NO_EPISODE|TIMER_NO_FIX|TIMER_PERMISSION|TIMER_BUSY|TIMER_RETRY|SESSION_START|SESSION_PRESENT|SESSION_ABSENT|SESSION_REJECT|FETCH_START|HTTP_OK|HTTP_503|HTTP_OTHER)=[0-9]+|BHO476_FRESH_RURAL_LABEL_(OK_AUTO_FAILED|NOT_CONFIRMED)' "$log" || true
+            grep -oE 'BHO477_GPS_FIXTURE_NOT_CONTINUOUS|BHO477_CONTINUOUS_FIXES=[0-9]+' "$log" | sort -u || true
             echo BHO473_BROWSER_FAILED_NO_APK
             exit 1
           fi
