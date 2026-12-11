@@ -38,13 +38,14 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='f79261d37305612c07cc760fb65fb1580e8b61c8'
+          pin='adb48322c34bde2327b58acf49e317a54b55af83'
           files={
               'compose-passenger-independent-bho442.qa.mjs':'beb2b4fb89005dc6f859837cad5f7a2487684135',
               'apply-passenger-home-bho435.candidate.mjs':'9d687940be73efffd30ac14223cccf7686a15c1e',
               'apply-passenger-gps-retry-bho439.candidate.mjs':'c4ddd7c0833e4a8e3c5b6306b95d8dbf10547405',
               'official-quote-core-bho441.mjs':'8acbac2316bca6df5dc9a0c8d1cf369296f82e24',
               'official-quote-core-bho441.test.mjs':'b9e6f245a47be2fcc799228c0c9c65bd69903203',
+              'prepare-passenger-home-geometry-bho450.mjs':'fd7ac38b4f0fbebce694be9af65ed434b241d2fe',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -155,7 +156,47 @@ jobs:
             echo BHO447_COMPOSITION_FAILED_NO_APK
             exit 1
           fi
+      - name: Validate actual Passenger home geometry in offline Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/bho447-source"
+          private="$RUNNER_TEMP/bho447-private"
+          log=$(mktemp "$RUNNER_TEMP/bho450-log.XXXXXXXX")
+          trap 'rm -f "$log"' EXIT
+          if (
+            node "$private/prepare-passenger-home-geometry-bho450.mjs" "$root/migration/qa-visual/hml-public-composition.mjs" "$private/bho450-browser.mjs"
+            node --check "$private/bho450-browser.mjs"
+            timeout 180 node --unhandled-rejections=strict "$private/bho450-browser.mjs" passenger "$root/baseline/superapp/shell/dist" modules/corridas/index.html
+          ) >"$log" 2>&1; then
+            grep -Fxq BHO450_HOME_GEOMETRY_3_VIEWPORTS_OK_SYNTHETIC_OVERFLOW_NO_DEVICE_APPROVAL "$log"
+            echo BHO450_HOME_GEOMETRY_3_VIEWPORTS_OK_SYNTHETIC_OVERFLOW_NO_DEVICE_APPROVAL
+          else
+            python3 -B - "$log" <<'PY'
+          import pathlib,sys,re
+          raw=pathlib.Path(sys.argv[1]).read_text(errors='replace')
+          allowed=['ARGUMENTS','HARNESS_PIN','HARNESS_ANCHOR','HARNESS_ORDER','PASSENGER_ONLY','NAV','HOME_MISSING','GEOMETRY_REJECTED','SCROLL_REJECTED','FIXED_CTA_REJECTED','EMPTY_ROUTE_CTA_ENABLED','MUTATION_ATTEMPT']
+          for code in allowed:
+              if re.search(r'(?:Error|AssertionError[^:]*): BHO450_'+code+r'\b',raw): print('BHO450_DIAG_'+code)
+          if 'Chromium unavailable' in raw: print('BHO450_DIAG_CHROMIUM_UNAVAILABLE')
+          if 'Synthetic storage seed absent' in raw: print('BHO450_DIAG_FIXTURE_SEED')
+          if 'local Chromium health endpoint did not render' in raw: print('BHO450_DIAG_BROWSER_HEALTH')
+          for line in raw.splitlines():
+              if line.startswith('BHO450_GEOMETRY '):
+                  import json
+                  try:
+                      v=json.loads(line.split(' ',1)[1])
+                      if v.get('width') in (320,390,430):
+                          for phase in ('initial','before','after'):
+                              x=v.get(phase,{})
+                              print('BHO450_DIAG_GEOMETRY',v['width'],phase, 'hit='+str(x.get('hit') is True),'disabled='+str(x.get('disabled') is True),'button_h='+str(int(x.get('button',{}).get('h',0))),'panel_h='+str(int(x.get('panel',{}).get('h',0))),'scroll_h='+str(int(x.get('scroll',{}).get('h',0))),'scroll_top='+str(int(x.get('scrollTop',0))),'viewport='+str(int(x.get('viewport',0))))
+                  except Exception: pass
+          PY
+            echo BHO450_BROWSER_QA_FAILED_NO_APK
+            exit 1
+          fi
       - name: Remove all ephemeral inputs and generated output
         if: ${{ always() }}
         shell: bash
-        run: rm -rf -- "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho447-source"
+        run: rm -rf -- "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho447-source" "$RUNNER_TEMP/apois-hml-visual-passenger"
