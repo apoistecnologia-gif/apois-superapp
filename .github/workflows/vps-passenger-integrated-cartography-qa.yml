@@ -1,4 +1,4 @@
-name: BHO504 cash wallet compatibility QA
+name: BHO505 local public ride atomic projection QA
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -32,12 +32,13 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='c06eebdcd9e26e12f25125a73cc85ed541e08f2e'
+          pin='e4f1b5f6e4620f92213e85e77b1da45ad9d839cc'
           files={
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
-              'cash-wallet-compat-bho504.test.mjs':'8d34a7f192dc173940ac9da636baf568756ec091',
+              'public-ride-projection-bho505.test.mjs':'2ad6750ee79a482028df19a608c5fa3102d6c47d',
+              'public-ride-projection-bho505.qa.sql':'6b88e7cd3e7df0389b5184f626c71cf1525dbccc',
               'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
               'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
               'quote-request-terminal-bho457.sql':'7df10e91013a9d1f5c25c83948d1d3f2d1d19104',
@@ -71,7 +72,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: '1.3.14'
-      - name: Verify cash without wallet and FK contention
+      - name: Verify atomic public ride projection
         shell: bash
         run: |
           set -euo pipefail
@@ -98,11 +99,11 @@ jobs:
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
-          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/cash-wallet-compat-bho504.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
-            grep -E '^BHO504_CASH_WALLET_COMPAT_ASSERTIONS=[0-9]+$' "$root/test.log"
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/public-ride-projection-bho505.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+            grep -E '^BHO505_PUBLIC_RIDE_ATOMIC_ASSERTIONS=[0-9]+$' "$root/test.log"
           else
-            grep -E '^BHO504_FAILURE_STAGE_[A-Z]+_COUNT_[0-9]+$' "$root/test.log" || true
-            echo BHO504_WALLET_TEST_FAILED
+            grep -E '^BHO505_FAILURE_STAGE_[A-Z]+_COUNT_[0-9]+$' "$root/test.log" || true
+            echo BHO505_PROJECTION_TEST_FAILED
             exit 1
           fi
       - name: Remove ephemeral private sources
