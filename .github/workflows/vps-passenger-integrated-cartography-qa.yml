@@ -38,10 +38,10 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='5b2ad8663d8c0c35d12822549cfc09a518204093'
+          pin='fc5c802d4ce79134f088a2206f7c345ea1f557a0'
           files={
               'compose-passenger-active-bho468.qa.mjs':'836033233fde364739604a7c2e3a8a81a8bee5f3',
-              'prepare-passenger-pickup-stop-browser-bho485.qa.mjs':'e20c994108a9f49c0680a52ef5878cdb091bd3fe',
+              'prepare-passenger-pickup-stop-browser-bho485.qa.mjs':'856147904c94900dc3360e9125b2ef3e37aacbeb',
               'apply-passenger-numbered-entrance-bho481.candidate.mjs':'e979b53d842dac69fba7086612bd71e181361100',
               'passenger-numbered-entrance-bho480.mjs':'299c102f0c17ca13fa6a9819f7f8f7e2e3452ac9',
               'apply-passenger-numbered-address-bho479.candidate.mjs':'d55731b14aa4d2cc6396a561dc4da46a2c689513',
@@ -244,6 +244,8 @@ jobs:
             grep -oE 'BHO(468_BHO485|485)_[A-Z0-9_]+' "$log" | sort -u | head -25 || true
             grep -Ex 'BHO486_STOP_(OPEN|SAVE)_OK|BHO486_BUTTON_DIAG_COUNT=[0-9]+ VISIBLE=[0-9]+ ENABLED=[0-9]+' "$log" || true
             grep -oE 'BHO(468_BHO486|486)_[A-Z0-9_]+' "$log" | sort -u | head -15 || true
+            grep -Ex 'BHO487_STOP_REVERSE_OK|BHO487_ALREADY_CONFIRMED_CARD|BHO487_STOP_DIAG_HOME=[01] PANEL=[01] EDITOR=[01] DRAFT=[01] DEST=[01] CARD=[0-9]+ MATCH=[01] ADD=[01] DONE=[01]' "$log" || true
+            grep -oE 'BHO(468_BHO487|487)_[A-Z0-9_]+' "$log" | sort -u | head -15 || true
             echo BHO485_PICKUP_STOP_BROWSER_FAILED_NO_APK
             exit 1
           fi
