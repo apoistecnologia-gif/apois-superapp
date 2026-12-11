@@ -1,4 +1,4 @@
-name: BHO502 real disposable Supabase Auth QA
+name: BHO503 real local Auth and quote transaction QA
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -32,10 +32,18 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='c7f4bf0737a593062183cac2bd3232556b3f5738'
+          pin='ca67e0e7be986ac11997266a2a9ab3d5d9369d3d'
           files={
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
-              'auth-session-bho502.test.mjs':'bc5775618f2f66d67bbf4bf42d165701e6d8e488',
+              'quote-session-postgres-bho503.mjs':'693b10368b3f6a0c69e4d517fd3da6d77f51f964',
+              'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
+              'auth-quote-transaction-bho503.test.mjs':'fc68f249edddac6f579c28f142581040f4d27213',
+              'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
+              'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
+              'quote-request-terminal-bho457.sql':'7df10e91013a9d1f5c25c83948d1d3f2d1d19104',
+              'official-quote-token-bho443.mjs':'e134b6680cbeccb2796864198de879ad54cd5e9a',
+              'official-quote-core-bho441.mjs':'8acbac2316bca6df5dc9a0c8d1cf369296f82e24',
+              'official-quote-wire-bho446.mjs':'e50b8d1756110a7b9934ad03fe04e1ee450437c4',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -63,7 +71,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: '1.3.14'
-      - name: Run disposable local Supabase and verify real Auth session
+      - name: Verify quote transactions with real local Auth
         shell: bash
         run: |
           set -euo pipefail
@@ -90,11 +98,11 @@ jobs:
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
-          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/auth-session-bho502.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
-            grep -E '^BHO502_REAL_LOCAL_AUTH_SESSION_ASSERTIONS=[0-9]+$' "$root/test.log"
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/auth-quote-transaction-bho503.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+            grep -E '^BHO503_REAL_AUTH_TRANSACTION_ASSERTIONS=[0-9]+$' "$root/test.log"
           else
-            grep -E '^BHO502_FAILURE_STAGE_[A-Z]+_COUNT_[0-9]+$' "$root/test.log" || true
-            echo BHO502_AUTH_TEST_FAILED
+            grep -E '^BHO503_FAILURE_STAGE_[A-Z]+_COUNT_[0-9]+$' "$root/test.log" || true
+            echo BHO503_TRANSACTION_TEST_FAILED
             exit 1
           fi
       - name: Remove ephemeral private sources
