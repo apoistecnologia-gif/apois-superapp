@@ -38,10 +38,10 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='3fb0e881dc6d9567c5510b139e268d17d036223e'
+          pin='f79261d37305612c07cc760fb65fb1580e8b61c8'
           files={
               'compose-passenger-independent-bho442.qa.mjs':'beb2b4fb89005dc6f859837cad5f7a2487684135',
-              'apply-passenger-home-bho435.candidate.mjs':'7bdfa19c3e8222d11f6670f2d44aa6506e867554',
+              'apply-passenger-home-bho435.candidate.mjs':'9d687940be73efffd30ac14223cccf7686a15c1e',
               'apply-passenger-gps-retry-bho439.candidate.mjs':'c4ddd7c0833e4a8e3c5b6306b95d8dbf10547405',
               'official-quote-core-bho441.mjs':'8acbac2316bca6df5dc9a0c8d1cf369296f82e24',
               'official-quote-core-bho441.test.mjs':'b9e6f245a47be2fcc799228c0c9c65bd69903203',
@@ -134,6 +134,18 @@ jobs:
           }
           found=[code for msg,code in checks.items() if 'Error: BHO435_HOME: '+msg in raw]
           print('BHO448_HOME_DIAG_'+(found[0] if len(found)==1 else 'UNKNOWN'))
+          if found==['SCROLL_CONTRACT']:
+              import os,re
+              p=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-source/baseline/.work/corridas/src/routes/_authenticated.inicio.tsx'
+              if p.is_file():
+                  m=re.search(r'<section className="apois-kit-home-panel ([^"]+)">',p.read_text())
+                  if m:
+                      tokens=m.group(1).split()
+                      print('BHO449_SCROLL_HEIGHT_COUNT='+str(sum(bool(re.fullmatch(r'max-h-\[(?:[3-5]\d|60)dvh\]',t)) for t in tokens)))
+                      print('BHO449_SCROLL_Y_COUNT='+str(sum(t in ('overflow-y-auto','overflow-y-scroll') for t in tokens)))
+                      print('BHO449_OVERSCROLL_COUNT='+str(sum(t in ('overscroll-contain','overscroll-y-contain') for t in tokens)))
+                      for token,label in [('overflow-auto','OVERFLOW_AUTO'),('overflow-hidden','OVERFLOW_HIDDEN'),('overflow-y-hidden','OVERFLOW_Y_HIDDEN'),('max-h-[38dvh]','HEIGHT_38'),('max-h-[42dvh]','HEIGHT_42'),('flex','FLEX'),('flex-col','FLEX_COL'),('min-h-0','MIN_H_0'),('shrink-0','SHRINK_0')]:
+                          if token in tokens: print('BHO449_PRESENT_'+label)
           PY
             fi
             if grep -q 'BHO439 GPS' "$log"; then echo BHO447_GPS_PATCH_FAILURE; fi
