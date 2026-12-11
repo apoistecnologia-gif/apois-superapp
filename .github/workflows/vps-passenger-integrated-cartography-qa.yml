@@ -44,7 +44,7 @@ jobs:
               'prepare-passenger-active-browser-bho468.qa.mjs':'bfc8c8daa4f3bc17153ea482a001a787c6ac4bd7',
               'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
               'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
-              'quote-request-terminal-bho457.sql':'7df10e91013a9d1f5c25c83948d1f3d2d1d19104',
+              'quote-request-terminal-bho457.sql':'7df10e91013a9d1f5c25c83948d1d3f2d1d19104',
               'quote-postgres-adapter-bho452.mjs':'e62935bfb4a1d09f7bbadd59f6b66faf538a5c95',
               'official-quote-service-bho444.mjs':'dc41d9e8a9a6b9b94446a42bc0ac859b7d0e80dc',
               'official-quote-token-bho443.mjs':'e134b6680cbeccb2796864198de879ad54cd5e9a',
