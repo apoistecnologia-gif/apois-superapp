@@ -38,10 +38,10 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='4e4015e382e660bf43fee8984a71d959faf9de1d'
+          pin='4116b8161f96264fc469fe4b0d82c8397b2bd294'
           files={
               'compose-passenger-active-bho468.qa.mjs':'f9393af9b38eeadcb65cda36c602040ad91e59e0',
-              'prepare-passenger-active-browser-bho468.qa.mjs':'fd7b17293619d2a43a994439ffaf9b5d26f6e6a4',
+              'prepare-passenger-active-browser-bho468.qa.mjs':'5dd0c7655b9a0d6e24f954c4893632b93f3e6510',
               'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
               'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
               'quote-request-terminal-bho457.sql':'7df10e91013a9d1f5c25c83948d1d3f2d1d19104',
@@ -217,8 +217,8 @@ jobs:
           if (node "$private/prepare-passenger-active-browser-bho468.qa.mjs" "$source/migration/qa-visual/hml-public-composition.mjs" "$private/bho468-browser.mjs" && node --check "$private/bho468-browser.mjs" && env -i PATH="$PATH" HOME="$HOME" USER="$(id -un)" RUNNER_TEMP="$RUNNER_TEMP" BHO451_PG_ROOT="$root" timeout 240 bun "$private/bho468-browser.mjs" passenger "$source/baseline/superapp/shell/dist" modules/corridas/index.html) >"$log" 2>&1; then
             for mark in PICKUP_OK DESTINATION_OK CATALOG_PRICES_OK PAYMENT_OK REVIEW_PRICE_OK SINGLE_CONFIRM_PG_OK; do grep -Fx "BHO468_$mark" "$log"; done
           else
-            grep -Ex 'BHO470_DESTINATION_PIN_PANEL_OK|BHO468_(PICKUP_OK|DESTINATION_OK|CATALOG_PRICES_OK|PAYMENT_OK|REVIEW_PRICE_OK|SINGLE_CONFIRM_PG_OK|HTTP_STATUS=[0-9]{3})' "$log" || true
-            grep -oE 'BHO468_(ARGS|HARNESS_PIN|HARNESS_ANCHOR|HARNESS_ORDER|PICKUP|OPEN_SEARCH|RECENT|SELECT_DESTINATION|DESTINATION_PIN_PANEL|DESTINATION_NUMBER|DESTINATION_CONFIRM_PIN|DESTINATION|PRICE_READY|CATALOG_PRICES|PAYMENT_OPEN|PIX_PREVIEW|PIX_DISABLED|CASH_SELECT|SELECT_CAR|CAR_READY|CONTINUE|REVIEW|REVIEW_PRICE|SUBMIT|CREATE_RESULT)\b|ERR_POSTGRES_[A-Z_]+|ERR_ASSERTION|SyntaxError|TypeError|CDP timeout|CDP error|Chromium unavailable|Synthetic storage seed absent' "$log" | sort -u | head -15 || true
+            grep -Ex 'BHO471_SYNTHETIC_MAP_READY|BHO470_DESTINATION_PIN_PANEL_OK|BHO468_(PICKUP_OK|DESTINATION_OK|CATALOG_PRICES_OK|PAYMENT_OK|REVIEW_PRICE_OK|SINGLE_CONFIRM_PG_OK|HTTP_STATUS=[0-9]{3})' "$log" || true
+            grep -oE 'BHO468_(ARGS|HARNESS_PIN|HARNESS_ANCHOR|HARNESS_ORDER|PICKUP|OPEN_SEARCH|RECENT|SELECT_DESTINATION|DESTINATION_PIN_PANEL|DESTINATION_NUMBER|DESTINATION_MAP_READY|DESTINATION_CONFIRM_PIN|DESTINATION|PRICE_READY|CATALOG_PRICES|PAYMENT_OPEN|PIX_PREVIEW|PIX_DISABLED|CASH_SELECT|SELECT_CAR|CAR_READY|CONTINUE|REVIEW|REVIEW_PRICE|SUBMIT|CREATE_RESULT)\b|ERR_POSTGRES_[A-Z_]+|ERR_ASSERTION|SyntaxError|TypeError|CDP timeout|CDP error|Chromium unavailable|Synthetic storage seed absent' "$log" | sort -u | head -15 || true
             echo BHO468_ACTIVE_BROWSER_FAILED_NO_APK
             exit 1
           fi
