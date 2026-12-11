@@ -38,10 +38,10 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='d3c8a3e943da7c45363cc1bf0f5752ab8e94e292'
+          pin='b2e34c7eae6d67b0a9d428a00f208a0eeafd21b8'
           files={
               'compose-passenger-active-bho468.qa.mjs':'836033233fde364739604a7c2e3a8a81a8bee5f3',
-              'prepare-passenger-manual-browser-bho484.qa.mjs':'2cccc730ed1d673583c121b104b34c0b58808321',
+              'prepare-passenger-pickup-stop-browser-bho485.qa.mjs':'d2b5c864ef13e63ae2b371c7a3a796fa9ee98d06',
               'apply-passenger-numbered-entrance-bho481.candidate.mjs':'e979b53d842dac69fba7086612bd71e181361100',
               'passenger-numbered-entrance-bho480.mjs':'299c102f0c17ca13fa6a9819f7f8f7e2e3452ac9',
               'apply-passenger-numbered-address-bho479.candidate.mjs':'d55731b14aa4d2cc6396a561dc4da46a2c689513',
@@ -232,8 +232,8 @@ jobs:
           private="$RUNNER_TEMP/bho447-private"
           source="$RUNNER_TEMP/bho447-source"
           if ! env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$bin/psql" -X -q -v ON_ERROR_STOP=1 -h "$root/socket" -p 55451 -d postgres -f "$private/quote-storage-postgres-bho451.sql" -f "$private/quote-postgres-adapter-bho452.sql" -f "$private/quote-request-terminal-bho457.sql" >"$log" 2>&1; then echo BHO452_SCHEMA_FAILED; exit 1; fi
-          if (node "$private/prepare-passenger-manual-browser-bho484.qa.mjs" "$source/migration/qa-visual/hml-public-composition.mjs" "$private/bho468-browser.mjs" && node --check "$private/bho468-browser.mjs" && env -i PATH="$PATH" HOME="$HOME" USER="$(id -un)" RUNNER_TEMP="$RUNNER_TEMP" BHO451_PG_ROOT="$root" timeout 240 bun "$private/bho468-browser.mjs" passenger "$source/baseline/superapp/shell/dist" modules/corridas/index.html) >"$log" 2>&1; then
-            for mark in MANUAL_PIN_MOVED_AND_CONFIRMED MANUAL_ROUTE_QUOTE_POINT_OK MANUAL_CREATE_POINT_OK; do grep -Fx "BHO484_$mark" "$log"; done
+          if (node "$private/prepare-passenger-pickup-stop-browser-bho485.qa.mjs" "$source/migration/qa-visual/hml-public-composition.mjs" "$private/bho468-browser.mjs" && node --check "$private/bho468-browser.mjs" && env -i PATH="$PATH" HOME="$HOME" USER="$(id -un)" RUNNER_TEMP="$RUNNER_TEMP" BHO451_PG_ROOT="$root" timeout 240 bun "$private/bho468-browser.mjs" passenger "$source/baseline/superapp/shell/dist" modules/corridas/index.html) >"$log" 2>&1; then
+            for mark in MANUAL_PICKUP_OK NUMBERED_STOP_OK ORDERED_ROUTE_QUOTE_POINTS_OK ORDERED_CREATE_POINTS_OK; do grep -Fx "BHO485_$mark" "$log"; done
           else
             grep -Ex 'BHO471_SYNTHETIC_MAP_READY|BHO470_DESTINATION_PIN_PANEL_OK|BHO468_(PICKUP_OK|DESTINATION_OK|CATALOG_PRICES_OK|PAYMENT_OK|REVIEW_PRICE_OK|SINGLE_CONFIRM_PG_OK|HTTP_STATUS=[0-9]{3})' "$log" || true
             grep -oE 'BHO468_(ARGS|HARNESS_PIN|HARNESS_ANCHOR|HARNESS_ORDER|PICKUP|OPEN_SEARCH|RECENT|SELECT_DESTINATION|DESTINATION_PIN_PANEL|DESTINATION_NUMBER|DESTINATION_MAP_READY|DESTINATION_CONFIRM_PIN|DESTINATION|PRICE_READY|CATALOG_PRICES|PAYMENT_OPEN|PIX_PREVIEW|PIX_DISABLED|CASH_SELECT|SELECT_CAR|CAR_READY|CONTINUE|REVIEW|REVIEW_PRICE|SUBMIT|CREATE_RESULT)\b|ERR_POSTGRES_[A-Z_]+|ERR_ASSERTION|SyntaxError|TypeError|CDP timeout|CDP error|Chromium unavailable|Synthetic storage seed absent' "$log" | sort -u | head -15 || true
@@ -241,7 +241,8 @@ jobs:
             grep -Ex 'BHO483_EDIT_(151|152)_(FOCUSED|VALUE|FINISHED)|BHO483_OLD_CONFIRM_BLOCKED|BHO483_EDIT_DIAG_FIELD=[01] VALUE=[01] DISABLED=[01] FOCUS=[01] CONFIRM=[01] CALLS=[0-9]+|BHO483_UNCLASSIFIED_EDIT_FAILURE' "$log" || true
             grep -oE 'BHO(468_BHO483|483)_[A-Z0-9_]+' "$log" | sort -u | head -20 || true
             grep -oE 'BHO(468_BHO484|484)_[A-Z0-9_]+' "$log" | sort -u | head -25 || true
-            echo BHO484_MANUAL_BROWSER_FAILED_NO_APK
+            grep -oE 'BHO(468_BHO485|485)_[A-Z0-9_]+' "$log" | sort -u | head -25 || true
+            echo BHO485_PICKUP_STOP_BROWSER_FAILED_NO_APK
             exit 1
           fi
       - name: Remove all ephemeral inputs and generated output
