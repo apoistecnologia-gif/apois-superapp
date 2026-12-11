@@ -1,4 +1,4 @@
-name: BHO514 next-ride eligibility and cancellation QA
+name: BHO515 pilot membership integration QA
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -32,12 +32,13 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='318ec09e39952cb6d434f3231a6cf23a39fc549c'
+          pin='f83e56ac6079d2c0573c6a484c7bcfe0af89babb'
           files={
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
-              'ride-lifecycle-bho514.test.mjs':'3e591853236ac1a79ecfdd51288a6e58476fc4be',
+              'ride-lifecycle-bho515.test.mjs':'4b5ac363c470aefcc4f2924b0f83ba9261f1679d',
+              'ride-lifecycle-bho515.mjs':'21ab7e5a13baa9aa64fd2d6681b2bf801d6e0cd3',
               'ride-lifecycle-bho513.mjs':'d67aafc68b80cc45eead7c3f4e6da181be22638f',
               'dispatch-worker-bho506.qa.sql':'4e61c2e19310d95d5cc5609fb0c71e4ddcc64190',
               'dispatch-engine-bho506.ts':'5c7880e68e7334ad07d1e4460c3bd92c69fa5e2b',
@@ -103,12 +104,13 @@ jobs:
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
-          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho514.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho515.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
             grep -E '^BHO506_PERSISTENT_DISPATCH_ASSERTIONS=21$' "$root/test.log"
             grep -E '^BHO510_DRIVER_ACCEPT_ASSERTIONS=26$' "$root/test.log"
             grep -E '^BHO512_NEXT_RIDE_ASSERTIONS=16$' "$root/test.log"
             grep -E '^BHO513_LIFECYCLE_ASSERTIONS=38$' "$root/test.log"
-            grep -E '^BHO514_ELIGIBILITY_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
+            grep -E '^BHO514_ELIGIBILITY_ASSERTIONS=96$' "$root/test.log"
+            grep -E '^BHO515_SCOPE_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
