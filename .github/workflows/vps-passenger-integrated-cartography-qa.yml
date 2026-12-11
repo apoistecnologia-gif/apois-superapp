@@ -38,9 +38,13 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='85bc7b74e61a9dd899fead9e44b423dbfd434c85'
+          pin='3a3822ce307b25f0564b6563d1928f4fed993920'
           files={
-              'compose-passenger-recovery-bho459.qa.mjs':'d0a941baaec323e3cec3fb3e74b23e5bee464c9d',
+              'compose-passenger-price-payment-bho460.qa.mjs':'df22402d2c1e6d624631f6e14311ec06fb423549',
+              'apply-passenger-single-price-bho436.candidate.mjs':'07fc9a3252b421ec184201de2cbafbfab9f87183',
+              'apply-passenger-pay-preview-bho437.candidate.mjs':'4f9f07c7e280574d4b26f25746d4ea30599bfdf5',
+              'apply-passenger-price-snapshot-bho438.candidate.mjs':'869f80315621687f4a3a9ba4d0b3830c701e8e09',
+              'apois-pay-preview-methods.mjs':'3adffc2e65a1efbebaf1d255a29ce3837dff4062',
               'apply-passenger-recovery-bho459.candidate.mjs':'210621b0007ab391cdd2a6ca03a06d87ef44ca71',
               'passenger-pending-ride-bho456.mjs':'c8e1d10ed64a056b5d5fa0060bc1dfa592ae1941',
               'passenger-pending-ride-bho456.d.mts':'54c95cf18294a3916f64eb9eff563fb9dfb6e981',
@@ -109,9 +113,9 @@ jobs:
           done
           log=$(mktemp "$RUNNER_TEMP/bho447-log.XXXXXXXX")
           trap 'rm -f "$log"' EXIT
-          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-recovery-bho459.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
-            grep -Fxq BHO459_RECOVERY_TYPECHECK_WEB_OK_FLAG_OFF_NO_APK "$log"
-            echo BHO459_RECOVERY_TYPECHECK_WEB_OK_FLAG_OFF_NO_APK
+          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-price-payment-bho460.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
+            grep -Fxq BHO460_PRICE_PAYMENT_TYPECHECK_WEB_OK_FLAG_OFF_NO_APK "$log"
+            echo BHO460_PRICE_PAYMENT_TYPECHECK_WEB_OK_FLAG_OFF_NO_APK
           else
             if grep -q BHO442_INDEPENDENT_OVERLAYS_SOURCE_BOUNDARY_OK "$log"; then echo BHO447_OVERLAY_SOURCE_BOUNDARY_OK; fi
             if grep -q BHO435_HOME "$log"; then
@@ -160,6 +164,7 @@ jobs:
             if grep -q 'dirty checkout' "$log"; then echo BHO447_CHECKOUT_DIRTY; fi
             if grep -q 'error TS[0-9]' "$log"; then grep -oE 'error TS[0-9]{4,5}' "$log" | sort -u | head -12 || true; fi
             grep -oE 'BHO459_(BOUNDARY|AUTH_ANCHOR|SIGNED_SUBMIT|REVIEW_CTA|REVIEW_BUTTON|TRIP_ACK|FILE_BOUNDARY|REACT_SOURCE_WIRING_OK_FLAG_OFF|RECOVERY_SOURCE_BOUNDARY_OK)' "$log" | sort -u | head -12 || true
+            grep -oE 'BHO(436|437|438) (anchor drift|anchor|requires|missing existing quote guard|duplicate|legacy catalog drift|review legacy anchor|selector contract|disposable workspace only)|BHO460_PRICE_PAYMENT_SOURCE_BOUNDARY_OK' "$log" | sort -u | head -12 || true
             echo BHO447_COMPOSITION_FAILED_NO_APK
             exit 1
           fi
