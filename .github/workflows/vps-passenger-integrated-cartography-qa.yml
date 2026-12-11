@@ -38,10 +38,10 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='753a44b7f011b546219f3abf89a17ee973db1c41'
+          pin='a5d1a729f28e654e9bd38d1d991436677b5fffb4'
           files={
               'compose-passenger-catalog-scope-bho465.qa.mjs':'8f666b17d3751d063f09fdda9c4250f02753105d',
-              'apply-passenger-catalog-scope-bho465.candidate.mjs':'26ce0b3059583898ec4a590e7a092124ebf2cd2e',
+              'apply-passenger-catalog-scope-bho465.candidate.mjs':'444556d4b259948646d400049feb4d39c10b38e5',
               'passenger-catalog-scope-bho465.mjs':'1f6ec60cf11550e782b1244601eb595fd348403e',
               'passenger-catalog-scope-bho465.d.mts':'6c67df93fd1aa32b5fa374ccad0ac7befd477d87',
               'passenger-catalog-scope-bho465.test.mjs':'b76fb2cfc6f001646f675a2f830f565b66b41fd5',
@@ -190,6 +190,7 @@ jobs:
             grep -oE 'BHO463_(ANCHOR_[0-9]{1,2}|EFFECT|BOUNDARY|DUPLICATE|CLOCK_SOURCE_BOUNDARY_OK|CLOCK_ASSERTIONS=[0-9]+)' "$log" | sort -u | head -12 || true
             grep -oE 'BHO464_(ANCHOR_[0-9]{1,2}|BOUNDARY|DUPLICATE|SCOPE_SOURCE_BOUNDARY_OK|SCOPE_ASSERTIONS=[0-9]+)' "$log" | sort -u | head -12 || true
             grep -oE 'BHO465_(ANCHOR|BOUNDARY|PROVIDER_BOUNDARY|IMPORT|DUPLICATE|CATALOG_SOURCE_BOUNDARY_OK|CATALOG_ASSERTIONS=[0-9]+)' "$log" | sort -u | head -12 || true
+            grep -oE 'src/hooks/use-ride-categories\.tsx\([0-9]+,[0-9]+\): error TS[0-9]+' "$log" | sort -u | head -12 || true
             echo BHO447_COMPOSITION_FAILED_NO_APK
             exit 1
           fi
