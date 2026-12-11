@@ -38,10 +38,10 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='fc5c802d4ce79134f088a2206f7c345ea1f557a0'
+          pin='85ee8f82448c99a0def980da038043a9aee549e3'
           files={
               'compose-passenger-active-bho468.qa.mjs':'836033233fde364739604a7c2e3a8a81a8bee5f3',
-              'prepare-passenger-pickup-stop-browser-bho485.qa.mjs':'856147904c94900dc3360e9125b2ef3e37aacbeb',
+              'prepare-passenger-pickup-stop-browser-bho485.qa.mjs':'798d2a6ad13136149ce8df97273dc8040ce870f6',
               'apply-passenger-numbered-entrance-bho481.candidate.mjs':'e979b53d842dac69fba7086612bd71e181361100',
               'passenger-numbered-entrance-bho480.mjs':'299c102f0c17ca13fa6a9819f7f8f7e2e3452ac9',
               'apply-passenger-numbered-address-bho479.candidate.mjs':'d55731b14aa4d2cc6396a561dc4da46a2c689513',
