@@ -1,4 +1,4 @@
-name: BHO509 independent dispatch readback QA
+name: BHO510 authenticated driver acceptance QA
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -32,12 +32,13 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='47fbd456eff6140fdf474b2fbe4006e715b266f1'
+          pin='cc7e03d7820b34ae17dc6c2015512451c90144c9'
           files={
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
-              'dispatch-worker-bho509.test.mjs':'496bb359db61add4f267becc9bb5d8aa686c4637',
+              'driver-acceptance-bho510.test.mjs':'1ff5180b24b56cf9519761fc01571b4140ac43c0',
+              'driver-acceptance-bho510.mjs':'78daca1e441e8e086d0cad4bd5cf7e6737a2dfbf',
               'dispatch-worker-bho508.mjs':'2f4fbd781d0e17191b6b935cd724cfa8c1be71c0',
               'dispatch-worker-bho506.qa.sql':'4e61c2e19310d95d5cc5609fb0c71e4ddcc64190',
               'dispatch-engine-bho506.ts':'5c7880e68e7334ad07d1e4460c3bd92c69fa5e2b',
@@ -103,8 +104,29 @@ jobs:
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
-          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/dispatch-worker-bho509.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
-            grep -E '^BHO506_PERSISTENT_DISPATCH_ASSERTIONS=[0-9]+$' "$root/test.log"
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/driver-acceptance-bho510.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+            grep -E '^BHO506_PERSISTENT_DISPATCH_ASSERTIONS=21
+          else
+            grep -E '^(BHO506_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
+            echo BHO506_DISPATCH_TEST_FAILED
+            exit 1
+          fi
+      - name: Remove ephemeral private sources
+        if: ${{ always() }}
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
+ "$root/test.log"
+            grep -E '^BHO510_DRIVER_ACCEPT_ASSERTIONS=[1-9][0-9]*
+          else
+            grep -E '^(BHO506_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
+            echo BHO506_DISPATCH_TEST_FAILED
+            exit 1
+          fi
+      - name: Remove ephemeral private sources
+        if: ${{ always() }}
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
+ "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
