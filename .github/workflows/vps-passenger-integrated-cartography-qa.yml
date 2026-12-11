@@ -32,12 +32,12 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='4516bb2781648cabc851a577fb86922e094c49a9'
+          pin='cd05d7f7cd6ef07262fcbf0cec0a0bc7a24bd427'
           files={
               'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
               'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
               'driver-stop-projection-bho496.qa.sql':'f35202319e0592f4eee46fcfc76b981f52c92406',
-              'driver-stop-projection-bho496.test.py':'24e3f143f7fdbb4acbae151a4ee3a8d035f77ee6',
+              'driver-stop-projection-bho496.test.py':'5e06d816445aafb924a3e0e6fed1d72e2e843bb2',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -83,7 +83,7 @@ jobs:
           if env -i PATH="$PATH" HOME="$HOME" LC_ALL=C PYTHONUTF8=1 BHO451_PG_ROOT="$root" BHO451_PG_BIN="$bin" python3 -B "$RUNNER_TEMP/bho447-private/driver-stop-projection-bho496.test.py" >"$log" 2>&1; then
             grep -E '^BHO496_PG_PROJECTION_STOP_PROGRESS_ASSERTIONS=[0-9]+$' "$log"
           else
-            grep -oE 'BHO496_(SQL_FAILED|ASSERT_[0-9]+|EXPECTED_[A-Za-z0-9_]+)' "$log" | sort -u | head -10 || true
+            grep -oE 'BHO496_(SQL_FAILED|ASSERT_[0-9]+|EXPECTED_[A-Za-z0-9_]+)|BHO497_SQL_[A-Z0-9]+_STATE_[A-Z0-9]+_COUNT_[0-9]+' "$log" | sort -u | head -10 || true
             echo BHO496_PG_TEST_FAILED
             exit 1
           fi
