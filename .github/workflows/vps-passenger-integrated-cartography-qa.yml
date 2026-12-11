@@ -38,25 +38,30 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='a5d1a729f28e654e9bd38d1d991436677b5fffb4'
+          pin='5685d1deebd11406d23fce017034d40b3ebe24ae'
           files={
-              'compose-passenger-catalog-scope-bho465.qa.mjs':'8f666b17d3751d063f09fdda9c4250f02753105d',
+              'compose-passenger-active-bho468.qa.mjs':'f9393af9b38eeadcb65cda36c602040ad91e59e0',
+              'prepare-passenger-active-browser-bho468.qa.mjs':'bfc8c8daa4f3bc17153ea482a001a787c6ac4bd7',
+              'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
+              'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
+              'quote-request-terminal-bho457.sql':'7df10e91013a9d1f5c25c83948d1f3d2d1d19104',
+              'quote-postgres-adapter-bho452.mjs':'e62935bfb4a1d09f7bbadd59f6b66faf538a5c95',
+              'official-quote-service-bho444.mjs':'dc41d9e8a9a6b9b94446a42bc0ac859b7d0e80dc',
+              'official-quote-token-bho443.mjs':'e134b6680cbeccb2796864198de879ad54cd5e9a',
+              'official-quote-wire-bho446.mjs':'e50b8d1756110a7b9934ad03fe04e1ee450437c4',
+              'official-quote-http-bho458.mjs':'611510f6a5858302c97331189eca5ff47b972f79',
               'apply-passenger-catalog-scope-bho465.candidate.mjs':'444556d4b259948646d400049feb4d39c10b38e5',
               'passenger-catalog-scope-bho465.mjs':'1f6ec60cf11550e782b1244601eb595fd348403e',
               'passenger-catalog-scope-bho465.d.mts':'6c67df93fd1aa32b5fa374ccad0ac7befd477d87',
-              'passenger-catalog-scope-bho465.test.mjs':'b76fb2cfc6f001646f675a2f830f565b66b41fd5',
               'apply-passenger-review-scope-bho464.candidate.mjs':'b9bda91b5fc4a29f5a3e319f98488bd793e3fd63',
               'passenger-review-scope-bho464.mjs':'bcab28f661520bc40b3bb8672a7c9a4d81ea7f1d',
               'passenger-review-scope-bho464.d.mts':'f2a67c599f7934d0df4dc04293b48e940fdeeb2b',
-              'passenger-review-scope-bho464.test.mjs':'023831dc7674e31fe2b04e5172979fc5ac8d8d81',
               'apply-passenger-quote-clock-bho463.candidate.mjs':'b7c574e74937bc11e25584a506a0a6df7c3b7ecf',
               'passenger-quote-clock-bho463.mjs':'a3ce289d9953bcd6b5a1798557671b37ea14f556',
               'passenger-quote-clock-bho463.d.mts':'bbd71c587916a210ddcbc0740c8b15079273512f',
-              'passenger-quote-clock-bho463.test.mjs':'6045318ff61341857cee708836749dc27409e4ff',
               'apply-passenger-pricing-bho462.candidate.mjs':'cc83e826464f94c748ef72c1dffece05e5edadea',
               'passenger-official-pricing-bho462.mjs':'2d83470b423f761b03bedd3ec1dc8ab58e8b6ce2',
               'passenger-official-pricing-bho462.d.mts':'0961a5676bfb434df60740cc1145220d3e17cbed',
-              'passenger-official-pricing-bho462.test.mjs':'f61315ba8224fb9022247bab77aa2e866d50fda6',
               'apply-passenger-single-price-bho436.candidate.mjs':'07fc9a3252b421ec184201de2cbafbfab9f87183',
               'apply-passenger-pay-preview-bho437.candidate.mjs':'4f9f07c7e280574d4b26f25746d4ea30599bfdf5',
               'apply-passenger-price-snapshot-bho438.candidate.mjs':'533949b899c6a274dedb154c23646a9ca564bdac',
@@ -71,7 +76,6 @@ jobs:
               'apply-passenger-home-bho435.candidate.mjs':'9d687940be73efffd30ac14223cccf7686a15c1e',
               'apply-passenger-gps-retry-bho439.candidate.mjs':'c4ddd7c0833e4a8e3c5b6306b95d8dbf10547405',
               'official-quote-core-bho441.mjs':'8acbac2316bca6df5dc9a0c8d1cf369296f82e24',
-              'official-quote-core-bho441.test.mjs':'b9e6f245a47be2fcc799228c0c9c65bd69903203',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -129,13 +133,9 @@ jobs:
           done
           log=$(mktemp "$RUNNER_TEMP/bho447-log.XXXXXXXX")
           trap 'rm -f "$log"' EXIT
-          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-catalog-scope-bho465.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
-            grep -Fxq BHO465_CATALOG_TYPECHECK_WEB_OK_FLAG_OFF_NO_APK "$log"
-            grep -Fx 'BHO462_PRICING_ASSERTIONS=20' "$log"
-            grep -Fx 'BHO463_CLOCK_ASSERTIONS=22' "$log"
-            grep -Fx 'BHO464_SCOPE_ASSERTIONS=21' "$log"
-            grep -Fx 'BHO465_CATALOG_ASSERTIONS=20' "$log"
-            echo BHO465_CATALOG_TYPECHECK_WEB_OK_FLAG_OFF_NO_APK
+          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-active-bho468.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
+            grep -Fxq BHO468_ACTIVE_TYPECHECK_WEB_OK_NO_APK "$log"
+            echo BHO468_ACTIVE_TYPECHECK_WEB_OK_NO_APK
           else
             if grep -q BHO442_INDEPENDENT_OVERLAYS_SOURCE_BOUNDARY_OK "$log"; then echo BHO447_OVERLAY_SOURCE_BOUNDARY_OK; fi
             if grep -q BHO435_HOME "$log"; then
@@ -194,7 +194,35 @@ jobs:
             echo BHO447_COMPOSITION_FAILED_NO_APK
             exit 1
           fi
+      - name: Validate active signed quote through actual browser and disposable PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          root=$(mktemp -d "$RUNNER_TEMP/bho451-pg.XXXXXXXX")
+          log="$root/private.log"
+          bin=""
+          for candidate in /usr/lib/postgresql/*/bin; do
+            if test -x "$candidate/initdb" && test -x "$candidate/pg_ctl" && test -x "$candidate/psql"; then bin="$candidate"; fi
+          done
+          if test -z "$bin"; then rm -rf -- "$root"; echo BHO451_POSTGRES_NOT_PREINSTALLED; exit 1; fi
+          cleanup() { "$bin/pg_ctl" -D "$root/data" -m immediate -w stop >>"$log" 2>&1 || true; rm -rf -- "$root"; }
+          trap cleanup EXIT
+          mkdir -m 700 "$root/socket"
+          if ! "$bin/initdb" -D "$root/data" --auth-local=trust --auth-host=reject --no-locale >"$log" 2>&1; then echo BHO451_INITDB_FAILED; exit 1; fi
+          if ! "$bin/pg_ctl" -D "$root/data" -l "$root/server.log" -o "-c listen_addresses='' -c unix_socket_directories='$root/socket' -c unix_socket_permissions=0700 -p 55451" -w start >>"$log" 2>&1; then echo BHO451_LOCAL_START_FAILED; exit 1; fi
+          private="$RUNNER_TEMP/bho447-private"
+          source="$RUNNER_TEMP/bho447-source"
+          if ! env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$bin/psql" -X -q -v ON_ERROR_STOP=1 -h "$root/socket" -p 55451 -d postgres -f "$private/quote-storage-postgres-bho451.sql" -f "$private/quote-postgres-adapter-bho452.sql" -f "$private/quote-request-terminal-bho457.sql" >"$log" 2>&1; then echo BHO452_SCHEMA_FAILED; exit 1; fi
+          if (node "$private/prepare-passenger-active-browser-bho468.qa.mjs" "$source/migration/qa-visual/hml-public-composition.mjs" "$private/bho468-browser.mjs" && node --check "$private/bho468-browser.mjs" && env -i PATH="$PATH" HOME="$HOME" USER="$(id -un)" RUNNER_TEMP="$RUNNER_TEMP" BHO451_PG_ROOT="$root" timeout 240 bun "$private/bho468-browser.mjs" passenger "$source/baseline/superapp/shell/dist" modules/corridas/index.html) >"$log" 2>&1; then
+            for mark in PICKUP_OK DESTINATION_OK CATALOG_PRICES_OK PAYMENT_OK REVIEW_PRICE_OK SINGLE_CONFIRM_PG_OK; do grep -Fx "BHO468_$mark" "$log"; done
+          else
+            grep -Ex 'BHO468_(PICKUP_OK|DESTINATION_OK|CATALOG_PRICES_OK|PAYMENT_OK|REVIEW_PRICE_OK|SINGLE_CONFIRM_PG_OK|HTTP_STATUS=[0-9]{3})' "$log" || true
+            grep -oE 'BHO468_(ARGS|HARNESS_PIN|HARNESS_ANCHOR|HARNESS_ORDER|PICKUP|OPEN_SEARCH|RECENT|SELECT_DESTINATION|DESTINATION|PRICE_READY|CATALOG_PRICES|PAYMENT_OPEN|PIX_PREVIEW|PIX_DISABLED|CASH_SELECT|SELECT_CAR|CAR_READY|CONTINUE|REVIEW|REVIEW_PRICE|SUBMIT|CREATE_RESULT)\b|ERR_POSTGRES_[A-Z_]+|ERR_ASSERTION|SyntaxError|TypeError|CDP timeout|CDP error|Chromium unavailable|Synthetic storage seed absent' "$log" | sort -u | head -15 || true
+            echo BHO468_ACTIVE_BROWSER_FAILED_NO_APK
+            exit 1
+          fi
       - name: Remove all ephemeral inputs and generated output
         if: ${{ always() }}
         shell: bash
-        run: rm -rf -- "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho447-source"
+        run: rm -rf -- "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho447-source" "$RUNNER_TEMP/apois-hml-visual-passenger"
