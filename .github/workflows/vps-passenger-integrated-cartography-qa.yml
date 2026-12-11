@@ -107,7 +107,35 @@ jobs:
             echo BHO447_PASSENGER_INDEPENDENT_COMPOSITION_WEB_OK_NO_APK
           else
             if grep -q BHO442_INDEPENDENT_OVERLAYS_SOURCE_BOUNDARY_OK "$log"; then echo BHO447_OVERLAY_SOURCE_BOUNDARY_OK; fi
-            if grep -q BHO435_HOME "$log"; then echo BHO447_HOME_PATCH_FAILURE; fi
+            if grep -q BHO435_HOME "$log"; then
+              echo BHO447_HOME_PATCH_FAILURE
+              # Exact allowlisted failure labels, never print source, paths or raw exceptions.
+              python3 -B - "$log" <<'PY'
+          import pathlib,sys
+          raw=pathlib.Path(sys.argv[1]).read_text(errors='replace')
+          checks={
+              'already patched':'DUPLICATE',
+              'missing or ambiguous data-apois-reference-home-v2':'REFERENCE_MARKER',
+              'missing or ambiguous <section className="apois-kit-home-panel ':'PANEL_ANCHOR',
+              'section opening':'PANEL_OPEN',
+              'section closing':'PANEL_CLOSE',
+              'original scroll contract':'SCROLL_CONTRACT',
+              'missing or ambiguous onClick={handleReview}':'CTA_HANDLER',
+              'missing or ambiguous disabled={deviceOffline || !checkout.readiness || !!routeError}':'CTA_GATE',
+              'CTA bounds':'CTA_BOUNDS',
+              'CTA contract':'CTA_CONTRACT',
+              'unexpected content after CTA':'CTA_TAIL',
+              'required content <CategorySelector':'CATEGORY',
+              'required content <RideStopsInput':'STOPS',
+              'required content <PaymentMethodSelector':'PAYMENT',
+              'required content <CouponInput':'COUPON',
+              'required content <FareDetails':'FARE',
+              'required content <CheckoutSummary':'SUMMARY',
+          }
+          found=[code for msg,code in checks.items() if 'Error: BHO435_HOME: '+msg in raw]
+          print('BHO448_HOME_DIAG_'+(found[0] if len(found)==1 else 'UNKNOWN'))
+          PY
+            fi
             if grep -q 'BHO439 GPS' "$log"; then echo BHO447_GPS_PATCH_FAILURE; fi
             if grep -q 'operational host not fenced' "$log"; then echo BHO447_NETWORK_FENCE_FAILURE; fi
             if grep -q 'dirty checkout' "$log"; then echo BHO447_CHECKOUT_DIRTY; fi
