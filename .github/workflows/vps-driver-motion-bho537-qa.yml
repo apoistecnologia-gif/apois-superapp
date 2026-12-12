@@ -233,9 +233,9 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='f2187c84d3f5fa62ab903622ac38c621c37899f0'
+          pin='1b8b817c1850c6a538a6cbe4b7090f2dc050ba34'
           files={
-              'apply-driver-camera-bho539.candidate.mjs':'c5aeee80c4f2e4553b078c81140f4362ea1bfb6a',
+              'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
               'apply-driver-course-bho538.candidate.mjs':'a3a263b2966009fe3c95c2f7c6e247ec7d0d90c8',
               'apply-driver-motion-bho537.candidate.mjs':'cfa91f6a82f15966542f5de7a91a1f708245088a',
               'apply-driver-confirmed-arrival-bho492.candidate.mjs':'925c904db5745458d0f8cdee1a4037b31a8b1cd2',
