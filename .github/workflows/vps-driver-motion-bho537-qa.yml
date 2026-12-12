@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='670b818d0fa2a2a9198189d1c1e3d20db7d5a404'
+          pin='3757b90ff0a1fc2a270314c13c0112c85d729570'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -254,8 +254,8 @@ jobs:
               'apply-driver-scene-teardown-bho543.candidate.mjs':'93ec2e293ec812af2e2e1d15ea3c267ff8f0568b',
               'driver-offline-grant-client-bho543.candidate.mjs':'e4cc72ea878d392c560a4185b90f3b2159b90fe2',
               'driver-offline-archive-bho543.candidate.mjs':'1280f0a7c2a5bf106460822cb7503724f62ae3ee',
-              'driver-offline-authority-bho543.review.sql':'3e0f1d561a5e8136a0b3cf492456b953d1cf629f',
-              'driver-offline-authority-bho543.qa.sql':'d281e4525be9807593de2c43e98d72cea500314a',
+              'driver-offline-authority-bho543.review.sql':'5fc1e3ed9b568cf3f8c8cbb700af7f14da8b5af1',
+              'driver-offline-authority-bho543.qa.sql':'1a12fe2681fe23238d91afc4bfe374fa2652a1c0',
               'driver-offline-installation-proof-bho543.candidate.mjs':'769a5d5b70bb806936e9568fc6e783f6ef3dd1b4',
               'driver-offline-installation-proof-bho543.test.mjs':'02f8e77641bc13cc6e700174675a7e944e1340c0',
               'driver-offline-installation-transaction-bho543.candidate.mjs':'9a89b56c6fb0290f799582b77dbfa4fa4f72f42d',
@@ -266,7 +266,7 @@ jobs:
               'driver-offline-installation-boundary-bho543.candidate.mjs':'cc3dbea8869243924be1eba91eab183cfc6089b5',
               'driver-offline-installation-boundary-bho543.test.mjs':'0c5db24eaaea10a4ddef5cc30a2455f2c0ef4ade',
               'driver-offline-managed-route-bho543.candidate.mjs':'4933cea7317442850620db2cfefd5e1869b2ef61',
-              'driver-offline-managed-route-bho543.test.mjs':'e9cae007e3fd1f1e287178b45cd6780e0325d01f',
+              'driver-offline-managed-route-bho543.test.mjs':'c2510736c44e78098bb13064bd32b79b1d5fca48',
               'OfflineInstallationWire.java':'49bc685e276c6ab05ef3d9be9168564548a20cbc',
               'OfflineInstallationKeyStore.java':'9921761b46be46e97f062253559c4a6817ddb745',
               'OfflineInstallationWireQa.java':'6c6718a4e474fc68c4247f17cbea0582f847f14b',
@@ -374,7 +374,7 @@ jobs:
             echo BHO543_MANAGED_ROUTE_PROOF_FAILED
             exit 1
           fi
-          grep -Fx BHO543_MANAGED_ROUTE_PROOF_ASSERTIONS=87 "$tmp/managed-route.log"
+          grep -Fx BHO543_MANAGED_ROUTE_PROOF_ASSERTIONS=96 "$tmp/managed-route.log"
       - name: Verify installation proof using real P256 signatures
         shell: bash
         run: |
