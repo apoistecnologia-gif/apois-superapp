@@ -233,9 +233,9 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='6801e7652298026af493f5da9fb017cc3dfdb777'
+          pin='f2187c84d3f5fa62ab903622ac38c621c37899f0'
           files={
-              'apply-driver-camera-bho539.candidate.mjs':'f779d98badc3b6031979cfb54123a0dc23a88b1f',
+              'apply-driver-camera-bho539.candidate.mjs':'c5aeee80c4f2e4553b078c81140f4362ea1bfb6a',
               'apply-driver-course-bho538.candidate.mjs':'a3a263b2966009fe3c95c2f7c6e247ec7d0d90c8',
               'apply-driver-motion-bho537.candidate.mjs':'cfa91f6a82f15966542f5de7a91a1f708245088a',
               'apply-driver-confirmed-arrival-bho492.candidate.mjs':'925c904db5745458d0f8cdee1a4037b31a8b1cd2',
@@ -347,7 +347,7 @@ jobs:
           s=s.replace(anchor,anchor+"\n"+extra)
           cleanup_marker="rm -f -- \"$log\"' EXIT"
           assert s.count(cleanup_marker)==1
-          diagnostic='grep -oE "BHO535_(ANCHOR_[0-9]+|SYNC_REJECTED|SYNC_(519|520|521)_[0-9]+|HISTORICAL_HANDLER_BOUNDS|HISTORICAL_GUARD_MISSING|QA209_FINISH_ANCHOR|QA219_QUEUE_ANCHOR|QA219_CANCEL_ANCHOR|SAFE_SYNC_BOUNDS|ROUTE_CLEANUP_COUNT|QA289_POLL_BOUNDS|QA289_POLL_CONTRACT|RAW_SYNC_REMAINS|FINISH_CALLBACK_COUNT|FINISH_ROUTE_REJECTED|ROUTE_OTHER|LIFECYCLE_REJECTED|SOURCE_COMPOSED_NOT_YET_TYPECHECKED)" "$log" | sort -u >&3 || true; '
+          diagnostic='grep -oE "BHO535_(ANCHOR_[0-9]+|SYNC_REJECTED|SYNC_(519|520|521)_[0-9]+|HISTORICAL_HANDLER_BOUNDS|HISTORICAL_GUARD_MISSING|QA209_FINISH_ANCHOR|QA219_QUEUE_ANCHOR|QA219_CANCEL_ANCHOR|SAFE_SYNC_BOUNDS|ROUTE_CLEANUP_COUNT|QA289_POLL_BOUNDS|QA289_POLL_CONTRACT|RAW_SYNC_REMAINS|FINISH_CALLBACK_COUNT|FINISH_ROUTE_REJECTED|ROUTE_OTHER|LIFECYCLE_REJECTED|SOURCE_COMPOSED_NOT_YET_TYPECHECKED)|BHO539_(PATCH_BEGIN|BASE_REJECTED|THROTTLE_ANCHOR_REJECTED|POSE_ANCHOR_REJECTED|ANCHORS_OK|CAMERA_COMPOSED_NO_APK)" "$log" | sort -u >&3 || true; '
           s=s.replace(cleanup_marker,diagnostic+cleanup_marker)
           anchor2='echo BHO300_DRIVER_REFINEMENT_TYPECHECK_WEB_OK_NO_APK >&3'
           assert s.count(anchor2)==1
