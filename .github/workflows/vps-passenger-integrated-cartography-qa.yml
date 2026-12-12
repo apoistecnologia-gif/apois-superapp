@@ -32,12 +32,13 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='6a949e7da2fb407d9fdeef416a4f221cf17e0ef2'
+          pin='a11cfae6a4e273542b15206a861355768ee2a778'
           files={
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
-              'ride-lifecycle-bho526.test.mjs':'0b0760f74fb3ac4bb85eea6605dd2f0a5532b13b',
+              'ride-lifecycle-bho527.test.mjs':'940308fa4adaf815bf8f50cc8bd20265f70f2916',
+              'driver-finish-guard-bho527.qa.sql':'b814c2214653f75ae1381a8d2713497067d89a6e',
               'driver-stop-position-bho526.qa.sql':'394c0e51014136bc8c76427eb85452f2ff638e91',
               'driver-stop-rpc-bho525.qa.sql':'93d0095d602516bf35248f28a5a67728110152ee',
               'valhalla-maps-contract-bho523.pinned.mjs':'79a9a52cfeb15f58e5187f211bd8e0dbc393b1af',
@@ -124,7 +125,7 @@ jobs:
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
-          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho526.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho527.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
             grep -E '^BHO506_PERSISTENT_DISPATCH_ASSERTIONS=21$' "$root/test.log"
             grep -E '^BHO510_DRIVER_ACCEPT_ASSERTIONS=26$' "$root/test.log"
             grep -E '^BHO512_NEXT_RIDE_ASSERTIONS=16$' "$root/test.log"
@@ -140,7 +141,8 @@ jobs:
             grep -E '^BHO522_TARIFF_AUTHORITY_ASSERTIONS=17$' "$root/test.log"
             grep -E '^BHO523_ROUTE_AUTHORITY_ASSERTIONS=20$' "$root/test.log"
             grep -E '^BHO525_AUTHENTICATED_STOP_ASSERTIONS=23$' "$root/test.log"
-            grep -E '^BHO526_POSITION_REPORT_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
+            grep -E '^BHO526_POSITION_REPORT_ASSERTIONS=22$' "$root/test.log"
+            grep -E '^BHO527_FINISH_GUARD_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
