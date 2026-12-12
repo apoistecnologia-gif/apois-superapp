@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='3757b90ff0a1fc2a270314c13c0112c85d729570'
+          pin='b5ef94edc2833c7b8abf3df050964b228dc41626'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -259,7 +259,7 @@ jobs:
               'driver-offline-installation-proof-bho543.candidate.mjs':'769a5d5b70bb806936e9568fc6e783f6ef3dd1b4',
               'driver-offline-installation-proof-bho543.test.mjs':'02f8e77641bc13cc6e700174675a7e944e1340c0',
               'driver-offline-installation-transaction-bho543.candidate.mjs':'9a89b56c6fb0290f799582b77dbfa4fa4f72f42d',
-              'driver-offline-installation-transaction-bho543.fixture.sql':'1e6e5f0c32795adb5cea8c0d84c70bbf33bb6665',
+              'driver-offline-installation-transaction-bho543.fixture.sql':'e14c6dd846fec8b5c7b809ab3335f64468fdb4e1',
               'driver-offline-installation-transaction-bho543.test.mjs':'cdb25166bcef9d420a855238b884db29fff68194',
               'driver-offline-installation-enrollment-bho543.candidate.mjs':'01891e1f2aeae1f3f71300cffe87197d65efd4e5',
               'driver-offline-installation-enrollment-bho543.test.mjs':'940cb92acdead658ec847d56acf688e2f7aa2cf9',
