@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='ad746b44191b5082fbacd18f45ac0eedcbec17cc'
+          pin='b57482f6fb6ba2a6cab1a04b536ffcf1d2feaf60'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -252,7 +252,7 @@ jobs:
               'apply-driver-continuity-bho541.candidate.mjs':'3272de5dd9a39deaa38bc759e44f6b5bbf8df8f7',
               'apply-driver-scene-session-bho543.candidate.mjs':'22468588d7b8afc8fadc33d41cb11fd437edb535',
               'apply-driver-scene-teardown-bho543.candidate.mjs':'93ec2e293ec812af2e2e1d15ea3c267ff8f0568b',
-              'driver-offline-grant-client-bho543.candidate.mjs':'a542e8ad23ad3302d200e7eeef3bcf86dbbf1e70',
+              'driver-offline-grant-client-bho543.candidate.mjs':'64e382c7af1c640da42ffdc7330282fc414e05f3',
               'driver-offline-archive-bho543.candidate.mjs':'1280f0a7c2a5bf106460822cb7503724f62ae3ee',
               'driver-offline-authority-bho543.review.sql':'7419934d8ee23fd52717c15406bb8d94a4e8f3b4',
               'driver-offline-authority-bho543.qa.sql':'1525af1e588df8a3322373d5fa4c9c30975c4f98',
@@ -274,7 +274,7 @@ jobs:
               'driver-offline-archive-bho543.composed.test.mjs':'00897f6da390a9d7162c126acd5cfe06ca61c9a3',
               'driver-prefetch-plan-bho543.candidate.mjs':'05ed7c1f246c52d769dc78c6a897729744879a83',
               'driver-prefetch-plan-bho543.test.mjs':'c8a5630ffb0f92126bd58c90aa3699f966ff15f4',
-              'driver-offline-grant-client-bho543.lab.test.mjs':'6899c934c3eafcda92ddce9564a090cc60b467be',
+              'driver-offline-grant-client-bho543.lab.test.mjs':'3f3a2a9ee71ab6f958b9f8b4b1a75673570982bf',
               'driver-offline-corridor-rotation-bho543.lab.test.mjs':'f895136ae1f18e1d42d62c56700b340de91bd858',
               'driver-offline-issuer-recovery-bho543.lab.mjs':'46af49c606270cd5b90a95836df8ee62e4e4d464',
               'driver-offline-renewal-policy-bho543.lab.mjs':'4334aa8fc540c3862c0454b6392facf192dbebe8',
@@ -398,7 +398,7 @@ jobs:
           grep -Fx BHO543_HTTP_WEBCRYPTO_RECOVERY_ASSERTIONS=34 "$log"
           if ! timeout 40s node "$RUNNER_TEMP/bho447-private/driver-offline-grant-client-bho543.lab.test.mjs" >"$log" 2>&1; then echo BHO543_GRANT_CLIENT_HTTP_FAILED; exit 1; fi
           grep -Ex "^BHO543_GRANT_CLIENT_HTTP_ASSERTIONS=[0-9]{1,3}$" "$log" || true
-          grep -Fxq BHO543_GRANT_CLIENT_HTTP_ASSERTIONS=32 "$log"
+          grep -Fxq BHO543_GRANT_CLIENT_HTTP_ASSERTIONS=44 "$log"
           if ! timeout 40s node "$RUNNER_TEMP/bho447-private/driver-offline-corridor-rotation-bho543.lab.test.mjs" >"$log" 2>&1; then
             grep -Ex "^BHO543_ROTATION_ASSERTION_FAILED=[0-9]{1,2}$" "$log" || true
             echo BHO543_CORRIDOR_ROTATION_HTTP_FAILED
