@@ -233,17 +233,17 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='1490928769be7fcd3b99819f8c7b510e97ffd4e2'
+          pin='4af7b45f28f4d32bd543c5a3573916e9993894be'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
-              'driver-tile-coverage-probe-bho543.candidate.mjs':'d0be6ec334a9b439d5a85bc7149f0adf1942bd65',
-              'driver-tile-coverage-probe-bho543.test.mjs':'266579182e348193e9a186edeffed2b79d1af902',
+              'driver-tile-coverage-probe-bho543.candidate.mjs':'7763ff2011a243ded290d934f96679f5137569f9',
+              'driver-tile-coverage-probe-bho543.test.mjs':'863382c1c3846c0378b72c475d63fc0c6ddd4ed1',
               'driver-tile-coverage-real-adapter-bho543.candidate.mjs':'79897f96a8f2d17c53a0d7f41dfc73dc17f4eebe',
               'driver-tile-coverage-real-adapter-bho543.test.mjs':'30d5722fe17b583ad60054f58e809c3a19e09b12',
               'driver-tile-coverage-http-budget-bho543.candidate.mjs':'7d27c8ff4759580e8194954ac5d978c92b7ffc4d',
-              'driver-tile-coverage-composed-bho543.candidate.mjs':'d759693b07c4464d774fc269dac268b0578a88ac',
-              'driver-tile-coverage-composed-bho543.test.mjs':'65d4cc0ff3bd74ec98e73752c81cf78827e950d2',
+              'driver-tile-coverage-composed-bho543.candidate.mjs':'7e571950fa781b16bf3f36c6203e1e20d30460ac',
+              'driver-tile-coverage-composed-bho543.test.mjs':'02ec9ddb5eb13334658b9c2aaf2d9b02029a4b34',
               'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
               'apply-driver-precision-bho540.candidate.mjs':'2dad6712e21814553f6676ec60fe7e24d01a5867',
               'apply-driver-continuity-bho541.candidate.mjs':'3272de5dd9a39deaa38bc759e44f6b5bbf8df8f7',
@@ -332,6 +332,7 @@ jobs:
           rm -f "$log"
           if ! node "$RUNNER_TEMP/bho447-private/driver-tile-coverage-probe-bho543.test.mjs" >"$log" 2>&1; then echo BHO543_COVERAGE_PROBE_FAILED; rm -f "$log"; exit 1; fi
           grep -Fx "BHO543_COVERAGE_PROBE_ASSERTIONS=15" "$log" || { rm -f "$log"; exit 1; }
+          grep -Fx "BHO543_GROUPED_RECEIPT_ASSERTIONS=12" "$log" || { rm -f "$log"; exit 1; }
           rm -f "$log"
       - name: Verify actual pinned PMTiles and vector decoder with local fixture only
         shell: bash
@@ -433,6 +434,7 @@ jobs:
               exit 1
             fi
             grep -Fx BHO543_COMPOSED_TRANSPORT_ASSERTIONS=27 "$proof_log" >&3
+            grep -Fx BHO543_COMPOSED_GROUPED_RECEIPT_ASSERTIONS=8 "$proof_log" >&3
           )
           '''
           assert s.count(anchor2)==1
