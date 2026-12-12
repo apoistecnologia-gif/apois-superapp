@@ -32,12 +32,12 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='17ab87cd2a035fa9a66f888c2338d207b613fb77'
+          pin='2df1a2c55d35ddb3fbc3f7cfcfd6c4b74e3a15b4'
           files={
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
-              'ride-lifecycle-bho521.test.mjs':'e38c644f5fc9fc5ed05871f5d5de89cbd7377809',
+              'ride-lifecycle-bho521.test.mjs':'4c0822f2afb9798a94328bd79fde767c0bac7675',
               'driver-snapshot-bho521.qa.sql':'96e8f4994673b21f38a9b71cae1f99ad630bdd83',
               'driver-active-sync-bho521.candidate.mjs':'05cbe3f5913764dfa3b298b206544ef378171966',
               'driver-safe-sync-bho521.test.mjs':'32690898c3fa887e47085f1d89c0ac88c064c381',
