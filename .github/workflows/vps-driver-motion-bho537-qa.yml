@@ -1,4 +1,4 @@
-name: BHO544 - Motorista early road guidance QA only
+name: BHO543 - Motorista isolated coverage evidence QA only
 # Driver-only isolated QA derived from BHO535 approved source-qa; no Passenger job.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -233,8 +233,12 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='2e84d5e2f45208d42e6eecc382a0ec44613b41a8'
+          pin='8835a606df4d45daf8eeaf157cda57103f97ad79'
           files={
+              'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
+              'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
+              'driver-tile-coverage-probe-bho543.candidate.mjs':'d0be6ec334a9b439d5a85bc7149f0adf1942bd65',
+              'driver-tile-coverage-probe-bho543.test.mjs':'266579182e348193e9a186edeffed2b79d1af902',
               'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
               'apply-driver-precision-bho540.candidate.mjs':'2dad6712e21814553f6676ec60fe7e24d01a5867',
               'apply-driver-continuity-bho541.candidate.mjs':'3272de5dd9a39deaa38bc759e44f6b5bbf8df8f7',
@@ -316,6 +320,13 @@ jobs:
           log="$RUNNER_TEMP/bho544-road-cue.log"
           if ! node "$RUNNER_TEMP/bho447-private/apply-driver-road-cue-bho544.candidate.mjs" --self-test >"$log" 2>&1; then echo BHO544_ROAD_CUE_TEST_FAILED; rm -f "$log"; exit 1; fi
           grep -Fx "BHO544_ROAD_CUE_ASSERTIONS=16" "$log"
+          rm -f "$log"
+          log="$RUNNER_TEMP/bho543-coverage.log"
+          if ! node "$RUNNER_TEMP/bho447-private/driver-tile-coverage-evidence-bho543.test.mjs" >"$log" 2>&1; then echo BHO543_COVERAGE_CLASSIFIER_FAILED; rm -f "$log"; exit 1; fi
+          grep -Fx "BHO543_COVERAGE_CLASSIFIER_ASSERTIONS=27" "$log" || { rm -f "$log"; exit 1; }
+          rm -f "$log"
+          if ! node "$RUNNER_TEMP/bho447-private/driver-tile-coverage-probe-bho543.test.mjs" >"$log" 2>&1; then echo BHO543_COVERAGE_PROBE_FAILED; rm -f "$log"; exit 1; fi
+          grep -Fx "BHO543_COVERAGE_PROBE_ASSERTIONS=15" "$log" || { rm -f "$log"; exit 1; }
           rm -f "$log"
       - name: Verify refined Motorista web and preserved shell without APK packaging
         env:
