@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='c72a65db712d8aff3754d347807cd4ef6554ae27'
+          pin='41f574a7eb79264cb816386247b00d201a64081f'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -254,6 +254,8 @@ jobs:
               'apply-driver-scene-teardown-bho543.candidate.mjs':'93ec2e293ec812af2e2e1d15ea3c267ff8f0568b',
               'driver-offline-grant-client-bho543.candidate.mjs':'e4cc72ea878d392c560a4185b90f3b2159b90fe2',
               'driver-offline-archive-bho543.candidate.mjs':'1280f0a7c2a5bf106460822cb7503724f62ae3ee',
+              'driver-offline-authority-bho543.review.sql':'a926207e76223173d072a1aa9ab7ee23624e3aec',
+              'driver-offline-authority-bho543.qa.sql':'0c0ea7298f4e155a01787c302902995ca7aa8de8',
               'driver-offline-archive-bho543.composed.test.mjs':'00897f6da390a9d7162c126acd5cfe06ca61c9a3',
               'driver-prefetch-plan-bho543.candidate.mjs':'05ed7c1f246c52d769dc78c6a897729744879a83',
               'driver-prefetch-plan-bho543.test.mjs':'c8a5630ffb0f92126bd58c90aa3699f966ff15f4',
@@ -307,6 +309,30 @@ jobs:
               raise SystemExit('BHO447_PRIVATE_INPUT_REJECTED') from None
           print('BHO447_PINNED_PRIVATE_INPUTS_OK')
           PY
+      - name: Verify normal ride authority in disposable PostgreSQL only
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          bin="$(find /usr/lib/postgresql -type f -path '*/bin/initdb' 2>/dev/null | sort -V | tail -n1)"
+          test -n "$bin" || { echo BHO543_DISPOSABLE_PG_UNAVAILABLE; exit 1; }
+          bin="$(dirname "$bin")"
+          tmp="$(mktemp -d "$RUNNER_TEMP/bho543-pg.XXXXXX")"
+          mkdir -m 700 "$tmp/socket"
+          cleanenv() { env -i PATH="$bin:/usr/bin:/bin" HOME="$HOME" LC_ALL=C "$@"; }
+          cleanup() {
+            cleanenv "$bin/pg_ctl" -D "$tmp/data" -m immediate -w stop > /dev/null 2>&1 || true
+            rm -rf -- "$tmp"
+          }
+          trap cleanup EXIT
+          if ! cleanenv "$bin/initdb" -D "$tmp/data" -A trust --no-locale -U qa_owner >"$tmp/init.log" 2>&1; then echo BHO543_DISPOSABLE_PG_INIT_FAILED; exit 1; fi
+          if ! cleanenv "$bin/pg_ctl" -D "$tmp/data" -l "$tmp/server.log" -o "-h '' -k '$tmp/socket' -p 55433" -w start >"$tmp/start.log" 2>&1; then echo BHO543_DISPOSABLE_PG_START_FAILED; exit 1; fi
+          if ! cleanenv "$bin/createdb" -h "$tmp/socket" -p 55433 -U qa_owner apois_bho543_qa >"$tmp/db.log" 2>&1; then echo BHO543_DISPOSABLE_PG_CREATE_FAILED; exit 1; fi
+          if ! cleanenv "$bin/psql" -X -h "$tmp/socket" -p 55433 -U qa_owner -d apois_bho543_qa -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/bho447-private/driver-offline-authority-bho543.qa.sql" >"$tmp/proof.log" 2>&1; then
+            echo BHO543_NORMAL_AUTHORITY_SQL_FAILED
+            exit 1
+          fi
+          grep -Fx BHO543_NORMAL_AUTHORITY_SQL_ASSERTIONS=20 "$tmp/proof.log"
       - name: Verify offline grant client with isolated HTTP and crypto
         shell: bash
         run: |
