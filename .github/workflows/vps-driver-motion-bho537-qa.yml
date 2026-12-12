@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='4af7b45f28f4d32bd543c5a3573916e9993894be'
+          pin='8047f1436fa6368f2bdf0552fef30ed290240e27'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -244,6 +244,9 @@ jobs:
               'driver-tile-coverage-http-budget-bho543.candidate.mjs':'7d27c8ff4759580e8194954ac5d978c92b7ffc4d',
               'driver-tile-coverage-composed-bho543.candidate.mjs':'7e571950fa781b16bf3f36c6203e1e20d30460ac',
               'driver-tile-coverage-composed-bho543.test.mjs':'02ec9ddb5eb13334658b9c2aaf2d9b02029a4b34',
+              'driver-tile-coverage-public-samples-bho543.json':'4f0508643e968b202ff1d62a63d23150d594db4b',
+              'driver-tile-coverage-operator-bho543.candidate.mjs':'0d463ee7ec758d87bb91691be6453d215959244b',
+              'driver-tile-coverage-operator-parent-bho543.candidate.py':'07430a366f150d7073e93b0c327d61e2217484b9',
               'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
               'apply-driver-precision-bho540.candidate.mjs':'2dad6712e21814553f6676ec60fe7e24d01a5867',
               'apply-driver-continuity-bho541.candidate.mjs':'3272de5dd9a39deaa38bc759e44f6b5bbf8df8f7',
@@ -435,6 +438,22 @@ jobs:
             fi
             grep -Fx BHO543_COMPOSED_TRANSPORT_ASSERTIONS=27 "$proof_log" >&3
             grep -Fx BHO543_COMPOSED_GROUPED_RECEIPT_ASSERTIONS=8 "$proof_log" >&3
+
+            # New operator gate: no login or network, no output except verified source hashes.
+            operator_manifest="$proof_dir/bho543-operator-manifest.json"
+            python3 -B -c 'import ast,pathlib,sys; ast.parse(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))' "$proof_dir/driver-tile-coverage-operator-parent-bho543.candidate.py"
+            node --check "$proof_dir/driver-tile-coverage-operator-bho543.candidate.mjs" >"$proof_log" 2>&1 || { echo BHO543_OPERATOR_SYNTAX_FAILED >&3; exit 1; }
+            python3 -B -c 'import hashlib,json,pathlib,sys; root=pathlib.Path(sys.argv[1]); dest=pathlib.Path(sys.argv[2]); names=("cartography-session.ts","hml-regional-assets.ts","hml-regional-tile-source.ts"); blob=lambda p:(lambda b:hashlib.sha1(("blob "+str(len(b))).encode()+bytes([0])+b).hexdigest())(p.read_bytes()); m=dict(schema="bho543-operator-composition-v1",qaHead="95496545ebc78e6e57786c01edce9d78a03bbfcb",bunVersion=sys.argv[3],lockBlob=blob(root/"bun.lock"),factoryBlobs={n:blob(root/"src/lib"/n) for n in names}); dest.write_text(json.dumps(m,sort_keys=True,separators=(",",":")),encoding="utf-8")' "$proof_root" "$operator_manifest" "$(bun --version)"
+            if ! VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co bun --no-env-file "$proof_dir/driver-tile-coverage-operator-bho543.candidate.mjs" --preflight "$proof_root" "$operator_manifest" >"$proof_log" 2>&1; then
+              echo BHO543_OPERATOR_PREFLIGHT_FAILED >&3
+              exit 1
+            fi
+            grep -Fx BHO543_OPERATOR_PREFLIGHT_OK_NO_SESSION "$proof_log" >&3
+            printf 'BHO543_OPERATOR_MANIFEST=' >&3
+            cat "$operator_manifest" >&3
+            printf '\n' >&3
+            printf 'BHO543_OPERATOR_MANIFEST_SHA256=%s\n' "$(sha256sum "$operator_manifest" | cut -d' ' -f1)" >&3
+            rm -f -- "$operator_manifest"
           )
           '''
           assert s.count(anchor2)==1
