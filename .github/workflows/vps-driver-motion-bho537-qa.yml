@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='1fca7dab1982fd8ee0fcbdaba934f6b713fbd850'
+          pin='ad65f8b210bacd3612644a7e1f10d8913d3472c5'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -271,7 +271,7 @@ jobs:
               'OfflineInstallationKeyStore.java':'136042356526b1ddfc61e62fab80ec646d4e8484',
               'OfflineInstallationWireQa.java':'8bcf55b344f2ac019f64ee5a37c98fe856e5d374',
               'driver-offline-native-wire-bho543.test.mjs':'6c1cf0c9ff6f824ef276820b93435b74aa5e1f7c',
-              'driver-offline-archive-bho543.composed.test.mjs':'00897f6da390a9d7162c126acd5cfe06ca61c9a3',
+              'driver-offline-archive-bho543.composed.test.mjs':'64c9ca9debbffd042c6351f9448dbd6b9b99ab8e',
               'driver-prefetch-plan-bho543.candidate.mjs':'05ed7c1f246c52d769dc78c6a897729744879a83',
               'driver-prefetch-plan-bho543.test.mjs':'c8a5630ffb0f92126bd58c90aa3699f966ff15f4',
               'driver-offline-grant-client-bho543.lab.test.mjs':'be37d58245c08be728e5a82f6ac44e3d5c95098f',
@@ -585,7 +585,7 @@ jobs:
               echo BHO543_OFFLINE_ARCHIVE_COMPOSED_FAILED >&3
               exit 1
             fi
-            grep -Fx BHO543_OFFLINE_ARCHIVE_COMPOSED_ASSERTIONS=29 "$proof_log" >&3
+            grep -Fx BHO543_OFFLINE_ARCHIVE_COMPOSED_ASSERTIONS=33 "$proof_log" >&3
 
 
             # New operator gate: no login or network, no output except verified source hashes.
