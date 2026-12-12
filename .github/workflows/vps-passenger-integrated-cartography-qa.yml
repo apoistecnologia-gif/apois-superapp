@@ -32,12 +32,16 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='0e3a1975788e5156ce0811fa2d6eb5ce61b29fd3'
+          pin='cab13f69f8b977bea3d7e8d6b216df4ce75e834d'
           files={
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
-              'ride-lifecycle-bho522.test.mjs':'bd0db91b01d53e3f206c445b63227ca1a6747678',
+              'ride-lifecycle-bho523.test.mjs':'8a947b22e8523cba6d4ca845aa72a677ec07c56f',
+              'valhalla-maps-contract-bho523.pinned.mjs':'79a9a52cfeb15f58e5187f211bd8e0dbc393b1af',
+              'route-authority-bho523.mjs':'98402861a55dc76b93da01ffa02c0ccfe73828f6',
+              'quote-route-postgres-bho523.mjs':'da117f619759617ad8d5e4dd088427120e6e88a1',
+              'route-authority-bho523.test.mjs':'4c28ebce93afe7a8eb864da4eb2d43b9aa1f6338',
               'tariff-authority-bho522.mjs':'9482d3188ff3312360df4fd183049a025c31b91a',
               'quote-authority-postgres-bho522.mjs':'968941ece44b2ea5696c49e68dd937ef6cec3ef4',
               'tariff-authority-bho522.test.mjs':'2398047fab2868a3103cecc4089d74f8ebd6d858',
@@ -118,7 +122,7 @@ jobs:
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
-          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho522.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho523.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
             grep -E '^BHO506_PERSISTENT_DISPATCH_ASSERTIONS=21$' "$root/test.log"
             grep -E '^BHO510_DRIVER_ACCEPT_ASSERTIONS=26$' "$root/test.log"
             grep -E '^BHO512_NEXT_RIDE_ASSERTIONS=16$' "$root/test.log"
@@ -131,7 +135,8 @@ jobs:
             grep -E '^BHO519_DRIVER_CALLBACK_ASSERTIONS=15$' "$root/test.log"
             grep -E '^BHO520_DRIVER_RESYNC_ASSERTIONS=16$' "$root/test.log"
             grep -E '^BHO521_SAFE_SNAPSHOT_ASSERTIONS=29$' "$root/test.log"
-            grep -E '^BHO522_TARIFF_AUTHORITY_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
+            grep -E '^BHO522_TARIFF_AUTHORITY_ASSERTIONS=17$' "$root/test.log"
+            grep -E '^BHO523_ROUTE_AUTHORITY_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
