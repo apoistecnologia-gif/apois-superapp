@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='7e12dd16c076ff1b6776a3d95e4e1da5f8c42e3f'
+          pin='220336d085f9e370c99be02d0951dcd9183b42dd'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -252,6 +252,9 @@ jobs:
               'apply-driver-continuity-bho541.candidate.mjs':'3272de5dd9a39deaa38bc759e44f6b5bbf8df8f7',
               'apply-driver-scene-session-bho543.candidate.mjs':'22468588d7b8afc8fadc33d41cb11fd437edb535',
               'driver-offline-grant-client-bho543.candidate.mjs':'998bd0b11a13d8777b3e2bc15ac6eece95b058e3',
+              'driver-offline-archive-bho543.candidate.mjs':'be56d0e92aa74d5b702fcbaa5a093fba430801a8',
+              'driver-offline-archive-bho543.composed.test.mjs':'f4f294b161bcaa682776212011bf2969ba92d30b',
+              'driver-prefetch-plan-bho543.candidate.mjs':'cc2f600c1b56b8ed968e7a6e36332ecaa08ddab3',
               'driver-offline-grant-client-bho543.lab.test.mjs':'f0f59735558194a3d883bd1ed180c209292aa0a6',
               'driver-offline-issuer-recovery-bho543.lab.mjs':'3649f46a7579d0cd44fddd6cb08c512dbc240c5f',
               'driver-offline-renewal-policy-bho543.lab.mjs':'4334aa8fc540c3862c0454b6392facf192dbebe8',
@@ -460,6 +463,13 @@ jobs:
             fi
             grep -Fx BHO543_COMPOSED_TRANSPORT_ASSERTIONS=27 "$proof_log" >&3
             grep -Fx BHO543_COMPOSED_GROUPED_RECEIPT_ASSERTIONS=8 "$proof_log" >&3
+            if ! VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co timeout 60s bun --no-env-file "$proof_dir/driver-offline-archive-bho543.composed.test.mjs" "$proof_root" >"$proof_log" 2>&1; then
+              grep -Ex "^BHO543_ARCHIVE_ASSERTION_FAILED=[0-9]{1,2}$" "$proof_log" >&3 || true
+              echo BHO543_OFFLINE_ARCHIVE_COMPOSED_FAILED >&3
+              exit 1
+            fi
+            grep -Fx BHO543_OFFLINE_ARCHIVE_COMPOSED_ASSERTIONS=17 "$proof_log" >&3
+
 
             # New operator gate: no login or network, no output except verified source hashes.
             operator_manifest="$proof_dir/bho543-operator-manifest.json"
