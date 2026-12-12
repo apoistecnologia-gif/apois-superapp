@@ -396,11 +396,11 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='b1e279a0608c5b43d19be8989debb75168623a2e'
+          pin='403a82d232de0a23b33cef104f93a1d9f04bd3f7'
           files={
               'apply-driver-confirmed-arrival-bho492.candidate.mjs':'925c904db5745458d0f8cdee1a4037b31a8b1cd2',
-              'apply-driver-finish-composition-bho535.candidate.mjs':'f91072a6ef310b7153c927b1b30523f8ffb9f06c',
-              'driver-finish-composition-bho535.candidate.mjs':'fb876227df0b838e6350367adab08cc086414766',
+              'apply-driver-finish-composition-bho535.candidate.mjs':'24ba312770978bb0e33dbbad77c661e4c4d775b7',
+              'driver-finish-composition-bho535.candidate.mjs':'9e808e53e66c0c0cf59b1a5f0a3dfee257fd3242',
               'driver-finish-recovery-runtime-bho535.mjs':'b0031775479e8eba1b696c51772dcc521ff3a65e',
               'driver-finish-recovery-bho534.mjs':'294135297b5985786df281fc1e83fdc61bea34fc',
               'driver-finish-source-bho533.candidate.mjs':'71d7d9088344c8502f2b84997f13d12fa0858b30',
@@ -493,6 +493,10 @@ jobs:
           BHO494PY
           '''
           s=s.replace(anchor,anchor+"\n"+extra)
+          cleanup_marker="rm -f -- \"$log\"' EXIT"
+          assert s.count(cleanup_marker)==1
+          diagnostic='grep -oE "BHO535_(ANCHOR_[0-9]+|SYNC_REJECTED|FINISH_ROUTE_REJECTED|ROUTE_OTHER|LIFECYCLE_REJECTED|SOURCE_COMPOSED_NOT_YET_TYPECHECKED)" "$log" | sort -u >&3 || true; '
+          s=s.replace(cleanup_marker,diagnostic+cleanup_marker)
           anchor2='echo BHO300_DRIVER_REFINEMENT_TYPECHECK_WEB_OK_NO_APK >&3'
           assert s.count(anchor2)==1
           s=s.replace(anchor2,'grep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/lib/driver-road-guidance.ts"\ngrep -R -Fq "O ponto confirmado ainda está distante" "$root/dist/client/assets"\necho BHO494_ARRIVAL_COMPOSED_TYPECHECK_WEB_OK_NO_APK >&3\ngrep -Fq recoverPendingDriverFinishes "$root/src/routes/motorista.app.tsx"\ngrep -Fq driver_finish_operation_status "$root/src/lib/driverRideLifecycle.mobile.ts"\ngrep -Fq ratingInFlight535 "$root/src/routes/motorista.app.tsx"\necho BHO535_FULL_DRIVER_WEB_COMPOSED_TYPECHECK_OK_NO_APK >&3\n'+anchor2)
