@@ -336,13 +336,20 @@ jobs:
           set -euo pipefail
           umask 077
           log="$RUNNER_TEMP/bho543-real-library.log"
-          trap 'rm -f "$log"' EXIT
+          fixture_dir="$(mktemp -d "$RUNNER_TEMP/bho543-library.XXXXXXXX")"
+          fixture_link="$RUNNER_TEMP/bho447-private/node_modules"
+          test ! -e "$fixture_link" && test ! -L "$fixture_link"
+          trap 'rm -f -- "$log" "$fixture_link"; rm -rf -- "$fixture_dir"' EXIT
           test "$(git -C transport rev-parse HEAD)" = 064419827a87c19991dab47d424b02a6c24a577d
+          git -C transport archive HEAD | tar -xf - -C "$fixture_dir"
           for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br; do
             printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
           done
-          if ! (cd transport && bun install --frozen-lockfile --ignore-scripts) >"$log" 2>&1; then echo BHO543_PINNED_LIBRARY_INSTALL_FAILED; exit 1; fi
-          ln -s "$GITHUB_WORKSPACE/transport/node_modules" "$RUNNER_TEMP/bho447-private/node_modules"
+          if ! (cd "$fixture_dir" && bun install --frozen-lockfile --ignore-scripts) >"$log" 2>&1; then echo BHO543_PINNED_LIBRARY_INSTALL_FAILED; exit 1; fi
+          ln -s "$fixture_dir/node_modules" "$fixture_link"
+          test -z "$(git -C transport status --porcelain=v1 --untracked-files=all --ignore-submodules=all)"
+          test -z "$(git -C transport ls-files --others --ignored --exclude-standard)"
+          echo BHO543_TRANSPORT_CHECKOUT_PRISTINE
           if ! node "$RUNNER_TEMP/bho447-private/driver-tile-coverage-real-adapter-bho543.test.mjs" >"$log" 2>&1; then echo BHO543_REAL_LIBRARY_FIXTURE_FAILED; exit 1; fi
           grep -Fx BHO543_REAL_LIBRARY_FIXTURE_ASSERTIONS=14 "$log"
       - name: Verify refined Motorista web and preserved shell without APK packaging
