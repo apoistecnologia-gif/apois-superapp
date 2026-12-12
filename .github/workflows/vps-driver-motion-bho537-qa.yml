@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='fa8c9dc141dafd56fb558190dd6690203c84b5d7'
+          pin='835b1b99999def7d2447283edca4da3176335aee'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -261,8 +261,8 @@ jobs:
               'driver-offline-installation-transaction-bho543.candidate.mjs':'61c2912bcc940055a663bd2fbc1d7cd691b07c84',
               'driver-offline-installation-transaction-bho543.fixture.sql':'b14ecad4245f987f1ce16bdede6c30fcab4b17f6',
               'driver-offline-installation-transaction-bho543.test.mjs':'cdb25166bcef9d420a855238b884db29fff68194',
-              'driver-offline-installation-enrollment-bho543.candidate.mjs':'8958f3bbaf9264f7a5a4f9150dd2f7372acc396a',
-              'driver-offline-installation-enrollment-bho543.test.mjs':'eecbae3b2c9f1f894caa2d826008dd8232c03101',
+              'driver-offline-installation-enrollment-bho543.candidate.mjs':'f7187e0b16d7fb079c23030867e00098cf094717',
+              'driver-offline-installation-enrollment-bho543.test.mjs':'24eae9717abf562094adf2076d44c26327bf85e7',
               'driver-offline-archive-bho543.composed.test.mjs':'00897f6da390a9d7162c126acd5cfe06ca61c9a3',
               'driver-prefetch-plan-bho543.candidate.mjs':'05ed7c1f246c52d769dc78c6a897729744879a83',
               'driver-prefetch-plan-bho543.test.mjs':'c8a5630ffb0f92126bd58c90aa3699f966ff15f4',
@@ -354,7 +354,7 @@ jobs:
             echo BHO543_INSTALLATION_ENROLLMENT_FAILED
             exit 1
           fi
-          grep -Fx BHO543_INSTALLATION_ENROLLMENT_ASSERTIONS=16 "$tmp/enrollment.log"
+          grep -Fx BHO543_INSTALLATION_ENROLLMENT_ASSERTIONS=25 "$tmp/enrollment.log"
       - name: Verify installation proof using real P256 signatures
         shell: bash
         run: |
