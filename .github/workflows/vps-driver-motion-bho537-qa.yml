@@ -1,4 +1,4 @@
-name: BHO538 - Motorista motion and idle course QA only
+name: BHO539 - Motorista motion and active camera QA only
 # Driver-only isolated QA derived from BHO535 approved source-qa; no Passenger job.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -233,8 +233,9 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='4df6495424a04323937fc1f41eba21bde5af8713'
+          pin='6801e7652298026af493f5da9fb017cc3dfdb777'
           files={
+              'apply-driver-camera-bho539.candidate.mjs':'f779d98badc3b6031979cfb54123a0dc23a88b1f',
               'apply-driver-course-bho538.candidate.mjs':'a3a263b2966009fe3c95c2f7c6e247ec7d0d90c8',
               'apply-driver-motion-bho537.candidate.mjs':'cfa91f6a82f15966542f5de7a91a1f708245088a',
               'apply-driver-confirmed-arrival-bho492.candidate.mjs':'925c904db5745458d0f8cdee1a4037b31a8b1cd2',
@@ -291,6 +292,10 @@ jobs:
           if ! node "$RUNNER_TEMP/bho447-private/apply-driver-course-bho538.candidate.mjs" --self-test >"$log" 2>&1; then echo BHO538_COURSE_TEST_FAILED; rm -f "$log"; exit 1; fi
           grep -Fx "BHO538_COURSE_ASSERTIONS=19" "$log"
           rm -f "$log"
+          log="$RUNNER_TEMP/bho539-camera.log"
+          if ! node "$RUNNER_TEMP/bho447-private/apply-driver-camera-bho539.candidate.mjs" --self-test >"$log" 2>&1; then echo BHO539_CAMERA_TEST_FAILED; rm -f "$log"; exit 1; fi
+          grep -Fx "BHO539_CAMERA_ASSERTIONS=25" "$log"
+          rm -f "$log"
       - name: Verify refined Motorista web and preserved shell without APK packaging
         env:
           CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY }}
@@ -336,7 +341,7 @@ jobs:
           assert "apply-driver-confirmed-arrival-bho492" not in s
           finish=private.parent/"apply-driver-finish-composition-bho535.candidate.mjs"
           assert finish.is_file() and not finish.is_symlink()
-          p.write_text(s.replace(needle,needle+"\nnode "+json.dumps(str(private))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(finish))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-motion-bho537.candidate.mjs"))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-course-bho538.candidate.mjs"))+' "$MOTORISTA"'))
+          p.write_text(s.replace(needle,needle+"\nnode "+json.dumps(str(private))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(finish))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-motion-bho537.candidate.mjs"))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-course-bho538.candidate.mjs"))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-camera-bho539.candidate.mjs"))+' "$MOTORISTA"'))
           BHO494PY
           '''
           s=s.replace(anchor,anchor+"\n"+extra)
@@ -346,7 +351,7 @@ jobs:
           s=s.replace(cleanup_marker,diagnostic+cleanup_marker)
           anchor2='echo BHO300_DRIVER_REFINEMENT_TYPECHECK_WEB_OK_NO_APK >&3'
           assert s.count(anchor2)==1
-          s=s.replace(anchor2,'grep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/lib/driver-road-guidance.ts"\ngrep -R -Fq "O ponto confirmado ainda está distante" "$root/dist/client/assets"\necho BHO494_ARRIVAL_COMPOSED_TYPECHECK_WEB_OK_NO_APK >&3\ngrep -Fq recoverPendingDriverFinishes "$root/src/routes/motorista.app.tsx"\ngrep -Fq driver_finish_operation_status "$root/src/lib/driverRideLifecycle.mobile.ts"\ngrep -Fq ratingInFlight535 "$root/src/routes/motorista.app.tsx"\necho BHO535_FULL_DRIVER_WEB_COMPOSED_TYPECHECK_OK_NO_APK >&3\ngrep -Fq APOIS_BHO537_VISUAL_MOTION "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq createMotion "$root/src/components/maps/driver-motion-bho537.mjs"\necho BHO537_FULL_DRIVER_WEB_TYPECHECK_OK_NO_APK >&3\ngrep -Fq APOIS_BHO538_IDLE_COURSE "$root/src/routes/motorista.app.tsx"\ngrep -Fq idleCourse "$root/src/lib/driver-course-bho538.mjs"\necho BHO538_FULL_DRIVER_WEB_TYPECHECK_OK_NO_APK >&3\n'+anchor2)
+          s=s.replace(anchor2,'grep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/lib/driver-road-guidance.ts"\ngrep -R -Fq "O ponto confirmado ainda está distante" "$root/dist/client/assets"\necho BHO494_ARRIVAL_COMPOSED_TYPECHECK_WEB_OK_NO_APK >&3\ngrep -Fq recoverPendingDriverFinishes "$root/src/routes/motorista.app.tsx"\ngrep -Fq driver_finish_operation_status "$root/src/lib/driverRideLifecycle.mobile.ts"\ngrep -Fq ratingInFlight535 "$root/src/routes/motorista.app.tsx"\necho BHO535_FULL_DRIVER_WEB_COMPOSED_TYPECHECK_OK_NO_APK >&3\ngrep -Fq APOIS_BHO537_VISUAL_MOTION "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq createMotion "$root/src/components/maps/driver-motion-bho537.mjs"\necho BHO537_FULL_DRIVER_WEB_TYPECHECK_OK_NO_APK >&3\ngrep -Fq APOIS_BHO538_IDLE_COURSE "$root/src/routes/motorista.app.tsx"\ngrep -Fq idleCourse "$root/src/lib/driver-course-bho538.mjs"\necho BHO538_FULL_DRIVER_WEB_TYPECHECK_OK_NO_APK >&3\ngrep -Fq APOIS_BHO539_ACTIVE_CAMERA "$root/src/routes/motorista.app.tsx"\ngrep -Fq cameraPose "$root/src/lib/driver-camera-bho539.mjs"\necho BHO539_FULL_DRIVER_WEB_TYPECHECK_OK_NO_APK >&3\n'+anchor2)
           p.write_text(s)
           PY
           bash -n "$RUNNER_TEMP/bho494-driver-web.qa.sh"
