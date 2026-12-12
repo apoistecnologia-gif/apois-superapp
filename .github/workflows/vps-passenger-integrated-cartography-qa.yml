@@ -32,12 +32,14 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='2dc8952ae91408ef532c42202d3f2b355c2b08f1'
+          pin='29b041d30fbed072f7e328226bf547036b210d6f'
           files={
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
-              'ride-lifecycle-bho533.test.mjs':'b932bc1a8cd9d25a5ccbb1a247075543a18b8b93',
+              'ride-lifecycle-bho534.test.mjs':'b3e968cdef2e6eef27835ba3838dd544e4d8c4b9',
+              'driver-finish-status-bho534.qa.sql':'7c1be443201fa7ab4fc2ac7d688ee3e140845a5e',
+              'driver-finish-recovery-bho534.mjs':'294135297b5985786df281fc1e83fdc61bea34fc',
               'driver-finish-source-bho533.candidate.mjs':'71d7d9088344c8502f2b84997f13d12fa0858b30',
               'driver-finish-source-bho533.test.mjs':'94ed75a0101d6f017a1cf2a059bb81e0c4c5c57a',
               'driver-finish-denial-bho532.qa.sql':'4ebd645251953a5becd54e2859fe0449197cf775',
@@ -138,7 +140,7 @@ jobs:
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
-          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho533.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho534.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
             grep -E '^BHO506_PERSISTENT_DISPATCH_ASSERTIONS=21$' "$root/test.log"
             grep -E '^BHO510_DRIVER_ACCEPT_ASSERTIONS=26$' "$root/test.log"
             grep -E '^BHO512_NEXT_RIDE_ASSERTIONS=16$' "$root/test.log"
@@ -161,7 +163,8 @@ jobs:
             grep -E '^BHO530_FINISH_SOURCE_ASSERTIONS=21$' "$root/test.log"
             grep -E '^BHO531_FINISH_IDEMPOTENCY_ASSERTIONS=25$' "$root/test.log"
             grep -E '^BHO532_FINISH_OPERATION_HTTP_ASSERTIONS=19$' "$root/test.log"
-            grep -E '^BHO533_FINISH_JOURNAL_SOURCE_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
+            grep -E '^BHO533_FINISH_JOURNAL_SOURCE_ASSERTIONS=25$' "$root/test.log"
+            grep -E '^BHO534_FINISH_READ_RECOVERY_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
