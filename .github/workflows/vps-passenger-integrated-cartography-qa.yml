@@ -1,4 +1,4 @@
-name: BHO520 driver reconnect snapshot QA
+name: BHO521 safe authenticated snapshot QA
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -32,12 +32,15 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='5ec3842346e73183f2ae3440e3baf740a8e6f477'
+          pin='17ab87cd2a035fa9a66f888c2338d207b613fb77'
           files={
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
-              'ride-lifecycle-bho520.test.mjs':'11d80a424bbee1c89eaae9623b115ca7c4a3567b',
+              'ride-lifecycle-bho521.test.mjs':'e38c644f5fc9fc5ed05871f5d5de89cbd7377809',
+              'driver-snapshot-bho521.qa.sql':'96e8f4994673b21f38a9b71cae1f99ad630bdd83',
+              'driver-active-sync-bho521.candidate.mjs':'05cbe3f5913764dfa3b298b206544ef378171966',
+              'driver-safe-sync-bho521.test.mjs':'32690898c3fa887e47085f1d89c0ac88c064c381',
               'driver-active-sync-bho520.candidate.mjs':'045d9f16d1be14f2d49f548de4f492cc6ea4295b',
               'driver-active-source-bho520.fixture.txt':'b2b1a699f069ee1e7a05e6b73ffaad14cf270c09',
               'driver-active-sync-bho520.test.mjs':'dbfcb155df9bcc972c1a45c60d80f967ed449146',
@@ -112,7 +115,7 @@ jobs:
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
-          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho520.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho521.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
             grep -E '^BHO506_PERSISTENT_DISPATCH_ASSERTIONS=21$' "$root/test.log"
             grep -E '^BHO510_DRIVER_ACCEPT_ASSERTIONS=26$' "$root/test.log"
             grep -E '^BHO512_NEXT_RIDE_ASSERTIONS=16$' "$root/test.log"
@@ -123,7 +126,8 @@ jobs:
             grep -E '^BHO517_RECOVERY_ASSERTIONS=22$' "$root/test.log"
             grep -E '^BHO518_REPEAT_RELEASE_ASSERTIONS=19$' "$root/test.log"
             grep -E '^BHO519_DRIVER_CALLBACK_ASSERTIONS=15$' "$root/test.log"
-            grep -E '^BHO520_DRIVER_RESYNC_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
+            grep -E '^BHO520_DRIVER_RESYNC_ASSERTIONS=16$' "$root/test.log"
+            grep -E '^BHO521_SAFE_SNAPSHOT_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
