@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='52c143ce6afb251f13b700a8091c921f01ddf6db'
+          pin='c72a65db712d8aff3754d347807cd4ef6554ae27'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -253,8 +253,8 @@ jobs:
               'apply-driver-scene-session-bho543.candidate.mjs':'22468588d7b8afc8fadc33d41cb11fd437edb535',
               'apply-driver-scene-teardown-bho543.candidate.mjs':'93ec2e293ec812af2e2e1d15ea3c267ff8f0568b',
               'driver-offline-grant-client-bho543.candidate.mjs':'e4cc72ea878d392c560a4185b90f3b2159b90fe2',
-              'driver-offline-archive-bho543.candidate.mjs':'92c96e31f08eb1722746266b52c86cdf5c3d4d4e',
-              'driver-offline-archive-bho543.composed.test.mjs':'0d84c6cd66041e35b771b793ffbad48c7c741db5',
+              'driver-offline-archive-bho543.candidate.mjs':'1280f0a7c2a5bf106460822cb7503724f62ae3ee',
+              'driver-offline-archive-bho543.composed.test.mjs':'00897f6da390a9d7162c126acd5cfe06ca61c9a3',
               'driver-prefetch-plan-bho543.candidate.mjs':'05ed7c1f246c52d769dc78c6a897729744879a83',
               'driver-prefetch-plan-bho543.test.mjs':'c8a5630ffb0f92126bd58c90aa3699f966ff15f4',
               'driver-offline-grant-client-bho543.lab.test.mjs':'f0f59735558194a3d883bd1ed180c209292aa0a6',
@@ -483,7 +483,7 @@ jobs:
               echo BHO543_OFFLINE_ARCHIVE_COMPOSED_FAILED >&3
               exit 1
             fi
-            grep -Fx BHO543_OFFLINE_ARCHIVE_COMPOSED_ASSERTIONS=25 "$proof_log" >&3
+            grep -Fx BHO543_OFFLINE_ARCHIVE_COMPOSED_ASSERTIONS=29 "$proof_log" >&3
 
 
             # New operator gate: no login or network, no output except verified source hashes.
