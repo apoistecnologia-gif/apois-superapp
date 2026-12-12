@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='3188838562c0c24f03c42e9338feea7c363c1c6a'
+          pin='0e78859575eba18bedec79faf77861ed37e87cc5'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -241,6 +241,9 @@ jobs:
               'driver-tile-coverage-probe-bho543.test.mjs':'266579182e348193e9a186edeffed2b79d1af902',
               'driver-tile-coverage-real-adapter-bho543.candidate.mjs':'79897f96a8f2d17c53a0d7f41dfc73dc17f4eebe',
               'driver-tile-coverage-real-adapter-bho543.test.mjs':'30d5722fe17b583ad60054f58e809c3a19e09b12',
+              'driver-tile-coverage-http-budget-bho543.candidate.mjs':'7d27c8ff4759580e8194954ac5d978c92b7ffc4d',
+              'driver-tile-coverage-composed-bho543.candidate.mjs':'d759693b07c4464d774fc269dac268b0578a88ac',
+              'driver-tile-coverage-composed-bho543.test.mjs':'2dea2c934565879ae9407d8c1ac6b87519fc0e06',
               'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
               'apply-driver-precision-bho540.candidate.mjs':'2dad6712e21814553f6676ec60fe7e24d01a5867',
               'apply-driver-continuity-bho541.candidate.mjs':'3272de5dd9a39deaa38bc759e44f6b5bbf8df8f7',
@@ -408,6 +411,27 @@ jobs:
           anchor2='echo BHO300_DRIVER_REFINEMENT_TYPECHECK_WEB_OK_NO_APK >&3'
           assert s.count(anchor2)==1
           s=s.replace(anchor2,'grep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/lib/driver-road-guidance.ts"\ngrep -R -Fq "O ponto confirmado ainda está distante" "$root/dist/client/assets"\necho BHO494_ARRIVAL_COMPOSED_TYPECHECK_WEB_OK_NO_APK >&3\ngrep -Fq recoverPendingDriverFinishes "$root/src/routes/motorista.app.tsx"\ngrep -Fq driver_finish_operation_status "$root/src/lib/driverRideLifecycle.mobile.ts"\ngrep -Fq ratingInFlight535 "$root/src/routes/motorista.app.tsx"\necho BHO535_FULL_DRIVER_WEB_COMPOSED_TYPECHECK_OK_NO_APK >&3\ngrep -Fq APOIS_BHO537_VISUAL_MOTION "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq createMotion "$root/src/components/maps/driver-motion-bho537.mjs"\necho BHO537_FULL_DRIVER_WEB_TYPECHECK_OK_NO_APK >&3\ngrep -Fq APOIS_BHO538_IDLE_COURSE "$root/src/routes/motorista.app.tsx"\ngrep -Fq idleCourse "$root/src/lib/driver-course-bho538.mjs"\necho BHO538_FULL_DRIVER_WEB_TYPECHECK_OK_NO_APK >&3\ngrep -Fq APOIS_BHO539_ACTIVE_CAMERA "$root/src/routes/motorista.app.tsx"\ngrep -Fq cameraPose "$root/src/lib/driver-camera-bho539.mjs"\necho BHO539_FULL_DRIVER_WEB_TYPECHECK_OK_NO_APK >&3\ngrep -Fq APOIS_BHO540_VISUAL_PRECISION "$root/src/routes/motorista.app.tsx"\ngrep -Fq projectedBearing "$root/src/lib/driver-road-guidance.ts"\ngrep -Fq visualPosition "$root/src/lib/driver-precision-bho540.mjs"\necho BHO540_FULL_DRIVER_WEB_TYPECHECK_OK_NO_APK >&3\ngrep -Fq APOIS_BHO541_MAP_CONTINUITY "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq bho541Interrupted "$root/src/components/maps/RegionalMapSurface.tsx"\necho BHO541_FULL_DRIVER_WEB_TYPECHECK_OK_NO_APK >&3\ngrep -Fq APOIS_BHO542_CARTOGRAPHIC_HIERARCHY "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq apois-bho542-main-road-label "$root/src/components/maps/RegionalMapSurface.tsx"\necho BHO542_FULL_DRIVER_WEB_TYPECHECK_OK_NO_APK >&3\ngrep -Fq APOIS_BHO544_ROAD_CUE "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO544_ROAD_CUE "$root/src/lib/driver-road-guidance.ts"\necho BHO544_FULL_DRIVER_WEB_TYPECHECK_OK_NO_APK >&3\n'+anchor2)
+          # Run the private diagnostic after the actual web composition, before its cleanup.
+          proof=r'''
+          (
+            set -euo pipefail
+            umask 077
+            proof_root="$(realpath "$root")"
+            proof_dir="$RUNNER_TEMP/bho447-private"
+            proof_log="$RUNNER_TEMP/bho543-composed-transport.log"
+            test -d "$proof_root/node_modules"
+            test ! -e "$proof_dir/node_modules" && test ! -L "$proof_dir/node_modules"
+            trap 'rm -f -- "$proof_log" "$proof_dir/node_modules"' EXIT
+            ln -s "$proof_root/node_modules" "$proof_dir/node_modules"
+            if ! VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co bun "$proof_dir/driver-tile-coverage-composed-bho543.test.mjs" "$proof_root" >"$proof_log" 2>&1; then
+              echo BHO543_COMPOSED_TRANSPORT_FAILED >&3
+              exit 1
+            fi
+            grep -Fx BHO543_COMPOSED_TRANSPORT_ASSERTIONS=27 "$proof_log" >&3
+          )
+          '''
+          assert s.count(anchor2)==1
+          s=s.replace(anchor2,proof+"\n"+anchor2)
           p.write_text(s)
           PY
           bash -n "$RUNNER_TEMP/bho494-driver-web.qa.sh"
