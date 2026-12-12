@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='83168425a18740dff9f9cd4862508c9027c9b31c'
+          pin='15d90b78752984e11fee3d317e5a1525e1dee42c'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -254,17 +254,17 @@ jobs:
               'apply-driver-scene-teardown-bho543.candidate.mjs':'93ec2e293ec812af2e2e1d15ea3c267ff8f0568b',
               'driver-offline-grant-client-bho543.candidate.mjs':'e4cc72ea878d392c560a4185b90f3b2159b90fe2',
               'driver-offline-archive-bho543.candidate.mjs':'1280f0a7c2a5bf106460822cb7503724f62ae3ee',
-              'driver-offline-authority-bho543.review.sql':'ecc2d68e95c07692de77c941628cef493a90f212',
-              'driver-offline-authority-bho543.qa.sql':'59dabde3c92e6c4b6913b237b92d004bd087cc59',
+              'driver-offline-authority-bho543.review.sql':'5c38693230595c3cf38d5f2f50c269ecba2bede7',
+              'driver-offline-authority-bho543.qa.sql':'0b4c94bb888d4f20a4b038447029bf4fb45c219e',
               'driver-offline-installation-proof-bho543.candidate.mjs':'769a5d5b70bb806936e9568fc6e783f6ef3dd1b4',
               'driver-offline-installation-proof-bho543.test.mjs':'02f8e77641bc13cc6e700174675a7e944e1340c0',
               'driver-offline-installation-transaction-bho543.candidate.mjs':'61c2912bcc940055a663bd2fbc1d7cd691b07c84',
-              'driver-offline-installation-transaction-bho543.fixture.sql':'b14ecad4245f987f1ce16bdede6c30fcab4b17f6',
+              'driver-offline-installation-transaction-bho543.fixture.sql':'228e21e182bbe5f2f7356bc0e6f256526662f4ca',
               'driver-offline-installation-transaction-bho543.test.mjs':'cdb25166bcef9d420a855238b884db29fff68194',
-              'driver-offline-installation-enrollment-bho543.candidate.mjs':'0a94b2de79e38c133f2e84f9e8a88707d84467b5',
+              'driver-offline-installation-enrollment-bho543.candidate.mjs':'01891e1f2aeae1f3f71300cffe87197d65efd4e5',
               'driver-offline-installation-enrollment-bho543.test.mjs':'940cb92acdead658ec847d56acf688e2f7aa2cf9',
-              'driver-offline-installation-boundary-bho543.candidate.mjs':'d76831dde60d276623221ed39ea197032af57b64',
-              'driver-offline-installation-boundary-bho543.test.mjs':'c8be70850aef121d1025e786677af32e64e8f12a',
+              'driver-offline-installation-boundary-bho543.candidate.mjs':'edb19b115575e34a8caf5420e30aa2d192399bee',
+              'driver-offline-installation-boundary-bho543.test.mjs':'0c5db24eaaea10a4ddef5cc30a2455f2c0ef4ade',
               'OfflineInstallationWire.java':'518cad1b611087632249cb15197e7175933996b3',
               'OfflineInstallationKeyStore.java':'7b06c33dbbf8e56be3e34327f34075936cf3d95a',
               'OfflineInstallationWireQa.java':'f04430070e5772d4d564426ac6e66b0fb2c1cc3d',
@@ -345,7 +345,7 @@ jobs:
             echo BHO543_NORMAL_AUTHORITY_SQL_FAILED
             exit 1
           fi
-          grep -Fx BHO543_NORMAL_AUTHORITY_SQL_ASSERTIONS=25 "$tmp/proof.log"
+          grep -Fx BHO543_NORMAL_AUTHORITY_SQL_ASSERTIONS=36 "$tmp/proof.log"
           if ! cleanenv "$bin/psql" -X -h "$tmp/socket" -p 55433 -U qa_owner -d apois_bho543_qa -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/bho447-private/driver-offline-installation-transaction-bho543.fixture.sql" >"$tmp/fixture.log" 2>&1; then
             echo BHO543_INSTALLATION_TRANSACTION_FIXTURE_FAILED
             exit 1
@@ -365,7 +365,7 @@ jobs:
             echo BHO543_AUTHENTICATED_ENROLLMENT_BOUNDARY_FAILED
             exit 1
           fi
-          grep -Fx BHO543_AUTHENTICATED_ENROLLMENT_BOUNDARY_ASSERTIONS=16 "$tmp/enrollment-boundary.log"
+          grep -Fx BHO543_AUTHENTICATED_ENROLLMENT_BOUNDARY_ASSERTIONS=25 "$tmp/enrollment-boundary.log"
       - name: Verify installation proof using real P256 signatures
         shell: bash
         run: |
