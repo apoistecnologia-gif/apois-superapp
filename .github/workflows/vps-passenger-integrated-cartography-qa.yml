@@ -137,28 +137,8 @@ jobs:
             grep -E '^BHO520_DRIVER_RESYNC_ASSERTIONS=16$' "$root/test.log"
             grep -E '^BHO521_SAFE_SNAPSHOT_ASSERTIONS=29$' "$root/test.log"
             grep -E '^BHO522_TARIFF_AUTHORITY_ASSERTIONS=17$' "$root/test.log"
-            grep -E '^BHO523_ROUTE_AUTHORITY_ASSERTIONS=20
-          else
-            grep -E '^(BHO506_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
-            echo BHO506_DISPATCH_TEST_FAILED
-            exit 1
-          fi
-      - name: Remove ephemeral private sources
-        if: ${{ always() }}
-        shell: bash
-        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
- "$root/test.log"
-            grep -E '^BHO525_AUTHENTICATED_STOP_ASSERTIONS=[1-9][0-9]*
-          else
-            grep -E '^(BHO506_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
-            echo BHO506_DISPATCH_TEST_FAILED
-            exit 1
-          fi
-      - name: Remove ephemeral private sources
-        if: ${{ always() }}
-        shell: bash
-        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
- "$root/test.log"
+            grep -E '^BHO523_ROUTE_AUTHORITY_ASSERTIONS=20$' "$root/test.log"
+            grep -E '^BHO525_AUTHENTICATED_STOP_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
