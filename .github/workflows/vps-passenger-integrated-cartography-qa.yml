@@ -129,7 +129,7 @@ jobs:
             grep -E '^BHO520_DRIVER_RESYNC_ASSERTIONS=16$' "$root/test.log"
             grep -E '^BHO521_SAFE_SNAPSHOT_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
           else
-            grep -E '^(BHO506_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
+            grep -E '^(BHO506_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
             exit 1
           fi
