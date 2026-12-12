@@ -396,11 +396,11 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='57b0f945bb5183db89ae656cf04b6e14289cf1b9'
+          pin='29f5269c89fc909c82df7515c240d1a87050490d'
           files={
               'apply-driver-confirmed-arrival-bho492.candidate.mjs':'925c904db5745458d0f8cdee1a4037b31a8b1cd2',
               'apply-driver-finish-composition-bho535.candidate.mjs':'0325889f43451e2cbc062258e4b84fb76671c6e3',
-              'driver-finish-composition-bho535.candidate.mjs':'775c2edecf8874d41a0fffb365572edeb650c031',
+              'driver-finish-composition-bho535.candidate.mjs':'3b68628410cc69e9340eb1ba5f8a14f471669c91',
               'driver-finish-recovery-runtime-bho535.mjs':'b0031775479e8eba1b696c51772dcc521ff3a65e',
               'driver-finish-recovery-bho534.mjs':'294135297b5985786df281fc1e83fdc61bea34fc',
               'driver-finish-source-bho533.candidate.mjs':'71d7d9088344c8502f2b84997f13d12fa0858b30',
