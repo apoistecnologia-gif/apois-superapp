@@ -311,7 +311,8 @@ jobs:
           if ! timeout 40s node "$RUNNER_TEMP/bho447-private/driver-offline-recovery-memory-bho543.lab.test.mjs" >"$log" 2>&1; then echo BHO543_HTTP_WEBCRYPTO_RECOVERY_REGRESSION_FAILED; exit 1; fi
           grep -Fx BHO543_HTTP_WEBCRYPTO_RECOVERY_ASSERTIONS=34 "$log"
           if ! timeout 40s node "$RUNNER_TEMP/bho447-private/driver-offline-grant-client-bho543.lab.test.mjs" >"$log" 2>&1; then echo BHO543_GRANT_CLIENT_HTTP_FAILED; exit 1; fi
-          grep -Fx BHO543_GRANT_CLIENT_HTTP_ASSERTIONS=23 "$log"
+          grep -Ex "^BHO543_GRANT_CLIENT_HTTP_ASSERTIONS=[0-9]{1,3}$" "$log" || true
+          grep -Fxq BHO543_GRANT_CLIENT_HTTP_ASSERTIONS=24 "$log"
       - name: Verify candidate recovery lifecycle and actual Edge source with synthetic transport
         shell: bash
         run: |
