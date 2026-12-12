@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='0e78859575eba18bedec79faf77861ed37e87cc5'
+          pin='1490928769be7fcd3b99819f8c7b510e97ffd4e2'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -243,7 +243,7 @@ jobs:
               'driver-tile-coverage-real-adapter-bho543.test.mjs':'30d5722fe17b583ad60054f58e809c3a19e09b12',
               'driver-tile-coverage-http-budget-bho543.candidate.mjs':'7d27c8ff4759580e8194954ac5d978c92b7ffc4d',
               'driver-tile-coverage-composed-bho543.candidate.mjs':'d759693b07c4464d774fc269dac268b0578a88ac',
-              'driver-tile-coverage-composed-bho543.test.mjs':'2dea2c934565879ae9407d8c1ac6b87519fc0e06',
+              'driver-tile-coverage-composed-bho543.test.mjs':'65d4cc0ff3bd74ec98e73752c81cf78827e950d2',
               'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
               'apply-driver-precision-bho540.candidate.mjs':'2dad6712e21814553f6676ec60fe7e24d01a5867',
               'apply-driver-continuity-bho541.candidate.mjs':'3272de5dd9a39deaa38bc759e44f6b5bbf8df8f7',
@@ -423,7 +423,12 @@ jobs:
             test ! -e "$proof_dir/node_modules" && test ! -L "$proof_dir/node_modules"
             trap 'rm -f -- "$proof_log" "$proof_dir/node_modules"' EXIT
             ln -s "$proof_root/node_modules" "$proof_dir/node_modules"
+            if ! node --check "$proof_dir/driver-tile-coverage-composed-bho543.test.mjs" >"$proof_log" 2>&1; then
+              echo BHO543_COMPOSED_TEST_SYNTAX_FAILED >&3
+              exit 1
+            fi
             if ! VITE_SUPABASE_URL=https://tbbzkrfupmqdywnzgnms.supabase.co bun "$proof_dir/driver-tile-coverage-composed-bho543.test.mjs" "$proof_root" >"$proof_log" 2>&1; then
+              grep -Ex "BHO543_COMPOSED_ASSERTION_FAILED=[0-9]{1,2}" "$proof_log" >&3 || true
               echo BHO543_COMPOSED_TRANSPORT_FAILED >&3
               exit 1
             fi
