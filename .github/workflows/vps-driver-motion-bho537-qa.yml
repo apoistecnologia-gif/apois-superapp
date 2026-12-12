@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='b514ec0eb6bb3a4c7d9a19bf4b65923e111a9bbf'
+          pin='7e12dd16c076ff1b6776a3d95e4e1da5f8c42e3f'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -251,6 +251,14 @@ jobs:
               'apply-driver-precision-bho540.candidate.mjs':'2dad6712e21814553f6676ec60fe7e24d01a5867',
               'apply-driver-continuity-bho541.candidate.mjs':'3272de5dd9a39deaa38bc759e44f6b5bbf8df8f7',
               'apply-driver-scene-session-bho543.candidate.mjs':'22468588d7b8afc8fadc33d41cb11fd437edb535',
+              'driver-offline-grant-client-bho543.candidate.mjs':'998bd0b11a13d8777b3e2bc15ac6eece95b058e3',
+              'driver-offline-grant-client-bho543.lab.test.mjs':'f0f59735558194a3d883bd1ed180c209292aa0a6',
+              'driver-offline-issuer-recovery-bho543.lab.mjs':'3649f46a7579d0cd44fddd6cb08c512dbc240c5f',
+              'driver-offline-renewal-policy-bho543.lab.mjs':'4334aa8fc540c3862c0454b6392facf192dbebe8',
+              'driver-offline-grant-gate-v4-bho543.candidate.mjs':'61fb65195cf4f35be5839ff9e1bb780c90fb9d07',
+              'driver-authorized-tile-memory-v3-bho543.candidate.mjs':'6efd6ee1fe50fa3bbf10776d3d534d92d7dc5563',
+              'driver-tile-memory-bho543.candidate.mjs':'521c9fb4e3229329f3bfdab86e89f411251ba689',
+              'driver-offline-recovery-memory-bho543.lab.test.mjs':'a5b38a78b6bc27a35f302a39a92143a790283a6a',
               'driver-continuity-bho541.test.mjs':'614ee9fcec962ab478bd7c0756e612a5ae1182c8',
               'apply-driver-hierarchy-bho542.candidate.mjs':'09450392d3c1389981d530cba7304e18271068d1',
               'apply-driver-road-cue-bho544.candidate.mjs':'4be2bce859cef7a3b52899d2f4ded3b43e6fa66f',
@@ -293,6 +301,17 @@ jobs:
               raise SystemExit('BHO447_PRIVATE_INPUT_REJECTED') from None
           print('BHO447_PINNED_PRIVATE_INPUTS_OK')
           PY
+      - name: Verify offline grant client with isolated HTTP and crypto
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          log="$RUNNER_TEMP/bho543-grant-client.log"
+          trap 'rm -f -- "$log"' EXIT
+          if ! timeout 40s node "$RUNNER_TEMP/bho447-private/driver-offline-recovery-memory-bho543.lab.test.mjs" >"$log" 2>&1; then echo BHO543_HTTP_WEBCRYPTO_RECOVERY_REGRESSION_FAILED; exit 1; fi
+          grep -Fx BHO543_HTTP_WEBCRYPTO_RECOVERY_ASSERTIONS=34 "$log"
+          if ! timeout 40s node "$RUNNER_TEMP/bho447-private/driver-offline-grant-client-bho543.lab.test.mjs" >"$log" 2>&1; then echo BHO543_GRANT_CLIENT_HTTP_FAILED; exit 1; fi
+          grep -Fx BHO543_GRANT_CLIENT_HTTP_ASSERTIONS=23 "$log"
       - name: Verify candidate recovery lifecycle and actual Edge source with synthetic transport
         shell: bash
         run: |
