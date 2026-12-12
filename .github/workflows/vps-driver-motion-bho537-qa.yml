@@ -1,4 +1,4 @@
-name: BHO543 - Motorista isolated coverage evidence QA only
+name: BHO543 - Motorista real library coverage fixture QA only
 # Driver-only isolated QA derived from BHO535 approved source-qa; no Passenger job.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -233,12 +233,14 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='8835a606df4d45daf8eeaf157cda57103f97ad79'
+          pin='3188838562c0c24f03c42e9338feea7c363c1c6a'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
               'driver-tile-coverage-probe-bho543.candidate.mjs':'d0be6ec334a9b439d5a85bc7149f0adf1942bd65',
               'driver-tile-coverage-probe-bho543.test.mjs':'266579182e348193e9a186edeffed2b79d1af902',
+              'driver-tile-coverage-real-adapter-bho543.candidate.mjs':'79897f96a8f2d17c53a0d7f41dfc73dc17f4eebe',
+              'driver-tile-coverage-real-adapter-bho543.test.mjs':'30d5722fe17b583ad60054f58e809c3a19e09b12',
               'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
               'apply-driver-precision-bho540.candidate.mjs':'2dad6712e21814553f6676ec60fe7e24d01a5867',
               'apply-driver-continuity-bho541.candidate.mjs':'3272de5dd9a39deaa38bc759e44f6b5bbf8df8f7',
@@ -328,6 +330,21 @@ jobs:
           if ! node "$RUNNER_TEMP/bho447-private/driver-tile-coverage-probe-bho543.test.mjs" >"$log" 2>&1; then echo BHO543_COVERAGE_PROBE_FAILED; rm -f "$log"; exit 1; fi
           grep -Fx "BHO543_COVERAGE_PROBE_ASSERTIONS=15" "$log" || { rm -f "$log"; exit 1; }
           rm -f "$log"
+      - name: Verify actual pinned PMTiles and vector decoder with local fixture only
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          log="$RUNNER_TEMP/bho543-real-library.log"
+          trap 'rm -f "$log"' EXIT
+          test "$(git -C transport rev-parse HEAD)" = 064419827a87c19991dab47d424b02a6c24a577d
+          for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          if ! (cd transport && bun install --frozen-lockfile --ignore-scripts) >"$log" 2>&1; then echo BHO543_PINNED_LIBRARY_INSTALL_FAILED; exit 1; fi
+          ln -s "$GITHUB_WORKSPACE/transport/node_modules" "$RUNNER_TEMP/bho447-private/node_modules"
+          if ! node "$RUNNER_TEMP/bho447-private/driver-tile-coverage-real-adapter-bho543.test.mjs" >"$log" 2>&1; then echo BHO543_REAL_LIBRARY_FIXTURE_FAILED; exit 1; fi
+          grep -Fx BHO543_REAL_LIBRARY_FIXTURE_ASSERTIONS=14 "$log"
       - name: Verify refined Motorista web and preserved shell without APK packaging
         env:
           CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY }}
