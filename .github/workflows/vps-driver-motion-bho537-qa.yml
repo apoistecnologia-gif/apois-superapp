@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='a6d0101451142805585c0472a19c290c507afbb5'
+          pin='8a31c332d85896d52ac58e779a7cd40a28eeb548'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -253,7 +253,7 @@ jobs:
               'apply-driver-scene-session-bho543.candidate.mjs':'22468588d7b8afc8fadc33d41cb11fd437edb535',
               'apply-driver-scene-teardown-bho543.candidate.mjs':'93ec2e293ec812af2e2e1d15ea3c267ff8f0568b',
               'driver-offline-grant-client-bho543.candidate.mjs':'b4401c7baa2f2c1ac22de3e76b15d103d02deadc',
-              'driver-offline-archive-bho543.candidate.mjs':'1280f0a7c2a5bf106460822cb7503724f62ae3ee',
+              'driver-offline-archive-bho543.candidate.mjs':'a3d92f55383813ce93ee19ca91ca01131f492df8',
               'driver-offline-authority-bho543.review.sql':'1c1dd5f1c53a54bd44343d2d9a1be805aaf9f561',
               'driver-offline-authority-bho543.qa.sql':'1525af1e588df8a3322373d5fa4c9c30975c4f98',
               'driver-offline-installation-proof-bho543.candidate.mjs':'769a5d5b70bb806936e9568fc6e783f6ef3dd1b4',
@@ -267,11 +267,11 @@ jobs:
               'driver-offline-installation-boundary-bho543.test.mjs':'0c5db24eaaea10a4ddef5cc30a2455f2c0ef4ade',
               'driver-offline-managed-route-bho543.candidate.mjs':'24de46a02b50bb2dbbdcc20bd06a8b3969f8cc50',
               'driver-offline-managed-route-bho543.test.mjs':'7a25c1df9f48ed42a6ddab914538660a43ad3d3f',
-              'OfflineInstallationWire.java':'b808b39bab5ea36595b3ffaa6574c3cbe615a8a6',
-              'OfflineInstallationKeyStore.java':'9eefcc84c10d566f50b8dbcbdc882ccf57d4247f',
-              'OfflineInstallationWireQa.java':'d1be56c664f044aed4b48c624432a40b994170b2',
-              'driver-offline-native-wire-bho543.test.mjs':'e8050110f87cb19ae9014ea6f19e69d95ede19cd',
-              'driver-offline-archive-bho543.composed.test.mjs':'64c9ca9debbffd042c6351f9448dbd6b9b99ab8e',
+              'OfflineInstallationWire.java':'8e3b3e518fe3fa73afb3325ad05d2b3a4e14fe5a',
+              'OfflineInstallationKeyStore.java':'ef881b7d858074b4f0f1df536a265694bad37d82',
+              'OfflineInstallationWireQa.java':'b697490d3bc17d7b3f0103f27dddc1c3ff6b771b',
+              'driver-offline-native-wire-bho543.test.mjs':'1d08d95a2b8f3f976ec5dc177ba8ccff83783364',
+              'driver-offline-archive-bho543.composed.test.mjs':'10f26ab04f94b017cb675c2d4fc63ae92ef60a2f',
               'driver-prefetch-plan-bho543.candidate.mjs':'05ed7c1f246c52d769dc78c6a897729744879a83',
               'driver-prefetch-plan-bho543.test.mjs':'c8a5630ffb0f92126bd58c90aa3699f966ff15f4',
               'driver-offline-grant-client-bho543.lab.test.mjs':'4199506214409deec35b0027e341a88994e6f3b1',
@@ -499,7 +499,7 @@ jobs:
             echo BHO543_NATIVE_WIRE_QA_FAILED
             exit 1
           fi
-          grep -Fx BHO543_NATIVE_WIRE_ASSERTIONS=38 "$d/result.txt"
+          grep -Fx BHO543_NATIVE_WIRE_ASSERTIONS=49 "$d/result.txt"
           echo BHO543_ANDROID_KEYSTORE_COMPILE_ONLY_NO_APK
       - name: Verify refined Motorista web and preserved shell without APK packaging
         env:
@@ -586,7 +586,7 @@ jobs:
               echo BHO543_OFFLINE_ARCHIVE_COMPOSED_FAILED >&3
               exit 1
             fi
-            grep -Fx BHO543_OFFLINE_ARCHIVE_COMPOSED_ASSERTIONS=33 "$proof_log" >&3
+            grep -Fx BHO543_OFFLINE_ARCHIVE_COMPOSED_ASSERTIONS=43 "$proof_log" >&3
 
 
             # New operator gate: no login or network, no output except verified source hashes.
