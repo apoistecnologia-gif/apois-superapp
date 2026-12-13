@@ -188,11 +188,7 @@ jobs:
             exit 1
           fi
           if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/passenger-shared-camera-bho601.test.mjs" "$RUNNER_TEMP/bho447-source/baseline/.work/corridas" >"$log" 2>&1; then
-            grep -E '^BHO601_COMPOSED_REMOTE_CAMERA_ASSERTIONS=[1-9][0-9]*
-        if: ${{ always() }}
-        shell: bash
-        run: rm -rf -- "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho447-source" "$RUNNER_TEMP/apois-hml-visual-passenger"
- "$log"
+            grep -E '^BHO601_COMPOSED_REMOTE_CAMERA_ASSERTIONS=[1-9][0-9]*$' "$log"
           else
             grep -oE 'AssertionError|SyntaxError|TypeError|ReferenceError|composition marker|trip remote heading and memo|approach remote heading and phase|backend read-model normalization|connection participates in camera effect|north wrap, below center|heading-only update|stationary reversal rejected|real displacement permits reversal|manual browsing preserved|recenter restores follow|disconnected updates not followed|invalid heading does not invent direction|approach overview without heading|approach follows remote heading|nontrip map preserved|static map preserved|pickup selection preserved' "$log" | sort -u || true
             echo BHO601_COMPOSED_CAMERA_TEST_FAILED
