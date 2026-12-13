@@ -218,8 +218,89 @@ jobs:
         with:
           gradle-version: '8.14.3'
           cache-disabled: true
-      - name: Prepare Android host
+      - name: Prepare Android host for original input verification only
         run: bash build-center/scripts/prepare-android-host.sh
+      - name: Stage only pinned private QA source files
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -B - <<'PY'
+          import os, pathlib, urllib.request, urllib.error, hashlib, base64, json
+          token=os.environ.get('QA_READ')
+          if not token: raise SystemExit('BHO447_READONLY_QA_SECRET_MISSING')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          repo='apoistecnologia-gif/apois-build-center'
+          pin='c5c856edf0f6d7eead468fc44350fbd964649494'
+          files={
+              'apply-driver-confirmed-arrival-bho492.candidate.mjs':'925c904db5745458d0f8cdee1a4037b31a8b1cd2',
+              'apply-driver-finish-composition-bho535.candidate.mjs':'0325889f43451e2cbc062258e4b84fb76671c6e3',
+              'driver-finish-composition-bho535.candidate.mjs':'cb39916c06088cf11e273c061fe3cb0d130b72ab',
+              'driver-finish-recovery-runtime-bho535.mjs':'b0031775479e8eba1b696c51772dcc521ff3a65e',
+              'driver-finish-recovery-bho534.mjs':'294135297b5985786df281fc1e83fdc61bea34fc',
+              'driver-finish-source-bho533.candidate.mjs':'38d0339edf2f542f59b75df9d6835711a3fabea9',
+              'driver-finish-source-bho530.candidate.mjs':'ee0440e1079ca8ed0f3ffb5a3a3773a43c61fb85',
+              'driver-active-sync-bho521.candidate.mjs':'05cbe3f5913764dfa3b298b206544ef378171966',
+              'driver-active-sync-bho520.candidate.mjs':'045d9f16d1be14f2d49f548de4f492cc6ea4295b',
+              'driver-active-sync-bho519.candidate.mjs':'e1da6593eb35eee3a30425892786a251f66decd6',
+              'driver-finish-journal-bho532.mjs':'7f13573fd541b55ea6ab0be15268e19a51ee537f',
+              'driver-finish-edge-bho535.candidate.ts':'ebf431bb6ee6d6a6797463b095e50a448feef52b',
+              'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
+              'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
+              'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
+              'bho559/insert-driver-contract-bho566.py':'657c2216ca63500f27e8c92e736b96b9bcbaaf56',
+              'apply-driver-motion-bho537.candidate.mjs':'cfa91f6a82f15966542f5de7a91a1f708245088a',
+              'apply-driver-course-bho538.candidate.mjs':'a3a263b2966009fe3c95c2f7c6e247ec7d0d90c8',
+              'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
+              'apply-driver-precision-bho540.candidate.mjs':'2dad6712e21814553f6676ec60fe7e24d01a5867',
+              'apply-driver-continuity-bho541.candidate.mjs':'9371203d89eacc840b10f94ced9ca6f8a12bc98b',
+              'apply-driver-scene-session-bho543.candidate.mjs':'22468588d7b8afc8fadc33d41cb11fd437edb535',
+              'apply-driver-scene-teardown-bho543.candidate.mjs':'93ec2e293ec812af2e2e1d15ea3c267ff8f0568b',
+              'apply-driver-hierarchy-bho542.candidate.mjs':'09450392d3c1389981d530cba7304e18271068d1',
+              'apply-driver-road-cue-bho544.candidate.mjs':'4be2bce859cef7a3b52899d2f4ded3b43e6fa66f',
+              'OfflineInstallationWire.java':'8e3b3e518fe3fa73afb3325ad05d2b3a4e14fe5a',
+              'OfflineInstallationKeyStore.java':'ef881b7d858074b4f0f1df536a265694bad37d82',
+          }
+          def get(path):
+              request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+              with opener.open(request,timeout=30) as res:
+                  raw=res.read(2*1024*1024+1)
+                  if len(raw)>2*1024*1024: raise ValueError()
+                  return json.loads(raw)
+          try:
+              meta=get('')
+              if meta.get('id')!=1487144629 or meta.get('full_name')!=repo or meta.get('private') is not True: raise ValueError()
+              dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
+              dest.mkdir(mode=0o700,exist_ok=False)
+              for name,sha in files.items():
+                  input_pin='4b444275e3eaf2669ea904b65122956cccd2d9b8' if name=='bho559/insert-driver-contract-bho566.py' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs','OfflineInstallationWire.java','OfflineInstallationKeyStore.java') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
+                  if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
+                  raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+                  if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
+                  with (dest/pathlib.Path(name).name).open('xb') as out: out.write(raw)
+          except urllib.error.HTTPError as e:
+              raise SystemExit('BHO447_PRIVATE_INPUT_HTTP_'+str(e.code)) from None
+          except Exception:
+              raise SystemExit('BHO447_PRIVATE_INPUT_REJECTED') from None
+          print('BHO447_PINNED_PRIVATE_INPUTS_OK')
+          PY
+      - name: Verify candidate recovery lifecycle and actual Edge source with synthetic transport
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho566.py" --self-test
+          log="$RUNNER_TEMP/bho535-contract.log"
+          if ! bun "$RUNNER_TEMP/bho447-private/driver-finish-dual-edge-bho561.test.mjs" >"$log" 2>&1; then echo BHO535_RUNTIME_EDGE_CONTRACT_FAILED; rm -f "$log"; exit 1; fi
+          grep -E '^BHO535_RUNTIME_EDGE_CONTRACT_ASSERTIONS=26$' "$log"
+          grep -E '^BHO561_DUAL_EDGE_COMPAT_ASSERTIONS=14$' "$log"
+          grep -E '^BHO561_STOP_POSITION_SOURCE_ASSERTIONS=11$' "$log"
+          rm -f "$log"
       - name: Verify refined Motorista web and preserved shell without APK packaging
         env:
           CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY }}
@@ -231,8 +312,87 @@ jobs:
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
           bash -n scripts/compose-driver-hud-bho324.qa.sh
-          bash scripts/compose-driver-hud-bho324.qa.sh
+          # Work only from an exact verified copy of the historical web QA recipe.
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 7f843f61fc3526a4ff88cb7867cfee5f724ea16e
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 1314b7b5bac0cc49be3117173f85bd2b1cc37c42
+          test ! -e release/driver-build-request.json
+          for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          node --experimental-strip-types "$RUNNER_TEMP/bho447-private/apply-driver-confirmed-arrival-bho492.candidate.mjs" --self-test "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE" >/dev/null
+          python3 -B - <<'PY'
+          import os,pathlib
+          root=pathlib.Path(os.environ["GITHUB_WORKSPACE"])
+          temp=pathlib.Path(os.environ["RUNNER_TEMP"])
+          original=root/"scripts/compose-driver-hud-bho324.qa.sh"
+          p=temp/"bho494-driver-web.qa.sh"
+          assert not p.exists()
+          s=original.read_text()
+          before='test "${GITHUB_REF:-}" = refs/heads/hml/superapp-driver-public-build-20261209'
+          assert s.count(before)==1
+          anchor='python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" "$stage/.apois-qa307-vps-web.sh" "$GITHUB_WORKSPACE"'
+          assert s.count(anchor)==1
+          extra='python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho566.py" "$stage/.apois-qa307-vps-web.sh"'
+          s=s.replace(anchor,anchor+"\n"+extra)
+          cleanup_marker="rm -f -- \"$log\"' EXIT"
+          assert s.count(cleanup_marker)==1
+          diagnostic='grep -oE "BHO535_(ANCHOR_[0-9]+|SYNC_REJECTED|SYNC_(519|520|521)_[0-9]+|HISTORICAL_HANDLER_BOUNDS|HISTORICAL_GUARD_MISSING|QA209_FINISH_ANCHOR|QA219_QUEUE_ANCHOR|QA219_CANCEL_ANCHOR|SAFE_SYNC_BOUNDS|ROUTE_CLEANUP_COUNT|QA289_POLL_BOUNDS|QA289_POLL_CONTRACT|RAW_SYNC_REMAINS|FINISH_CALLBACK_COUNT|FINISH_ROUTE_REJECTED|ROUTE_OTHER|LIFECYCLE_REJECTED|SOURCE_COMPOSED_NOT_YET_TYPECHECKED)" "$log" | sort -u >&3 || true; '
+          s=s.replace(cleanup_marker,diagnostic+cleanup_marker)
+          anchor2='echo BHO300_DRIVER_REFINEMENT_TYPECHECK_WEB_OK_NO_APK >&3'
+          assert s.count(anchor2)==1
+          s=s.replace(anchor2,'grep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/lib/driver-road-guidance.ts"\ngrep -R -Fq "O ponto confirmado ainda está distante" "$root/dist/client/assets"\necho BHO494_ARRIVAL_COMPOSED_TYPECHECK_WEB_OK_NO_APK >&3\ngrep -Fq recoverPendingDriverFinishes "$root/src/routes/motorista.app.tsx"\ngrep -Fq driver_finish_operation_status "$root/src/lib/driverRideLifecycle.mobile.ts"\ngrep -Fq ratingInFlight535 "$root/src/routes/motorista.app.tsx"\ngrep -Fq driver_report_stop_position "$root/src/routes/motorista.app.tsx"\necho BHO566_SHARED_RECIPE_SOURCE_CONTRACT_OK_NO_APK >&3\ngrep -Fq APOIS_BHO537_VISUAL_MOTION "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO538_IDLE_COURSE "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO539_ACTIVE_CAMERA "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO540_VISUAL_PRECISION "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO541_MAP_CONTINUITY "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO543_SCENE_SESSION_SCOPE "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO543_SCENE_TEARDOWN "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO542_CARTOGRAPHIC_HIERARCHY "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO544_ROAD_CUE "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO544_ROAD_CUE "$root/src/lib/driver-road-guidance.ts"\necho BHO571_COMBINED_NAVIGATION_SOURCE_OK_NO_APK >&3\necho BHO535_FULL_DRIVER_WEB_COMPOSED_TYPECHECK_OK_NO_APK >&3\n'+anchor2)
+          # Reuse only the exact historical native compile recipe, in the same staged shell.
+          # No APK/AAB packaging, no offline endpoint, no registration or activation.
+          import hashlib
+          native_recipe=root/"scripts/compose-driver-refined-native-bho308.qa.sh"
+          raw=native_recipe.read_bytes()
+          assert hashlib.sha1(("blob "+str(len(raw))).encode()+b"\x00"+raw).hexdigest()=="09815f1c80ec4f49bdd73eec0c208c6d63c396ef"
+          recipe=raw.decode("utf-8")
+          first="phase=shell-dependency-install\n"
+          last="echo BHO308_REFINED_DRIVER_NATIVE_COMPILE_OK_NO_APK >&3"
+          assert recipe.count(first)==1 and recipe.count(last)==1
+          native=recipe[recipe.index(first):recipe.index(last)+len(last)]
+          assert native.count("unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64")==1
+          install=r'''
+          phase=bho543-native-source-compose
+          test "$(realpath "$stage")" = "$stage"
+          j="$stage/superapp/partner-shell/android/app/src/main/java/br/com/apois/parceiro"
+          inputs="$RUNNER_TEMP/bho447-private"
+          test -d "$j" && test ! -L "$j" && test "$(realpath "$j")" = "$j"
+          test -f "$j/MainActivity.java" && test ! -L "$j/MainActivity.java"
+          main_before="$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)"
+          for name in OfflineInstallationWire OfflineInstallationKeyStore; do
+            test -f "$inputs/$name.java" && test ! -L "$inputs/$name.java"
+            test ! -e "$j/$name.java" && test ! -L "$j/$name.java"
+            grep -Fxq 'package br.com.apois.parceiro;' "$inputs/$name.java"
+            ! grep -Eq '@(CapacitorPlugin|PluginMethod)|addJavascriptInterface|registerPlugin\(' "$inputs/$name.java"
+            install -m 600 -- "$inputs/$name.java" "$j/$name.java"
+            cmp -s "$inputs/$name.java" "$j/$name.java"
+          done
+          test "$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)" = "$main_before"
+          ! grep -Eq 'OfflineInstallation(Wire|KeyStore)' "$j/MainActivity.java"
+          echo BHO543_NATIVE_SOURCE_COMPOSED_NO_PLUGIN >&3
+          '''
+          native=native.replace("unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64",install+"\nunset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64")
+          verify=r'''
+          phase=bho543-native-class-verification
+          build="$stage/superapp/partner-shell/android/app/build"
+          for name in OfflineInstallationWire OfflineInstallationKeyStore 'OfflineInstallationWire$Controller'; do
+            test -n "$(find "$build" -type f -name "$name.class" -print -quit)"
+          done
+          test "$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)" = "$main_before"
+          test -z "$(find "$stage" -type f \( -name '*.apk' -o -name '*.aab' \) -print -quit)"
+          echo BHO543_NATIVE_REAL_SHELL_COMPILE_OK_DISABLED_NO_APK >&3
+          '''
+          shell_end="echo BHO318_REAL_WEB_SESSION_AND_ORIGINAL_SHELL_OK_NO_APK >&3"
+          assert s.count(shell_end)==1
+          s=s.replace(shell_end,shell_end+"\n"+native+"\n"+verify)
+          p.write_text(s)
+          PY
+          bash -n "$RUNNER_TEMP/bho494-driver-web.qa.sh"
+          bash "$RUNNER_TEMP/bho494-driver-web.qa.sh"
       - name: Remove staged inputs and generated files
         if: ${{ always() }}
         run: |
-          rm -rf -- "$GITHUB_WORKSPACE/build-center" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/pinned-navigation-lab" "$GITHUB_WORKSPACE/official-qa307" "$GITHUB_WORKSPACE/transport" "$RUNNER_TEMP/app15-bho93" "$RUNNER_TEMP/app15-seed" "$RUNNER_TEMP/app15-reviewed" "$RUNNER_TEMP/apois-vale-runtime-assets" "$RUNNER_TEMP/apois-qa307-official" "$RUNNER_TEMP/partner-original-private" "$RUNNER_TEMP/qa307-web-tools" "$RUNNER_TEMP/qa307-confirmed-tools" "$RUNNER_TEMP/partner-original-cert-proof.txt"
+          rm -rf -- "$GITHUB_WORKSPACE/build-center" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/pinned-navigation-lab" "$GITHUB_WORKSPACE/official-qa307" "$GITHUB_WORKSPACE/transport" "$RUNNER_TEMP/app15-bho93" "$RUNNER_TEMP/app15-seed" "$RUNNER_TEMP/app15-reviewed" "$RUNNER_TEMP/apois-vale-runtime-assets" "$RUNNER_TEMP/apois-qa307-official" "$RUNNER_TEMP/partner-original-private" "$RUNNER_TEMP/qa307-web-tools" "$RUNNER_TEMP/qa307-confirmed-tools" "$RUNNER_TEMP/partner-original-cert-proof.txt" "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho494-driver-web.qa.sh"
