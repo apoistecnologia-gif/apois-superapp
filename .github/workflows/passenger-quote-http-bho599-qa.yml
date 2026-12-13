@@ -37,9 +37,9 @@ jobs:
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
-              'ride-lifecycle-bho604.test.mjs':'3c9e4f426a008ebcb0087469106350985867ee7d',
+              'ride-lifecycle-bho604.test.mjs':'5ad5391151a87af10350ff4ab74e5353adabd791',
               'route-authority-bho604.test.mjs':'f4c42bcc1c02c18736c341112de502857163f400',
-              'quote-operational-store-bho604.test.mjs':'176ec36d14fd30852b625e1b6b5cc96571df9477',
+              'quote-operational-store-bho604.test.mjs':'d787807b4cbc81cd64fd808aaf580e360d725a69',
               'quote-operational-write-bho604.candidate.mjs':'d60252696ff50eb535f5a2d73d7c55cea4030a0e',
               'quote-operational-store-bho604.candidate.mjs':'5b2dad581ea5f0d13985582fb737a826ba631e59',
               'operational-ride-projection-bho598.mjs':'d167d0e3d7ee846b3c24e8fa75338d6e9ca033c3',
@@ -92,6 +92,8 @@ jobs:
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
                   input_pin='b8e0b0b83d255cb5ec1e68d385790db8953052a8' if ('bho604' in name or name=='operational-ride-projection-bho598.mjs') else pin
+                  if name=='ride-lifecycle-bho604.test.mjs': input_pin='35885c39fe2ef03d1465fee184c0a5f9b4c5ea5e'
+                  if name=='quote-operational-store-bho604.test.mjs': input_pin='c967c97a202c7b711b278999bd4da4c09134a617'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -152,6 +154,14 @@ jobs:
             grep -Fx 'BHO604_OPERATIONAL_STORE_ASSERTIONS=11' "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
+            grep -E '^BHO608_CANCEL_HTTP_[0-9]{3}_CODE_([0-9A-Z]{5}|PGRST[0-9]{3}|NONE)_SHAPE_(ARRAY_TRUE|ARRAY_FALSE|ARRAY_OTHER|NONARRAY)_UNCHANGED_(YES|NO)
+            exit 1
+          fi
+      - name: Remove ephemeral private sources
+        if: ${{ always() }}
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
+ "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
             exit 1
           fi
