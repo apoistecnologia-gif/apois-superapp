@@ -32,11 +32,11 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='f2df12857201aca6340ece3ff2b48f9e53c63b27'
+          pin='29d2e3d871dca1ab96e35ee2cc4bbbd76524fbb5'
           files={
               'quote-runtime-bridge-bho615.stage.sql':'3bd1b73b87fa4ede5fe9e51997f0717b695bcc98',
               'quote-runtime-bridge-bho615.mjs':'59c2cdf71db5e18949ecb749793bdf8506ad0593',
-              'quote-runtime-bridge-bho615.test.mjs':'a1fab6ae53b212dc07fa10b0c5ea1ef0fd6dfc4c',
+              'quote-runtime-bridge-bho615.test.mjs':'a8d264ef6e59e91a182f6e9e459d6633b65f483d',
               'quote-runtime-bho613.stage.sql':'0613bff8d0fd545e98f593fe5c45f8643fbd8b60',
               'quote-runtime-bho613.close-admission.sql':'9d3ce1c5692d4ad088e340631b197b0488cb9082',
               'quote-runtime-bho613.test.mjs':'a39296948a56df9f384973404512a7015fd040b0',
@@ -139,7 +139,7 @@ jobs:
           fi
           grep -Fx 'BHO613_PRIVATE_RUNTIME_ASSERTIONS=17' "$root/runtime-test.log"
           if ! env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/quote-runtime-bridge-bho615.test.mjs" "$root/status.json" >"$root/bridge-test.log" 2>&1; then
-            grep -E '^(BHO615_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+|BHO615_DIAG_(ASSERT|TYPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/bridge-test.log" || true
+            grep -E '^(BHO615_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+|BHO615_DIAG_(ASSERT|TYPE|OTHER|SQL_[0-9A-Z]{5}|CONTRACT_[A-Z_]+))$' "$root/bridge-test.log" || true
             exit 1
           fi
           grep -Fx 'BHO615_RESTRICTED_TRANSACTION_ASSERTIONS=15' "$root/bridge-test.log"
