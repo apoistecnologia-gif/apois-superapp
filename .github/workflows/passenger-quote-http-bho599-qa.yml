@@ -154,14 +154,7 @@ jobs:
             grep -Fx 'BHO604_OPERATIONAL_STORE_ASSERTIONS=11' "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
-            grep -E '^BHO608_CANCEL_HTTP_[0-9]{3}_CODE_([0-9A-Z]{5}|PGRST[0-9]{3}|NONE)_SHAPE_(ARRAY_TRUE|ARRAY_FALSE|ARRAY_OTHER|NONARRAY)_UNCHANGED_(YES|NO)
-            exit 1
-          fi
-      - name: Remove ephemeral private sources
-        if: ${{ always() }}
-        shell: bash
-        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
- "$root/test.log" || true
+            grep -E '^BHO608_CANCEL_HTTP_[0-9]{3}_CODE_([0-9A-Z]{5}|PGRST[0-9]{3}|NONE)_SHAPE_(ARRAY_TRUE|ARRAY_FALSE|ARRAY_OTHER|NONARRAY)_UNCHANGED_(YES|NO)$' "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
             exit 1
           fi
