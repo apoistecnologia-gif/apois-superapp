@@ -419,6 +419,7 @@ jobs:
               'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
               'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
+              'bho559/insert-driver-contract-bho566.py':'6aeb40e9cf841b30c8875e0682cbef2fb86cbc30',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -432,7 +433,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  input_pin='115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin
+                  input_pin='8635f0dc26cbec5099a40fbeade719eedb8e092d' if name=='bho559/insert-driver-contract-bho566.py' else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -449,6 +450,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
+          python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho566.py" --self-test
           log="$RUNNER_TEMP/bho535-contract.log"
           if ! bun "$RUNNER_TEMP/bho447-private/driver-finish-dual-edge-bho561.test.mjs" >"$log" 2>&1; then echo BHO535_RUNTIME_EDGE_CONTRACT_FAILED; rm -f "$log"; exit 1; fi
           grep -E '^BHO535_RUNTIME_EDGE_CONTRACT_ASSERTIONS=26$' "$log"
@@ -487,22 +489,7 @@ jobs:
           s=s.replace(before,after)
           anchor='python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" "$stage/.apois-qa307-vps-web.sh" "$GITHUB_WORKSPACE"'
           assert s.count(anchor)==1
-          extra=r'''
-          python3 -B - "$stage/.apois-qa307-vps-web.sh" <<'BHO494PY'
-          import json,os,pathlib,sys
-          p=pathlib.Path(sys.argv[1])
-          assert p.name==".apois-qa307-vps-web.sh" and p.parent.name=="apois-qa307-official" and p.is_file() and not p.is_symlink()
-          root=pathlib.Path(os.environ["GITHUB_WORKSPACE"])
-          private=pathlib.Path(os.environ["RUNNER_TEMP"])/"bho447-private"/"apply-driver-confirmed-arrival-bho492.candidate.mjs"
-          needle="node "+json.dumps(str(root/"scripts/apply-driver-photo-preview-bho423.candidate.mjs"))+' "$MOTORISTA"'
-          s=p.read_text()
-          assert s.count(needle)==1 and s.index(needle)<s.index("bun run typecheck",s.index(needle))
-          assert "apply-driver-confirmed-arrival-bho492" not in s
-          finish=private.parent/"apply-driver-finish-composition-bho535.candidate.mjs"
-          assert finish.is_file() and not finish.is_symlink()
-          p.write_text(s.replace(needle,needle+"\nnode "+json.dumps(str(private))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(finish))+' "$MOTORISTA"'))
-          BHO494PY
-          '''
+          extra='python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho566.py" "$stage/.apois-qa307-vps-web.sh"'
           s=s.replace(anchor,anchor+"\n"+extra)
           cleanup_marker="rm -f -- \"$log\"' EXIT"
           assert s.count(cleanup_marker)==1
@@ -510,7 +497,7 @@ jobs:
           s=s.replace(cleanup_marker,diagnostic+cleanup_marker)
           anchor2='echo BHO300_DRIVER_REFINEMENT_TYPECHECK_WEB_OK_NO_APK >&3'
           assert s.count(anchor2)==1
-          s=s.replace(anchor2,'grep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/lib/driver-road-guidance.ts"\ngrep -R -Fq "O ponto confirmado ainda está distante" "$root/dist/client/assets"\necho BHO494_ARRIVAL_COMPOSED_TYPECHECK_WEB_OK_NO_APK >&3\ngrep -Fq recoverPendingDriverFinishes "$root/src/routes/motorista.app.tsx"\ngrep -Fq driver_finish_operation_status "$root/src/lib/driverRideLifecycle.mobile.ts"\ngrep -Fq ratingInFlight535 "$root/src/routes/motorista.app.tsx"\necho BHO535_FULL_DRIVER_WEB_COMPOSED_TYPECHECK_OK_NO_APK >&3\n'+anchor2)
+          s=s.replace(anchor2,'grep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/lib/driver-road-guidance.ts"\ngrep -R -Fq "O ponto confirmado ainda está distante" "$root/dist/client/assets"\necho BHO494_ARRIVAL_COMPOSED_TYPECHECK_WEB_OK_NO_APK >&3\ngrep -Fq recoverPendingDriverFinishes "$root/src/routes/motorista.app.tsx"\ngrep -Fq driver_finish_operation_status "$root/src/lib/driverRideLifecycle.mobile.ts"\ngrep -Fq ratingInFlight535 "$root/src/routes/motorista.app.tsx"\ngrep -Fq driver_report_stop_position "$root/src/routes/motorista.app.tsx"\necho BHO566_SHARED_RECIPE_SOURCE_CONTRACT_OK_NO_APK >&3\necho BHO535_FULL_DRIVER_WEB_COMPOSED_TYPECHECK_OK_NO_APK >&3\n'+anchor2)
           p.write_text(s)
           PY
           bash -n "$RUNNER_TEMP/bho494-driver-web.qa.sh"
