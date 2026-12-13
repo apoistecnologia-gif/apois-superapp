@@ -32,13 +32,16 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='7ffc0cc6382ba597308be5329c9c99548f06246e'
+          pin='f506fb5b6711fae37871fba23c9a0531b5af756b'
           files={
+              'tariff-authority-bho522.mjs':'701d1453789db982c8f1fb55683749daeaa4fd50',
+              'quote-tariff-bridge-bho620.stage.sql':'e7491b3e866a67a92cfe59709952d1ebf6784566',
+              'quote-tariff-bridge-bho620.mjs':'70067f8f028fc46f8952d84f7e3c77a4a736458f',
               'quote-dispatch-recovery-bho619.stage.sql':'2d319933faee281cd036ba8602dff77781e1e3b4',
               'quote-dispatch-recovery-bho619.mjs':'e6d1d0566f3b68ea03d72b06c97c5b9c73794318',
               'quote-dispatch-bho618.stage.sql':'6556c78b06e3dedb769b1cbec20093117885c7b7',
               'quote-dispatch-bho618.mjs':'4787cfc9bf24d812a24f62c0f149f0b899053f73',
-              'quote-dispatch-bho618.test.mjs':'058a662f5755faae02b9ee9a88ac8e892c4e40f9',
+              'quote-dispatch-bho618.test.mjs':'466a8d02431ac8f3f7e0d96a7d94328e817a1b1e',
               'quote-runtime-http-bho617.stage.sql':'199f98159dda9e8c99577d574a4ce2d316215f64',
               'quote-runtime-http-bho617.local.mjs':'4288298265653f17c51371135f19b2fbd77ba6d9',
               'quote-runtime-http-bho617.test.mjs':'951340ef08b12280515df96eb2c229ca3263cff1',
@@ -164,6 +167,7 @@ jobs:
           grep -Fx 'BHO618_HTTP_REGRESSION_ASSERTIONS=26' "$root/dispatch-restricted-test.log"
           grep -Fx 'BHO618_RESTRICTED_DISPATCH_ASSERTIONS=14' "$root/dispatch-restricted-test.log"
           grep -Fx 'BHO619_PENDING_RECOVERY_ASSERTIONS=12' "$root/dispatch-restricted-test.log"
+          grep -Fx 'BHO620_RESTRICTED_TARIFF_ASSERTIONS=8' "$root/dispatch-restricted-test.log"
       - name: Remove ephemeral private sources
         if: ${{ always() }}
         shell: bash
