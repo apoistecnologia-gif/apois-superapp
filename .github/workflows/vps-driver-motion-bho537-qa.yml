@@ -255,8 +255,8 @@ jobs:
               'apply-driver-scene-teardown-bho543.candidate.mjs':'93ec2e293ec812af2e2e1d15ea3c267ff8f0568b',
               'driver-offline-grant-client-bho543.candidate.mjs':'b4401c7baa2f2c1ac22de3e76b15d103d02deadc',
               'driver-offline-archive-bho543.candidate.mjs':'4097d597c53a93781f4e27096074b26473b26f37',
-              'driver-offline-authority-bho543.review.sql':'1c1dd5f1c53a54bd44343d2d9a1be805aaf9f561',
-              'driver-offline-authority-bho543.qa.sql':'1525af1e588df8a3322373d5fa4c9c30975c4f98',
+              'driver-offline-authority-bho543.review.sql':'4baa9daa3265edf8002413e73a9a673a78a6f5ef',
+              'driver-offline-authority-bho543.qa.sql':'697f2bc848b7dfbe50324dcc96c37bf50a13cf77',
               'driver-offline-installation-proof-bho543.candidate.mjs':'769a5d5b70bb806936e9568fc6e783f6ef3dd1b4',
               'driver-offline-installation-proof-bho543.test.mjs':'02f8e77641bc13cc6e700174675a7e944e1340c0',
               'driver-offline-installation-transaction-bho543.candidate.mjs':'fe4b83f18dcafcc17cde31922f0ac43293dcfaa2',
@@ -316,7 +316,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+('1123281980f044ebe03d082dcdb4cb05be9b9401' if name=='compose-driver-reviewed-web-recipe-bho545.candidate.mjs' else ('424bf8825e4c06a49eb9071fb8d4c064f7d4a3a5' if name=='driver-offline-renewal-policy-bho543.lab.mjs' else 'bf9b12924a73cf9c763596b4f8cf58008cc0ad4d' if name in ('driver-prefetch-plan-bho543.candidate.mjs','driver-prefetch-plan-bho543.test.mjs','driver-offline-archive-bho543.candidate.mjs','driver-offline-archive-bho543.composed.test.mjs') else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name in ('apply-driver-continuity-bho541.candidate.mjs','driver-continuity-bho541.test.mjs') else pin))))
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+('1123281980f044ebe03d082dcdb4cb05be9b9401' if name=='compose-driver-reviewed-web-recipe-bho545.candidate.mjs' else ('424bf8825e4c06a49eb9071fb8d4c064f7d4a3a5' if name=='driver-offline-renewal-policy-bho543.lab.mjs' else 'bf9b12924a73cf9c763596b4f8cf58008cc0ad4d' if name in ('driver-prefetch-plan-bho543.candidate.mjs','driver-prefetch-plan-bho543.test.mjs','driver-offline-archive-bho543.candidate.mjs','driver-offline-archive-bho543.composed.test.mjs') else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name in ('apply-driver-continuity-bho541.candidate.mjs','driver-continuity-bho541.test.mjs') else ('a3733ce68c452e272b2be3ff498fa219195a8cc3' if name in ('driver-offline-authority-bho543.review.sql','driver-offline-authority-bho543.qa.sql') else pin)))))
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
                   if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
@@ -350,7 +350,7 @@ jobs:
             echo BHO543_NORMAL_AUTHORITY_SQL_FAILED
             exit 1
           fi
-          grep -Fx BHO543_NORMAL_AUTHORITY_SQL_ASSERTIONS=36 "$tmp/proof.log"
+          grep -Fx BHO543_NORMAL_AUTHORITY_SQL_ASSERTIONS=40 "$tmp/proof.log"
           if ! cleanenv "$bin/psql" -X -h "$tmp/socket" -p 55433 -U qa_owner -d apois_bho543_qa -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/bho447-private/driver-offline-installation-transaction-bho543.fixture.sql" >"$tmp/fixture.log" 2>&1; then
             echo BHO543_INSTALLATION_TRANSACTION_FIXTURE_FAILED
             exit 1
