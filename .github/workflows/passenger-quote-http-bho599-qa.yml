@@ -1,4 +1,4 @@
-name: BHO599 Passenger authenticated local quote HTTP QA
+name: BHO604 Passenger operational quote transaction QA
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -37,7 +37,12 @@ jobs:
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
-              'ride-lifecycle-bho599.test.mjs':'a303b3e72ccb90564675d20231979b5e23f9a23d',
+              'ride-lifecycle-bho604.test.mjs':'3c9e4f426a008ebcb0087469106350985867ee7d',
+              'route-authority-bho604.test.mjs':'f4c42bcc1c02c18736c341112de502857163f400',
+              'quote-operational-store-bho604.test.mjs':'176ec36d14fd30852b625e1b6b5cc96571df9477',
+              'quote-operational-write-bho604.candidate.mjs':'d60252696ff50eb535f5a2d73d7c55cea4030a0e',
+              'quote-operational-store-bho604.candidate.mjs':'5b2dad581ea5f0d13985582fb737a826ba631e59',
+              'operational-ride-projection-bho598.mjs':'d167d0e3d7ee846b3c24e8fa75338d6e9ca033c3',
               'passenger-quote-http-bho599.local.mjs':'91b166b5247411875298be2991b44711dadbd1af',
               'passenger-quote-http-bho599.test.mjs':'8f06f46144743eea628a021169afe01a6a7a61da',
               'official-quote-http-bho458.mjs':'611510f6a5858302c97331189eca5ff47b972f79',
@@ -86,7 +91,8 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+pin)
+                  input_pin='b8e0b0b83d255cb5ec1e68d385790db8953052a8' if ('bho604' in name or name=='operational-ride-projection-bho598.mjs') else pin
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
                   if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
@@ -127,7 +133,7 @@ jobs:
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
-          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho599.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho604.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
             grep -E '^BHO506_PERSISTENT_DISPATCH_ASSERTIONS=21$' "$root/test.log"
             grep -E '^BHO510_DRIVER_ACCEPT_ASSERTIONS=26$' "$root/test.log"
             grep -E '^BHO512_NEXT_RIDE_ASSERTIONS=16$' "$root/test.log"
@@ -143,6 +149,7 @@ jobs:
             grep -E '^BHO522_TARIFF_AUTHORITY_ASSERTIONS=17$' "$root/test.log"
             grep -Fx 'BHO523_ROUTE_AUTHORITY_ASSERTIONS=20' "$root/test.log"
             grep -Fx 'BHO599_LOCAL_QUOTE_HTTP_ASSERTIONS=22' "$root/test.log"
+            grep -Fx 'BHO604_OPERATIONAL_STORE_ASSERTIONS=11' "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
