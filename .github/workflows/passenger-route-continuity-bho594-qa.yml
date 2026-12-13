@@ -40,7 +40,7 @@ jobs:
           repo='apoistecnologia-gif/apois-build-center'
           pin='2817568dfc535e255a65d26c4ccf1239c6d4c40d'
           files={
-              'compose-passenger-active-bho468.qa.mjs':'de5bd7be2a7c9530cd39404d4ca31c8f3aef7598',
+              'compose-passenger-active-bho468.qa.mjs':'7e5c8e5143877165bbaffe85a1d7f09ac1c64aa8',
               'apply-passenger-shared-cartography-bho600.candidate.mjs':'9b65c7fab3629a068740a1316125759c28650c56',
               'passenger-shared-camera-bho601.test.mjs':'5b6e71d92cfd816ac2db12cc2dec2a75c9629d7b',
               'apply-driver-hierarchy-bho542.candidate.mjs':'09450392d3c1389981d530cba7304e18271068d1',
@@ -66,9 +66,10 @@ jobs:
               'official-quote-token-bho443.mjs':'e134b6680cbeccb2796864198de879ad54cd5e9a',
               'official-quote-wire-bho446.mjs':'e50b8d1756110a7b9934ad03fe04e1ee450437c4',
               'official-quote-http-bho458.mjs':'611510f6a5858302c97331189eca5ff47b972f79',
-              'apply-passenger-catalog-scope-bho465.candidate.mjs':'444556d4b259948646d400049feb4d39c10b38e5',
-              'passenger-catalog-scope-bho465.mjs':'1f6ec60cf11550e782b1244601eb595fd348403e',
-              'passenger-catalog-scope-bho465.d.mts':'6c67df93fd1aa32b5fa374ccad0ac7befd477d87',
+              'apply-passenger-catalog-scope-bho465.candidate.mjs':'05c01a28dc706ac3f5dfe175c6a5d039fb111c8f',
+              'passenger-catalog-scope-bho465.mjs':'374a8dd7266dd3974346999dc1b1f65941ecb152',
+              'passenger-catalog-scope-bho465.d.mts':'64422c005914112e74d271104bdaffc5db2913e8',
+              'passenger-catalog-scope-bho465.test.mjs':'75b9a2b0b686d9b3f6cea272344e379b7b2549bb',
               'apply-passenger-review-scope-bho464.candidate.mjs':'b9bda91b5fc4a29f5a3e319f98488bd793e3fd63',
               'passenger-review-scope-bho464.mjs':'bcab28f661520bc40b3bb8672a7c9a4d81ea7f1d',
               'passenger-review-scope-bho464.d.mts':'f2a67c599f7934d0df4dc04293b48e940fdeeb2b',
@@ -109,6 +110,7 @@ jobs:
                   if name in ('compose-passenger-active-bho468.qa.mjs','apply-passenger-shared-cartography-bho600.candidate.mjs'): input_pin='53626d61bcf44d18b5e44f35aa833d24e5ce16fc'
                   if name in ('apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-motion-bho537.candidate.mjs'): input_pin='8e1887f084fed4c51ff7f2ca576f9772efa382f4'
                   if name=='passenger-shared-camera-bho601.test.mjs': input_pin='f7ffe905491e3788c4fbb2cac569106fb866614e'
+                  if name in ('compose-passenger-active-bho468.qa.mjs','apply-passenger-catalog-scope-bho465.candidate.mjs','passenger-catalog-scope-bho465.mjs','passenger-catalog-scope-bho465.d.mts','passenger-catalog-scope-bho465.test.mjs'): input_pin='69b06b329b25e061c8852b496d73bbc72e52fffa'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -153,7 +155,7 @@ jobs:
           done
           log=$(mktemp "$RUNNER_TEMP/bho447-log.XXXXXXXX")
           trap 'rm -f "$log"' EXIT
-          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-active-bho468.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
+          if APOIS_PASSENGER_OFFLINE_QA=1 APOIS_PASSENGER_CASH_CAR_PILOT_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-active-bho468.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
             grep -Fx BHO594_ROUTE_CONTINUITY_SOURCE_BOUNDARY_OK "$log"
             grep -Fx BHO595_MAP_CONTINUITY_SOURCE_BOUNDARY_OK "$log"
             grep -Fx BHO596_VEHICLE_LAYOUT_SOURCE_BOUNDARY_OK "$log"
@@ -164,6 +166,12 @@ jobs:
             grep -oE 'BHO593 (anchor drift|route scope anchor|unexpected route baseline|source boundary)|BHO594_ROUTE_CONTINUITY_SOURCE_BOUNDARY_OK|BHO481_ANCHOR_[0-9]+|BHO595_ANCHOR_REJECTED|BHO595_WORKSPACE|BHO595_INPUT|BHO596_ANCHOR_[0-9]+|BHO596_BOUNDARY|BHO596_WORKSPACE|BHO597_ANCHOR_[0-9]+|BHO597_WORKSPACE|BHO597_BOUNDARY|BHO600_[A-Z_]+|BHO542_ANCHOR_REJECTED|error TS[0-9]{4,5}' "$log" | sort -u | head -20 || true
             grep -oE 'src/components/(maps/(passenger-vehicle-art-bho596|RegionalMapSurface)|map/PassengerMap|rides/active/ApoisTripInProgressPremium)\.tsx?\([0-9]+,[0-9]+\): error TS[0-9]+' "$log" | sort -u || true
             echo BHO594_COMPOSITION_FAILED_NO_APK
+            exit 1
+          fi
+          if node "$RUNNER_TEMP/bho447-private/passenger-catalog-scope-bho465.test.mjs" >"$log" 2>&1; then
+            grep -Fx 'BHO629_PILOT_CATALOG_ASSERTIONS=7' "$log"
+          else
+            echo BHO629_PILOT_CATALOG_TEST_FAILED
             exit 1
           fi
           if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/passenger-route-continuity-bho594.test.mjs" "$RUNNER_TEMP/bho447-source/baseline/.work/corridas" >"$log" 2>&1; then
