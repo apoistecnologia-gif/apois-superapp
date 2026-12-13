@@ -23,7 +23,7 @@ jobs:
           export PIP_DISABLE_PIP_VERSION_CHECK=1
           root=$(mktemp -d "$RUNNER_TEMP/bho633-ibge.XXXXXXXX")
           trap 'rm -rf "$root"' EXIT
-          python3 -m venv "$root/venv"
+          python3.12 -m venv "$root/venv"
           "$root/venv/bin/pip" --quiet install --no-cache-dir --only-binary=:all: 'pyshp==2.3.1' 'numpy==2.2.6' 'shapely==2.1.2'
           "$root/venv/bin/python" -I -B - <<'PY'
           import hashlib, io, json, math, re, urllib.request, zipfile
