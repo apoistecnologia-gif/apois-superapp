@@ -254,7 +254,7 @@ jobs:
               'apply-driver-scene-session-bho543.candidate.mjs':'22468588d7b8afc8fadc33d41cb11fd437edb535',
               'apply-driver-scene-teardown-bho543.candidate.mjs':'93ec2e293ec812af2e2e1d15ea3c267ff8f0568b',
               'driver-offline-grant-client-bho543.candidate.mjs':'b4401c7baa2f2c1ac22de3e76b15d103d02deadc',
-              'driver-offline-archive-bho543.candidate.mjs':'4097d597c53a93781f4e27096074b26473b26f37',
+              'driver-offline-archive-bho543.candidate.mjs':'e7ab681008ec8ab5e88076792a9d7b701945d8e6',
               'driver-offline-authority-bho543.review.sql':'4baa9daa3265edf8002413e73a9a673a78a6f5ef',
               'driver-offline-authority-bho543.qa.sql':'697f2bc848b7dfbe50324dcc96c37bf50a13cf77',
               'driver-offline-installation-proof-bho543.candidate.mjs':'769a5d5b70bb806936e9568fc6e783f6ef3dd1b4',
@@ -274,7 +274,7 @@ jobs:
               'OfflineInstallationKeyStore.java':'ef881b7d858074b4f0f1df536a265694bad37d82',
               'OfflineInstallationWireQa.java':'b697490d3bc17d7b3f0103f27dddc1c3ff6b771b',
               'driver-offline-native-wire-bho543.test.mjs':'1d08d95a2b8f3f976ec5dc177ba8ccff83783364',
-              'driver-offline-archive-bho543.composed.test.mjs':'502dc4ac232c5f4432b440b7dc31d7182dca910f',
+              'driver-offline-archive-bho543.composed.test.mjs':'5b3c6183601e09031043b415bf47ec9fb4c3d9cc',
               'driver-prefetch-plan-bho543.candidate.mjs':'18186fdb3785b6748f5376f7fc3bb09bb260a124',
               'driver-prefetch-plan-bho543.test.mjs':'9f5360da290b0224c146a0eddfc43693813e1083',
               'driver-offline-grant-client-bho543.lab.test.mjs':'4199506214409deec35b0027e341a88994e6f3b1',
@@ -316,7 +316,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+('1123281980f044ebe03d082dcdb4cb05be9b9401' if name=='compose-driver-reviewed-web-recipe-bho545.candidate.mjs' else ('424bf8825e4c06a49eb9071fb8d4c064f7d4a3a5' if name=='driver-offline-renewal-policy-bho543.lab.mjs' else 'bf9b12924a73cf9c763596b4f8cf58008cc0ad4d' if name in ('driver-prefetch-plan-bho543.candidate.mjs','driver-prefetch-plan-bho543.test.mjs','driver-offline-archive-bho543.candidate.mjs','driver-offline-archive-bho543.composed.test.mjs') else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name in ('apply-driver-continuity-bho541.candidate.mjs','driver-continuity-bho541.test.mjs') else ('a3733ce68c452e272b2be3ff498fa219195a8cc3' if name in ('driver-offline-authority-bho543.review.sql','driver-offline-authority-bho543.qa.sql') else pin)))))
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+('1123281980f044ebe03d082dcdb4cb05be9b9401' if name=='compose-driver-reviewed-web-recipe-bho545.candidate.mjs' else ('424bf8825e4c06a49eb9071fb8d4c064f7d4a3a5' if name=='driver-offline-renewal-policy-bho543.lab.mjs' else '2a52d4c41e0270d03200afdfb7571e825e049511' if name in ('driver-offline-archive-bho543.candidate.mjs','driver-offline-archive-bho543.composed.test.mjs') else 'bf9b12924a73cf9c763596b4f8cf58008cc0ad4d' if name in ('driver-prefetch-plan-bho543.candidate.mjs','driver-prefetch-plan-bho543.test.mjs') else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name in ('apply-driver-continuity-bho541.candidate.mjs','driver-continuity-bho541.test.mjs') else ('a3733ce68c452e272b2be3ff498fa219195a8cc3' if name in ('driver-offline-authority-bho543.review.sql','driver-offline-authority-bho543.qa.sql') else pin)))))
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
                   if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
@@ -607,7 +607,7 @@ jobs:
               echo BHO543_OFFLINE_ARCHIVE_COMPOSED_FAILED >&3
               exit 1
             fi
-            grep -Fx BHO543_OFFLINE_ARCHIVE_COMPOSED_ASSERTIONS=47 "$proof_log" >&3
+            grep -Fx BHO543_OFFLINE_ARCHIVE_COMPOSED_ASSERTIONS=50 "$proof_log" >&3
 
 
             # New operator gate: no login or network, no output except verified source hashes.
