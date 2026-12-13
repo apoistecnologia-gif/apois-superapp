@@ -1,0 +1,81 @@
+name: BHO633 Public IBGE 2025 municipal geometry evidence
+# Public source data only. No private inputs, credentials, hosted services or builds.
+on:
+  push:
+    branches: [qa/public-driver-route-contract-20261207]
+    paths: [.github/workflows/passenger-ibge-territory-bho633-qa.yml]
+permissions:
+  contents: read
+concurrency:
+  group: apois-public-ibge-territory-bho633
+  cancel-in-progress: false
+jobs:
+  territory:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/qa/public-driver-route-contract-20261207' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify official public municipal geometry, without installation or deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export PIP_DISABLE_PIP_VERSION_CHECK=1
+          root=$(mktemp -d "$RUNNER_TEMP/bho633-ibge.XXXXXXXX")
+          trap 'rm -rf "$root"' EXIT
+          python3 -m venv "$root/venv"
+          "$root/venv/bin/pip" --quiet install --no-cache-dir --only-binary=:all: 'pyshp==2.3.1' 'numpy==2.2.6' 'shapely==2.1.2'
+          "$root/venv/bin/python" -I -B - <<'PY'
+          import hashlib, io, json, math, re, urllib.request, zipfile
+          import shapefile
+          from shapely.geometry import shape, Point, mapping
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          base='https://geoftp.ibge.gov.br/organizacao_do_territorio/malhas_territoriais/malhas_municipais/municipio_2025/UFs/'
+          targets=[('PE','2611101','Petrolina'),('BA','2918407','Juazeiro')]
+          data={}
+          for uf,code,name in targets:
+              stem=uf+'_Municipios_2025'
+              url=base+uf+'/'+stem+'.zip'
+              with opener.open(url,timeout=90) as res:
+                  assert res.status==200 and res.url==url
+                  blob=res.read(25_000_001)
+              assert 10_000<len(blob)<=25_000_000
+              digest=hashlib.sha256(blob).hexdigest()
+              with zipfile.ZipFile(io.BytesIO(blob)) as z:
+                  def member(ext):
+                      names=[n for n in z.namelist() if n.rsplit('/',1)[-1].casefold()==(stem+ext).casefold()]
+                      assert len(names)==1 and z.getinfo(names[0]).file_size<=100_000_000
+                      return z.read(names[0])
+                  prj=member('.prj').decode('ascii','strict')
+                  norm=re.sub(r'[^A-Z0-9]','',prj.upper())
+                  assert 'SIRGAS2000' in norm and 'GEOGCS' in norm and 'DEGREE' in norm and 'PROJCS' not in norm
+                  raw_dbf=member('.dbf')
+                  reader=shapefile.Reader(shp=io.BytesIO(member('.shp')),dbf=io.BytesIO(raw_dbf),encoding='utf-8')
+                  # No decoding of unrelated names: DBF municipality code and two target names are ASCII.
+                  # Fail closed if the official archive is incompatible with the expected schema.
+                  ids=[i for i,f in enumerate(reader.fields[1:]) if f[0]=='CD_MUN']
+                  ns=[i for i,f in enumerate(reader.fields[1:]) if f[0]=='NM_MUN']
+                  assert len(ids)==len(ns)==1
+                  idx=ids[0]; ni=ns[0]
+                  # The DBF may use legacy encodings; keep field bytes reversible on read.
+                  reader.encoding='latin1'
+                  matches=[i for i,rec in enumerate(reader.iterRecords()) if str(rec[idx]).strip()==code]
+                  assert len(matches)==1
+                  i=matches[0]
+                  assert reader.record(i)[ni].strip()==name
+                  g=shape(reader.shape(i).__geo_interface__)
+                  assert g.geom_type in ('Polygon','MultiPolygon') and not g.is_empty and g.is_valid
+                  assert all(math.isfinite(v) for v in g.bounds) and -74<=g.bounds[0]<g.bounds[2]<=-28 and -34<=g.bounds[1]<g.bounds[3]<=6
+                  geom=json.dumps(mapping(g),sort_keys=True,separators=(',',':'),allow_nan=False).encode()
+                  data[uf]=(g,digest,hashlib.sha256(geom).hexdigest())
+                  print('BHO633_IBGE_SOURCE_OK',uf,code,'zip_sha256='+digest,'geometry_sha256='+data[uf][2],flush=True)
+          pe,ba=data['PE'][0],data['BA'][0]
+          assert pe.contains(Point(-40.5031,-9.3891)) and not ba.covers(Point(-40.5031,-9.3891))
+          assert ba.contains(Point(-40.5033,-9.4167)) and not pe.covers(Point(-40.5033,-9.4167))
+          assert not pe.covers(Point(-41.4667,-7.0769)) and not ba.covers(Point(-41.4667,-7.0769))
+          assert not pe.covers(Point(-39.3,-7.2)) and not ba.covers(Point(-39.3,-7.2))
+          print('BHO633_IBGE_PUBLIC_POINTS_OK=4')
+          print('BHO633_IBGE_EVIDENCE_COMPLETE_NO_DEPLOYMENT')
+          PY
