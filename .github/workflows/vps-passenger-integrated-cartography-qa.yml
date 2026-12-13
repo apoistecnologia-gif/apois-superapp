@@ -38,8 +38,8 @@ jobs:
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
               'ride-lifecycle-bho534.test.mjs':'221de6dd18d5d6b1cc21b114f990e79c8a42bc37',
-              'bho559/ride-lifecycle-bho560.test.mjs':'671f22d2dc1af00a6465bc0a5d40b3ddc01f2369',
-              'bho559/operational-core-bho560.fixture.sql':'979073c469fa001590190e6fbddfde91b6ede9c7',
+              'bho559/ride-lifecycle-bho560.test.mjs':'fb7ebc9885d07684ac80dd681958c11992bd5498',
+              'bho559/operational-core-bho560.fixture.sql':'fa25e67f4f7ef3c2780335c1d8ece9dd80c9b2d0',
               'bho559/driver-contract-bho560.candidate.sql':'a2b230c97b97be7f62b9c4da0f22284dc1f8717d',
               'bho559/driver-contract-bho560.rollback.sql':'2d38a635afd30d2f315a364e299784c5e023a3ca',
               'driver-finish-status-bho534.qa.sql':'74eceb2d31cbb52ec95e735ee1e874c7ea73b462',
@@ -103,7 +103,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  input_pin='91b8f9ab638431d1cd8f48b47b58414c9ba76ebf' if name.startswith('bho559/') else pin
+                  input_pin='bf76fcdcf4c30d89ca2a99e975c67651784cc964' if name.startswith('bho559/') else pin
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -170,7 +170,7 @@ jobs:
             grep -E '^BHO532_FINISH_OPERATION_HTTP_ASSERTIONS=19$' "$root/test.log"
             grep -E '^BHO533_FINISH_JOURNAL_SOURCE_ASSERTIONS=25$' "$root/test.log"
             grep -E '^BHO534_FINISH_READ_RECOVERY_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
-            grep -E '^BHO560_OPERATIONAL_CORE_COMPAT_ASSERTIONS=32$' "$root/test.log"
+            grep -E '^BHO560_OPERATIONAL_CORE_COMPAT_ASSERTIONS=33$' "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
