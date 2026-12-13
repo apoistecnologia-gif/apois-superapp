@@ -38,7 +38,9 @@ jobs:
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
               'ride-lifecycle-bho534.test.mjs':'221de6dd18d5d6b1cc21b114f990e79c8a42bc37',
-              'bho559/ride-lifecycle-bho560.test.mjs':'d2c8edc9fb7d89d3bc0086e05525e21fa9fd4926',
+              'bho559/ride-lifecycle-bho560.test.mjs':'4b6eb4268d160d25c0c17af9f9d9ceb4de4cb2ca',
+              'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
+              'bho559/edge-v27.rollback.json':'a657a7e8171e98bff128debc279a494719a54241',
               'bho559/operational-core-bho560.fixture.sql':'fa25e67f4f7ef3c2780335c1d8ece9dd80c9b2d0',
               'bho559/driver-contract-bho560.candidate.sql':'a2b230c97b97be7f62b9c4da0f22284dc1f8717d',
               'bho559/driver-contract-bho560.rollback.sql':'2d38a635afd30d2f315a364e299784c5e023a3ca',
@@ -103,7 +105,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  input_pin='115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') else pin
+                  input_pin='3963dddd4148df9d5704952dd3fe14dd33d335b5' if name.startswith('bho559/') else pin
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -140,12 +142,26 @@ jobs:
           for cmd in init start status stop; do localcli "$cmd" --help >>"$log" 2>&1 || exit 1; done
           localcli init >>"$log" 2>&1 || { echo BHO502_INIT_FAILED; exit 1; }
           test ! -e supabase/.temp/project-ref || { echo BHO502_LINK_FORBIDDEN; exit 1; }
-          if ! timeout 900 env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" start --exclude studio,storage-api,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta >>"$log" 2>&1; then
+          # Use the actual unchanged Edge source and exact deployed CORS in the disposable project.
+          python3 -B - "$RUNNER_TEMP/bho447-private" <<'PY'
+          import pathlib,sys,json
+          source=pathlib.Path(sys.argv[1])
+          root=pathlib.Path('supabase/functions')
+          (root/'driver-finish-redispatch').mkdir(parents=True,exist_ok=False)
+          (root/'_shared').mkdir(exist_ok=False)
+          backup=json.loads((source/'edge-v27.rollback.json').read_text())
+          if backup.get('version')!=27 or backup.get('verify_jwt') is not True: raise SystemExit('BHO570_CORS_PIN_REJECTED')
+          cors=[f['content'] for f in backup['files'] if f['name']=='_shared/cors.ts']
+          if len(cors)!=1 or not isinstance(cors[0],str): raise SystemExit('BHO570_CORS_PIN_REJECTED')
+          (root/'_shared/cors.ts').write_bytes(cors[0].encode('utf-8'))
+          (root/'driver-finish-redispatch/index.ts').write_bytes((source/'driver-finish-redispatch.compat.candidate.ts').read_bytes())
+          PY
+          if ! timeout 900 env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" start --exclude studio,storage-api,imgproxy,realtime,logflare,vector,supavisor,postgres-meta >>"$log" 2>&1; then
             echo BHO502_LOCAL_START_FAILED
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
-          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 180 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho560.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 300 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho560.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
             grep -E '^BHO506_PERSISTENT_DISPATCH_ASSERTIONS=21$' "$root/test.log"
             grep -E '^BHO510_DRIVER_ACCEPT_ASSERTIONS=26$' "$root/test.log"
             grep -E '^BHO512_NEXT_RIDE_ASSERTIONS=16$' "$root/test.log"
@@ -171,6 +187,7 @@ jobs:
             grep -E '^BHO533_FINISH_JOURNAL_SOURCE_ASSERTIONS=25$' "$root/test.log"
             grep -E '^BHO534_FINISH_READ_RECOVERY_ASSERTIONS=[1-9][0-9]*$' "$root/test.log"
             grep -E '^BHO560_OPERATIONAL_CORE_COMPAT_ASSERTIONS=33$' "$root/test.log"
+            grep -E '^BHO570_LOCAL_EDGE_HTTP_ASSERTIONS=12$' "$root/test.log"
           else
             grep -E '^(BHO506_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
             echo BHO506_DISPATCH_TEST_FAILED
