@@ -1,0 +1,154 @@
+name: BHO599 Passenger authenticated local quote HTTP QA
+# Reuse this historical Passenger QA workflow only on the approved public QA branch.
+# No APK, release, signing, upload, deployment, ledger or operational service.
+on:
+  push:
+    branches: [qa/public-driver-route-contract-20261207]
+    paths: [.github/workflows/passenger-quote-http-bho599-qa.yml]
+permissions:
+  contents: read
+concurrency:
+  group: apois-public-passenger-independent-qa
+  cancel-in-progress: false
+jobs:
+  integrated:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/qa/public-driver-route-contract-20261207' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false }}
+    environment: apois-public-qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Stage only pinned private QA source files
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -B - <<'PY'
+          import os, pathlib, urllib.request, urllib.error, hashlib, base64, json
+          token=os.environ.get('QA_READ')
+          if not token: raise SystemExit('BHO447_READONLY_QA_SECRET_MISSING')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          repo='apoistecnologia-gif/apois-build-center'
+          pin='1f0e0a6aa208390514f627746fd069908584ae46'
+          files={
+              'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
+              'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
+              'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
+              'ride-lifecycle-bho599.test.mjs':'a303b3e72ccb90564675d20231979b5e23f9a23d',
+              'passenger-quote-http-bho599.local.mjs':'91b166b5247411875298be2991b44711dadbd1af',
+              'passenger-quote-http-bho599.test.mjs':'8f06f46144743eea628a021169afe01a6a7a61da',
+              'official-quote-http-bho458.mjs':'611510f6a5858302c97331189eca5ff47b972f79',
+              'passenger-official-pricing-bho462.mjs':'2d83470b423f761b03bedd3ec1dc8ab58e8b6ce2',
+              'passenger-quote-transport-bho458.mjs':'b39a45f28dc556d3df767d04cf0ad5f571d6e81d',
+              'valhalla-maps-contract-bho523.pinned.mjs':'79a9a52cfeb15f58e5187f211bd8e0dbc393b1af',
+              'route-authority-bho523.mjs':'98402861a55dc76b93da01ffa02c0ccfe73828f6',
+              'quote-route-postgres-bho523.mjs':'da117f619759617ad8d5e4dd088427120e6e88a1',
+              'route-authority-bho599.test.mjs':'9560234afccee4c517f477972a5dc226feba2b12',
+              'tariff-authority-bho522.mjs':'9482d3188ff3312360df4fd183049a025c31b91a',
+              'quote-authority-postgres-bho522.mjs':'968941ece44b2ea5696c49e68dd937ef6cec3ef4',
+              'tariff-authority-bho522.test.mjs':'2398047fab2868a3103cecc4089d74f8ebd6d858',
+              'driver-snapshot-bho521.qa.sql':'96e8f4994673b21f38a9b71cae1f99ad630bdd83',
+              'driver-active-sync-bho521.candidate.mjs':'05cbe3f5913764dfa3b298b206544ef378171966',
+              'driver-safe-sync-bho521.test.mjs':'32690898c3fa887e47085f1d89c0ac88c064c381',
+              'driver-active-sync-bho520.candidate.mjs':'045d9f16d1be14f2d49f548de4f492cc6ea4295b',
+              'driver-active-source-bho520.fixture.txt':'b2b1a699f069ee1e7a05e6b73ffaad14cf270c09',
+              'driver-active-sync-bho520.test.mjs':'dbfcb155df9bcc972c1a45c60d80f967ed449146',
+              'driver-active-callback-bho519.fixture.txt':'d43723523b0aababb05d4d1ee5b460202258709a',
+              'driver-active-sync-bho519.candidate.mjs':'e1da6593eb35eee3a30425892786a251f66decd6',
+              'ride-lifecycle-bho518.mjs':'d8e7cb4d7dbc7d25241f317b4e1e983721a93ae1',
+              'ride-lifecycle-bho517.mjs':'3e3e87a90c0e2b3db624462a85ba2a2ac848ccd3',
+              'ride-lifecycle-rpc-bho516.qa.sql':'cb967c9f82bbcd5f0d4d7af6788172121e8ac2c4',
+              'ride-lifecycle-bho515.mjs':'21ab7e5a13baa9aa64fd2d6681b2bf801d6e0cd3',
+              'ride-lifecycle-bho513.mjs':'d67aafc68b80cc45eead7c3f4e6da181be22638f',
+              'dispatch-worker-bho506.qa.sql':'4e61c2e19310d95d5cc5609fb0c71e4ddcc64190',
+              'dispatch-engine-bho506.ts':'5c7880e68e7334ad07d1e4460c3bd92c69fa5e2b',
+              'ride-request-bho506.ts':'15c9aef7a7279812bbc484c7d4998788d71fe5df',
+              'public-ride-projection-bho505.qa.sql':'6b88e7cd3e7df0389b5184f626c71cf1525dbccc',
+              'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
+              'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
+              'quote-request-terminal-bho457.sql':'7df10e91013a9d1f5c25c83948d1d3f2d1d19104',
+              'official-quote-token-bho443.mjs':'e134b6680cbeccb2796864198de879ad54cd5e9a',
+              'official-quote-core-bho441.mjs':'8acbac2316bca6df5dc9a0c8d1cf369296f82e24',
+              'official-quote-wire-bho446.mjs':'e50b8d1756110a7b9934ad03fe04e1ee450437c4',
+          }
+          def get(path):
+              request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+              with opener.open(request,timeout=30) as res:
+                  raw=res.read(2*1024*1024+1)
+                  if len(raw)>2*1024*1024: raise ValueError()
+                  return json.loads(raw)
+          try:
+              meta=get('')
+              if meta.get('id')!=1487144629 or meta.get('full_name')!=repo or meta.get('private') is not True: raise ValueError()
+              dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
+              dest.mkdir(mode=0o700,exist_ok=False)
+              for name,sha in files.items():
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+pin)
+                  if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
+                  raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+                  if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
+                  with (dest/name).open('xb') as out: out.write(raw)
+          except urllib.error.HTTPError as e:
+              raise SystemExit('BHO447_PRIVATE_INPUT_HTTP_'+str(e.code)) from None
+          except Exception:
+              raise SystemExit('BHO447_PRIVATE_INPUT_REJECTED') from None
+          print('BHO447_PINNED_PRIVATE_INPUTS_OK')
+          PY
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.3.14'
+      - name: Verify persistent dispatch eligibility and race
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          root=$(mktemp -d "$RUNNER_TEMP/bho502-local.XXXXXXXX")
+          log="$root/private.log"
+          mkdir -m 700 "$root/home" "$root/bin" "$root/project"
+          cli="$root/bin/supabase"
+          localcli() { env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" "$@"; }
+          cleanup() { if test -x "$cli"; then (cd "$root/project"; localcli stop --no-backup) >>"$log" 2>&1 || true; fi; rm -rf -- "$root"; }
+          trap cleanup EXIT
+          docker info >"$log" 2>&1 || { echo BHO502_DOCKER_UNAVAILABLE; exit 1; }
+          curl --proto '=https' --proto-redir '=https' -fsSL --max-time 180 -o "$root/cli.tar.gz" https://github.com/supabase/cli/releases/download/v3.6.0/supabase_3.6.0_linux_amd64.tar.gz
+          echo "cbba6a39960ff3b4ca8c8052c0ae41dd150d15f0fa50fe1d86e29e2e96890327  $root/cli.tar.gz" | sha256sum -c --status
+          tar -xzf "$root/cli.tar.gz" -C "$root/bin" supabase
+          cd "$root/project"
+          localcli --version >"$log" 2>&1
+          grep -q '3.6.0' "$log" || { echo BHO502_CLI_VERSION_REJECTED; exit 1; }
+          for cmd in init start status stop; do localcli "$cmd" --help >>"$log" 2>&1 || exit 1; done
+          localcli init >>"$log" 2>&1 || { echo BHO502_INIT_FAILED; exit 1; }
+          test ! -e supabase/.temp/project-ref || { echo BHO502_LINK_FORBIDDEN; exit 1; }
+          if ! timeout 900 env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" start --exclude studio,storage-api,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta >>"$log" 2>&1; then
+            echo BHO502_LOCAL_START_FAILED
+            exit 1
+          fi
+          localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/ride-lifecycle-bho599.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+            grep -E '^BHO506_PERSISTENT_DISPATCH_ASSERTIONS=21$' "$root/test.log"
+            grep -E '^BHO510_DRIVER_ACCEPT_ASSERTIONS=26$' "$root/test.log"
+            grep -E '^BHO512_NEXT_RIDE_ASSERTIONS=16$' "$root/test.log"
+            grep -E '^BHO513_LIFECYCLE_ASSERTIONS=38$' "$root/test.log"
+            grep -E '^BHO514_ELIGIBILITY_ASSERTIONS=96$' "$root/test.log"
+            grep -E '^BHO515_SCOPE_ASSERTIONS=17$' "$root/test.log"
+            grep -E '^BHO516_RPC_ASSERTIONS=31$' "$root/test.log"
+            grep -E '^BHO517_RECOVERY_ASSERTIONS=22$' "$root/test.log"
+            grep -E '^BHO518_REPEAT_RELEASE_ASSERTIONS=19$' "$root/test.log"
+            grep -E '^BHO519_DRIVER_CALLBACK_ASSERTIONS=15$' "$root/test.log"
+            grep -E '^BHO520_DRIVER_RESYNC_ASSERTIONS=16$' "$root/test.log"
+            grep -E '^BHO521_SAFE_SNAPSHOT_ASSERTIONS=29$' "$root/test.log"
+            grep -E '^BHO522_TARIFF_AUTHORITY_ASSERTIONS=17$' "$root/test.log"
+            grep -Fx 'BHO523_ROUTE_AUTHORITY_ASSERTIONS=20' "$root/test.log"
+            grep -Fx 'BHO599_LOCAL_QUOTE_HTTP_ASSERTIONS=22' "$root/test.log"
+          else
+            grep -E '^(BHO506_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO507_DIAG_KIND_(ASSERT|TYPE|REFERENCE|SCHEMA|SCOPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
+            echo BHO506_DISPATCH_TEST_FAILED
+            exit 1
+          fi
+      - name: Remove ephemeral private sources
+        if: ${{ always() }}
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
