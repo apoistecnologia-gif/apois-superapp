@@ -32,7 +32,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='0303d972c7e5c9319cc9db517cd76c9f776dbaff'
+          pin='633d146c808f08c1e089f983a4a1d850103fdfd4'
           files={
               'route-authority-bho523.mjs':'3f7d84cec6defa7f81348d5e49bd4b2068b7cc65',
               'valhalla-maps-contract-bho523.pinned.mjs':'79a9a52cfeb15f58e5187f211bd8e0dbc393b1af',
@@ -45,7 +45,8 @@ jobs:
               'quote-dispatch-recovery-bho619.mjs':'e6d1d0566f3b68ea03d72b06c97c5b9c73794318',
               'quote-dispatch-bho618.stage.sql':'6556c78b06e3dedb769b1cbec20093117885c7b7',
               'quote-dispatch-bho618.mjs':'4787cfc9bf24d812a24f62c0f149f0b899053f73',
-              'quote-dispatch-bho618.test.mjs':'dcfa4d9555ce59d06c00664e733158f4a02397d3',
+              'quote-dispatch-bho618.test.mjs':'fa358e5685d992aa33eff71f070cd22e1a9f71a6',
+              'quote-existing-dispatch-bho626.mjs':'a4ddfdac3e47a32c4d592ba4ea5f01b79d852c47',
               'quote-runtime-http-bho617.stage.sql':'199f98159dda9e8c99577d574a4ce2d316215f64',
               'quote-runtime-http-bho617.local.mjs':'4288298265653f17c51371135f19b2fbd77ba6d9',
               'quote-runtime-http-bho617.test.mjs':'951340ef08b12280515df96eb2c229ca3263cff1',
@@ -173,6 +174,7 @@ jobs:
           grep -Fx 'BHO619_PENDING_RECOVERY_ASSERTIONS=12' "$root/dispatch-restricted-test.log"
           grep -Fx 'BHO620_RESTRICTED_TARIFF_ASSERTIONS=8' "$root/dispatch-restricted-test.log"
           grep -Fx 'BHO621_RESTRICTED_ROUTE_ASSERTIONS=11' "$root/dispatch-restricted-test.log"
+          grep -Fx 'BHO626_EXISTING_DISPATCH_BRIDGE_ASSERTIONS=8' "$root/dispatch-restricted-test.log"
       - name: Remove ephemeral private sources
         if: ${{ always() }}
         shell: bash
