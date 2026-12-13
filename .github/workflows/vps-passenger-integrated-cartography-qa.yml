@@ -446,6 +446,8 @@ jobs:
               'apply-driver-scene-teardown-bho543.candidate.mjs':'93ec2e293ec812af2e2e1d15ea3c267ff8f0568b',
               'apply-driver-hierarchy-bho542.candidate.mjs':'09450392d3c1389981d530cba7304e18271068d1',
               'apply-driver-road-cue-bho544.candidate.mjs':'4be2bce859cef7a3b52899d2f4ded3b43e6fa66f',
+              'OfflineInstallationWire.java':'8e3b3e518fe3fa73afb3325ad05d2b3a4e14fe5a',
+              'OfflineInstallationKeyStore.java':'ef881b7d858074b4f0f1df536a265694bad37d82',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -459,7 +461,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  input_pin='4b444275e3eaf2669ea904b65122956cccd2d9b8' if name=='bho559/insert-driver-contract-bho566.py' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
+                  input_pin='4b444275e3eaf2669ea904b65122956cccd2d9b8' if name=='bho559/insert-driver-contract-bho566.py' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs','OfflineInstallationWire.java','OfflineInstallationKeyStore.java') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -524,6 +526,52 @@ jobs:
           anchor2='echo BHO300_DRIVER_REFINEMENT_TYPECHECK_WEB_OK_NO_APK >&3'
           assert s.count(anchor2)==1
           s=s.replace(anchor2,'grep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/lib/driver-road-guidance.ts"\ngrep -R -Fq "O ponto confirmado ainda está distante" "$root/dist/client/assets"\necho BHO494_ARRIVAL_COMPOSED_TYPECHECK_WEB_OK_NO_APK >&3\ngrep -Fq recoverPendingDriverFinishes "$root/src/routes/motorista.app.tsx"\ngrep -Fq driver_finish_operation_status "$root/src/lib/driverRideLifecycle.mobile.ts"\ngrep -Fq ratingInFlight535 "$root/src/routes/motorista.app.tsx"\ngrep -Fq driver_report_stop_position "$root/src/routes/motorista.app.tsx"\necho BHO566_SHARED_RECIPE_SOURCE_CONTRACT_OK_NO_APK >&3\ngrep -Fq APOIS_BHO537_VISUAL_MOTION "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO538_IDLE_COURSE "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO539_ACTIVE_CAMERA "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO540_VISUAL_PRECISION "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO541_MAP_CONTINUITY "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO543_SCENE_SESSION_SCOPE "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO543_SCENE_TEARDOWN "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO542_CARTOGRAPHIC_HIERARCHY "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO544_ROAD_CUE "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO544_ROAD_CUE "$root/src/lib/driver-road-guidance.ts"\necho BHO571_COMBINED_NAVIGATION_SOURCE_OK_NO_APK >&3\necho BHO535_FULL_DRIVER_WEB_COMPOSED_TYPECHECK_OK_NO_APK >&3\n'+anchor2)
+          # Reuse only the exact historical native compile recipe, in the same staged shell.
+          # No APK/AAB packaging, no offline endpoint, no registration or activation.
+          import hashlib
+          native_recipe=root/"scripts/compose-driver-refined-native-bho308.qa.sh"
+          raw=native_recipe.read_bytes()
+          assert hashlib.sha1(("blob "+str(len(raw))).encode()+b"\x00"+raw).hexdigest()=="09815f1c80ec4f49bdd73eec0c208c6d63c396ef"
+          recipe=raw.decode("utf-8")
+          first="phase=shell-dependency-install\n"
+          last="echo BHO308_REFINED_DRIVER_NATIVE_COMPILE_OK_NO_APK >&3"
+          assert recipe.count(first)==1 and recipe.count(last)==1
+          native=recipe[recipe.index(first):recipe.index(last)+len(last)]
+          assert native.count("unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64")==1
+          install=r'''
+          phase=bho543-native-source-compose
+          test "$(realpath "$stage")" = "$stage"
+          j="$stage/superapp/partner-shell/android/app/src/main/java/br/com/apois/parceiro"
+          inputs="$RUNNER_TEMP/bho447-private"
+          test -d "$j" && test ! -L "$j" && test "$(realpath "$j")" = "$j"
+          test -f "$j/MainActivity.java" && test ! -L "$j/MainActivity.java"
+          main_before="$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)"
+          for name in OfflineInstallationWire OfflineInstallationKeyStore; do
+            test -f "$inputs/$name.java" && test ! -L "$inputs/$name.java"
+            test ! -e "$j/$name.java" && test ! -L "$j/$name.java"
+            grep -Fxq 'package br.com.apois.parceiro;' "$inputs/$name.java"
+            ! grep -Eq '@(CapacitorPlugin|PluginMethod)|addJavascriptInterface|registerPlugin\(' "$inputs/$name.java"
+            install -m 600 -- "$inputs/$name.java" "$j/$name.java"
+            cmp -s "$inputs/$name.java" "$j/$name.java"
+          done
+          test "$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)" = "$main_before"
+          ! grep -Eq 'OfflineInstallation(Wire|KeyStore)' "$j/MainActivity.java"
+          echo BHO543_NATIVE_SOURCE_COMPOSED_NO_PLUGIN >&3
+          '''
+          native=native.replace("unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64",install+"\nunset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64")
+          verify=r'''
+          phase=bho543-native-class-verification
+          build="$stage/superapp/partner-shell/android/app/build"
+          for name in OfflineInstallationWire OfflineInstallationKeyStore 'OfflineInstallationWire$Controller'; do
+            test -n "$(find "$build" -type f -name "$name.class" -print -quit)"
+          done
+          test "$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)" = "$main_before"
+          test -z "$(find "$stage" -type f \( -name '*.apk' -o -name '*.aab' \) -print -quit)"
+          echo BHO543_NATIVE_REAL_SHELL_COMPILE_OK_DISABLED_NO_APK >&3
+          '''
+          shell_end="echo BHO318_REAL_WEB_SESSION_AND_ORIGINAL_SHELL_OK_NO_APK >&3"
+          assert s.count(shell_end)==1
+          s=s.replace(shell_end,shell_end+"\n"+native+"\n"+verify)
           p.write_text(s)
           PY
           bash -n "$RUNNER_TEMP/bho494-driver-web.qa.sh"
