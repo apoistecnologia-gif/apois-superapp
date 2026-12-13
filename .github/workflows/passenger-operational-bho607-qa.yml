@@ -32,8 +32,11 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='c4011a68ff4ddabb36bd6bd0723bbb82b09e1b25'
+          pin='bd571e9ccc22ba740cc7f33c2e516ac49495081c'
           files={
+              'quote-dispatch-bho618.stage.sql':'6556c78b06e3dedb769b1cbec20093117885c7b7',
+              'quote-dispatch-bho618.mjs':'4787cfc9bf24d812a24f62c0f149f0b899053f73',
+              'quote-dispatch-bho618.test.mjs':'e92be563376d4e834111334b2df874ce2093e496',
               'quote-runtime-http-bho617.stage.sql':'199f98159dda9e8c99577d574a4ce2d316215f64',
               'quote-runtime-http-bho617.local.mjs':'4288298265653f17c51371135f19b2fbd77ba6d9',
               'quote-runtime-http-bho617.test.mjs':'951340ef08b12280515df96eb2c229ca3263cff1',
@@ -152,6 +155,12 @@ jobs:
           fi
           grep -Fx 'BHO617_HTTP_REGRESSION_ASSERTIONS=26' "$root/http-restricted-test.log"
           grep -Fx 'BHO617_RESTRICTED_HTTP_ASSERTIONS=9' "$root/http-restricted-test.log"
+          if ! env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/quote-dispatch-bho618.test.mjs" "$root/status.json" >"$root/dispatch-restricted-test.log" 2>&1; then
+            grep -E '^(BHO618_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+_REG_[0-9]+|BHO618_DIAG_(ASSERT|TYPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/dispatch-restricted-test.log" || true
+            exit 1
+          fi
+          grep -Fx 'BHO618_HTTP_REGRESSION_ASSERTIONS=26' "$root/dispatch-restricted-test.log"
+          grep -Fx 'BHO618_RESTRICTED_DISPATCH_ASSERTIONS=14' "$root/dispatch-restricted-test.log"
       - name: Remove ephemeral private sources
         if: ${{ always() }}
         shell: bash
