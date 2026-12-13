@@ -1,4 +1,4 @@
-name: BHO594 Passenger route continuity QA
+name: BHO595 Passenger integrated map recovery QA
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -40,7 +40,9 @@ jobs:
           repo='apoistecnologia-gif/apois-build-center'
           pin='2817568dfc535e255a65d26c4ccf1239c6d4c40d'
           files={
-              'compose-passenger-active-bho468.qa.mjs':'242fa2eecbf7027ab85dd9a81c64955a23d1b622',
+              'compose-passenger-active-bho468.qa.mjs':'381aa811d962f33998c4a79b5beb6d8a2605819f',
+              'apply-passenger-map-continuity-bho595.candidate.mjs':'b882006029150b5342521d8cd37dea74b51041fa',
+              'passenger-map-continuity-bho595.test.mjs':'4c21bcdabb59de1d511518c1cc893301ed58ddf3',
               'apply-passenger-route-continuity-bho593.candidate.mjs':'042a2d152aa6f9acc750c04e133c7c413b55c221',
               'passenger-route-continuity-bho594.test.mjs':'3f64ce15404a256fd42b14e3951a7300ed301c1e',
               'apply-passenger-numbered-entrance-bho481.candidate.mjs':'e979b53d842dac69fba7086612bd71e181361100',
@@ -94,7 +96,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  input_pin='3a5ab16bd2a589c6f976c804d73fce83c9e2c8c1' if name in ('compose-passenger-active-bho468.qa.mjs','apply-passenger-route-continuity-bho593.candidate.mjs','passenger-route-continuity-bho594.test.mjs','apply-passenger-numbered-entrance-bho481.candidate.mjs','passenger-numbered-entrance-bho480.mjs') else pin
+                  input_pin='417f5004418c4e182278c98320e75abf93da5d0d' if name in ('apply-passenger-map-continuity-bho595.candidate.mjs','passenger-map-continuity-bho595.test.mjs','compose-passenger-active-bho468.qa.mjs','apply-passenger-route-continuity-bho593.candidate.mjs','passenger-route-continuity-bho594.test.mjs','apply-passenger-numbered-entrance-bho481.candidate.mjs','passenger-numbered-entrance-bho480.mjs') else pin
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -141,9 +143,10 @@ jobs:
           trap 'rm -f "$log"' EXIT
           if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-active-bho468.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
             grep -Fx BHO594_ROUTE_CONTINUITY_SOURCE_BOUNDARY_OK "$log"
+            grep -Fx BHO595_MAP_CONTINUITY_SOURCE_BOUNDARY_OK "$log"
             grep -Fx BHO468_ACTIVE_TYPECHECK_WEB_OK_NO_APK "$log"
           else
-            grep -oE 'BHO593 (anchor drift|route scope anchor|unexpected route baseline|source boundary)|BHO594_ROUTE_CONTINUITY_SOURCE_BOUNDARY_OK|BHO481_ANCHOR_[0-9]+|error TS[0-9]{4,5}' "$log" | sort -u | head -20 || true
+            grep -oE 'BHO593 (anchor drift|route scope anchor|unexpected route baseline|source boundary)|BHO594_ROUTE_CONTINUITY_SOURCE_BOUNDARY_OK|BHO481_ANCHOR_[0-9]+|BHO595_ANCHOR_REJECTED|BHO595_WORKSPACE|BHO595_INPUT|error TS[0-9]{4,5}' "$log" | sort -u | head -20 || true
             echo BHO594_COMPOSITION_FAILED_NO_APK
             exit 1
           fi
@@ -152,6 +155,13 @@ jobs:
           else
             grep -oE 'AssertionError|SyntaxError|TypeError|ReferenceError|ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX' "$log" | sort -u || true
             echo BHO594_ROUTE_HOOK_TEST_FAILED
+            exit 1
+          fi
+          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/passenger-map-continuity-bho595.test.mjs" "$RUNNER_TEMP/bho447-source/baseline/.work/corridas" >"$log" 2>&1; then
+            grep -E '^BHO595_RENDERER_CALLBACK_ASSERTIONS=[1-9][0-9]*$' "$log"
+          else
+            grep -oE 'AssertionError|SyntaxError|TypeError|ReferenceError|ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX' "$log" | sort -u || true
+            echo BHO595_RENDERER_CALLBACK_TEST_FAILED
             exit 1
           fi
       - name: Remove all ephemeral inputs and generated output
