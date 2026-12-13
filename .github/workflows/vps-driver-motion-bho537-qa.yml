@@ -280,7 +280,7 @@ jobs:
               'driver-offline-grant-client-bho543.lab.test.mjs':'4199506214409deec35b0027e341a88994e6f3b1',
               'driver-offline-corridor-rotation-bho543.lab.test.mjs':'f895136ae1f18e1d42d62c56700b340de91bd858',
               'driver-offline-issuer-recovery-bho543.lab.mjs':'46af49c606270cd5b90a95836df8ee62e4e4d464',
-              'driver-offline-renewal-policy-bho543.lab.mjs':'4334aa8fc540c3862c0454b6392facf192dbebe8',
+              'driver-offline-renewal-policy-bho543.lab.mjs':'62f2f07265a1e74af8fcb279c1bbe3343d8af556',
               'driver-offline-grant-gate-v4-bho543.candidate.mjs':'b25a58a33d5b9c048379b1dfde6c0b43d54f9991',
               'driver-authorized-tile-memory-v3-bho543.candidate.mjs':'8aad189d4d1b91063489703e1e3cefc2da40557f',
               'driver-tile-memory-bho543.candidate.mjs':'039899969f7ec056d0c6b5b8c3d3c49a155757a6',
@@ -316,7 +316,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+('1123281980f044ebe03d082dcdb4cb05be9b9401' if name=='compose-driver-reviewed-web-recipe-bho545.candidate.mjs' else ('bf9b12924a73cf9c763596b4f8cf58008cc0ad4d' if name in ('driver-prefetch-plan-bho543.candidate.mjs','driver-prefetch-plan-bho543.test.mjs','driver-offline-archive-bho543.candidate.mjs','driver-offline-archive-bho543.composed.test.mjs') else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name in ('apply-driver-continuity-bho541.candidate.mjs','driver-continuity-bho541.test.mjs') else pin))))
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+('1123281980f044ebe03d082dcdb4cb05be9b9401' if name=='compose-driver-reviewed-web-recipe-bho545.candidate.mjs' else ('424bf8825e4c06a49eb9071fb8d4c064f7d4a3a5' if name=='driver-offline-renewal-policy-bho543.lab.mjs' else 'bf9b12924a73cf9c763596b4f8cf58008cc0ad4d' if name in ('driver-prefetch-plan-bho543.candidate.mjs','driver-prefetch-plan-bho543.test.mjs','driver-offline-archive-bho543.candidate.mjs','driver-offline-archive-bho543.composed.test.mjs') else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name in ('apply-driver-continuity-bho541.candidate.mjs','driver-continuity-bho541.test.mjs') else pin))))
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
                   if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
@@ -443,6 +443,8 @@ jobs:
             exit 1
           fi
           grep -Fx BHO543_PREFETCH_PLAN_ASSERTIONS=27 "$log"
+          if ! timeout 20s node --input-type=module -e 'const m=await import("file://"+process.env.RUNNER_TEMP+"/bho447-private/driver-offline-renewal-policy-bho543.lab.mjs"); console.log("BHO548_RESIDUAL_DEADLINE_ASSERTIONS="+m.selfTestResidualBho548())' >"$log" 2>&1; then echo BHO548_RESIDUAL_DEADLINE_FAILED; exit 1; fi
+          grep -Fx BHO548_RESIDUAL_DEADLINE_ASSERTIONS=18 "$log"
       - name: Verify candidate recovery lifecycle and actual Edge source with synthetic transport
         shell: bash
         run: |
