@@ -233,7 +233,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='8a31c332d85896d52ac58e779a7cd40a28eeb548'
+          pin='8e1887f084fed4c51ff7f2ca576f9772efa382f4'
           files={
               'driver-tile-coverage-evidence-bho543.candidate.mjs':'827b358cf2532250171ed960ac2c337ab296f808',
               'driver-tile-coverage-evidence-bho543.test.mjs':'be8c47602faf8df36ec9d030d1cab50dd6e90f33',
@@ -258,15 +258,17 @@ jobs:
               'driver-offline-authority-bho543.qa.sql':'1525af1e588df8a3322373d5fa4c9c30975c4f98',
               'driver-offline-installation-proof-bho543.candidate.mjs':'769a5d5b70bb806936e9568fc6e783f6ef3dd1b4',
               'driver-offline-installation-proof-bho543.test.mjs':'02f8e77641bc13cc6e700174675a7e944e1340c0',
-              'driver-offline-installation-transaction-bho543.candidate.mjs':'0c11a25e25937f3961802220ae7188bc1331cb93',
+              'driver-offline-installation-transaction-bho543.candidate.mjs':'fe4b83f18dcafcc17cde31922f0ac43293dcfaa2',
               'driver-offline-installation-transaction-bho543.fixture.sql':'652ae3c184282a88204b4b198fd140ef6d7f7a56',
               'driver-offline-installation-transaction-bho543.test.mjs':'cdb25166bcef9d420a855238b884db29fff68194',
-              'driver-offline-installation-enrollment-bho543.candidate.mjs':'01891e1f2aeae1f3f71300cffe87197d65efd4e5',
+              'driver-offline-installation-enrollment-bho543.candidate.mjs':'05b0fa74e214fa735da1fc3874e84a4cccd481b4',
               'driver-offline-installation-enrollment-bho543.test.mjs':'940cb92acdead658ec847d56acf688e2f7aa2cf9',
-              'driver-offline-installation-boundary-bho543.candidate.mjs':'63c708dec39bc0cd93b2174298eb4971a25cfa0a',
+              'driver-offline-installation-boundary-bho543.candidate.mjs':'1de51c1561fd31d753dcffb250836de019dc327f',
               'driver-offline-installation-boundary-bho543.test.mjs':'0c5db24eaaea10a4ddef5cc30a2455f2c0ef4ade',
-              'driver-offline-managed-route-bho543.candidate.mjs':'24de46a02b50bb2dbbdcc20bd06a8b3969f8cc50',
+              'driver-offline-managed-route-bho543.candidate.mjs':'39cc5066c08ef2ec91e67f993c78bf99132b346a',
               'driver-offline-managed-route-bho543.test.mjs':'7a25c1df9f48ed42a6ddab914538660a43ad3d3f',
+              'driver-offline-db-scope-bho543.mjs':'c78f6817d9a0bc47090a07c04118581b9b56ae58',
+              'driver-offline-hml-compose-bho543.mjs':'eb5c3277d465f64c701ab01c8457e78229db28c1',
               'OfflineInstallationWire.java':'8e3b3e518fe3fa73afb3325ad05d2b3a4e14fe5a',
               'OfflineInstallationKeyStore.java':'ef881b7d858074b4f0f1df536a265694bad37d82',
               'OfflineInstallationWireQa.java':'b697490d3bc17d7b3f0103f27dddc1c3ff6b771b',
@@ -376,6 +378,34 @@ jobs:
             exit 1
           fi
           grep -Fx BHO543_MANAGED_ROUTE_PROOF_ASSERTIONS=146 "$tmp/managed-route.log"
+          # HML composition must not activate against the disposable QA database.
+          cat > "$tmp/hml-scope-qa.mjs" <<'BHO543_SCOPE_QA'
+          import assert from 'node:assert/strict';
+          import {SQL} from 'bun';
+          import {generateKeyPairSync} from 'node:crypto';
+          import {pathToFileURL} from 'node:url';
+          const root=process.env.RUNNER_TEMP+'/bho447-private/';
+          const {assertBho543DatabaseScope,validateBho543DatabaseMode}=await import(pathToFileURL(root+'driver-offline-db-scope-bho543.mjs').href);
+          const {composeBho543HmlAuthority}=await import(pathToFileURL(root+'driver-offline-hml-compose-bho543.mjs').href);
+          const db=new SQL({adapter:'postgres',path:process.env.BHO543_PG_ROOT+'/socket',port:55433,username:'qa_owner',database:'apois_bho543_qa',password:'',max:2,tls:false});
+          try{
+           assert.throws(()=>validateBho543DatabaseMode('production'),/offline_database_mode/);
+           await assert.doesNotReject(db.begin(q=>assertBho543DatabaseScope(q,'qa')));
+           await assert.rejects(db.begin(q=>assertBho543DatabaseScope(q,'hml')),/offline_hml_scope_rejected/);
+           const disabled=await composeBho543HmlAuthority();
+           assert.equal(disabled().status,503);
+           await assert.rejects(composeBho543HmlAuthority({enabled:true}),/offline_hml_dependencies/);
+           const deny=()=>null;
+           const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey;
+           await assert.rejects(composeBho543HmlAuthority({enabled:true,pool:db,readClaims:deny,verifyUser:deny,testSubjects:['00000000-0000-4000-8000-000000000001'],readGraph:deny,engineRoute:deny,parseRegionalRoute:deny,decodeRegionalRoute:deny,resolvePolicy:deny,signingKey:key}),/offline_hml_scope_rejected/);
+           console.log('BHO543_HML_COMPOSITION_FAIL_CLOSED_ASSERTIONS=6');
+          }finally{await db.close()}
+          BHO543_SCOPE_QA
+          if ! env -i PATH="$PATH" HOME="$HOME" LC_ALL=C RUNNER_TEMP="$RUNNER_TEMP" BHO543_PG_ROOT="$tmp" "$bun_bin" --no-env-file "$tmp/hml-scope-qa.mjs" >"$tmp/scope.log" 2>&1; then
+            echo BHO543_HML_COMPOSITION_FAIL_CLOSED_FAILED
+            exit 1
+          fi
+          grep -Fx BHO543_HML_COMPOSITION_FAIL_CLOSED_ASSERTIONS=6 "$tmp/scope.log"
       - name: Verify installation proof using real P256 signatures
         shell: bash
         run: |
