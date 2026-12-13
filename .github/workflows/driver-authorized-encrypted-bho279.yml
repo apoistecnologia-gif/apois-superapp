@@ -134,6 +134,64 @@ jobs:
           PY
           node build-center/scripts/driver-app15-reviewed-receipts.candidate.mjs
 
+      - name: Stage only pinned reviewed Motorista contract files
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -B - <<'PY'
+          import os, pathlib, urllib.request, urllib.error, hashlib, base64, json
+          token=os.environ.get('QA_READ')
+          if not token: raise SystemExit('BHO447_READONLY_QA_SECRET_MISSING')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          repo='apoistecnologia-gif/apois-build-center'
+          pin='c5c856edf0f6d7eead468fc44350fbd964649494'
+          files={
+              'apply-driver-confirmed-arrival-bho492.candidate.mjs':'925c904db5745458d0f8cdee1a4037b31a8b1cd2',
+              'apply-driver-finish-composition-bho535.candidate.mjs':'0325889f43451e2cbc062258e4b84fb76671c6e3',
+              'driver-finish-composition-bho535.candidate.mjs':'cb39916c06088cf11e273c061fe3cb0d130b72ab',
+              'driver-finish-recovery-runtime-bho535.mjs':'b0031775479e8eba1b696c51772dcc521ff3a65e',
+              'driver-finish-recovery-bho534.mjs':'294135297b5985786df281fc1e83fdc61bea34fc',
+              'driver-finish-source-bho533.candidate.mjs':'38d0339edf2f542f59b75df9d6835711a3fabea9',
+              'driver-finish-source-bho530.candidate.mjs':'ee0440e1079ca8ed0f3ffb5a3a3773a43c61fb85',
+              'driver-active-sync-bho521.candidate.mjs':'05cbe3f5913764dfa3b298b206544ef378171966',
+              'driver-active-sync-bho520.candidate.mjs':'045d9f16d1be14f2d49f548de4f492cc6ea4295b',
+              'driver-active-sync-bho519.candidate.mjs':'e1da6593eb35eee3a30425892786a251f66decd6',
+              'driver-finish-journal-bho532.mjs':'7f13573fd541b55ea6ab0be15268e19a51ee537f',
+              'driver-finish-edge-bho535.candidate.ts':'ebf431bb6ee6d6a6797463b095e50a448feef52b',
+              'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
+              'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
+              'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
+              'bho559/insert-driver-contract-bho566.py':'6aeb40e9cf841b30c8875e0682cbef2fb86cbc30',
+          }
+          def get(path):
+              request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+              with opener.open(request,timeout=30) as res:
+                  raw=res.read(2*1024*1024+1)
+                  if len(raw)>2*1024*1024: raise ValueError()
+                  return json.loads(raw)
+          try:
+              meta=get('')
+              if meta.get('id')!=1487144629 or meta.get('full_name')!=repo or meta.get('private') is not True: raise ValueError()
+              dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
+              dest.mkdir(mode=0o700,exist_ok=False)
+              for name,sha in files.items():
+                  input_pin='8635f0dc26cbec5099a40fbeade719eedb8e092d' if name=='bho559/insert-driver-contract-bho566.py' else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
+                  if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
+                  raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+                  if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
+                  with (dest/pathlib.Path(name).name).open('xb') as out: out.write(raw)
+          except urllib.error.HTTPError as e:
+              raise SystemExit('BHO447_PRIVATE_INPUT_HTTP_'+str(e.code)) from None
+          except Exception:
+              raise SystemExit('BHO447_PRIVATE_INPUT_REJECTED') from None
+          print('BHO447_PINNED_PRIVATE_INPUTS_OK')
+          PY
       - name: Checkout exact public sources
         shell: bash
         run: |
@@ -170,7 +228,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 5fac4ad184db7c35b748b773f429c21a04dbd59f
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = b679094fa9720112bdae01dcf8fbb3cf2a3abec2
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           bash scripts/assemble-refined-driver-bho324.candidate.sh
       - name: Verify encrypted handoff only
@@ -202,4 +260,4 @@ jobs:
       - name: Remove staged inputs and generated files
         if: ${{ always() }}
         run: |
-          rm -rf -- "$GITHUB_WORKSPACE/build-center" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/pinned-navigation-lab" "$GITHUB_WORKSPACE/official-qa307" "$GITHUB_WORKSPACE/transport" "$RUNNER_TEMP/app15-bho93" "$RUNNER_TEMP/app15-seed" "$RUNNER_TEMP/app15-reviewed" "$RUNNER_TEMP/apois-vale-runtime-assets" "$RUNNER_TEMP/apois-qa307-official" "$RUNNER_TEMP/partner-original-private" "$RUNNER_TEMP/qa307-web-tools" "$RUNNER_TEMP/qa307-confirmed-tools" "$RUNNER_TEMP/partner-original-cert-proof.txt" "$RUNNER_TEMP/partner-final-manifest.txt" "$RUNNER_TEMP/official-driver-allocation.json" "$RUNNER_TEMP/apois-driver-hml-encrypted"
+          rm -rf -- "$GITHUB_WORKSPACE/build-center" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/pinned-navigation-lab" "$GITHUB_WORKSPACE/official-qa307" "$GITHUB_WORKSPACE/transport" "$RUNNER_TEMP/app15-bho93" "$RUNNER_TEMP/app15-seed" "$RUNNER_TEMP/app15-reviewed" "$RUNNER_TEMP/apois-vale-runtime-assets" "$RUNNER_TEMP/apois-qa307-official" "$RUNNER_TEMP/partner-original-private" "$RUNNER_TEMP/qa307-web-tools" "$RUNNER_TEMP/qa307-confirmed-tools" "$RUNNER_TEMP/partner-original-cert-proof.txt" "$RUNNER_TEMP/partner-final-manifest.txt" "$RUNNER_TEMP/official-driver-allocation.json" "$RUNNER_TEMP/apois-driver-hml-encrypted" "$RUNNER_TEMP/bho447-private"

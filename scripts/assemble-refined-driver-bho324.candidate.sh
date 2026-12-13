@@ -234,6 +234,7 @@ node --check "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs"
 node "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs" --vehicle-self-test
 python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" --self-test
 python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" "$stage/.apois-qa307-vps-web.sh" "$GITHUB_WORKSPACE"
+python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho566.py" "$stage/.apois-qa307-vps-web.sh"
 
 # Reuse only the exact tested transformation, not its QA-only entrypoint.
 phase=maps-requirement-removal
@@ -280,6 +281,13 @@ test ! -d .work/partner-entregador/dist
 test ! -d .work/partner-entregador/.output
 phase=refinement-contract
 root=.work/partner-motorista
+grep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/routes/motorista.app.tsx"
+grep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/lib/driver-road-guidance.ts"
+grep -Fq driver_report_stop_position "$root/src/routes/motorista.app.tsx"
+grep -Fq recoverPendingDriverFinishes "$root/src/routes/motorista.app.tsx"
+grep -Fq driver_finish_operation_status "$root/src/lib/driverRideLifecycle.mobile.ts"
+grep -Fq ratingInFlight535 "$root/src/routes/motorista.app.tsx"
+echo BHO566_OFFICIAL_REVIEWED_DRIVER_SOURCE_CONTRACT_OK >&3
 grep -Fq 'APOIS_BHO400_LOCAL_GUIDANCE' "$root/src/routes/motorista.app.tsx"
 grep -Fq 'APOIS_BHO401_TRACKING' "$root/src/routes/motorista.app.tsx"
 grep -Fq 'APOIS_BHO402_CAMERA' "$root/src/routes/motorista.app.tsx"
