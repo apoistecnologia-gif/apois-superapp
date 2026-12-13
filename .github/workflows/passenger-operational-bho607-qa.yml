@@ -32,11 +32,13 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='bd571e9ccc22ba740cc7f33c2e516ac49495081c'
+          pin='7ffc0cc6382ba597308be5329c9c99548f06246e'
           files={
+              'quote-dispatch-recovery-bho619.stage.sql':'2d319933faee281cd036ba8602dff77781e1e3b4',
+              'quote-dispatch-recovery-bho619.mjs':'e6d1d0566f3b68ea03d72b06c97c5b9c73794318',
               'quote-dispatch-bho618.stage.sql':'6556c78b06e3dedb769b1cbec20093117885c7b7',
               'quote-dispatch-bho618.mjs':'4787cfc9bf24d812a24f62c0f149f0b899053f73',
-              'quote-dispatch-bho618.test.mjs':'e92be563376d4e834111334b2df874ce2093e496',
+              'quote-dispatch-bho618.test.mjs':'058a662f5755faae02b9ee9a88ac8e892c4e40f9',
               'quote-runtime-http-bho617.stage.sql':'199f98159dda9e8c99577d574a4ce2d316215f64',
               'quote-runtime-http-bho617.local.mjs':'4288298265653f17c51371135f19b2fbd77ba6d9',
               'quote-runtime-http-bho617.test.mjs':'951340ef08b12280515df96eb2c229ca3263cff1',
@@ -161,6 +163,7 @@ jobs:
           fi
           grep -Fx 'BHO618_HTTP_REGRESSION_ASSERTIONS=26' "$root/dispatch-restricted-test.log"
           grep -Fx 'BHO618_RESTRICTED_DISPATCH_ASSERTIONS=14' "$root/dispatch-restricted-test.log"
+          grep -Fx 'BHO619_PENDING_RECOVERY_ASSERTIONS=12' "$root/dispatch-restricted-test.log"
       - name: Remove ephemeral private sources
         if: ${{ always() }}
         shell: bash
