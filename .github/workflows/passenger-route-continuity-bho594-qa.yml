@@ -1,4 +1,4 @@
-name: BHO597 Passenger session and visual composition QA
+name: BHO600 Passenger shared Motorista cartography QA
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -40,7 +40,11 @@ jobs:
           repo='apoistecnologia-gif/apois-build-center'
           pin='2817568dfc535e255a65d26c4ccf1239c6d4c40d'
           files={
-              'compose-passenger-active-bho468.qa.mjs':'593876cea4749d3f019373eec5132b4c1ba14d5d',
+              'compose-passenger-active-bho468.qa.mjs':'de5bd7be2a7c9530cd39404d4ca31c8f3aef7598',
+              'apply-passenger-shared-cartography-bho600.candidate.mjs':'9b65c7fab3629a068740a1316125759c28650c56',
+              'apply-driver-hierarchy-bho542.candidate.mjs':'09450392d3c1389981d530cba7304e18271068d1',
+              'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
+              'apply-driver-motion-bho537.candidate.mjs':'cfa91f6a82f15966542f5de7a91a1f708245088a',
               'apply-passenger-trip-session-bho597.candidate.mjs':'ef49764e899e9b471c24fd6213fa375c80b229b9',
               'passenger-trip-session-bho597.test.mjs':'36ba22cd94f240c67dda6a64f3b33510d8ece215',
               'apply-passenger-vehicle-layout-bho596.candidate.mjs':'2bf27fa23a292aae9fe06f0c678c361459deb037',
@@ -101,6 +105,8 @@ jobs:
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
                   input_pin='26a0e6daa231adf2e7db495c07639d83744dc676' if name in ('apply-passenger-trip-session-bho597.candidate.mjs','passenger-trip-session-bho597.test.mjs','apply-passenger-vehicle-layout-bho596.candidate.mjs','passenger-vehicle-art-bho596.ts','apply-passenger-map-continuity-bho595.candidate.mjs','passenger-map-continuity-bho595.test.mjs','compose-passenger-active-bho468.qa.mjs','apply-passenger-route-continuity-bho593.candidate.mjs','passenger-route-continuity-bho594.test.mjs','apply-passenger-numbered-entrance-bho481.candidate.mjs','passenger-numbered-entrance-bho480.mjs') else pin
+                  if name in ('compose-passenger-active-bho468.qa.mjs','apply-passenger-shared-cartography-bho600.candidate.mjs'): input_pin='53626d61bcf44d18b5e44f35aa833d24e5ce16fc'
+                  if name in ('apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-motion-bho537.candidate.mjs'): input_pin='8e1887f084fed4c51ff7f2ca576f9772efa382f4'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -150,9 +156,10 @@ jobs:
             grep -Fx BHO595_MAP_CONTINUITY_SOURCE_BOUNDARY_OK "$log"
             grep -Fx BHO596_VEHICLE_LAYOUT_SOURCE_BOUNDARY_OK "$log"
             grep -Fx BHO597_SESSION_SCENE_SOURCE_BOUNDARY_OK "$log"
+            grep -Fx BHO600_SHARED_CARTOGRAPHY_SOURCE_BOUNDARY_OK "$log"
             grep -Fx BHO468_ACTIVE_TYPECHECK_WEB_OK_NO_APK "$log"
           else
-            grep -oE 'BHO593 (anchor drift|route scope anchor|unexpected route baseline|source boundary)|BHO594_ROUTE_CONTINUITY_SOURCE_BOUNDARY_OK|BHO481_ANCHOR_[0-9]+|BHO595_ANCHOR_REJECTED|BHO595_WORKSPACE|BHO595_INPUT|BHO596_ANCHOR_[0-9]+|BHO596_BOUNDARY|BHO596_WORKSPACE|BHO597_ANCHOR_[0-9]+|BHO597_WORKSPACE|BHO597_BOUNDARY|error TS[0-9]{4,5}' "$log" | sort -u | head -20 || true
+            grep -oE 'BHO593 (anchor drift|route scope anchor|unexpected route baseline|source boundary)|BHO594_ROUTE_CONTINUITY_SOURCE_BOUNDARY_OK|BHO481_ANCHOR_[0-9]+|BHO595_ANCHOR_REJECTED|BHO595_WORKSPACE|BHO595_INPUT|BHO596_ANCHOR_[0-9]+|BHO596_BOUNDARY|BHO596_WORKSPACE|BHO597_ANCHOR_[0-9]+|BHO597_WORKSPACE|BHO597_BOUNDARY|BHO600_[A-Z_]+|BHO542_ANCHOR_REJECTED|error TS[0-9]{4,5}' "$log" | sort -u | head -20 || true
             grep -oE 'src/components/(maps/(passenger-vehicle-art-bho596|RegionalMapSurface)|map/PassengerMap|rides/active/ApoisTripInProgressPremium)\.tsx?\([0-9]+,[0-9]+\): error TS[0-9]+' "$log" | sort -u || true
             echo BHO594_COMPOSITION_FAILED_NO_APK
             exit 1
