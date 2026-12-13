@@ -32,8 +32,11 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='29d2e3d871dca1ab96e35ee2cc4bbbd76524fbb5'
+          pin='c4011a68ff4ddabb36bd6bd0723bbb82b09e1b25'
           files={
+              'quote-runtime-http-bho617.stage.sql':'199f98159dda9e8c99577d574a4ce2d316215f64',
+              'quote-runtime-http-bho617.local.mjs':'4288298265653f17c51371135f19b2fbd77ba6d9',
+              'quote-runtime-http-bho617.test.mjs':'951340ef08b12280515df96eb2c229ca3263cff1',
               'quote-runtime-bridge-bho615.stage.sql':'3bd1b73b87fa4ede5fe9e51997f0717b695bcc98',
               'quote-runtime-bridge-bho615.mjs':'59c2cdf71db5e18949ecb749793bdf8506ad0593',
               'quote-runtime-bridge-bho615.test.mjs':'a8d264ef6e59e91a182f6e9e459d6633b65f483d',
@@ -44,7 +47,7 @@ jobs:
               'quote-private-storage-bho611.stage.sql':'3e83bb39b6470265398ba6e5ce3219f5898ebb79',
               'quote-private-storage-bho611.rollback.sql':'692ad2c2c463a5a42619cddc3501bb9a70a5e3f7',
               'quote-private-storage-bho611.test.mjs':'2f84093c91012093f41a5600b06b5cb3703c63bb',
-              'quote-operational-http-bho607.test.mjs':'eab111c820d472703ed56b60f67a2d18d26b9e20',
+              'quote-operational-http-bho607.test.mjs':'d53543c7e20866fd81be1b3cc648f10310895140',
               'passenger-operational-http-bho605.local.mjs':'bf580d98e793c67ea769c776e0b8c12231e1991b',
               'official-quote-http-bho458.mjs':'611510f6a5858302c97331189eca5ff47b972f79',
               'ride-lifecycle-bho518.mjs':'d8e7cb4d7dbc7d25241f317b4e1e983721a93ae1',
@@ -143,6 +146,12 @@ jobs:
             exit 1
           fi
           grep -Fx 'BHO615_RESTRICTED_TRANSACTION_ASSERTIONS=15' "$root/bridge-test.log"
+          if ! env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/quote-runtime-http-bho617.test.mjs" "$root/status.json" >"$root/http-restricted-test.log" 2>&1; then
+            grep -E '^(BHO617_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+_REG_[0-9]+|BHO617_DIAG_(ASSERT|TYPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/http-restricted-test.log" || true
+            exit 1
+          fi
+          grep -Fx 'BHO617_HTTP_REGRESSION_ASSERTIONS=26' "$root/http-restricted-test.log"
+          grep -Fx 'BHO617_RESTRICTED_HTTP_ASSERTIONS=9' "$root/http-restricted-test.log"
       - name: Remove ephemeral private sources
         if: ${{ always() }}
         shell: bash
