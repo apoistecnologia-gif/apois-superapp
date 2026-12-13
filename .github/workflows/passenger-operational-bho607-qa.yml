@@ -32,8 +32,11 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='72a278b9de7bfe0f2a73dde08e98a7dc9689de09'
+          pin='f2df12857201aca6340ece3ff2b48f9e53c63b27'
           files={
+              'quote-runtime-bridge-bho615.stage.sql':'3bd1b73b87fa4ede5fe9e51997f0717b695bcc98',
+              'quote-runtime-bridge-bho615.mjs':'59c2cdf71db5e18949ecb749793bdf8506ad0593',
+              'quote-runtime-bridge-bho615.test.mjs':'a1fab6ae53b212dc07fa10b0c5ea1ef0fd6dfc4c',
               'quote-runtime-bho613.stage.sql':'0613bff8d0fd545e98f593fe5c45f8643fbd8b60',
               'quote-runtime-bho613.close-admission.sql':'9d3ce1c5692d4ad088e340631b197b0488cb9082',
               'quote-runtime-bho613.test.mjs':'a39296948a56df9f384973404512a7015fd040b0',
@@ -54,7 +57,7 @@ jobs:
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
               'quote-operational-store-bho604.test.mjs':'d787807b4cbc81cd64fd808aaf580e360d725a69',
               'quote-operational-write-bho604.candidate.mjs':'d60252696ff50eb535f5a2d73d7c55cea4030a0e',
-              'quote-operational-store-bho604.candidate.mjs':'5b2dad581ea5f0d13985582fb737a826ba631e59',
+              'quote-operational-store-bho604.candidate.mjs':'c84bdfeb1c0f6c50c2401b04ee60a1ff2b0eba5b',
               'operational-ride-projection-bho598.mjs':'d167d0e3d7ee846b3c24e8fa75338d6e9ca033c3',
               'public-ride-projection-bho505.qa.sql':'6b88e7cd3e7df0389b5184f626c71cf1525dbccc',
               'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
@@ -135,6 +138,11 @@ jobs:
             exit 1
           fi
           grep -Fx 'BHO613_PRIVATE_RUNTIME_ASSERTIONS=17' "$root/runtime-test.log"
+          if ! env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/quote-runtime-bridge-bho615.test.mjs" "$root/status.json" >"$root/bridge-test.log" 2>&1; then
+            grep -E '^(BHO615_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+|BHO615_DIAG_(ASSERT|TYPE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/bridge-test.log" || true
+            exit 1
+          fi
+          grep -Fx 'BHO615_RESTRICTED_TRANSACTION_ASSERTIONS=15' "$root/bridge-test.log"
       - name: Remove ephemeral private sources
         if: ${{ always() }}
         shell: bash
