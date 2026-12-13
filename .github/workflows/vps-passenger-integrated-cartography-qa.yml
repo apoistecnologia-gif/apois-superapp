@@ -38,7 +38,7 @@ jobs:
               'quote-session-postgres-bho504.mjs':'7cfb1347099e30c95374f5750ef8b10cab284ff4',
               'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
               'ride-lifecycle-bho534.test.mjs':'221de6dd18d5d6b1cc21b114f990e79c8a42bc37',
-              'bho559/ride-lifecycle-bho560.test.mjs':'fb7ebc9885d07684ac80dd681958c11992bd5498',
+              'bho559/ride-lifecycle-bho560.test.mjs':'d2c8edc9fb7d89d3bc0086e05525e21fa9fd4926',
               'bho559/operational-core-bho560.fixture.sql':'fa25e67f4f7ef3c2780335c1d8ece9dd80c9b2d0',
               'bho559/driver-contract-bho560.candidate.sql':'a2b230c97b97be7f62b9c4da0f22284dc1f8717d',
               'bho559/driver-contract-bho560.rollback.sql':'2d38a635afd30d2f315a364e299784c5e023a3ca',
@@ -103,7 +103,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  input_pin='bf76fcdcf4c30d89ca2a99e975c67651784cc964' if name.startswith('bho559/') else pin
+                  input_pin='115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') else pin
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -406,7 +406,7 @@ jobs:
           files={
               'apply-driver-confirmed-arrival-bho492.candidate.mjs':'925c904db5745458d0f8cdee1a4037b31a8b1cd2',
               'apply-driver-finish-composition-bho535.candidate.mjs':'0325889f43451e2cbc062258e4b84fb76671c6e3',
-              'driver-finish-composition-bho535.candidate.mjs':'92ef7f8e61d2fd7509f73171ae6a19453c1ad0bd',
+              'driver-finish-composition-bho535.candidate.mjs':'cb39916c06088cf11e273c061fe3cb0d130b72ab',
               'driver-finish-recovery-runtime-bho535.mjs':'b0031775479e8eba1b696c51772dcc521ff3a65e',
               'driver-finish-recovery-bho534.mjs':'294135297b5985786df281fc1e83fdc61bea34fc',
               'driver-finish-source-bho533.candidate.mjs':'38d0339edf2f542f59b75df9d6835711a3fabea9',
@@ -417,6 +417,8 @@ jobs:
               'driver-finish-journal-bho532.mjs':'7f13573fd541b55ea6ab0be15268e19a51ee537f',
               'driver-finish-edge-bho535.candidate.ts':'ebf431bb6ee6d6a6797463b095e50a448feef52b',
               'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
+              'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
+              'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -430,11 +432,12 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+pin)
+                  input_pin='115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
                   if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
-                  with (dest/name).open('xb') as out: out.write(raw)
+                  with (dest/pathlib.Path(name).name).open('xb') as out: out.write(raw)
           except urllib.error.HTTPError as e:
               raise SystemExit('BHO447_PRIVATE_INPUT_HTTP_'+str(e.code)) from None
           except Exception:
@@ -447,8 +450,10 @@ jobs:
           set -euo pipefail
           umask 077
           log="$RUNNER_TEMP/bho535-contract.log"
-          if ! bun "$RUNNER_TEMP/bho447-private/driver-finish-composition-bho535.test.mjs" >"$log" 2>&1; then echo BHO535_RUNTIME_EDGE_CONTRACT_FAILED; rm -f "$log"; exit 1; fi
-          grep -E '^BHO535_RUNTIME_EDGE_CONTRACT_ASSERTIONS=[1-9][0-9]*$' "$log"
+          if ! bun "$RUNNER_TEMP/bho447-private/driver-finish-dual-edge-bho561.test.mjs" >"$log" 2>&1; then echo BHO535_RUNTIME_EDGE_CONTRACT_FAILED; rm -f "$log"; exit 1; fi
+          grep -E '^BHO535_RUNTIME_EDGE_CONTRACT_ASSERTIONS=26$' "$log"
+          grep -E '^BHO561_DUAL_EDGE_COMPAT_ASSERTIONS=14$' "$log"
+          grep -E '^BHO561_STOP_POSITION_SOURCE_ASSERTIONS=11$' "$log"
           rm -f "$log"
       - name: Verify refined Motorista web and preserved shell without APK packaging
         env:
