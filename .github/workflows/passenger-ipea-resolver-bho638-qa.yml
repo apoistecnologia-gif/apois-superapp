@@ -1,0 +1,183 @@
+name: BHO638 IPEA endpoint resolver private integration QA
+# Public data plus pinned private candidate in ephemeral QA; no deployment or build.
+on:
+  push:
+    branches: [qa/public-driver-route-contract-20261207]
+    paths: [.github/workflows/passenger-ipea-resolver-bho638-qa.yml]
+permissions:
+  contents: read
+concurrency:
+  group: apois-public-ipea-resolver-bho638
+  cancel-in-progress: false
+jobs:
+  source:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/qa/public-driver-route-contract-20261207' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false }}
+    environment: apois-public-qa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Stage pinned private resolver only
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -B - <<'PY'
+          import os, pathlib, urllib.request, hashlib, base64, json
+          token=os.environ.get('QA_READ')
+          if not token: raise SystemExit('BHO638_READONLY_QA_SECRET_MISSING')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          repo='apoistecnologia-gif/apois-build-center'
+          pin='7453346454598f41a5045734b7e3f6800d31f6ec'
+          name='territory-ipea-bho638.candidate.mjs'
+          sha='18931eee26d133d279ce52289ef7ce101eed1a8c'
+          def get(path):
+              req=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+              with opener.open(req,timeout=30) as res:
+                  raw=res.read(2*1024*1024+1)
+              if len(raw)>2*1024*1024: raise ValueError()
+              return json.loads(raw)
+          try:
+              meta=get('')
+              if meta.get('id')!=1487144629 or meta.get('full_name')!=repo or meta.get('private') is not True: raise ValueError()
+              item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+pin)
+              if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
+              raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+              if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
+              dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho638-private'
+              dest.mkdir(mode=0o700,exist_ok=False)
+              with (dest/name).open('xb') as f: f.write(raw)
+          except Exception:
+              raise SystemExit('BHO638_PRIVATE_INPUT_REJECTED') from None
+          print('BHO638_PINNED_PRIVATE_INPUT_OK')
+          PY
+      - name: Acquire and validate full-resolution public IPEA candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export PIP_DISABLE_PIP_VERSION_CHECK=1
+          root=$(mktemp -d "$RUNNER_TEMP/bho637.XXXXXXXX")
+          trap 'rm -rf -- "$root"' EXIT
+          python3.12 -m venv "$root/venv"
+          "$root/venv/bin/pip" --quiet install --no-cache-dir --only-binary=:all: 'numpy==2.2.6' 'shapely==2.1.2' 'pyarrow==20.0.0'
+          "$root/venv/bin/python" -I -B - "$root" <<'PY'
+          import sys, pathlib, urllib.request, json, hashlib, re, subprocess, math
+          import pyarrow.parquet as pq
+          import pyarrow.compute as pc
+          import pyarrow as pa
+          from shapely import from_wkb, to_wkb
+          from shapely.geometry import Point
+          root=pathlib.Path(sys.argv[1])
+          base='https://api.github.com/repos/ipea/geobr_prep_data'
+          asset='municipalities_2025.parquet'
+          tag='v2.0.0'
+          def api(url):
+              req=urllib.request.Request(url,headers={'Accept':'application/vnd.github+json','User-Agent':'APOIS-public-data-QA'})
+              with urllib.request.urlopen(req,timeout=30) as res:
+                  assert res.url==url and res.status==200
+                  raw=res.read(4_000_001)
+              assert len(raw)<=4_000_000
+              return json.loads(raw)
+          release=api(base+'/releases/tags/'+tag)
+          assert release['tag_name']==tag and release['draft'] is False and release['prerelease'] is False
+          rid=release['id']
+          assert isinstance(rid,int) and rid>0
+          found=[]
+          for page in range(1,11):
+              rows=api(base+'/releases/'+str(rid)+'/assets?per_page=100&page='+str(page))
+              assert isinstance(rows,list)
+              found.extend(x for x in rows if x['name']==asset)
+              if len(rows)<100: break
+          else: raise RuntimeError('asset_catalog_bound')
+          assert len(found)==1
+          a=found[0]
+          url='https://github.com/ipea/geobr_prep_data/releases/download/'+tag+'/'+asset
+          assert a['browser_download_url']==url and a['state']=='uploaded'
+          size=a['size']; digest=a.get('digest','')
+          assert isinstance(size,int) and 100_000<size<=400_000_000
+          assert re.fullmatch(r'sha256:[a-f0-9]{64}',digest)
+          print('BHO637_IPEA_ASSET_METADATA_OK', 'id='+str(a['id']), 'size='+str(size),digest,flush=True)
+          target=root/asset
+          subprocess.run(['curl','--proto','=https','--proto-redir','=https','--max-redirs','3','--connect-timeout','20','--max-time','180','--max-filesize',str(size),'-fsSL','-o',str(target),url],check=True)
+          assert target.stat().st_size==size
+          with target.open('rb') as f: actual=hashlib.file_digest(f,'sha256').hexdigest()
+          assert digest=='sha256:'+actual=='sha256:50028b413b5afcfdcf34e50db63784627edfba695045e69df0cc51bb94f8b39c'
+          print('BHO637_IPEA_ASSET_DIGEST_OK',flush=True)
+          pf=pq.ParquetFile(target)
+          geo=json.loads(pf.schema_arrow.metadata[b'geo'])
+          assert geo['primary_column']=='geometry'
+          gmeta=geo['columns']['geometry']
+          assert gmeta['encoding']=='WKB'
+          crs=gmeta['crs']
+          assert crs.get('id',{}).get('authority')=='EPSG' and crs['id']['code']==4674
+          assert 5500<=pf.metadata.num_rows<=5700
+          codes={2611101:('PE','Petrolina'),2918407:('BA','Juazeiro')}
+          out={}
+          for batch in pf.iter_batches(batch_size=128,columns=['code_muni','name_muni','abbrev_state','year','geometry']):
+              selected=batch.filter(pc.is_in(batch.column(0),value_set=pa.array(list(codes),type=batch.column(0).type)))
+              for row in selected.to_pylist():
+                  code=int(row['code_muni'])
+                  uf,name=codes[code]
+                  assert code not in out and row['code_muni']==code and row['year']==2025
+                  assert row['abbrev_state']==uf and row['name_muni'].casefold()==name.casefold()
+                  g=from_wkb(row['geometry'])
+                  assert g.geom_type in ('Polygon','MultiPolygon') and g.is_valid and not g.is_empty
+                  assert all(math.isfinite(v) for v in g.bounds) and -74<=g.bounds[0]<g.bounds[2]<=-28 and -34<=g.bounds[1]<g.bounds[3]<=6
+                  out[code]=g
+                  (root/(str(code)+'.wkb')).write_bytes(to_wkb(g,byte_order=1,output_dimension=2))
+                  print('BHO637_IPEA_MUNICIPAL_GEOMETRY_OK',uf,code,'wkb_sha256='+hashlib.sha256(to_wkb(g,byte_order=1,output_dimension=2)).hexdigest(),flush=True)
+          assert set(out)==set(codes)
+          pe,ba=out[2611101],out[2918407]
+          for x,y,expected in [(-40.5031,-9.3891,2611101),(-40.5033,-9.4167,2918407),(-41.4667,-7.0769,None),(-39.3,-7.2,None)]:
+              p=Point(x,y)
+              matches=[code for code,g in out.items() if g.covers(p)]
+              assert matches==([] if expected is None else [expected])
+              if expected: assert out[expected].contains(p)
+          print('BHO637_IPEA_PUBLIC_POINTS_OK=4')
+          print('BHO637_IPEA_DERIVED_CANDIDATE_ONLY_NO_DEPLOYMENT')
+          g=out[2611101]
+          poly=g.geoms[0] if g.geom_type=='MultiPolygon' else g
+          x,y=poly.exterior.coords[0]
+          (root/'boundary.json').write_text(json.dumps({'lat':y,'lng':x}))
+          PY
+          cp "$RUNNER_TEMP/bho638-private/territory-ipea-bho638.candidate.mjs" "$root/"
+          cat > "$root/test.mjs" <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {createIpeaTerritoryCandidate,SOURCE_SHA256} from './territory-ipea-bho638.candidate.mjs';
+          const load=x=>readFileSync(new URL(x,import.meta.url));
+          const wkbByCode={'2611101':load('2611101.wkb'),'2918407':load('2918407.wkb')};
+          const config={sourceSha256:SOURCE_SHA256,wkbByCode};
+          const resolver=createIpeaTerritoryCandidate(config);
+          let n=0;
+          const check=v=>{if(!v)throw Error('assertion');n++};
+          const reject=fn=>{let ok=false;try{fn()}catch(e){ok=e.message==='route_scope_unverified'}check(ok)};
+          const pe={lat:-9.3891,lng:-40.5031},ba={lat:-9.4167,lng:-40.5033};
+          check(resolver.locate({...pe,city:'Juazeiro'}).municipalityCode==='2611101');
+          check(resolver.locate({...ba,uf:'PE'}).municipalityCode==='2918407');
+          check(resolver.resolveEndpoints([pe,ba]).map(x=>x.uf).join(',')==='PE,BA');
+          check(resolver.resolveEndpoints([ba,pe]).map(x=>x.uf).join(',')==='BA,PE');
+          reject(()=>resolver.locate({lat:-7.0769,lng:-41.4667}));
+          reject(()=>resolver.locate({lat:-7.2,lng:-39.3}));
+          reject(()=>resolver.locate(JSON.parse(load('boundary.json'))));
+          reject(()=>resolver.locate({lat:NaN,lng:0}));
+          reject(()=>resolver.resolveEndpoints([pe,ba,pe]));
+          reject(()=>createIpeaTerritoryCandidate({...config,sourceSha256:'0'.repeat(64)}));
+          const bad=Buffer.from(wkbByCode['2611101']);bad[bad.length-1]^=1;
+          reject(()=>createIpeaTerritoryCandidate({...config,wkbByCode:{...wkbByCode,'2611101':bad}}));
+          check(resolver.revision===createIpeaTerritoryCandidate(config).revision);
+          console.log('BHO638_ENDPOINT_RESOLVER_ASSERTIONS='+n);
+          JS
+          if node "$root/test.mjs" >"$root/test.log" 2>&1; then
+            grep -Fx 'BHO638_ENDPOINT_RESOLVER_ASSERTIONS=12' "$root/test.log"
+          else
+            echo BHO638_RESOLVER_TEST_FAILED
+            exit 1
+          fi
+      - name: Remove ephemeral private source
+        if: ${{ always() }}
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/bho638-private"
