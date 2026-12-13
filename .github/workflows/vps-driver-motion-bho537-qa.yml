@@ -247,6 +247,7 @@ jobs:
               'driver-tile-coverage-public-samples-bho543.json':'4f0508643e968b202ff1d62a63d23150d594db4b',
               'driver-tile-coverage-operator-bho543.candidate.mjs':'0d463ee7ec758d87bb91691be6453d215959244b',
               'driver-tile-coverage-operator-parent-bho543.candidate.py':'07430a366f150d7073e93b0c327d61e2217484b9',
+              'compose-driver-reviewed-web-recipe-bho545.candidate.mjs':'e28b0f3e9d6df44485b71421d9d01cc328d3968e',
               'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
               'apply-driver-precision-bho540.candidate.mjs':'2dad6712e21814553f6676ec60fe7e24d01a5867',
               'apply-driver-continuity-bho541.candidate.mjs':'9371203d89eacc840b10f94ced9ca6f8a12bc98b',
@@ -315,7 +316,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name in ('apply-driver-continuity-bho541.candidate.mjs','driver-continuity-bho541.test.mjs') else pin))
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+('1123281980f044ebe03d082dcdb4cb05be9b9401' if name=='compose-driver-reviewed-web-recipe-bho545.candidate.mjs' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name in ('apply-driver-continuity-bho541.candidate.mjs','driver-continuity-bho541.test.mjs') else pin)))
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
                   if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
@@ -565,20 +566,8 @@ jobs:
           anchor='python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" "$stage/.apois-qa307-vps-web.sh" "$GITHUB_WORKSPACE"'
           assert s.count(anchor)==1
           extra=r'''
-          python3 -B - "$stage/.apois-qa307-vps-web.sh" <<'BHO494PY'
-          import json,os,pathlib,sys
-          p=pathlib.Path(sys.argv[1])
-          assert p.name==".apois-qa307-vps-web.sh" and p.parent.name=="apois-qa307-official" and p.is_file() and not p.is_symlink()
-          root=pathlib.Path(os.environ["GITHUB_WORKSPACE"])
-          private=pathlib.Path(os.environ["RUNNER_TEMP"])/"bho447-private"/"apply-driver-confirmed-arrival-bho492.candidate.mjs"
-          needle="node "+json.dumps(str(root/"scripts/apply-driver-photo-preview-bho423.candidate.mjs"))+' "$MOTORISTA"'
-          s=p.read_text()
-          assert s.count(needle)==1 and s.index(needle)<s.index("bun run typecheck",s.index(needle))
-          assert "apply-driver-confirmed-arrival-bho492" not in s
-          finish=private.parent/"apply-driver-finish-composition-bho535.candidate.mjs"
-          assert finish.is_file() and not finish.is_symlink()
-          p.write_text(s.replace(needle,needle+"\nnode "+json.dumps(str(private))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(finish))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-motion-bho537.candidate.mjs"))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-course-bho538.candidate.mjs"))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-camera-bho539.candidate.mjs"))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-precision-bho540.candidate.mjs"))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-continuity-bho541.candidate.mjs"))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-scene-session-bho543.candidate.mjs"))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-scene-teardown-bho543.candidate.mjs"))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-hierarchy-bho542.candidate.mjs"))+' "$MOTORISTA"'+"\nnode "+json.dumps(str(private.parent/"apply-driver-road-cue-bho544.candidate.mjs"))+' "$MOTORISTA"'))
-          BHO494PY
+          node --check "$RUNNER_TEMP/bho447-private/compose-driver-reviewed-web-recipe-bho545.candidate.mjs"
+          node "$RUNNER_TEMP/bho447-private/compose-driver-reviewed-web-recipe-bho545.candidate.mjs" "$stage/.apois-qa307-vps-web.sh" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/bho447-private" >&3
           '''
           s=s.replace(anchor,anchor+"\n"+extra)
           cleanup_marker="rm -f -- \"$log\"' EXIT"
