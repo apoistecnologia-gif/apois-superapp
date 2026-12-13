@@ -31,8 +31,8 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='3897f329be174e2f5ba48a758ad000a980ec0db3'
-          files={'territory-ipea-bho638.candidate.mjs':'72dcf85db02daed6056d1d9ecbe582c4382cdfc7','territory-policy-bho639.candidate.mjs':'1c0b197ba61bb39c3003014a53a5ce63181fffd9','valhalla-maps-contract-bho523.pinned.mjs':'79a9a52cfeb15f58e5187f211bd8e0dbc393b1af'}
+          pin='eb6bc7fb7e447c46f98977259c2a2f0064a09c84'
+          files={'territory-ipea-bho638.candidate.mjs':'72dcf85db02daed6056d1d9ecbe582c4382cdfc7','territory-policy-bho639.candidate.mjs':'f9b2adc6e07bb6f041c3ea8944ccc62d79bdfe1a','valhalla-maps-contract-bho523.pinned.mjs':'79a9a52cfeb15f58e5187f211bd8e0dbc393b1af'}
           def get(path):
               req=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
               with opener.open(req,timeout=30) as res:
@@ -160,7 +160,7 @@ jobs:
           cp "$RUNNER_TEMP/bho638-private/territory-ipea-bho638.candidate.mjs" "$RUNNER_TEMP/bho638-private/territory-policy-bho639.candidate.mjs" "$RUNNER_TEMP/bho638-private/valhalla-maps-contract-bho523.pinned.mjs" "$root/"
           cat > "$root/test.mjs" <<'JS'
           import {readFileSync} from 'node:fs';
-          import {createTerritorialTariffCandidate,createTerritorialPilotAuthority,REGIONAL_GRAPH_REVISION} from './territory-policy-bho639.candidate.mjs';
+          import {createTerritorialTariffCandidate,createTerritorialPilotAuthority,REGIONAL_GRAPH_REVISION,APPROVED_HML_POLICY,createApprovedHmlTerritorialAuthority} from './territory-policy-bho639.candidate.mjs';
           import {encodeRegionalPolyline} from './valhalla-maps-contract-bho523.pinned.mjs';
           import {createIpeaTerritoryCandidate,SOURCE_SHA256} from './territory-ipea-bho638.candidate.mjs';
           const load=x=>readFileSync(new URL(x,import.meta.url));
@@ -237,11 +237,27 @@ jobs:
           await rejectAsync(()=>authority(status,status,[pe,{lat:-7.2,lng:-39.3},near]).engineRoute(req));
           await rejectAsync(()=>t2.engineRoute({...req,scope:'other'}));
           console.log('BHO641_SHAPE_TRANSPORT_ASSERTIONS='+n);
+          n=0;
+          const approved=createApprovedHmlTerritorialAuthority({...config,routeTransport:async()=>{throw Error('not_called')},policy:{...policy,pairs:[]}});
+          check(APPROVED_HML_POLICY.territoryRevision===resolver.revision&&Object.isFrozen(APPROVED_HML_POLICY)&&Object.isFrozen(APPROVED_HML_POLICY.pairs)&&APPROVED_HML_POLICY.pairs.every(Object.isFrozen));
+          const nearBA={lat:ba.lat+0.0001,lng:ba.lng};
+          for(const [origin,destination,code] of [[pe,near,'2611101'],[ba,nearBA,'2918407'],[pe,ba,'2611101'],[ba,pe,'2918407']]){
+           const region=approved.resolveRegion(a,{...i,origin,destination});
+           const coverage=approved.resolveCoverage(a,{profile:'auto',points:[origin,destination]});
+           check(region.municipalityCode===code&&coverage.allowed===true&&coverage.revision===region.revision&&region.scope===APPROVED_HML_POLICY.scope);
+          }
+          reject(()=>approved.resolveRegion(a,{...i,destination:{lat:-7.0769,lng:-41.4667}}));
+          reject(()=>approved.resolveRegion(a,{...i,category:'motos'}));
+          reject(()=>approved.resolveRegion(a,{...i,payment_method:'pix'}));
+          reject(()=>approved.resolveRegion(a,{...i,intermediates:[pe]}));
+          reject(()=>approved.resolveRegion({authorized:false},i));
+          console.log('BHO648_APPROVED_POLICY_ASSERTIONS='+n);
           JS
           if node "$root/test.mjs" >"$root/test.log" 2>&1; then
             grep -Fx 'BHO638_ENDPOINT_RESOLVER_ASSERTIONS=12' "$root/test.log"
             grep -Fx 'BHO639_POLICY_BINDING_ASSERTIONS=15' "$root/test.log"
             grep -Fx 'BHO641_SHAPE_TRANSPORT_ASSERTIONS=13' "$root/test.log"
+            grep -Fx 'BHO648_APPROVED_POLICY_ASSERTIONS=10' "$root/test.log"
           else
             echo BHO638_RESOLVER_TEST_FAILED
             exit 1
