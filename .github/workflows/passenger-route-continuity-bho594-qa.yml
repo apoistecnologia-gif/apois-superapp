@@ -41,7 +41,7 @@ jobs:
           pin='2817568dfc535e255a65d26c4ccf1239c6d4c40d'
           files={
               'compose-passenger-active-bho468.qa.mjs':'c7e07b7f759dd209c849e3b9ccae0fb5cf0abe9f',
-              'apply-passenger-vehicle-layout-bho596.candidate.mjs':'5740eba35126e249ab05e2259cc7ee13ff0e4c3b',
+              'apply-passenger-vehicle-layout-bho596.candidate.mjs':'2bf27fa23a292aae9fe06f0c678c361459deb037',
               'passenger-vehicle-art-bho596.ts':'7259f07c5e1e830bcb11f8fa4a69b510adaf930a',
               'apply-passenger-map-continuity-bho595.candidate.mjs':'b882006029150b5342521d8cd37dea74b51041fa',
               'passenger-map-continuity-bho595.test.mjs':'4c21bcdabb59de1d511518c1cc893301ed58ddf3',
@@ -98,7 +98,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  input_pin='d66c99a561d66c66d2ce431004ecd68db97848b6' if name in ('apply-passenger-vehicle-layout-bho596.candidate.mjs','passenger-vehicle-art-bho596.ts','apply-passenger-map-continuity-bho595.candidate.mjs','passenger-map-continuity-bho595.test.mjs','compose-passenger-active-bho468.qa.mjs','apply-passenger-route-continuity-bho593.candidate.mjs','passenger-route-continuity-bho594.test.mjs','apply-passenger-numbered-entrance-bho481.candidate.mjs','passenger-numbered-entrance-bho480.mjs') else pin
+                  input_pin='c80c176c6fa924e022535f4b58479a9f62ee3dfd' if name in ('apply-passenger-vehicle-layout-bho596.candidate.mjs','passenger-vehicle-art-bho596.ts','apply-passenger-map-continuity-bho595.candidate.mjs','passenger-map-continuity-bho595.test.mjs','compose-passenger-active-bho468.qa.mjs','apply-passenger-route-continuity-bho593.candidate.mjs','passenger-route-continuity-bho594.test.mjs','apply-passenger-numbered-entrance-bho481.candidate.mjs','passenger-numbered-entrance-bho480.mjs') else pin
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
