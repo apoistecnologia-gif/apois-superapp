@@ -95,8 +95,8 @@ jobs:
           test "$(git hash-object scripts/verify-driver-hud-geometry-bho324.candidate.py)" = ea92bb834f387449656ee6f0331911534f3fdbd0
           python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("scripts/verify-driver-hud-geometry-bho324.candidate.py").read_text())'
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 5fac4ad184db7c35b748b773f429c21a04dbd59f
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 164eae0d87c425e95f43fba69eaafaecf7516b6a
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 1314b7b5bac0cc49be3117173f85bd2b1cc37c42
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 7f843f61fc3526a4ff88cb7867cfee5f724ea16e
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           echo BHO407_OFFICIAL_RECIPE_PINS_AND_SYNTAX_OK_NO_EMISSION
           test ! -e release/driver-build-request.json
