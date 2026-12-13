@@ -31,8 +31,8 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='1057134701e8651c21341d21e1c86bf6c29a6dc5'
-          files={'territory-ipea-bho638.candidate.mjs':'18931eee26d133d279ce52289ef7ce101eed1a8c','territory-policy-bho639.candidate.mjs':'dce6edcc9f622db0979317b32e6294246526f795'}
+          pin='3897f329be174e2f5ba48a758ad000a980ec0db3'
+          files={'territory-ipea-bho638.candidate.mjs':'72dcf85db02daed6056d1d9ecbe582c4382cdfc7','territory-policy-bho639.candidate.mjs':'1c0b197ba61bb39c3003014a53a5ce63181fffd9','valhalla-maps-contract-bho523.pinned.mjs':'79a9a52cfeb15f58e5187f211bd8e0dbc393b1af'}
           def get(path):
               req=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
               with opener.open(req,timeout=30) as res:
@@ -70,7 +70,9 @@ jobs:
           import pyarrow.compute as pc
           import pyarrow as pa
           from shapely import from_wkb, to_wkb
-          from shapely.geometry import Point
+          from shapely.geometry import Point, LineString
+          from shapely.ops import unary_union
+          import random
           root=pathlib.Path(sys.argv[1])
           base='https://api.github.com/repos/ipea/geobr_prep_data'
           asset='municipalities_2025.parquet'
@@ -143,11 +145,23 @@ jobs:
           poly=g.geoms[0] if g.geom_type=='MultiPolygon' else g
           x,y=poly.exterior.coords[0]
           (root/'boundary.json').write_text(json.dumps({'lat':y,'lng':x}))
+          # Independent GEOS oracle: find an interior-to-interior chord leaving the union.
+          union=unary_union(list(out.values()))
+          rng=random.Random(641)
+          xmin,ymin,xmax,ymax=pe.bounds
+          samples=[]
+          for _ in range(300):
+              pt=Point(rng.uniform(xmin,xmax),rng.uniform(ymin,ymax))
+              if pe.contains(pt): samples.append(pt)
+          chord=next(((a,b) for i,a in enumerate(samples) for b in samples[i+1:] if not union.covers(LineString([a,b]))),None)
+          assert chord is not None
+          (root/'chord.json').write_text(json.dumps([{'lat':p.y,'lng':p.x} for p in chord]))
           PY
-          cp "$RUNNER_TEMP/bho638-private/territory-ipea-bho638.candidate.mjs" "$RUNNER_TEMP/bho638-private/territory-policy-bho639.candidate.mjs" "$root/"
+          cp "$RUNNER_TEMP/bho638-private/territory-ipea-bho638.candidate.mjs" "$RUNNER_TEMP/bho638-private/territory-policy-bho639.candidate.mjs" "$RUNNER_TEMP/bho638-private/valhalla-maps-contract-bho523.pinned.mjs" "$root/"
           cat > "$root/test.mjs" <<'JS'
           import {readFileSync} from 'node:fs';
-          import {createTerritorialTariffCandidate} from './territory-policy-bho639.candidate.mjs';
+          import {createTerritorialTariffCandidate,createTerritorialPilotAuthority,REGIONAL_GRAPH_REVISION} from './territory-policy-bho639.candidate.mjs';
+          import {encodeRegionalPolyline} from './valhalla-maps-contract-bho523.pinned.mjs';
           import {createIpeaTerritoryCandidate,SOURCE_SHA256} from './territory-ipea-bho638.candidate.mjs';
           const load=x=>readFileSync(new URL(x,import.meta.url));
           const wkbByCode={'2611101':load('2611101.wkb'),'2918407':load('2918407.wkb')};
@@ -195,10 +209,39 @@ jobs:
           check(create({...policy,revision:'qa-v2'}).revision!==t.revision);
           check(create({...policy,pairs:[...policy.pairs,['2918407','2611101']]}).resolveRegion(a,{...i,origin:ba,destination:pe}).municipalityCode==='2918407');
           console.log('BHO639_POLICY_BINDING_ASSERTIONS='+n);
+          n=0;
+          const near={lat:pe.lat+0.0001,lng:pe.lng};
+          check(resolver.coversRoute([pe,near]));
+          const chord=JSON.parse(load('chord.json'));
+          check(chord.every(p=>resolver.locate(p).municipalityCode==='2611101'));
+          reject(()=>resolver.coversRoute(chord));
+          reject(()=>resolver.coversRoute([pe,{lat:-7.2,lng:-39.3},near]));
+          reject(()=>resolver.coversRoute([pe,{lat:NaN,lng:0}]));
+          const status={version:'3.6.3',tileset_last_modified:1796166775};
+          const localPolicy={...policy,pairs:[['2611101','2611101']]};
+          const payload={costing:'auto',shape_format:'polyline6',locations:[{lat:pe.lat,lon:pe.lng},{lat:near.lat,lon:near.lng}]};
+          const shapeRaw=points=>({trip:{status:0,legs:[{shape:encodeRegionalPolyline(points,6)}]}});
+          let transportCalls=0;
+          const authority=(before=status,after=status,points=[pe,near])=>createTerritorialPilotAuthority({...config,policy:localPolicy,routeTransport:async()=>{transportCalls++;return {statusBefore:before,statusAfter:after,raw:shapeRaw(points)}}});
+          const t2=authority();
+          const reg=t2.resolveRegion(a,{...i,destination:near});
+          check(t2.resolveCoverage(a,{profile:'auto',points:[pe,near]}).revision===reg.revision);
+          const req={scope:policy.scope,graphRevision:REGIONAL_GRAPH_REVISION,payload};
+          const verified=await t2.engineRoute(req);
+          check(verified.graphRevision===REGIONAL_GRAPH_REVISION&&verified.scope===policy.scope&&transportCalls===1);
+          async function rejectAsync(fn){let ok=false;try{await fn()}catch(e){ok=e.message==='route_scope_unverified'}check(ok)}
+          await rejectAsync(()=>t2.engineRoute({...req,graphRevision:'client-supplied'}));
+          check(transportCalls===1);
+          await rejectAsync(()=>authority({...status,tileset_last_modified:1}).engineRoute(req));
+          await rejectAsync(()=>authority(status,{...status,version:'3.6.4'}).engineRoute(req));
+          await rejectAsync(()=>authority(status,status,[pe,{lat:-7.2,lng:-39.3},near]).engineRoute(req));
+          await rejectAsync(()=>t2.engineRoute({...req,scope:'other'}));
+          console.log('BHO641_SHAPE_TRANSPORT_ASSERTIONS='+n);
           JS
           if node "$root/test.mjs" >"$root/test.log" 2>&1; then
             grep -Fx 'BHO638_ENDPOINT_RESOLVER_ASSERTIONS=12' "$root/test.log"
             grep -Fx 'BHO639_POLICY_BINDING_ASSERTIONS=15' "$root/test.log"
+            grep -Fx 'BHO641_SHAPE_TRANSPORT_ASSERTIONS=13' "$root/test.log"
           else
             echo BHO638_RESOLVER_TEST_FAILED
             exit 1
