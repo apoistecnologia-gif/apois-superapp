@@ -1,0 +1,125 @@
+name: BHO607 Passenger integrated local operational HTTP dispatch QA
+# Reuse this historical Passenger QA workflow only on the approved public QA branch.
+# No APK, release, signing, upload, deployment, ledger or operational service.
+on:
+  push:
+    branches: [qa/public-driver-route-contract-20261207]
+    paths: [.github/workflows/passenger-operational-bho607-qa.yml]
+permissions:
+  contents: read
+concurrency:
+  group: apois-public-passenger-independent-qa
+  cancel-in-progress: false
+jobs:
+  integrated:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/qa/public-driver-route-contract-20261207' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false }}
+    environment: apois-public-qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Stage only pinned private QA source files
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -B - <<'PY'
+          import os, pathlib, urllib.request, urllib.error, hashlib, base64, json
+          token=os.environ.get('QA_READ')
+          if not token: raise SystemExit('BHO447_READONLY_QA_SECRET_MISSING')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          repo='apoistecnologia-gif/apois-build-center'
+          pin='35e1003d275a22fd654756466fe97768bee545f5'
+          files={
+              'quote-operational-integrated-bho607.test.mjs':'c2de3f7d38e1dd9edfb25b6cb78ed0b74954c17b',
+              'quote-operational-http-bho607.test.mjs':'eab111c820d472703ed56b60f67a2d18d26b9e20',
+              'passenger-operational-http-bho605.local.mjs':'bf580d98e793c67ea769c776e0b8c12231e1991b',
+              'official-quote-http-bho458.mjs':'611510f6a5858302c97331189eca5ff47b972f79',
+              'ride-lifecycle-bho518.mjs':'d8e7cb4d7dbc7d25241f317b4e1e983721a93ae1',
+              'dispatch-engine-bho506.ts':'5c7880e68e7334ad07d1e4460c3bd92c69fa5e2b',
+              'ride-request-bho506.ts':'15c9aef7a7279812bbc484c7d4998788d71fe5df',
+              'dispatch-worker-bho506.qa.sql':'4e61c2e19310d95d5cc5609fb0c71e4ddcc64190',
+              'passenger-official-pricing-bho462.mjs':'2d83470b423f761b03bedd3ec1dc8ab58e8b6ce2',
+              'passenger-quote-transport-bho458.mjs':'b39a45f28dc556d3df767d04cf0ad5f571d6e81d',
+              'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
+              'official-quote-service-bho503.mjs':'08e35e98629140a48ae88251059412fd54693355',
+              'quote-operational-store-bho604.test.mjs':'d787807b4cbc81cd64fd808aaf580e360d725a69',
+              'quote-operational-write-bho604.candidate.mjs':'d60252696ff50eb535f5a2d73d7c55cea4030a0e',
+              'quote-operational-store-bho604.candidate.mjs':'5b2dad581ea5f0d13985582fb737a826ba631e59',
+              'operational-ride-projection-bho598.mjs':'d167d0e3d7ee846b3c24e8fa75338d6e9ca033c3',
+              'public-ride-projection-bho505.qa.sql':'6b88e7cd3e7df0389b5184f626c71cf1525dbccc',
+              'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
+              'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
+              'quote-request-terminal-bho457.sql':'7df10e91013a9d1f5c25c83948d1d3f2d1d19104',
+              'official-quote-token-bho443.mjs':'e134b6680cbeccb2796864198de879ad54cd5e9a',
+              'official-quote-core-bho441.mjs':'8acbac2316bca6df5dc9a0c8d1cf369296f82e24',
+              'official-quote-wire-bho446.mjs':'e50b8d1756110a7b9934ad03fe04e1ee450437c4',
+          }
+          def get(path):
+              request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+              with opener.open(request,timeout=30) as res:
+                  raw=res.read(2*1024*1024+1)
+                  if len(raw)>2*1024*1024: raise ValueError()
+                  return json.loads(raw)
+          try:
+              meta=get('')
+              if meta.get('id')!=1487144629 or meta.get('full_name')!=repo or meta.get('private') is not True: raise ValueError()
+              dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
+              dest.mkdir(mode=0o700,exist_ok=False)
+              for name,sha in files.items():
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+pin)
+                  if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
+                  raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+                  if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
+                  with (dest/name).open('xb') as out: out.write(raw)
+          except urllib.error.HTTPError as e:
+              raise SystemExit('BHO447_PRIVATE_INPUT_HTTP_'+str(e.code)) from None
+          except Exception:
+              raise SystemExit('BHO447_PRIVATE_INPUT_REJECTED') from None
+          print('BHO447_PINNED_PRIVATE_INPUTS_OK')
+          PY
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.3.14'
+      - name: Verify operational transaction and HTTP dispatch
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          root=$(mktemp -d "$RUNNER_TEMP/bho502-local.XXXXXXXX")
+          log="$root/private.log"
+          mkdir -m 700 "$root/home" "$root/bin" "$root/project"
+          cli="$root/bin/supabase"
+          localcli() { env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" "$@"; }
+          cleanup() { if test -x "$cli"; then (cd "$root/project"; localcli stop --no-backup) >>"$log" 2>&1 || true; fi; rm -rf -- "$root"; }
+          trap cleanup EXIT
+          docker info >"$log" 2>&1 || { echo BHO502_DOCKER_UNAVAILABLE; exit 1; }
+          curl --proto '=https' --proto-redir '=https' -fsSL --max-time 180 -o "$root/cli.tar.gz" https://github.com/supabase/cli/releases/download/v3.6.0/supabase_3.6.0_linux_amd64.tar.gz
+          echo "cbba6a39960ff3b4ca8c8052c0ae41dd150d15f0fa50fe1d86e29e2e96890327  $root/cli.tar.gz" | sha256sum -c --status
+          tar -xzf "$root/cli.tar.gz" -C "$root/bin" supabase
+          cd "$root/project"
+          localcli --version >"$log" 2>&1
+          grep -q '3.6.0' "$log" || { echo BHO502_CLI_VERSION_REJECTED; exit 1; }
+          for cmd in init start status stop; do localcli "$cmd" --help >>"$log" 2>&1 || exit 1; done
+          localcli init >>"$log" 2>&1 || { echo BHO502_INIT_FAILED; exit 1; }
+          test ! -e supabase/.temp/project-ref || { echo BHO502_LINK_FORBIDDEN; exit 1; }
+          if ! timeout 900 env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" start --exclude studio,storage-api,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta >>"$log" 2>&1; then
+            echo BHO502_LOCAL_START_FAILED
+            exit 1
+          fi
+          localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
+          if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/quote-operational-integrated-bho607.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+            grep -Fx 'BHO604_OPERATIONAL_STORE_ASSERTIONS=11' "$root/test.log"
+            grep -Fx 'BHO607_OPERATIONAL_HTTP_ASSERTIONS=26' "$root/test.log"
+          else
+            grep -E '^(BHO605_FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|BHO605_DIAG_(ASSERT|TYPE|REFERENCE|OTHER|SQL_[0-9A-Z]{5}))$' "$root/test.log" || true
+            echo BHO605_FOCUSED_TEST_FAILED
+            exit 1
+          fi
+      - name: Remove ephemeral private sources
+        if: ${{ always() }}
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
