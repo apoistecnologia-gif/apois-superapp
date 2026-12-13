@@ -32,9 +32,12 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='35e1003d275a22fd654756466fe97768bee545f5'
+          pin='640c2867b0d43e8d9069c7273616284b37ffd044'
           files={
-              'quote-operational-integrated-bho607.test.mjs':'c2de3f7d38e1dd9edfb25b6cb78ed0b74954c17b',
+              'quote-operational-integrated-bho607.test.mjs':'e672f24a3103d189f838d5c87d41654a5935f4d5',
+              'quote-private-storage-bho611.stage.sql':'3e83bb39b6470265398ba6e5ce3219f5898ebb79',
+              'quote-private-storage-bho611.rollback.sql':'692ad2c2c463a5a42619cddc3501bb9a70a5e3f7',
+              'quote-private-storage-bho611.test.mjs':'2f84093c91012093f41a5600b06b5cb3703c63bb',
               'quote-operational-http-bho607.test.mjs':'eab111c820d472703ed56b60f67a2d18d26b9e20',
               'passenger-operational-http-bho605.local.mjs':'bf580d98e793c67ea769c776e0b8c12231e1991b',
               'official-quote-http-bho458.mjs':'611510f6a5858302c97331189eca5ff47b972f79',
@@ -111,6 +114,11 @@ jobs:
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
+          if ! env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/quote-private-storage-bho611.test.mjs" "$root/status.json" >"$root/stage-test.log" 2>&1; then
+            grep -E '^BHO611_FAILURE_STAGE_[A-Z_]+_COUNT_[0-9]+$' "$root/stage-test.log" || true
+            exit 1
+          fi
+          grep -Fx 'BHO611_PRIVATE_STAGE_ASSERTIONS=12' "$root/stage-test.log"
           if env -i PATH="$PATH" HOME="$root/home" CI=true timeout 120 bun "$RUNNER_TEMP/bho447-private/quote-operational-integrated-bho607.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
             grep -Fx 'BHO604_OPERATIONAL_STORE_ASSERTIONS=11' "$root/test.log"
             grep -Fx 'BHO607_OPERATIONAL_HTTP_ASSERTIONS=26' "$root/test.log"
