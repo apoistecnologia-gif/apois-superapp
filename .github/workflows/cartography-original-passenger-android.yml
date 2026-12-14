@@ -273,6 +273,7 @@ jobs:
               'apply-passenger-gps-retry-bho439.candidate.mjs':'c4ddd7c0833e4a8e3c5b6306b95d8dbf10547405',
               'apply-passenger-approved-overlays-bho691.candidate.mjs':'63986bf5b80bb5013989fc11270d33ef6b6c6613',
               'apply-ride-continuity-bho719.candidate.mjs':'ec9fecb39a50d3357d1f1828f6b6f540fee3e3fe',
+              'apply-passenger-suggestions-bho730.candidate.mjs':'f43f510fc9b1ca4100184f5397dc39e558e61171',
               'apply-passenger-address-presentation-bho714.candidate.mjs':'d4839f53313794edce5e20e453497f1db07fcb29',
           }
           def get(path):
@@ -287,7 +288,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  file_pin='750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '7f1fb2090e6e131801e80f8b80b50cd8e88afa69' if name=='apply-passenger-address-presentation-bho714.candidate.mjs' else pin
+                  file_pin='740534774aedf493edd0a22bc37c8eef42643f03' if name=='apply-passenger-suggestions-bho730.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '7f1fb2090e6e131801e80f8b80b50cd8e88afa69' if name=='apply-passenger-address-presentation-bho714.candidate.mjs' else pin
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -498,6 +499,12 @@ jobs:
             exit 1
           fi
           grep -Fx BHO719_PASSENGER_COMPOSED "$log"
+          if ! node "$RUNNER_TEMP/bho447-private/apply-passenger-suggestions-bho730.candidate.mjs" .work/corridas >"$log" 2>&1; then
+            grep -E "^Error: BHO730_[A-Z_]+$" "$log" || true
+            echo BHO730_SUGGESTIONS_FAILED
+            exit 1
+          fi
+          grep -Fx BHO730_NUMBERED_SUGGESTIONS_COMPOSED_CONTRACT_OK "$log"
           cleanup_overlay
           trap - EXIT
           cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
