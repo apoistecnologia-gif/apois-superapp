@@ -113,16 +113,16 @@ jobs:
           for cmd in init start status stop; do localcli "$cmd" --help >>"$log" 2>&1 || exit 1; done
           localcli init >>"$log" 2>&1 || { echo BHO502_INIT_FAILED; exit 1; }
           test ! -e supabase/.temp/project-ref || { echo BHO502_LINK_FORBIDDEN; exit 1; }
-          project_id="bho675-${GITHUB_RUN_ID}"
-          sed -i -E "s/^project_id = .*/project_id = \"$project_id\"/" supabase/config.toml
-          grep -Fx "project_id = \"$project_id\"" supabase/config.toml >/dev/null
-          db_container="supabase_db_$project_id"
-          if docker inspect "$db_container" >/dev/null 2>&1; then echo BHO675_LOCAL_CONTAINER_EXISTS; exit 1; fi
+          docker ps -a --format '{{.Names}}' | sort >"$root/containers-before"
           if ! timeout 900 env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" start --exclude studio,storage-api,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta >>"$log" 2>&1; then
             echo BHO502_LOCAL_START_FAILED
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
+          docker ps -a --format '{{.Names}}' | sort >"$root/containers-after"
+          comm -13 "$root/containers-before" "$root/containers-after" | grep -E '^supabase_db_[a-zA-Z0-9_-]+$' >"$root/db-containers" || true
+          test "$(wc -l <"$root/db-containers")" -eq 1 || { echo BHO676_LOCAL_CONTAINER_NOT_UNIQUE; exit 1; }
+          db_container=$(cat "$root/db-containers")
           docker port "$db_container" 5432/tcp | grep -Eq '^(127[.]0[.]0[.]1|0[.]0[.]0[.]0):54322$' || { echo BHO675_LOCAL_CONTAINER_PORT_REJECTED; exit 1; }
           if ! env -i PATH="$PATH" HOME="$root/home" CI=true BHO675_LOCAL_DB_CONTAINER="$db_container" timeout 180 bun "$RUNNER_TEMP/bho447-private/quote-security-bho668.composition.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
             grep -E '^BHO668_(FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|DIAG_(ASSERT|TYPE|OTHER|SQL_[0-9A-Z]{5})|STAGE_DIAG_(PERMISSION|MISSING|EXISTS|SYNTAX)|CATALOG_FINDINGS=[a-z_,]+)$' "$root/test.log" || true
