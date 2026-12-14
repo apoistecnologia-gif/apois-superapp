@@ -261,7 +261,7 @@ jobs:
               'apply-driver-scene-session-bho543.candidate.mjs':'22468588d7b8afc8fadc33d41cb11fd437edb535',
               'apply-driver-scene-teardown-bho543.candidate.mjs':'93ec2e293ec812af2e2e1d15ea3c267ff8f0568b',
               'apply-driver-hierarchy-bho542.candidate.mjs':'09450392d3c1389981d530cba7304e18271068d1',
-              'apply-ride-continuity-bho719.candidate.mjs':'c55ad785ab2d9229bdd393428dc6fd749ff8f2fc',
+              'apply-ride-continuity-bho719.candidate.mjs':'ec9fecb39a50d3357d1f1828f6b6f540fee3e3fe',
               'apply-driver-road-cue-bho544.candidate.mjs':'4be2bce859cef7a3b52899d2f4ded3b43e6fa66f',
               'OfflineInstallationWire.java':'8e3b3e518fe3fa73afb3325ad05d2b3a4e14fe5a',
               'OfflineInstallationKeyStore.java':'ef881b7d858074b4f0f1df536a265694bad37d82',
@@ -278,7 +278,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  input_pin='07f135f5950a4615a46c45eac3b50a8ff10ebf85' if name=='apply-ride-continuity-bho719.candidate.mjs' else '4b444275e3eaf2669ea904b65122956cccd2d9b8' if name=='bho559/insert-driver-contract-bho566.py' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs','OfflineInstallationWire.java','OfflineInstallationKeyStore.java') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
+                  input_pin='750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '4b444275e3eaf2669ea904b65122956cccd2d9b8' if name=='bho559/insert-driver-contract-bho566.py' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs','OfflineInstallationWire.java','OfflineInstallationKeyStore.java') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
