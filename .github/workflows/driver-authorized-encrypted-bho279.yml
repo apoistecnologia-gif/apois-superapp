@@ -166,7 +166,7 @@ jobs:
               'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
               'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
-              'bho559/insert-driver-contract-bho566.py':'adf3ad18437fe93e816ff524abf4a4d0eccc2c61',
+              'bho559/insert-driver-contract-bho566.py':'ad80864ddaa1311616ed9d7a4775b5e97f15feba',
               'apply-driver-motion-bho537.candidate.mjs':'cfa91f6a82f15966542f5de7a91a1f708245088a',
               'apply-driver-course-bho538.candidate.mjs':'a3a263b2966009fe3c95c2f7c6e247ec7d0d90c8',
               'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
@@ -176,6 +176,7 @@ jobs:
               'apply-driver-scene-teardown-bho543.candidate.mjs':'93ec2e293ec812af2e2e1d15ea3c267ff8f0568b',
               'apply-driver-hierarchy-bho542.candidate.mjs':'09450392d3c1389981d530cba7304e18271068d1',
               'apply-ride-continuity-bho719.candidate.mjs':'ec9fecb39a50d3357d1f1828f6b6f540fee3e3fe',
+              'apply-shared-poi-bho735.candidate.mjs':'6ef52eb7761353472b08e19fe1a48727637d169c',
               'apply-driver-road-cue-bho544.candidate.mjs':'4be2bce859cef7a3b52899d2f4ded3b43e6fa66f',
           }
           def get(path):
@@ -190,7 +191,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  input_pin='750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '96ab610bcdc2af389e964a4e39dbfeb0fd705587' if name=='bho559/insert-driver-contract-bho566.py' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
+                  input_pin='c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '6005ff6fe3df8fe04aa6db039ad54b4ec8dea3ef' if name=='bho559/insert-driver-contract-bho566.py' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
