@@ -1,4 +1,4 @@
-name: BHO697 Passenger official API binding
+name: BHO698 Official server source verification
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -38,48 +38,11 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='02e9ff37c01fbce77f4b00a3a5ebddee505b1401'
+          pin='dd8a52eef4dc67c242930581dbbb12c29c050a08'
           files={
-              'apply-passenger-shared-cartography-bho600.candidate.mjs':'9b65c7fab3629a068740a1316125759c28650c56',
-              'apply-driver-hierarchy-bho542.candidate.mjs':'09450392d3c1389981d530cba7304e18271068d1',
-              'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
-              'apply-driver-motion-bho537.candidate.mjs':'cfa91f6a82f15966542f5de7a91a1f708245088a',
-              'apply-passenger-trip-session-bho597.candidate.mjs':'ef49764e899e9b471c24fd6213fa375c80b229b9',
-              'apply-passenger-vehicle-layout-bho596.candidate.mjs':'2bf27fa23a292aae9fe06f0c678c361459deb037',
-              'passenger-vehicle-art-bho596.ts':'b0e8053519ab6b98061807192d9b69d93a787c74',
-              'apply-passenger-map-continuity-bho595.candidate.mjs':'b882006029150b5342521d8cd37dea74b51041fa',
-              'apply-passenger-route-continuity-bho593.candidate.mjs':'042a2d152aa6f9acc750c04e133c7c413b55c221',
-              'apply-passenger-numbered-entrance-bho481.candidate.mjs':'e979b53d842dac69fba7086612bd71e181361100',
-              'passenger-numbered-entrance-bho480.mjs':'299c102f0c17ca13fa6a9819f7f8f7e2e3452ac9',
-              'apply-passenger-numbered-address-bho479.candidate.mjs':'d55731b14aa4d2cc6396a561dc4da46a2c689513',
-              'apply-passenger-rural-retry-bho474.candidate.mjs':'a7545f56ca60e5d850f7efcffedd9e838ecdffce',
-              'apply-passenger-catalog-scope-bho465.candidate.mjs':'05c01a28dc706ac3f5dfe175c6a5d039fb111c8f',
-              'passenger-catalog-scope-bho465.mjs':'374a8dd7266dd3974346999dc1b1f65941ecb152',
-              'passenger-catalog-scope-bho465.d.mts':'64422c005914112e74d271104bdaffc5db2913e8',
-              'apply-passenger-review-scope-bho464.candidate.mjs':'b9bda91b5fc4a29f5a3e319f98488bd793e3fd63',
-              'passenger-review-scope-bho464.mjs':'bcab28f661520bc40b3bb8672a7c9a4d81ea7f1d',
-              'passenger-review-scope-bho464.d.mts':'f2a67c599f7934d0df4dc04293b48e940fdeeb2b',
-              'apply-passenger-quote-clock-bho463.candidate.mjs':'b7c574e74937bc11e25584a506a0a6df7c3b7ecf',
-              'passenger-quote-clock-bho463.mjs':'a3ce289d9953bcd6b5a1798557671b37ea14f556',
-              'passenger-quote-clock-bho463.d.mts':'bbd71c587916a210ddcbc0740c8b15079273512f',
-              'apply-passenger-pricing-bho462.candidate.mjs':'cc83e826464f94c748ef72c1dffece05e5edadea',
-              'passenger-official-pricing-bho462.mjs':'2d83470b423f761b03bedd3ec1dc8ab58e8b6ce2',
-              'passenger-official-pricing-bho462.d.mts':'0961a5676bfb434df60740cc1145220d3e17cbed',
-              'apply-passenger-single-price-bho436.candidate.mjs':'07fc9a3252b421ec184201de2cbafbfab9f87183',
-              'apply-passenger-pay-preview-bho437.candidate.mjs':'4f9f07c7e280574d4b26f25746d4ea30599bfdf5',
-              'apply-passenger-price-snapshot-bho438.candidate.mjs':'533949b899c6a274dedb154c23646a9ca564bdac',
-              'apois-pay-preview-methods.mjs':'3adffc2e65a1efbebaf1d255a29ce3837dff4062',
-              'apply-passenger-recovery-bho459.candidate.mjs':'210621b0007ab391cdd2a6ca03a06d87ef44ca71',
-              'passenger-pending-ride-bho456.mjs':'c8e1d10ed64a056b5d5fa0060bc1dfa592ae1941',
-              'passenger-pending-ride-bho456.d.mts':'54c95cf18294a3916f64eb9eff563fb9dfb6e981',
-              'passenger-quote-transport-bho458.mjs':'b39a45f28dc556d3df767d04cf0ad5f571d6e81d',
-              'passenger-quote-transport-bho458.d.mts':'f526e0662a839d5fcb5e52fba0b9eed5c25a7c27',
-              'passenger-quote-browser-bho459.ts':'68a449a55a65217ef9ed8bbee23145eb399dcc06',
-              'passenger-pending-panel-bho459.tsx':'e4d313aefbcea08a86cb2cdba12e7f4c4fca1cc5',
-              'apply-passenger-home-bho435.candidate.mjs':'9d687940be73efffd30ac14223cccf7686a15c1e',
-              'apply-passenger-gps-retry-bho439.candidate.mjs':'c4ddd7c0833e4a8e3c5b6306b95d8dbf10547405',
-              'compose-passenger-active-bho468.qa.mjs':'ab7b06b5c00604f7cd2b5357f9c180ad3eda8e9f',
-              'apply-passenger-approved-overlays-bho691.candidate.mjs':'63986bf5b80bb5013989fc11270d33ef6b6c6613',
+              'official-api-bho698.check.mjs':'45c9dac2c5e2bcf441718093965aeaed31cfb0d3',
+              'official-route-cutover-bho694.candidate.json':'4eb8a91b86a06ffd924381912a3ae2f9914fd0cf',
+              'official-request-terminal-bho696.candidate.sql':'ed29b899d7475528d585f3e12f38cd22e0a3b701',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -104,56 +67,22 @@ jobs:
               raise SystemExit('BHO447_PRIVATE_INPUT_REJECTED') from None
           print('BHO447_PINNED_PRIVATE_INPUTS_OK')
           PY
-      - name: Stage public source commits, only Passenger submodule
+      - name: Verify only changed server source and quote contract
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          export GIT_TERMINAL_PROMPT=0
-          root="$RUNNER_TEMP/bho447-source"
-          mkdir "$root"
-          checkout() {
-            local repo="$1" commit="$2" dir="$3"
-            git init -q "$dir"
-            git -C "$dir" remote add origin "https://github.com/apoistecnologia-gif/$repo.git"
-            git -C "$dir" -c credential.helper= -c http.extraHeader= fetch --quiet --no-tags --depth=1 origin "$commit"
-            git -C "$dir" checkout -q --detach FETCH_HEAD
-            test "$(git -C "$dir" rev-parse HEAD)" = "$commit"
-          }
-          checkout apois-superapp c96395de164e78109c0153d33b1276560a506771 "$root/baseline"
-          checkout apois-superapp ad2a09d8ec9d80d5012db5a4c57b9561f77222a4 "$root/migration"
-          checkout say-hello-buddy-23-84b5dcbf 81ba01c1fc82f40b7129cd22c4c66c2ab725655b "$root/transport"
-          checkout apois-superapp d1d0b75258c3b3a39ab73af2f11b475a95d6508c "$root/cnefe-verified"
-          git -C "$root/baseline" -c credential.helper= -c http.extraHeader= submodule update --init --depth 1 -- sources/apois-corridas-passageiro
-          test "$(git -C "$root/baseline/sources/apois-corridas-passageiro" rev-parse HEAD)" = 7b047f75a1a919a5336c0df6e0d60b14b02f2618
-          echo BHO447_PUBLIC_SOURCE_PINS_OK
-      - name: Isolate operational hosts and compose web only
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org; do
-            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
-          done
-          log=$(mktemp "$RUNNER_TEMP/bho447-log.XXXXXXXX")
+          root="$RUNNER_TEMP/bho447-private"
+          log=$(mktemp "$RUNNER_TEMP/bho698-log.XXXXXXXX")
           trap 'rm -f "$log"' EXIT
-          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-active-bho468.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
-            grep -Fx BHO697_OFFICIAL_API_BINDINGS_OK "$log"
-            grep -Fx BHO691_APPROVED_OVERLAYS_SOURCE_PREPARED_NO_BUILD "$log"
-            grep -Fx BHO594_ROUTE_CONTINUITY_SOURCE_BOUNDARY_OK "$log"
-            grep -Fx BHO595_MAP_CONTINUITY_SOURCE_BOUNDARY_OK "$log"
-            grep -Fx BHO596_VEHICLE_LAYOUT_SOURCE_BOUNDARY_OK "$log"
-            grep -Fx BHO597_SESSION_SCENE_SOURCE_BOUNDARY_OK "$log"
-            grep -Fx BHO600_SHARED_CARTOGRAPHY_SOURCE_BOUNDARY_OK "$log"
-            grep -Fx BHO468_ACTIVE_TYPECHECK_WEB_OK_NO_APK "$log"
+          if bun "$root/official-api-bho698.check.mjs" "$root/official-route-cutover-bho694.candidate.json" "$root/official-request-terminal-bho696.candidate.sql" >"$log" 2>&1; then
+            grep -Fx BHO698_THREE_EDGE_SOURCES_COMPILED_QUOTE_CONTRACT_OK "$log"
           else
-            grep -oE 'BHO593 (anchor drift|route scope anchor|unexpected route baseline|source boundary)|BHO594_ROUTE_CONTINUITY_SOURCE_BOUNDARY_OK|BHO481_ANCHOR_[0-9]+|BHO595_ANCHOR_REJECTED|BHO595_WORKSPACE|BHO595_INPUT|BHO596_ANCHOR_[0-9]+|BHO596_BOUNDARY|BHO596_WORKSPACE|BHO597_ANCHOR_[0-9]+|BHO597_WORKSPACE|BHO597_BOUNDARY|BHO600_[A-Z_]+|BHO542_ANCHOR_REJECTED|error TS[0-9]{4,5}' "$log" | sort -u | head -20 || true
-            grep -oE 'src/components/(maps/(passenger-vehicle-art-bho596|RegionalMapSurface)|map/PassengerMap|rides/active/ApoisTripInProgressPremium)\.tsx?\([0-9]+,[0-9]+\): error TS[0-9]+' "$log" | sort -u || true
-            echo BHO594_COMPOSITION_FAILED_NO_APK
+            echo BHO698_SOURCE_VERIFICATION_FAILED
+            grep -oE 'AssertionError|SyntaxError|TypeError|ReferenceError|quote_invalid|quote_unavailable|regional_route_invalid|tariff_invalid|network forbidden' "$log" | sort -u | head -10 || true
             exit 1
           fi
-          echo BHO691_SOURCE_ASSEMBLY_WEB_COMPLETE_NO_APK
-      - name: Remove all ephemeral inputs and generated output
+      - name: Remove all ephemeral inputs
         if: ${{ always() }}
         shell: bash
-        run: rm -rf -- "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho447-source" "$RUNNER_TEMP/apois-hml-visual-passenger"
+        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
