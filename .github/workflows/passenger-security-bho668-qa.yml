@@ -1,4 +1,4 @@
-name: BHO688 Passenger bounded runtime inventory
+name: BHO690 Passenger isolated dependency preparation
 # Disposable local database only; no hosted access, build, or dispatcher.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -32,7 +32,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='eda09435b5333f1ad5494ced6887e5ad2ca938f2'
+          pin='c88418597cd21bf272e2d2f2726a7a2fbd4e5f24'
           files={
               'quote-private-storage-bho611.stage.sql':'3e83bb39b6470265398ba6e5ce3219f5898ebb79',
               'quote-runtime-bho613.stage.sql':'0613bff8d0fd545e98f593fe5c45f8643fbd8b60',
@@ -45,7 +45,7 @@ jobs:
               'quote-security-bho662.tariff-lock.stage.sql':'b781fc238df858797914fb2479af101c9f18b239',
               'quote-security-bho668.composition.test.mjs':'3de50cf2bfaae9b85fb37ed163de02ab571de06e',
               'quote-territorial-bho684.probe.mjs':'f7481fc6f89818b468dac7c66b7229aa5d85c2f2',
-              'quote-territorial-bho687.fixture.mjs':'a5411c8516a72c1537d7dbe9258e7c5f59d3dffc',
+              'quote-territorial-bho687.fixture.mjs':'ff149de10ef62bb2a5ed79b154a9a04875007e51',
               'dispatch-original-bho680.sources.json':'fe19e01d7459382a8e01c90f9b63b2205897014d',
               'dispatch-original-scope-bho681.stage.sql':'45b2ba463dcc3ac1812208e6719d7e98b9945676',
               'quote-security-bho666.catalog-gate.test.mjs':'cb34f0c37a02178aa9c7176047dcf4a07943e0cd',
@@ -95,7 +95,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: '1.3.14'
-      - name: Inventory exact disposable runtime without repeating ride tests
+      - name: Prepare isolated Edge dependency reuse and exact runtime inputs
         shell: bash
         run: |
           set -euo pipefail
@@ -156,25 +156,67 @@ jobs:
             node --check "$RUNNER_TEMP/bho447-private/$name" >>"$log" 2>&1 || { echo BHO688_NEW_SOURCE_SYNTAX_REJECTED; exit 1; }
           done
           echo BHO688_NEW_SOURCE_SYNTAX_OK
+          # This public runner is disposable. Never use its default published ports on the VPS.
+          # Capture public image names and actual Edge cache location; no credentials or source in logs.
           comm -13 "$root/containers-before" "$root/containers-after" >"$root/local-containers"
-          python3 -B - "$root/local-containers" <<'PY'
+          python3 -B - "$root/local-containers" "$root/edge-inspect.json" <<'PY'
           import json,subprocess,sys,re
-          def read(*args): return subprocess.check_output(args,timeout=30,text=True)
           names=open(sys.argv[1]).read().splitlines()
-          if not names or any(not re.fullmatch(r'supabase_[a-zA-Z0-9_-]+',n) for n in names): raise SystemExit('BHO688_CONTAINER_NAMES_REJECTED')
-          total=0; seen=set()
+          edge=json.load(open(sys.argv[2]))[0]
+          allowed={'public.ecr.aws/supabase/'+x for x in ['gotrue','postgres','edge-runtime','mailpit','kong','postgrest']}
           for n in names:
-              c=json.loads(read('docker','inspect',n))[0]
-              im=json.loads(read('docker','image','inspect',c['Image']))[0]
-              digests=[d for d in im.get('RepoDigests',[]) if re.fullmatch(r'[A-Za-z0-9._/-]+@sha256:[a-f0-9]{64}',d)]
-              role=re.sub(r'^supabase_','',n).split('_')[0]
-              if not digests or not isinstance(im.get('Size'),int): raise SystemExit('BHO688_IMAGE_IDENTITY_REJECTED')
-              if im['Id'] not in seen: total+=im['Size'];seen.add(im['Id'])
-              stats=json.loads(read('docker','stats','--no-stream','--format','{{json .}}',n))
-              print('BHO688_SERVICE='+json.dumps({'role':role,'digests':digests,'bytes':im['Size'],'memory':stats['MemUsage'],'cpu':stats['CPUPerc'],'bindings':c['NetworkSettings']['Ports']},separators=(',',':')))
-          print('BHO688_UNIQUE_IMAGE_BYTES='+str(total))
-          print('BHO688_RUNTIME_INVENTORY_OK')
+              c=json.loads(subprocess.check_output(['docker','inspect',n],timeout=10,text=True))[0]
+              image=json.loads(subprocess.check_output(['docker','image','inspect',c['Image']],timeout=10,text=True))[0]
+              ref=c['Config']['Image']
+              if not any(ref.startswith(a+':') or ref.startswith(a+'@') for a in allowed): raise SystemExit('BHO690_UNEXPECTED_IMAGE')
+              print('BHO690_IMAGE_REF='+json.dumps({'ref':ref,'digests':image.get('RepoDigests',[])},separators=(',',':')))
+          for m in edge['Mounts']:
+              print('BHO690_EDGE_MOUNT='+json.dumps({'type':m['Type'],'destination':m['Destination'],'rw':m['RW']},separators=(',',':')))
+          env=dict(x.split('=',1) for x in edge['Config']['Env'] if '=' in x)
+          d=env.get('DENO_DIR','')
+          if d and not re.fullmatch(r'/[A-Za-z0-9._/-]+',d): raise SystemExit('BHO690_UNEXPECTED_CACHE_PATH')
+          print('BHO690_EDGE_DENO_DIR='+ (d or 'DEFAULT'))
           PY
+          echo "BHO690_BUN_BINARY_SHA256=$(sha256sum "$(command -v bun)" | cut -d' ' -f1)"
+          edge_container=$(cat "$root/edge-containers")
+          # First original dispatcher invocation deliberately rejects a malformed ride ID;
+          # it loads the exact public import but performs no SQL or push.
+          python3 -B - "$root/status.json" dispatch-ride <<'PY'
+          import json,sys,urllib.request,urllib.error
+          cfg=json.load(open(sys.argv[1]))
+          key=cfg['SERVICE_ROLE_KEY']
+          req=urllib.request.Request('http://127.0.0.1:54321/functions/v1/'+sys.argv[2],data=b'{}',headers={'Authorization':'Bearer '+key,'apikey':key,'Content-Type':'application/json'},method='POST')
+          try:
+              urllib.request.urlopen(req,timeout=60)
+          except urllib.error.HTTPError as e:
+              if e.code!=422 or json.loads(e.read()).get('error')!='invalid_ride_id': raise SystemExit('BHO690_PUBLIC_IMPORT_WARM_FAILED')
+          else: raise SystemExit('BHO690_PUBLIC_IMPORT_WARM_FAILED')
+          print('BHO690_ORIGINAL_DISPATCH_IMPORT_READY')
+          PY
+          # Inspect only cache directory candidates, never list or emit cached source.
+          docker exec "$edge_container" sh -c 'for p in "$DENO_DIR" /root/.cache/deno /home/deno/.cache/deno /home/deno/deno_dir /deno-dir; do if [ -n "$p" ] && [ -d "$p" ]; then printf "BHO690_CACHE_PATH=%s\n" "$p"; du -sk "$p" | awk "{print \$1}"; fi; done'
+          pid=$(docker inspect --format '{{.State.Pid}}' "$edge_container")
+          test "$pid" -gt 1
+          test "$(sudo readlink "/proc/$pid/ns/net")" != "$(readlink /proc/self/ns/net)"
+          # Remove external routes only within this fresh Edge container namespace.
+          # No host firewall/DNS changes. Docker-local service traffic remains possible.
+          sudo nsenter --target "$pid" --net ip -4 route flush table main default
+          sudo nsenter --target "$pid" --net ip -6 route flush table main default
+          test -z "$(sudo nsenter --target "$pid" --net ip -4 route show default)"
+          test -z "$(sudo nsenter --target "$pid" --net ip -6 route show default)"
+          # A DIFFERENT original function must load after external routes are gone.
+          # Use the anon JWT: its original handler must reject before any DB call.
+          python3 -B - "$root/status.json" <<'PY'
+          import json,sys,urllib.request,urllib.error
+          cfg=json.load(open(sys.argv[1])); key=cfg['ANON_KEY']
+          req=urllib.request.Request('http://127.0.0.1:54321/functions/v1/driver-redispatch-recovery',data=b'{}',headers={'Authorization':'Bearer '+key,'apikey':key,'Content-Type':'application/json'},method='POST')
+          try: urllib.request.urlopen(req,timeout=60)
+          except urllib.error.HTTPError as e:
+              if e.code!=401 or json.loads(e.read()).get('error')!='unauthorized': raise SystemExit('BHO690_OFFLINE_IMPORT_NOT_CONFIRMED')
+          else: raise SystemExit('BHO690_OFFLINE_IMPORT_NOT_CONFIRMED')
+          print('BHO690_ORIGINAL_RECOVERY_IMPORT_WITHOUT_DEFAULT_ROUTE_OK')
+          PY
+          echo BHO690_RUNTIME_INPUTS_PREPARED
       - name: Remove ephemeral private sources
         if: ${{ always() }}
         shell: bash
