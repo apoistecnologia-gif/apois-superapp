@@ -1,4 +1,4 @@
-name: APOIS original passenger cartography Android QA — VPS pilot
+name: APOIS Passageiro oficial — emissão privada Android
 # Device QA only: verified source and shell run 46576982445; external map gateway and ride creation not homologated.
 # Explicit private device QA build: managed Edge VPS installation confirmed; roster remains inactive.
 # Consolidated private Phase A release: both signed workflows share this path trigger; no SQL/pilot/push activation.
@@ -29,8 +29,9 @@ jobs:
       APOIS_REPO_TOKEN: ${{ secrets.APOIS_REPO_TOKEN }}
       CORRIDAS_VITE_SUPABASE_URL: ${{ secrets.CORRIDAS_VITE_SUPABASE_URL }}
       CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY }}
-      CORRIDAS_WEB_MAPS_API_KEY: ${{ secrets.CORRIDAS_WEB_MAPS_API_KEY }}
-      CORRIDAS_ANDROID_MAPS_API_KEY: ${{ secrets.CORRIDAS_ANDROID_MAPS_API_KEY }}
+      # Inert value only for historical intermediate web assembly; final bundle has no Maps key.
+      CORRIDAS_WEB_MAPS_API_KEY: OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY
+      CORRIDAS_ANDROID_MAPS_API_KEY: ""
       ENTREGAS_WEB_MAPS_API_KEY: ${{ secrets.ENTREGAS_WEB_MAPS_API_KEY }}
       ENTREGAS_GOOGLE_MAPS_MAP_ID: ${{ vars.ENTREGAS_GOOGLE_MAPS_MAP_ID }}
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
@@ -89,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           missing=0
-          for key in APOIS_REPO_TOKEN CORRIDAS_VITE_SUPABASE_URL CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY CORRIDAS_WEB_MAPS_API_KEY CORRIDAS_ANDROID_MAPS_API_KEY VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY
+          for key in APOIS_REPO_TOKEN CORRIDAS_VITE_SUPABASE_URL CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY
           do
             if [ -z "${!key:-}" ]; then
               echo "::error::GitHub secret ausente: $key"
@@ -99,9 +100,7 @@ jobs:
           if [ "$missing" -ne 0 ]; then
             exit 1
           fi
-          test "${CORRIDAS_WEB_MAPS_API_KEY: -6}" = "yRViDk" || { echo "::error::CORRIDAS_WEB_MAPS_API_KEY não corresponde à chave WebView homologada"; exit 1; }
-          test "${CORRIDAS_ANDROID_MAPS_API_KEY: -6}" = "av01xU" || { echo "::error::CORRIDAS_ANDROID_MAPS_API_KEY não corresponde à chave Android homologada"; exit 1; }
-          echo "[OK] Secrets mínimos presentes e chaves Maps conferidas pelos sufixos esperados"
+          echo "[OK] Secrets originais presentes; nenhuma chave Google Maps exigida"
 
       # Protect users and runner time: fail BEFORE costly builds when the
       # original QA identity is unavailable. An APK cannot be updated with
@@ -549,7 +548,7 @@ jobs:
           # The legacy viewport verifier expects the preserved Entregas module; public APK must not include it.
           MANIFEST="superapp/shell/android/app/src/main/AndroidManifest.xml"
           grep -Fq 'com.google.android.geo.API_KEY' "$MANIFEST"
-          echo "[OK] Android Cliente de teste criado; mapa Corridas usa fallback web por causa da assinatura debug"
+          echo "[OK] Android Cliente oficial preparado; cartografia própria e chave Maps vazia"
 
       - name: Restore persistent QA Android debug signing
         if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
@@ -590,8 +589,8 @@ jobs:
           test -s "$GRADLE_FILE"
           # Keep installable QA above historical 1.0.11-qa.1001 test builds.
           QA_VERSION_CODE="$((12000 + GITHUB_RUN_NUMBER))"
-          # Last verified privately distributed version: 12119 (run 47427010830).
-          test "$QA_VERSION_CODE" -gt 12135 || { echo "::error::Non-increasing passenger versionCode"; exit 1; }
+          # Last verified installed Passenger: 12172 (run 47734914898).
+          test "$QA_VERSION_CODE" -gt 12172 || { echo "::error::Non-increasing passenger versionCode"; exit 1; }
           sed -i -E "s/(versionCode[[:space:]]+)[0-9]+/\\1${QA_VERSION_CODE}/" "$GRADLE_FILE"
           sed -i -E "s/(versionName[[:space:]]+)\"[^\"]*\"/\\1\"1.0.11-corridas.${GITHUB_RUN_NUMBER}\"/" "$GRADLE_FILE"
           grep -Fq "versionCode ${QA_VERSION_CODE}" "$GRADLE_FILE"
@@ -675,9 +674,9 @@ jobs:
           echo "[OK] Cliente APK verified after Capacitor packaging: entrypoints, CSS and JS dependency graph"
           rm -rf "$TEMP_APK_ASSETS"
           trap - EXIT
-          cp "$APK" build/APOIS-Cliente-Corridas-TESTE.apk
-          test -s build/APOIS-Cliente-Corridas-TESTE.apk
-          echo "[OK] APK Cliente de teste gerado"
+          cp "$APK" build/APOIS-Cliente-Corridas.apk
+          test -s build/APOIS-Cliente-Corridas.apk
+          echo "[OK] APK Cliente oficial gerado para entrega privada"
 
       - name: Verify native Android startup on isolated offline emulator
         if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
@@ -686,12 +685,12 @@ jobs:
         run: |
           set -euo pipefail
           bash -n ../migration/scripts/cartography-only/android-offline-launch-smoke.sh
-          bash ../migration/scripts/cartography-only/android-offline-launch-smoke.sh 'build/APOIS-Cliente-Corridas-TESTE.apk' 'br.com.apois.app'
+          bash ../migration/scripts/cartography-only/android-offline-launch-smoke.sh 'build/APOIS-Cliente-Corridas.apk' 'br.com.apois.app'
       - name: Inspect final package and encrypt for private delivery
         if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         run: |
           set -euo pipefail
-          apk='build/APOIS-Cliente-Corridas-TESTE.apk'
+          apk='build/APOIS-Cliente-Corridas.apk'
           test -s "$apk"
           signer=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -1)
           "$signer" verify --print-certs "$apk" | grep -Fiq '3f7e522f8aacc663843714225077087c5ffd6c1c81a81866383ef8a12fde4609'
@@ -709,6 +708,9 @@ jobs:
                   assert any(marker in f for f in files), ('BHO6 missing in final APK', marker)
               print('BHO6_PILOT_FINAL_APK_MARKERS_VERIFIED')
               assert not any(b'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com' in f for f in files), 'legacy cartography endpoint in final module'
+              assert any(b'passenger-pricing-estimate' in f for f in files)
+              assert not any(b'request-ride-quote-hml' in f for f in files)
+              assert not any(b'OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY' in f for f in files)
               assert not any(b'sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE' in f for f in files)
               assert len([n for n in names if n.endswith('/ic_launcher.png')])>=5
               cfg=json.loads(z.read('assets/capacitor.config.json'))
@@ -749,15 +751,15 @@ jobs:
           mkdir -p "$tmp/package" "$RUNNER_TEMP/cartography-encrypted"
           cp "$apk" "$tmp/package/"
           cd "$tmp/package"
-          sha256sum 'APOIS-Cliente-Corridas-TESTE.apk' > SHA256SUMS
-          printf '%s\n' 'ORIGINAL_BASELINE=c96395de164e78109c0153d33b1276560a506771' 'CARTOGRAPHY_ONLY=false' 'SIGNED_NAVIGATION_RECEIPT_PILOT=false' 'NORMAL_AUTHENTICATED_RIDE_FLOW=true' 'DEVICE_TEST_REQUIRED=true' 'ACTIVE_GATEWAY=app-mainland-route-reverse-v3-20261203' 'PILOT_CITY_GATE_DISABLED=true' 'WESTERN_MARANHAO_VECTOR_COVERAGE_PENDING=true' 'CNEFE_VPS_REGIONAL_HML=true' 'OSM_SEARCH_V2_HML=true' 'VPS_EXTERNAL_PILOT_VERIFIED=true' 'MAP_GATEWAY_NETWORK_COVERAGE_REQUIRES_DEVICE_QA=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
+          sha256sum 'APOIS-Cliente-Corridas.apk' > SHA256SUMS
+          printf '%s\n' 'ORIGINAL_BASELINE=c96395de164e78109c0153d33b1276560a506771' 'CARTOGRAPHY_ONLY=false' 'SIGNED_NAVIGATION_RECEIPT_PILOT=false' 'NORMAL_AUTHENTICATED_RIDE_FLOW=true' 'DEVICE_TEST_REQUIRED=true' 'ACTIVE_GATEWAY=app-mainland-route-reverse-v3-20261203' 'PILOT_CITY_GATE_DISABLED=true' 'WESTERN_MARANHAO_VECTOR_COVERAGE_PENDING=true' 'CNEFE_VPS_REGIONAL_HML=true' 'OSM_SEARCH_V2_HML=true' 'OFFICIAL_BACKEND_BHO700_DEPLOYED=true' 'SIGNED_QUOTE_RUNTIME_DEVICE_VALIDATION_PENDING=true' 'MAP_GATEWAY_NETWORK_COVERAGE_REQUIRES_DEVICE_QA=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
           printf 'MIGRATION_COMMIT=%s\nBHO6_PILOT_FINAL_APK_MARKERS_VERIFIED=true\n' "$GITHUB_SHA" >> TEST-SCOPE.txt
-          tar -cf "$tmp/package.tar" 'APOIS-Cliente-Corridas-TESTE.apk' SHA256SUMS TEST-SCOPE.txt
+          tar -cf "$tmp/package.tar" 'APOIS-Cliente-Corridas.apk' SHA256SUMS TEST-SCOPE.txt
           openssl cms -encrypt -binary -aes-256-gcm -in "$tmp/package.tar" -outform DER -out "$RUNNER_TEMP/cartography-encrypted/passenger.cms" "$tmp/recipient.pem"
       - uses: actions/upload-artifact@v4
         if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         with:
-          name: apois-passenger-signed-receipt-encrypted-vps-pilot
+          name: apois-passenger-official-signed-receipt-encrypted
           path: ${{ runner.temp }}/cartography-encrypted/passenger.cms
           retention-days: 7
           if-no-files-found: error
