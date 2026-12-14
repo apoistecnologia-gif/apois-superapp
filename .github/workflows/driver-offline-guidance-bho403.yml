@@ -96,7 +96,7 @@ jobs:
           python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("scripts/verify-driver-hud-geometry-bho324.candidate.py").read_text())'
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
           test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 1314b7b5bac0cc49be3117173f85bd2b1cc37c42
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 7f843f61fc3526a4ff88cb7867cfee5f724ea16e
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = d05a47fb642e2f2ab00b0bb616089c1386af47ef
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           echo BHO407_OFFICIAL_RECIPE_PINS_AND_SYNTAX_OK_NO_EMISSION
           test ! -e release/driver-build-request.json
@@ -252,7 +252,7 @@ jobs:
               'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
               'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
-              'bho559/insert-driver-contract-bho566.py':'657c2216ca63500f27e8c92e736b96b9bcbaaf56',
+              'bho559/insert-driver-contract-bho566.py':'adf3ad18437fe93e816ff524abf4a4d0eccc2c61',
               'apply-driver-motion-bho537.candidate.mjs':'cfa91f6a82f15966542f5de7a91a1f708245088a',
               'apply-driver-course-bho538.candidate.mjs':'a3a263b2966009fe3c95c2f7c6e247ec7d0d90c8',
               'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
@@ -278,7 +278,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  input_pin='750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '4b444275e3eaf2669ea904b65122956cccd2d9b8' if name=='bho559/insert-driver-contract-bho566.py' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs','OfflineInstallationWire.java','OfflineInstallationKeyStore.java') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
+                  input_pin='750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '96ab610bcdc2af389e964a4e39dbfeb0fd705587' if name=='bho559/insert-driver-contract-bho566.py' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs','OfflineInstallationWire.java','OfflineInstallationKeyStore.java') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -315,7 +315,7 @@ jobs:
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           # Work only from an exact verified copy of the historical web QA recipe.
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 7f843f61fc3526a4ff88cb7867cfee5f724ea16e
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = d05a47fb642e2f2ab00b0bb616089c1386af47ef
           test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 1314b7b5bac0cc49be3117173f85bd2b1cc37c42
           test ! -e release/driver-build-request.json
           for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org; do
@@ -335,15 +335,6 @@ jobs:
           anchor='python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" "$stage/.apois-qa307-vps-web.sh" "$GITHUB_WORKSPACE"'
           assert s.count(anchor)==1
           extra='python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho566.py" "$stage/.apois-qa307-vps-web.sh"'
-          extra+="\n"+"""python3 -B - "$stage/.apois-qa307-vps-web.sh" "$RUNNER_TEMP/bho447-private" <<'PY719'
-          import pathlib,sys
-          p=pathlib.Path(sys.argv[1])
-          lines=p.read_text().splitlines(keepends=True)
-          found=[i for i,line in enumerate(lines) if 'apply-driver-road-cue-bho544.candidate.mjs' in line and line.startswith('node ')]
-          assert len(found)==1
-          lines.insert(found[0]+1,lines[found[0]].replace('apply-driver-road-cue-bho544.candidate.mjs','apply-ride-continuity-bho719.candidate.mjs'))
-          p.write_text(''.join(lines))
-          PY719"""
           s=s.replace(anchor,anchor+"\n"+extra)
           cleanup_marker="rm -f -- \"$log\"' EXIT"
           assert s.count(cleanup_marker)==1
