@@ -1,4 +1,4 @@
-name: BHO733 PE cutover kit self-test
+name: BHO738 national POI kit focal self-test
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
@@ -12,7 +12,7 @@ jobs:
     environment: apois-public-qa
     timeout-minutes: 5
     steps:
-      - name: Verify only pinned cutover kit without server access
+      - name: Verify only pinned national POI kits without server access
         env:
           QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
         shell: bash
@@ -25,8 +25,8 @@ jobs:
           python3 -B - <<'PY'
           import os,pathlib,urllib.request,hashlib,base64,json
           repo='apoistecnologia-gif/apois-build-center'
-          pin='1df487ffe6b8806aaba751f8e82f8b09f2a29a82'
-          files={'activate-bho733.admin.py':'bb1e22608a3f6708ef1608c1c9b6900cb18336c1'}
+          pin='630241d6abe17de7e2d8a904e61d6f7267d270c8'
+          files={'activate-national-poi-bho737.admin.py':'396ab3a2d3f3d48d3f95edd2120fe68d281e7748','receive-national-poi-bho736.py':'6aaf04f2d5846c6e458e932ba23f7dcdef12b186'}
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self,*a,**k): return None
           opener=urllib.request.build_opener(NoRedirect())
@@ -40,7 +40,7 @@ jobs:
               meta=get('')
               if meta.get('id')!=1487144629 or meta.get('private') is not True or meta.get('full_name')!=repo: raise ValueError()
               for name,sha in files.items():
-                  item=get('/contents/scripts/bho435-candidate/bho726-server/'+name+'?ref='+pin)
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+pin)
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
                   if item.get('sha')!=sha or item.get('type')!='file' or item.get('size')!=len(raw) or len(raw)>1048576 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
                   (pathlib.Path(os.environ['work'])/name).write_bytes(raw)
@@ -49,8 +49,43 @@ jobs:
           print('BHO731_PRIVATE_PINS_OK')
           PY
           unset QA_READ
-          if ! python3 -I -B "$work/activate-bho733.admin.py" --self-test >"$work/test.log" 2>&1; then
-            echo BHO733_CUTOVER_SELF_TEST_FAILED
+          if ! python3 -I -B - "$work" >"$work/test.log" 2>&1 <<'PY'
+          import pathlib,runpy,sys,tempfile,types,hashlib
+          p=pathlib.Path(sys.argv[1])
+          a=runpy.run_path(str(p/'activate-national-poi-bho737.admin.py'),run_name='bho738_cutover')
+          b=runpy.run_path(str(p/'receive-national-poi-bho736.py'),run_name='bho738_receive')
+          assert a['ARCHIVE']=='aabdc55e42684e933965c90e6d78d95f7490c424aee168a658ed09b1f7e46348' and a['SIZE']==2788242495
+          assert a['ARCHIVE'].encode() in a['STARTUP_BYTES']
+          assert a['RUN']==b['RUN']==49368363380 and a['COMMIT']==b['COMMIT']
+          src=b'import pathlib\ndef make_handler(root,manifest):\n    path=root/"nordeste.pmtiles"\n    size=path.stat().st_size\n    etag=\'"\'+manifest["nordeste.pmtiles"]+\'"\'\n    return path,size,etag\n'
+          old=a['patch'](src)
+          arg=types.SimpleNamespace(archive_sha256='a'*64,metadata_sha256='b'*64,archive_bytes=1900000000,release_id=1)
+          dest=a['target'](arg)
+          new=a['new_source'](old,arg,dest)
+          assert new.replace(str(dest).encode(),str(a['DEST']).encode()).replace(b'a'*64,a['ARCHIVE'].encode())==old
+          for invalid in (src,new,old+old):
+              try:a['new_source'](invalid,arg,dest)
+              except RuntimeError:pass
+              else:raise AssertionError('bad baseline accepted')
+          with tempfile.TemporaryDirectory() as t:
+              q=pathlib.Path(t)/'manifest';q.write_text('a'*64+'  brasil.pmtiles\n')
+              assert b['manifest'](q,{'brasil.pmtiles'})=={'brasil.pmtiles':'a'*64}
+              for bad in ('a'*64+'  ../bad\n','a'*64+'  brasil.pmtiles\n'+'b'*64+'  brasil.pmtiles\n'):
+                  q.write_text(bad)
+                  try:b['manifest'](q,{'brasil.pmtiles'})
+                  except RuntimeError:pass
+                  else:raise AssertionError('bad manifest accepted')
+              payload=b'PMTiles\x03'+b'x'*119
+              q.write_bytes(payload);q.chmod(0o444)
+              with q.open('rb') as f:a['archive_digest'](f,hashlib.sha256(payload).hexdigest(),len(payload))
+              with q.open('rb') as f:
+                  try:a['archive_digest'](f,'0'*64,len(payload))
+                  except RuntimeError:pass
+                  else:raise AssertionError('wrong hash accepted')
+          print('BHO738_NATIONAL_KIT_IMPORT_PATCH_DIGEST_OK')
+          PY
+          then
+            echo BHO738_FOCAL_SELF_TEST_FAILED
             exit 1
           fi
-          grep -Fx BHO733_OVERRIDE_SCOPE_OK "$work/test.log"
+          grep -Fx BHO738_NATIONAL_KIT_IMPORT_PATCH_DIGEST_OK "$work/test.log"
