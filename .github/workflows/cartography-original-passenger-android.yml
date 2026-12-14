@@ -768,3 +768,5 @@ jobs:
 # HML rebuild: verified map canvas dimensions and camera drag regression b97442e.
 
 # BHO703: owner-authorized private emission of the official Passenger APK; no Partner build, store publication, or financial activation.
+
+# BHO706: retry once following owner confirmation of the exact protected environment branch rule; approved recipe unchanged.
