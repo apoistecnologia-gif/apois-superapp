@@ -120,12 +120,7 @@ jobs:
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
           if ! env -i PATH="$PATH" HOME="$root/home" CI=true timeout 180 bun "$RUNNER_TEMP/bho447-private/quote-security-bho668.composition.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
             grep -E '^BHO668_(FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|DIAG_(ASSERT|TYPE|OTHER|SQL_[0-9A-Z]{5})|STAGE_DIAG_(PERMISSION|MISSING|EXISTS|SYNTAX)|CATALOG_FINDINGS=[a-z_,]+)$' "$root/test.log" || true
-            grep -E '^BHO669_SQL_LINE_[0-9]+_STATE_[0-9A-Z]{5}=25' "$root/test.log"
-      - name: Remove ephemeral private sources
-        if: ${{ always() }}
-        shell: bash
-        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
- "$root/test.log" || true
+            grep -E '^BHO669_SQL_LINE_[0-9]+_STATE_[0-9A-Z]{5}$' "$root/test.log" || true
             exit 1
           fi
           grep -Fx 'BHO668_COMPOSITION_ASSERTIONS=25' "$root/test.log"
