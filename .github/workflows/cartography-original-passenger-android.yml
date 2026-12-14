@@ -272,6 +272,7 @@ jobs:
               'apply-passenger-home-bho435.candidate.mjs':'9d687940be73efffd30ac14223cccf7686a15c1e',
               'apply-passenger-gps-retry-bho439.candidate.mjs':'c4ddd7c0833e4a8e3c5b6306b95d8dbf10547405',
               'apply-passenger-approved-overlays-bho691.candidate.mjs':'63986bf5b80bb5013989fc11270d33ef6b6c6613',
+              'apply-ride-continuity-bho719.candidate.mjs':'c55ad785ab2d9229bdd393428dc6fd749ff8f2fc',
               'apply-passenger-address-presentation-bho714.candidate.mjs':'d4839f53313794edce5e20e453497f1db07fcb29',
           }
           def get(path):
@@ -286,7 +287,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  file_pin='7f1fb2090e6e131801e80f8b80b50cd8e88afa69' if name=='apply-passenger-address-presentation-bho714.candidate.mjs' else pin
+                  file_pin='07f135f5950a4615a46c45eac3b50a8ff10ebf85' if name=='apply-ride-continuity-bho719.candidate.mjs' else '7f1fb2090e6e131801e80f8b80b50cd8e88afa69' if name=='apply-passenger-address-presentation-bho714.candidate.mjs' else pin
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -492,6 +493,7 @@ jobs:
             echo BHO714_ADDRESS_PRESENTATION_ANCHOR_FAILED
             exit 1
           fi
+          node "$RUNNER_TEMP/bho447-private/apply-ride-continuity-bho719.candidate.mjs" .work/corridas
           cleanup_overlay
           trap - EXIT
           cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
