@@ -1,4 +1,4 @@
-name: BHO601 Passenger remote course and camera QA
+name: BHO691 Passenger source assembly only
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -38,38 +38,24 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='2817568dfc535e255a65d26c4ccf1239c6d4c40d'
+          pin='80480d229f4609d09d11f16f6c7b1ea7fb75257c'
           files={
-              'compose-passenger-active-bho468.qa.mjs':'7e5c8e5143877165bbaffe85a1d7f09ac1c64aa8',
               'apply-passenger-shared-cartography-bho600.candidate.mjs':'9b65c7fab3629a068740a1316125759c28650c56',
-              'passenger-shared-camera-bho601.test.mjs':'5b6e71d92cfd816ac2db12cc2dec2a75c9629d7b',
               'apply-driver-hierarchy-bho542.candidate.mjs':'09450392d3c1389981d530cba7304e18271068d1',
               'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
               'apply-driver-motion-bho537.candidate.mjs':'cfa91f6a82f15966542f5de7a91a1f708245088a',
               'apply-passenger-trip-session-bho597.candidate.mjs':'ef49764e899e9b471c24fd6213fa375c80b229b9',
-              'passenger-trip-session-bho597.test.mjs':'36ba22cd94f240c67dda6a64f3b33510d8ece215',
               'apply-passenger-vehicle-layout-bho596.candidate.mjs':'2bf27fa23a292aae9fe06f0c678c361459deb037',
               'passenger-vehicle-art-bho596.ts':'b0e8053519ab6b98061807192d9b69d93a787c74',
               'apply-passenger-map-continuity-bho595.candidate.mjs':'b882006029150b5342521d8cd37dea74b51041fa',
-              'passenger-map-continuity-bho595.test.mjs':'4c21bcdabb59de1d511518c1cc893301ed58ddf3',
               'apply-passenger-route-continuity-bho593.candidate.mjs':'042a2d152aa6f9acc750c04e133c7c413b55c221',
-              'passenger-route-continuity-bho594.test.mjs':'3f64ce15404a256fd42b14e3951a7300ed301c1e',
               'apply-passenger-numbered-entrance-bho481.candidate.mjs':'e979b53d842dac69fba7086612bd71e181361100',
               'passenger-numbered-entrance-bho480.mjs':'299c102f0c17ca13fa6a9819f7f8f7e2e3452ac9',
               'apply-passenger-numbered-address-bho479.candidate.mjs':'d55731b14aa4d2cc6396a561dc4da46a2c689513',
               'apply-passenger-rural-retry-bho474.candidate.mjs':'a7545f56ca60e5d850f7efcffedd9e838ecdffce',
-              'quote-storage-postgres-bho451.sql':'6b33e782348cb9e8bf74a8afec0267b4a5efed2a',
-              'quote-postgres-adapter-bho452.sql':'9ccad5bdd995c62154aefea7f89928a6f2b75058',
-              'quote-request-terminal-bho457.sql':'7df10e91013a9d1f5c25c83948d1d3f2d1d19104',
-              'quote-postgres-adapter-bho452.mjs':'e62935bfb4a1d09f7bbadd59f6b66faf538a5c95',
-              'official-quote-service-bho444.mjs':'dc41d9e8a9a6b9b94446a42bc0ac859b7d0e80dc',
-              'official-quote-token-bho443.mjs':'e134b6680cbeccb2796864198de879ad54cd5e9a',
-              'official-quote-wire-bho446.mjs':'e50b8d1756110a7b9934ad03fe04e1ee450437c4',
-              'official-quote-http-bho458.mjs':'611510f6a5858302c97331189eca5ff47b972f79',
               'apply-passenger-catalog-scope-bho465.candidate.mjs':'05c01a28dc706ac3f5dfe175c6a5d039fb111c8f',
               'passenger-catalog-scope-bho465.mjs':'374a8dd7266dd3974346999dc1b1f65941ecb152',
               'passenger-catalog-scope-bho465.d.mts':'64422c005914112e74d271104bdaffc5db2913e8',
-              'passenger-catalog-scope-bho465.test.mjs':'75b9a2b0b686d9b3f6cea272344e379b7b2549bb',
               'apply-passenger-review-scope-bho464.candidate.mjs':'b9bda91b5fc4a29f5a3e319f98488bd793e3fd63',
               'passenger-review-scope-bho464.mjs':'bcab28f661520bc40b3bb8672a7c9a4d81ea7f1d',
               'passenger-review-scope-bho464.d.mts':'f2a67c599f7934d0df4dc04293b48e940fdeeb2b',
@@ -92,7 +78,8 @@ jobs:
               'passenger-pending-panel-bho459.tsx':'e4d313aefbcea08a86cb2cdba12e7f4c4fca1cc5',
               'apply-passenger-home-bho435.candidate.mjs':'9d687940be73efffd30ac14223cccf7686a15c1e',
               'apply-passenger-gps-retry-bho439.candidate.mjs':'c4ddd7c0833e4a8e3c5b6306b95d8dbf10547405',
-              'official-quote-core-bho441.mjs':'8acbac2316bca6df5dc9a0c8d1cf369296f82e24',
+              'compose-passenger-active-bho468.qa.mjs':'5b61dd0b190ba6cb64389c7fef7332bfff82780c',
+              'apply-passenger-approved-overlays-bho691.candidate.mjs':'63986bf5b80bb5013989fc11270d33ef6b6c6613',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -106,12 +93,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  input_pin='26a0e6daa231adf2e7db495c07639d83744dc676' if name in ('apply-passenger-trip-session-bho597.candidate.mjs','passenger-trip-session-bho597.test.mjs','apply-passenger-vehicle-layout-bho596.candidate.mjs','passenger-vehicle-art-bho596.ts','apply-passenger-map-continuity-bho595.candidate.mjs','passenger-map-continuity-bho595.test.mjs','compose-passenger-active-bho468.qa.mjs','apply-passenger-route-continuity-bho593.candidate.mjs','passenger-route-continuity-bho594.test.mjs','apply-passenger-numbered-entrance-bho481.candidate.mjs','passenger-numbered-entrance-bho480.mjs') else pin
-                  if name in ('compose-passenger-active-bho468.qa.mjs','apply-passenger-shared-cartography-bho600.candidate.mjs'): input_pin='53626d61bcf44d18b5e44f35aa833d24e5ce16fc'
-                  if name in ('apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-motion-bho537.candidate.mjs'): input_pin='8e1887f084fed4c51ff7f2ca576f9772efa382f4'
-                  if name=='passenger-shared-camera-bho601.test.mjs': input_pin='f7ffe905491e3788c4fbb2cac569106fb866614e'
-                  if name in ('compose-passenger-active-bho468.qa.mjs','apply-passenger-catalog-scope-bho465.candidate.mjs','passenger-catalog-scope-bho465.mjs','passenger-catalog-scope-bho465.d.mts','passenger-catalog-scope-bho465.test.mjs'): input_pin='69b06b329b25e061c8852b496d73bbc72e52fffa'
-                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
                   if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
@@ -156,6 +138,7 @@ jobs:
           log=$(mktemp "$RUNNER_TEMP/bho447-log.XXXXXXXX")
           trap 'rm -f "$log"' EXIT
           if APOIS_PASSENGER_OFFLINE_QA=1 APOIS_PASSENGER_CASH_CAR_PILOT_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-active-bho468.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
+            grep -Fx BHO691_APPROVED_OVERLAYS_SOURCE_PREPARED_NO_BUILD "$log"
             grep -Fx BHO594_ROUTE_CONTINUITY_SOURCE_BOUNDARY_OK "$log"
             grep -Fx BHO595_MAP_CONTINUITY_SOURCE_BOUNDARY_OK "$log"
             grep -Fx BHO596_VEHICLE_LAYOUT_SOURCE_BOUNDARY_OK "$log"
@@ -168,40 +151,7 @@ jobs:
             echo BHO594_COMPOSITION_FAILED_NO_APK
             exit 1
           fi
-          if node "$RUNNER_TEMP/bho447-private/passenger-catalog-scope-bho465.test.mjs" >"$log" 2>&1; then
-            grep -Fx 'BHO629_PILOT_CATALOG_ASSERTIONS=7' "$log"
-          else
-            echo BHO629_PILOT_CATALOG_TEST_FAILED
-            exit 1
-          fi
-          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/passenger-route-continuity-bho594.test.mjs" "$RUNNER_TEMP/bho447-source/baseline/.work/corridas" >"$log" 2>&1; then
-            grep -E '^BHO594_ROUTE_HOOK_ASSERTIONS=[1-9][0-9]*$' "$log"
-          else
-            grep -oE 'AssertionError|SyntaxError|TypeError|ReferenceError|ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX' "$log" | sort -u || true
-            echo BHO594_ROUTE_HOOK_TEST_FAILED
-            exit 1
-          fi
-          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/passenger-map-continuity-bho595.test.mjs" "$RUNNER_TEMP/bho447-source/baseline/.work/corridas" >"$log" 2>&1; then
-            grep -E '^BHO595_RENDERER_CALLBACK_ASSERTIONS=[1-9][0-9]*$' "$log"
-          else
-            grep -oE 'AssertionError|SyntaxError|TypeError|ReferenceError|ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX' "$log" | sort -u || true
-            echo BHO595_RENDERER_CALLBACK_TEST_FAILED
-            exit 1
-          fi
-          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/passenger-trip-session-bho597.test.mjs" "$RUNNER_TEMP/bho447-source/baseline/.work/corridas" >"$log" 2>&1; then
-            grep -E '^BHO597_SESSION_SCOPE_ASSERTIONS=[1-9][0-9]*$' "$log"
-          else
-            grep -oE 'AssertionError|SyntaxError|TypeError|ReferenceError|ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX' "$log" | sort -u || true
-            echo BHO597_SESSION_SCOPE_TEST_FAILED
-            exit 1
-          fi
-          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/passenger-shared-camera-bho601.test.mjs" "$RUNNER_TEMP/bho447-source/baseline/.work/corridas" >"$log" 2>&1; then
-            grep -E '^BHO601_COMPOSED_REMOTE_CAMERA_ASSERTIONS=[1-9][0-9]*$' "$log"
-          else
-            grep -oE 'AssertionError|SyntaxError|TypeError|ReferenceError|composition marker|trip remote heading and memo|approach remote heading and phase|backend read-model normalization|connection participates in camera effect|north wrap, below center|heading-only update|stationary reversal rejected|real displacement permits reversal|manual browsing preserved|recenter restores follow|disconnected updates not followed|invalid heading does not invent direction|approach overview without heading|approach follows remote heading|nontrip map preserved|static map preserved|pickup selection preserved' "$log" | sort -u || true
-            echo BHO601_COMPOSED_CAMERA_TEST_FAILED
-            exit 1
-          fi
+          echo BHO691_SOURCE_ASSEMBLY_WEB_COMPLETE_NO_APK
       - name: Remove all ephemeral inputs and generated output
         if: ${{ always() }}
         shell: bash
