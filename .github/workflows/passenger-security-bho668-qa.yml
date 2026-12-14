@@ -32,7 +32,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='ed7010ad94077be5124bcb657b9bb5b0f1efde83'
+          pin='deb6028b0292676e98cb972d88e18428720b3926'
           files={
               'quote-private-storage-bho611.stage.sql':'3e83bb39b6470265398ba6e5ce3219f5898ebb79',
               'quote-runtime-bho613.stage.sql':'0613bff8d0fd545e98f593fe5c45f8643fbd8b60',
@@ -43,7 +43,7 @@ jobs:
               'quote-security-bho660.stage.sql':'e843cdb3cfd6caa960f7175bc7f5a7c268d3f1ca',
               'quote-security-bho661.external.stage.sql':'72a7e9b25c971f7bdbc61c16c249f495abbbdeb3',
               'quote-security-bho662.tariff-lock.stage.sql':'b781fc238df858797914fb2479af101c9f18b239',
-              'quote-security-bho668.composition.test.mjs':'28e739847abfc181913fca0312fd1975712248f2',
+              'quote-security-bho668.composition.test.mjs':'74319f23335eb42a7ba9cefa6a609690105f539a',
               'quote-security-bho666.catalog-gate.test.mjs':'cb34f0c37a02178aa9c7176047dcf4a07943e0cd',
               'quote-security-bho655.preflight.sql':'db1d683fb364320a96b2ccfc9a5858150cd3b3f2',
               'quote-pilot-server-bho628.candidate.mjs':'ca53eced2f4f055f217339530d674d2a0930f406',
@@ -113,18 +113,25 @@ jobs:
           for cmd in init start status stop; do localcli "$cmd" --help >>"$log" 2>&1 || exit 1; done
           localcli init >>"$log" 2>&1 || { echo BHO502_INIT_FAILED; exit 1; }
           test ! -e supabase/.temp/project-ref || { echo BHO502_LINK_FORBIDDEN; exit 1; }
+          project_id="bho675-${GITHUB_RUN_ID}"
+          sed -i -E "s/^project_id = .*/project_id = \"$project_id\"/" supabase/config.toml
+          grep -Fx "project_id = \"$project_id\"" supabase/config.toml >/dev/null
+          db_container="supabase_db_$project_id"
+          if docker inspect "$db_container" >/dev/null 2>&1; then echo BHO675_LOCAL_CONTAINER_EXISTS; exit 1; fi
           if ! timeout 900 env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" start --exclude studio,storage-api,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta >>"$log" 2>&1; then
             echo BHO502_LOCAL_START_FAILED
             exit 1
           fi
           localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
-          if ! env -i PATH="$PATH" HOME="$root/home" CI=true timeout 180 bun "$RUNNER_TEMP/bho447-private/quote-security-bho668.composition.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+          docker port "$db_container" 5432/tcp | grep -Eq '^(127[.]0[.]0[.]1|0[.]0[.]0[.]0):54322$' || { echo BHO675_LOCAL_CONTAINER_PORT_REJECTED; exit 1; }
+          if ! env -i PATH="$PATH" HOME="$root/home" CI=true BHO675_LOCAL_DB_CONTAINER="$db_container" timeout 180 bun "$RUNNER_TEMP/bho447-private/quote-security-bho668.composition.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
             grep -E '^BHO668_(FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|DIAG_(ASSERT|TYPE|OTHER|SQL_[0-9A-Z]{5})|STAGE_DIAG_(PERMISSION|MISSING|EXISTS|SYNTAX)|CATALOG_FINDINGS=[a-z_,]+)$' "$root/test.log" || true
             grep -E '^BHO672_(MISSING|DENIED)_[A-Z_]+$' "$root/test.log" || true
+            grep -E '^BHO675_AUTH_(OWNER_AUTHORITY_REQUIRED|ACL_INCOMPLETE)$|^BHO674_HTTP_[0-9]{3}_[A-Z_]+$' "$root/test.log" || true
             grep -E '^BHO669_SQL_LINE_[0-9]+_STATE_[0-9A-Z]{5}$' "$root/test.log" || true
             exit 1
           fi
-          grep -Fx 'BHO668_COMPOSITION_ASSERTIONS=25' "$root/test.log"
+          grep -Fx 'BHO668_COMPOSITION_ASSERTIONS=34' "$root/test.log"
       - name: Remove ephemeral private sources
         if: ${{ always() }}
         shell: bash
