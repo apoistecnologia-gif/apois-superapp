@@ -32,7 +32,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='3c44f9e8c98b7fcfdc8b20d2d571a77a7b2ebb48'
+          pin='71c743f47361d5c264daa6d8ef383ad920fd442d'
           files={
               'quote-private-storage-bho611.stage.sql':'3e83bb39b6470265398ba6e5ce3219f5898ebb79',
               'quote-runtime-bho613.stage.sql':'0613bff8d0fd545e98f593fe5c45f8643fbd8b60',
@@ -45,7 +45,7 @@ jobs:
               'quote-security-bho662.tariff-lock.stage.sql':'b781fc238df858797914fb2479af101c9f18b239',
               'quote-territorial-bho684.probe.mjs':'f7481fc6f89818b468dac7c66b7229aa5d85c2f2',
               'quote-territorial-bho687.fixture.mjs':'ff149de10ef62bb2a5ed79b154a9a04875007e51',
-              'quote-territorial-bho690.supervisor.py':'cabb441e0d7a56b55cfaed17a24e4e9e77bcc3b6',
+              'quote-territorial-bho690.supervisor.py':'15ce69ee717e27d1d99ede9d055229c2e917ff75',
               'quote-valhalla-bridge-bho658.candidate.py':'29dea8e41d4eb29da9ea31679b0722925c9e8bce',
               'quote-valhalla-unix-bho650.candidate.mjs':'f720f78cae6d36f4ee10f93aeb380e71cc70f8c5',
               'territory-ipea-bho638.candidate.mjs':'72dcf85db02daed6056d1d9ecbe582c4382cdfc7',
