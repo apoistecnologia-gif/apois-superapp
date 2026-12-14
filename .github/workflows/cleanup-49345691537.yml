@@ -1,0 +1,23 @@
+name: Remove only owner-approved failed run logs
+on:
+  push:
+    branches: [hml/vps-cartography-apps-20261201]
+    paths: ['.github/workflows/cleanup-49345691537.yml']
+permissions:
+  actions: write
+jobs:
+  cleanup:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.event.repository.private == false && github.event.sender.id == 341550645 && github.event.before == '9df9c8b44edaeea9b86bdb200cb867ab55abee67' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Match one failed run and remove its logs only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          target=repos/apoistecnologia-gif/apois-superapp/actions/runs/49345691537
+          gh api "$target" | jq -e '.id==49345691537 and .repository.id==1338599783 and .head_sha=="33f2d455ef02be78cf4082d39e1f21b70e2efa89" and .conclusion=="failure" and .run_attempt==1 and .head_branch=="hml/vps-cartography-apps-20261201"' >/dev/null
+          gh api -X DELETE "$target/logs" --silent
+          gh api "$target" | jq -e '.id==49345691537 and .conclusion=="failure"' >/dev/null
+          echo APPROVED_LOGS_DELETED_RUN_PRESERVED
