@@ -1,4 +1,4 @@
-name: BHO691 Passenger source assembly only
+name: BHO697 Passenger official API binding
 # Reuse this historical Passenger QA workflow only on the approved public QA branch.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -38,7 +38,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='80480d229f4609d09d11f16f6c7b1ea7fb75257c'
+          pin='02e9ff37c01fbce77f4b00a3a5ebddee505b1401'
           files={
               'apply-passenger-shared-cartography-bho600.candidate.mjs':'9b65c7fab3629a068740a1316125759c28650c56',
               'apply-driver-hierarchy-bho542.candidate.mjs':'09450392d3c1389981d530cba7304e18271068d1',
@@ -78,7 +78,7 @@ jobs:
               'passenger-pending-panel-bho459.tsx':'e4d313aefbcea08a86cb2cdba12e7f4c4fca1cc5',
               'apply-passenger-home-bho435.candidate.mjs':'9d687940be73efffd30ac14223cccf7686a15c1e',
               'apply-passenger-gps-retry-bho439.candidate.mjs':'c4ddd7c0833e4a8e3c5b6306b95d8dbf10547405',
-              'compose-passenger-active-bho468.qa.mjs':'5b61dd0b190ba6cb64389c7fef7332bfff82780c',
+              'compose-passenger-active-bho468.qa.mjs':'ab7b06b5c00604f7cd2b5357f9c180ad3eda8e9f',
               'apply-passenger-approved-overlays-bho691.candidate.mjs':'63986bf5b80bb5013989fc11270d33ef6b6c6613',
           }
           def get(path):
@@ -137,7 +137,8 @@ jobs:
           done
           log=$(mktemp "$RUNNER_TEMP/bho447-log.XXXXXXXX")
           trap 'rm -f "$log"' EXIT
-          if APOIS_PASSENGER_OFFLINE_QA=1 APOIS_PASSENGER_CASH_CAR_PILOT_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-active-bho468.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
+          if APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/compose-passenger-active-bho468.qa.mjs" "$RUNNER_TEMP/bho447-source" >"$log" 2>&1; then
+            grep -Fx BHO697_OFFICIAL_API_BINDINGS_OK "$log"
             grep -Fx BHO691_APPROVED_OVERLAYS_SOURCE_PREPARED_NO_BUILD "$log"
             grep -Fx BHO594_ROUTE_CONTINUITY_SOURCE_BOUNDARY_OK "$log"
             grep -Fx BHO595_MAP_CONTINUITY_SOURCE_BOUNDARY_OK "$log"
