@@ -1,4 +1,4 @@
-name: BHO668 Passenger disposable PG17 security composition
+name: BHO688 Passenger bounded runtime inventory
 # Disposable local database only; no hosted access, build, or dispatcher.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -32,7 +32,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='0cb88bbd29d417b91e9c7d6e68a7a09e18f5ec79'
+          pin='eda09435b5333f1ad5494ced6887e5ad2ca938f2'
           files={
               'quote-private-storage-bho611.stage.sql':'3e83bb39b6470265398ba6e5ce3219f5898ebb79',
               'quote-runtime-bho613.stage.sql':'0613bff8d0fd545e98f593fe5c45f8643fbd8b60',
@@ -44,6 +44,8 @@ jobs:
               'quote-security-bho661.external.stage.sql':'72a7e9b25c971f7bdbc61c16c249f495abbbdeb3',
               'quote-security-bho662.tariff-lock.stage.sql':'b781fc238df858797914fb2479af101c9f18b239',
               'quote-security-bho668.composition.test.mjs':'3de50cf2bfaae9b85fb37ed163de02ab571de06e',
+              'quote-territorial-bho684.probe.mjs':'f7481fc6f89818b468dac7c66b7229aa5d85c2f2',
+              'quote-territorial-bho687.fixture.mjs':'a5411c8516a72c1537d7dbe9258e7c5f59d3dffc',
               'dispatch-original-bho680.sources.json':'fe19e01d7459382a8e01c90f9b63b2205897014d',
               'dispatch-original-scope-bho681.stage.sql':'45b2ba463dcc3ac1812208e6719d7e98b9945676',
               'quote-security-bho666.catalog-gate.test.mjs':'cb34f0c37a02178aa9c7176047dcf4a07943e0cd',
@@ -93,7 +95,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: '1.3.14'
-      - name: Verify disposable PG17 security composition
+      - name: Inventory exact disposable runtime without repeating ride tests
         shell: bash
         run: |
           set -euo pipefail
@@ -150,16 +152,29 @@ jobs:
           if not (u.scheme=='http' and re.fullmatch(r'(kong|supabase_kong_[a-zA-Z0-9_-]+)',u.hostname or '') and u.port==8000 and not u.username and not u.password and env.get('SUPABASE_SERVICE_ROLE_KEY')==cfg['SERVICE_ROLE_KEY'] and cfg['SERVICE_ROLE_KEY']): raise SystemExit('BHO681_EDGE_LOCAL_IDENTITY_REJECTED')
           print('BHO681_EDGE_LOCAL_IDENTITY_OK')
           PY
-          if ! env -i PATH="$PATH" HOME="$root/home" CI=true BHO675_LOCAL_DB_CONTAINER="$db_container" timeout 240 bun "$RUNNER_TEMP/bho447-private/quote-security-bho668.composition.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
-            grep -E '^BHO668_(FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|DIAG_(ASSERT|TYPE|OTHER|SQL_[0-9A-Z]{5})|STAGE_DIAG_(PERMISSION|MISSING|EXISTS|SYNTAX)|CATALOG_FINDINGS=[a-z_,]+)$' "$root/test.log" || true
-            grep -E '^BHO672_(MISSING|DENIED)_[A-Z_]+$' "$root/test.log" || true
-            grep -E '^BHO675_AUTH_(OWNER_AUTHORITY_REQUIRED|ACL_INCOMPLETE)$|^BHO674_HTTP_[0-9]{3}_[A-Z_]+$' "$root/test.log" || true
-            grep -E '^BHO669_SQL_LINE_[0-9]+_STATE_[0-9A-Z]{5}$' "$root/test.log" || true
-            grep -E '^BHO681_EDGE_HTTP_[0-9]{3}$' "$root/test.log" || true
-            exit 1
-          fi
-          grep -Fx 'BHO681_ORIGINAL_DISPATCH_AND_RECOVERY_OK' "$root/test.log"
-          grep -Fx 'BHO668_COMPOSITION_ASSERTIONS=39' "$root/test.log"
+          for name in quote-territorial-bho684.probe.mjs quote-territorial-bho687.fixture.mjs; do
+            node --check "$RUNNER_TEMP/bho447-private/$name" >>"$log" 2>&1 || { echo BHO688_NEW_SOURCE_SYNTAX_REJECTED; exit 1; }
+          done
+          echo BHO688_NEW_SOURCE_SYNTAX_OK
+          comm -13 "$root/containers-before" "$root/containers-after" >"$root/local-containers"
+          python3 -B - "$root/local-containers" <<'PY'
+          import json,subprocess,sys,re
+          def read(*args): return subprocess.check_output(args,timeout=30,text=True)
+          names=open(sys.argv[1]).read().splitlines()
+          if not names or any(not re.fullmatch(r'supabase_[a-zA-Z0-9_-]+',n) for n in names): raise SystemExit('BHO688_CONTAINER_NAMES_REJECTED')
+          total=0; seen=set()
+          for n in names:
+              c=json.loads(read('docker','inspect',n))[0]
+              im=json.loads(read('docker','image','inspect',c['Image']))[0]
+              digests=[d for d in im.get('RepoDigests',[]) if re.fullmatch(r'[A-Za-z0-9._/-]+@sha256:[a-f0-9]{64}',d)]
+              role=re.sub(r'^supabase_','',n).split('_')[0]
+              if not digests or not isinstance(im.get('Size'),int): raise SystemExit('BHO688_IMAGE_IDENTITY_REJECTED')
+              if im['Id'] not in seen: total+=im['Size'];seen.add(im['Id'])
+              stats=json.loads(read('docker','stats','--no-stream','--format','{{json .}}',n))
+              print('BHO688_SERVICE='+json.dumps({'role':role,'digests':digests,'bytes':im['Size'],'memory':stats['MemUsage'],'cpu':stats['CPUPerc'],'bindings':c['NetworkSettings']['Ports']},separators=(',',':')))
+          print('BHO688_UNIQUE_IMAGE_BYTES='+str(total))
+          print('BHO688_RUNTIME_INVENTORY_OK')
+          PY
       - name: Remove ephemeral private sources
         if: ${{ always() }}
         shell: bash
