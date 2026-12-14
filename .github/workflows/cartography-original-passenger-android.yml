@@ -276,6 +276,7 @@ jobs:
               'apply-passenger-suggestions-bho730.candidate.mjs':'f43f510fc9b1ca4100184f5397dc39e558e61171',
               'apply-shared-poi-bho735.candidate.mjs':'6ef52eb7761353472b08e19fe1a48727637d169c',
               'apply-passenger-stored-address-bho757.candidate.mjs':'5f72bef52327af1177cb15feeee83d1013d34fe4',
+              'apply-passenger-poi-relevance-bho758.candidate.mjs':'a3c025b2b8b90a6b807834b7cd49145643c1918e',
               'apply-passenger-address-presentation-bho714.candidate.mjs':'d4839f53313794edce5e20e453497f1db07fcb29',
           }
           def get(path):
@@ -290,7 +291,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  file_pin='5ef90f6ce2b9bfaec47d6d9b2130032698dfabd9' if name=='apply-passenger-stored-address-bho757.candidate.mjs' else 'c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '740534774aedf493edd0a22bc37c8eef42643f03' if name=='apply-passenger-suggestions-bho730.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '7f1fb2090e6e131801e80f8b80b50cd8e88afa69' if name=='apply-passenger-address-presentation-bho714.candidate.mjs' else pin
+                  file_pin='9960c4813b418acbfde4546f0b23999335b5c530' if name=='apply-passenger-poi-relevance-bho758.candidate.mjs' else '5ef90f6ce2b9bfaec47d6d9b2130032698dfabd9' if name=='apply-passenger-stored-address-bho757.candidate.mjs' else 'c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '740534774aedf493edd0a22bc37c8eef42643f03' if name=='apply-passenger-suggestions-bho730.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '7f1fb2090e6e131801e80f8b80b50cd8e88afa69' if name=='apply-passenger-address-presentation-bho714.candidate.mjs' else pin
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -519,6 +520,12 @@ jobs:
             exit 1
           fi
           grep -Fx BHO757_STORED_ADDRESS_PRESENTATION_OK "$log"
+          if ! node "$RUNNER_TEMP/bho447-private/apply-passenger-poi-relevance-bho758.candidate.mjs" .work/corridas >"$log" 2>&1; then
+            grep -E 'BHO758_[A-Z_]+' "$log" | head -n 3 || true
+            echo BHO758_POI_COMPOSITION_FAILED
+            exit 1
+          fi
+          grep -Fx BHO758_POI_RELEVANCE_AND_SELECTION_OK "$log"
           cleanup_overlay
           trap - EXIT
           cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
