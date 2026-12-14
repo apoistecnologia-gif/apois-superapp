@@ -1,0 +1,67 @@
+name: BHO731 PE address server contract
+on:
+  push:
+    branches: [hml/vps-cartography-apps-20261201]
+    paths: ['.github/workflows/pe-suggestions-contract-bho731.yml']
+permissions:
+  contents: read
+jobs:
+  contract:
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.event.repository.private == false && github.event.sender.id == 341550645 && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    environment: apois-public-qa
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve only pinned inputs and verify isolated server contract
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d "$RUNNER_TEMP/bho731.XXXXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          export work
+          python3 -B - <<'PY'
+          import os,pathlib,urllib.request,hashlib,base64,json
+          repo='apoistecnologia-gif/apois-build-center'
+          pin='cb77a80ced060e745eb33feaa1b28abadd054f82'
+          files={
+            'cnefe-pe-bridge.candidate.mjs':'f07d635392212ae65bd23fbcb8dc2176e7065d9d',
+            'cnefe_pe_worker.candidate.py':'97e6f0f81bd3303327c62b5ac00732be7852a5ed',
+            'cnefe_pe_lookup.candidate.py':'60a5ce493a5a00e1278a3584f47be5ca9a15b2bc',
+            'cnefe_address_points_candidate.py':'73408e0aabdb9d13ed31ea042747e5888c7ac381',
+            'cnefe_street_candidate.py':'4ada59911f94fb8a498ed07d00633286cc5adff7',
+            'probe_ibge_cnefe.py':'07f6e7ae1552c50303d64052921a3ad01b8c29f1',
+            'cnefe-pe-http.candidate.mjs':'15c6fb20132a124d5ce623212c4680c6356a1520',
+            'fixture.py':'cf540973e539e388bc829fce0626f0b0c3d80248',
+            'test.mjs':'95abc4a850b1a97de017a1e7b3cde3e7466db919'
+          }
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          def get(path):
+              req=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+os.environ['QA_READ'],'Accept':'application/vnd.github+json'})
+              with opener.open(req,timeout=30) as res:
+                  raw=res.read(2097153)
+                  if len(raw)>2097152: raise ValueError()
+                  return json.loads(raw)
+          try:
+              meta=get('')
+              if meta.get('id')!=1487144629 or meta.get('private') is not True or meta.get('full_name')!=repo: raise ValueError()
+              for name,sha in files.items():
+                  item=get('/contents/scripts/bho435-candidate/bho726-server/'+name+'?ref='+pin)
+                  raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+                  if item.get('sha')!=sha or item.get('type')!='file' or item.get('size')!=len(raw) or len(raw)>1048576 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
+                  (pathlib.Path(os.environ['work'])/name).write_bytes(raw)
+          except Exception:
+              raise SystemExit('BHO731_INPUT_REJECTED') from None
+          print('BHO731_PRIVATE_PINS_OK')
+          PY
+          unset QA_READ
+          if ! node "$work/test.mjs" >"$work/test.log" 2>&1; then
+            grep -E '^Error: BHO731_[A-Z_]+$' "$work/test.log" || true
+            echo BHO731_SERVER_CONTRACT_FAILED
+            exit 1
+          fi
+          grep -Fx BHO731_SERVER_HTTP_WORKER_SQL_CONTRACT_OK "$work/test.log"
