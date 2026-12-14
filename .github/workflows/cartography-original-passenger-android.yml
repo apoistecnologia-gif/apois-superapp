@@ -10,8 +10,8 @@ permissions:
   contents: read
 jobs:
   build:
-    # Signed APK generation is an explicit release gate, not a side effect of a QA patch.
-    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && (contains(github.event.head_commit.message, '[apois-build-apk]') || contains(github.event.head_commit.message, '[apois-integrated-qa]'))
+    # BHO701: Passenger-only release gate. No APK from preparation commits.
+    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && (contains(github.event.head_commit.message, '[apois-passenger-official-release]') || contains(github.event.head_commit.message, '[apois-integrated-qa]'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -45,6 +45,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          ref: ad2a09d8ec9d80d5012db5a4c57b9561f77222a4
           path: migration
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -108,7 +109,7 @@ jobs:
       # Chave QA criptografada antes de entrar no cache do Actions.
       # O token privado existente protege a chave, sem conceder novas permissões.
       - name: Restore encrypted QA signing from Actions cache
-        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         id: qa_signing_restore
         uses: actions/cache/restore@v4
         with:
@@ -116,7 +117,7 @@ jobs:
           key: apois-client-qa-encrypted-signing-v1
 
       - name: Require original Cliente QA signing BEFORE module compilation
-        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         run: |
           set -euo pipefail
@@ -215,6 +216,86 @@ jobs:
           grep -Fq 'r.status in (' supabase/corridas-forward-migrations/20261023211500_passenger_pin_available_after_accept.sql
           grep -Fq 'get_passenger_ride_security_code' scripts/harden-corridas-driver-accept-pin-visibility.mjs
 
+      - name: Stage approved private Passenger source overlays
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -B - <<'PY'
+          import os, pathlib, urllib.request, urllib.error, hashlib, base64, json
+          token=os.environ.get('QA_READ')
+          if not token: raise SystemExit('BHO447_READONLY_QA_SECRET_MISSING')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          repo='apoistecnologia-gif/apois-build-center'
+          pin='02e9ff37c01fbce77f4b00a3a5ebddee505b1401'
+          files={
+              'apply-passenger-shared-cartography-bho600.candidate.mjs':'9b65c7fab3629a068740a1316125759c28650c56',
+              'apply-driver-hierarchy-bho542.candidate.mjs':'09450392d3c1389981d530cba7304e18271068d1',
+              'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
+              'apply-driver-motion-bho537.candidate.mjs':'cfa91f6a82f15966542f5de7a91a1f708245088a',
+              'apply-passenger-trip-session-bho597.candidate.mjs':'ef49764e899e9b471c24fd6213fa375c80b229b9',
+              'apply-passenger-vehicle-layout-bho596.candidate.mjs':'2bf27fa23a292aae9fe06f0c678c361459deb037',
+              'passenger-vehicle-art-bho596.ts':'b0e8053519ab6b98061807192d9b69d93a787c74',
+              'apply-passenger-map-continuity-bho595.candidate.mjs':'b882006029150b5342521d8cd37dea74b51041fa',
+              'apply-passenger-route-continuity-bho593.candidate.mjs':'042a2d152aa6f9acc750c04e133c7c413b55c221',
+              'apply-passenger-numbered-entrance-bho481.candidate.mjs':'e979b53d842dac69fba7086612bd71e181361100',
+              'passenger-numbered-entrance-bho480.mjs':'299c102f0c17ca13fa6a9819f7f8f7e2e3452ac9',
+              'apply-passenger-numbered-address-bho479.candidate.mjs':'d55731b14aa4d2cc6396a561dc4da46a2c689513',
+              'apply-passenger-rural-retry-bho474.candidate.mjs':'a7545f56ca60e5d850f7efcffedd9e838ecdffce',
+              'apply-passenger-catalog-scope-bho465.candidate.mjs':'05c01a28dc706ac3f5dfe175c6a5d039fb111c8f',
+              'passenger-catalog-scope-bho465.mjs':'374a8dd7266dd3974346999dc1b1f65941ecb152',
+              'passenger-catalog-scope-bho465.d.mts':'64422c005914112e74d271104bdaffc5db2913e8',
+              'apply-passenger-review-scope-bho464.candidate.mjs':'b9bda91b5fc4a29f5a3e319f98488bd793e3fd63',
+              'passenger-review-scope-bho464.mjs':'bcab28f661520bc40b3bb8672a7c9a4d81ea7f1d',
+              'passenger-review-scope-bho464.d.mts':'f2a67c599f7934d0df4dc04293b48e940fdeeb2b',
+              'apply-passenger-quote-clock-bho463.candidate.mjs':'b7c574e74937bc11e25584a506a0a6df7c3b7ecf',
+              'passenger-quote-clock-bho463.mjs':'a3ce289d9953bcd6b5a1798557671b37ea14f556',
+              'passenger-quote-clock-bho463.d.mts':'bbd71c587916a210ddcbc0740c8b15079273512f',
+              'apply-passenger-pricing-bho462.candidate.mjs':'cc83e826464f94c748ef72c1dffece05e5edadea',
+              'passenger-official-pricing-bho462.mjs':'2d83470b423f761b03bedd3ec1dc8ab58e8b6ce2',
+              'passenger-official-pricing-bho462.d.mts':'0961a5676bfb434df60740cc1145220d3e17cbed',
+              'apply-passenger-single-price-bho436.candidate.mjs':'07fc9a3252b421ec184201de2cbafbfab9f87183',
+              'apply-passenger-pay-preview-bho437.candidate.mjs':'4f9f07c7e280574d4b26f25746d4ea30599bfdf5',
+              'apply-passenger-price-snapshot-bho438.candidate.mjs':'533949b899c6a274dedb154c23646a9ca564bdac',
+              'apois-pay-preview-methods.mjs':'3adffc2e65a1efbebaf1d255a29ce3837dff4062',
+              'apply-passenger-recovery-bho459.candidate.mjs':'210621b0007ab391cdd2a6ca03a06d87ef44ca71',
+              'passenger-pending-ride-bho456.mjs':'c8e1d10ed64a056b5d5fa0060bc1dfa592ae1941',
+              'passenger-pending-ride-bho456.d.mts':'54c95cf18294a3916f64eb9eff563fb9dfb6e981',
+              'passenger-quote-transport-bho458.mjs':'b39a45f28dc556d3df767d04cf0ad5f571d6e81d',
+              'passenger-quote-transport-bho458.d.mts':'f526e0662a839d5fcb5e52fba0b9eed5c25a7c27',
+              'passenger-quote-browser-bho459.ts':'68a449a55a65217ef9ed8bbee23145eb399dcc06',
+              'passenger-pending-panel-bho459.tsx':'e4d313aefbcea08a86cb2cdba12e7f4c4fca1cc5',
+              'apply-passenger-home-bho435.candidate.mjs':'9d687940be73efffd30ac14223cccf7686a15c1e',
+              'apply-passenger-gps-retry-bho439.candidate.mjs':'c4ddd7c0833e4a8e3c5b6306b95d8dbf10547405',
+              'apply-passenger-approved-overlays-bho691.candidate.mjs':'63986bf5b80bb5013989fc11270d33ef6b6c6613',
+          }
+          def get(path):
+              request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+              with opener.open(request,timeout=30) as res:
+                  raw=res.read(2*1024*1024+1)
+                  if len(raw)>2*1024*1024: raise ValueError()
+                  return json.loads(raw)
+          try:
+              meta=get('')
+              if meta.get('id')!=1487144629 or meta.get('full_name')!=repo or meta.get('private') is not True: raise ValueError()
+              dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
+              dest.mkdir(mode=0o700,exist_ok=False)
+              for name,sha in files.items():
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+pin)
+                  if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
+                  raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+                  if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
+                  with (dest/name).open('xb') as out: out.write(raw)
+          except urllib.error.HTTPError as e:
+              raise SystemExit('BHO447_PRIVATE_INPUT_HTTP_'+str(e.code)) from None
+          except Exception:
+              raise SystemExit('BHO447_PRIVATE_INPUT_REJECTED') from None
+          print('BHO447_PINNED_PRIVATE_INPUTS_OK')
+          PY
       - name: Build Corridas + direct Cliente shell, exclude Entregas
         shell: bash
         env:
@@ -376,12 +457,41 @@ jobs:
           printf "%s\n" "$signup_hash" | sha256sum -c -
           node ../migration/scripts/cartography-only/apply-public-auth-touch.mjs passenger .work/corridas
           grep -Fq 'STRUCTURED_PROFILE_MUNICIPALITY:boolean=false;' .work/corridas/src/components/profile/PassengerProfileEditor.tsx
+          # BHO701: same approved 18-overlay assembly and BHO697 endpoint cutover.
+          test "$(git -C ../migration rev-parse HEAD)" = 'ad2a09d8ec9d80d5012db5a4c57b9561f77222a4'
+          log=$(mktemp "$RUNNER_TEMP/bho701-overlay.XXXXXXXX")
+          hosts_backup=$(mktemp "$RUNNER_TEMP/bho701-hosts.XXXXXXXX")
+          cp /etc/hosts "$hosts_backup"
+          cleanup_overlay() { sudo cp "$hosts_backup" /etc/hosts; rm -f "$hosts_backup" "$log"; }
+          trap cleanup_overlay EXIT
+          for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
+          done
+          if APOIS_PASSENGER_SOURCE_PREP_ONLY=1 APOIS_PASSENGER_OFFLINE_QA=1 node "$RUNNER_TEMP/bho447-private/apply-passenger-approved-overlays-bho691.candidate.mjs" "$PWD" >"$log" 2>&1; then
+            grep -Fx BHO691_APPROVED_OVERLAYS_SOURCE_PREPARED_NO_BUILD "$log"
+          else
+            echo BHO701_APPROVED_OVERLAYS_FAILED
+            exit 1
+          fi
+          python3 -B - <<'PY'
+          from pathlib import Path
+          root=Path('.work/corridas/src')
+          needle='"request-ride-quote-hml"'
+          for name, endpoint in [('services/pricing/pricing-service.ts','passenger-pricing-estimate'),('lib/passenger-quote-browser-bho459.ts','request-ride')]:
+              p=root/name
+              old=p.read_text()
+              assert old.count(needle)==1, 'BHO697 endpoint anchor'
+              p.write_text(old.replace(needle,'"'+endpoint+'"').replace('Dedicated future HML endpoint; no fallback to legacy creation.','Official existing request-ride endpoint; no fallback to unsigned creation.'))
+          print('BHO697_OFFICIAL_API_BINDINGS_OK')
+          PY
+          cleanup_overlay
+          trap - EXIT
           cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
           cd '.work/corridas'
           bun install --lockfile-only --ignore-scripts
           bun install --frozen-lockfile
           bun run typecheck
-          VITE_APOIS_PROFILE_MUNICIPALITY_HML=false VITE_APOIS_NAVIGATION_PILOT=0 VITE_APOIS_CNEFE_HML=true VITE_APOIS_OSM_SEARCH_V2=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY="$CORRIDAS_WEB_MAPS_API_KEY" VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
+          VITE_APOIS_RIDE_QUOTE_HML=true VITE_APOIS_RIDE_QUOTE_CASH_CAR_PILOT=false VITE_APOIS_NATIONAL_ADDRESS_HML=true VITE_APOIS_PROFILE_MUNICIPALITY_HML=false VITE_APOIS_NAVIGATION_PILOT=0 VITE_APOIS_CNEFE_HML=true VITE_APOIS_OSM_SEARCH_V2=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY= VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
           grep -R -Fq 'UF e código IBGE ainda não confirmados no cadastro.' 'dist/assets'
           if grep -R -Fq 'Município residencial (opcional)' 'dist/assets'; then echo 'Structured signup unexpectedly enabled'; exit 1; fi
           echo PASSENGER_MUNICIPALITY_LEGACY_SAFE_SIGNED_CHAIN_VERIFIED
@@ -401,12 +511,21 @@ jobs:
           node --experimental-strip-types ../migration/scripts/cartography-only/install-passenger-email-return-bridge.mjs superapp/shell/dist
           node scripts/qa/verify-client-corridas-loading-v1.mjs superapp/shell/dist/modules/corridas/index.html
           grep -R -Fq 'data-apois-regional-provider' 'superapp/shell/dist/modules/corridas'
+          grep -R -Fq 'passenger-pricing-estimate' 'superapp/shell/dist/modules/corridas/assets'
+          grep -R -Fq 'request-ride' 'superapp/shell/dist/modules/corridas/assets'
+          if grep -R -Fq 'request-ride-quote-hml' 'superapp/shell/dist/modules/corridas/assets'; then exit 1; fi
+          echo BHO701_OFFICIAL_PASSENGER_COMPOSITION_READY
           echo OFFICIAL_ORIGINAL_SHELL_CARTOGRAPHY_VERIFIED
+      - name: Remove private source staging
+        if: ${{ always() }}
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
       - name: Record integrated web QA only (no APK or distribution)
         if: contains(github.event.head_commit.message, '[apois-integrated-qa]')
         run: echo INTEGRATED_OVERLAYS_TYPECHECK_WEB_SHELL_PASSED_NO_ANDROID_BUILD
       - name: Create Android project
-        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         env:
           CORRIDAS_ANDROID_MAPS_API_KEY: ""
@@ -433,7 +552,7 @@ jobs:
           echo "[OK] Android Cliente de teste criado; mapa Corridas usa fallback web por causa da assinatura debug"
 
       - name: Restore persistent QA Android debug signing
-        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.APOIS_REPO_TOKEN }}
@@ -463,7 +582,7 @@ jobs:
           echo "[OK] Reusable QA signing identity verified"
 
       - name: Stamp monotonic QA Android version
-        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         run: |
           set -euo pipefail
@@ -480,14 +599,14 @@ jobs:
           echo "[OK] Android QA versionCode=${QA_VERSION_CODE} stamped"
 
       - name: Force persisted QA debug signing in generated Gradle
-        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         run: |
           set -euo pipefail
           node scripts/configure-apois-client-qa-debug-signing.mjs
 
       - name: Build installable debug APK
-        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         run: |
           set -euo pipefail
@@ -561,7 +680,7 @@ jobs:
           echo "[OK] APK Cliente de teste gerado"
 
       - name: Verify native Android startup on isolated offline emulator
-        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         timeout-minutes: 22
         run: |
@@ -569,7 +688,7 @@ jobs:
           bash -n ../migration/scripts/cartography-only/android-offline-launch-smoke.sh
           bash ../migration/scripts/cartography-only/android-offline-launch-smoke.sh 'build/APOIS-Cliente-Corridas-TESTE.apk' 'br.com.apois.app'
       - name: Inspect final package and encrypt for private delivery
-        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         run: |
           set -euo pipefail
           apk='build/APOIS-Cliente-Corridas-TESTE.apk'
@@ -636,7 +755,7 @@ jobs:
           tar -cf "$tmp/package.tar" 'APOIS-Cliente-Corridas-TESTE.apk' SHA256SUMS TEST-SCOPE.txt
           openssl cms -encrypt -binary -aes-256-gcm -in "$tmp/package.tar" -outform DER -out "$RUNNER_TEMP/cartography-encrypted/passenger.cms" "$tmp/recipient.pem"
       - uses: actions/upload-artifact@v4
-        if: contains(github.event.head_commit.message, '[apois-build-apk]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         with:
           name: apois-passenger-signed-receipt-encrypted-vps-pilot
           path: ${{ runner.temp }}/cartography-encrypted/passenger.cms
