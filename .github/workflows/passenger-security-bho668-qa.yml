@@ -32,7 +32,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='deb6028b0292676e98cb972d88e18428720b3926'
+          pin='3e0a2ce8096647f6a0b4cdb95b0b573bce7f75da'
           files={
               'quote-private-storage-bho611.stage.sql':'3e83bb39b6470265398ba6e5ce3219f5898ebb79',
               'quote-runtime-bho613.stage.sql':'0613bff8d0fd545e98f593fe5c45f8643fbd8b60',
@@ -43,16 +43,18 @@ jobs:
               'quote-security-bho660.stage.sql':'e843cdb3cfd6caa960f7175bc7f5a7c268d3f1ca',
               'quote-security-bho661.external.stage.sql':'72a7e9b25c971f7bdbc61c16c249f495abbbdeb3',
               'quote-security-bho662.tariff-lock.stage.sql':'b781fc238df858797914fb2479af101c9f18b239',
-              'quote-security-bho668.composition.test.mjs':'74319f23335eb42a7ba9cefa6a609690105f539a',
+              'quote-security-bho668.composition.test.mjs':'7054a41de475376a9642752c8ece8c04e0777b66',
+              'dispatch-original-bho680.sources.json':'fe19e01d7459382a8e01c90f9b63b2205897014d',
+              'dispatch-original-scope-bho681.stage.sql':'45b2ba463dcc3ac1812208e6719d7e98b9945676',
               'quote-security-bho666.catalog-gate.test.mjs':'cb34f0c37a02178aa9c7176047dcf4a07943e0cd',
               'quote-security-bho655.preflight.sql':'db1d683fb364320a96b2ccfc9a5858150cd3b3f2',
-              'quote-pilot-server-bho628.candidate.mjs':'ca53eced2f4f055f217339530d674d2a0930f406',
+              'quote-pilot-server-bho628.candidate.mjs':'8a0776b85bc2f1b4ae99be005e5a863a14a19cc6',
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
               'quote-tariff-bridge-bho620.mjs':'70067f8f028fc46f8952d84f7e3c77a4a736458f',
               'quote-runtime-bridge-bho615.mjs':'59c2cdf71db5e18949ecb749793bdf8506ad0593',
               'quote-runtime-http-bho617.local.mjs':'10b60a740b2417df885c4a244c36112e9a816d3e',
               'quote-route-bridge-bho621.mjs':'6bb0b7eae43004d3584ff3de9fc0c2fe62b8f6f6',
-              'quote-existing-dispatch-bho626.mjs':'a4ddfdac3e47a32c4d592ba4ea5f01b79d852c47',
+              'quote-existing-dispatch-bho626.mjs':'e866ad9a8165d3c43ee4d27d06a48d3a31eba19e',
               'tariff-authority-bho522.mjs':'9c4eae695feda195041888c548d1aa9cd5c94d52',
               'operational-ride-projection-bho598.mjs':'d167d0e3d7ee846b3c24e8fa75338d6e9ca033c3',
               'quote-operational-store-bho604.candidate.mjs':'cef29585e69790c345a699974bb03f361d50e8c2',
@@ -113,8 +115,20 @@ jobs:
           for cmd in init start status stop; do localcli "$cmd" --help >>"$log" 2>&1 || exit 1; done
           localcli init >>"$log" 2>&1 || { echo BHO502_INIT_FAILED; exit 1; }
           test ! -e supabase/.temp/project-ref || { echo BHO502_LINK_FORBIDDEN; exit 1; }
+          python3 -B - "$RUNNER_TEMP/bho447-private/dispatch-original-bho680.sources.json" "$root/project/supabase/functions" <<'PY'
+          import sys,json,pathlib
+          bundle=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          expected={'dispatch-ride/index.ts','driver-redispatch-recovery/index.ts','_shared/cors.ts','_shared/ride-feature-flags.ts','_shared/dispatch-engine.ts','_shared/ride-request.ts'}
+          if set(bundle['files'])!=expected or {v['slug']:v['version'] for v in bundle['versions']}!={'dispatch-ride':16,'driver-redispatch-recovery':15}: raise SystemExit('BHO681_SOURCE_REJECTED')
+          root=pathlib.Path(sys.argv[2])
+          for name,source in bundle['files'].items():
+              target=root/name
+              target.parent.mkdir(parents=True,exist_ok=True)
+              with target.open('x',encoding='utf-8') as out: out.write(source)
+          print('BHO681_ORIGINAL_EDGE_SOURCE_STAGED')
+          PY
           docker ps -a --format '{{.Names}}' | sort >"$root/containers-before"
-          if ! timeout 900 env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" start --exclude studio,storage-api,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta >>"$log" 2>&1; then
+          if ! timeout 900 env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" start --exclude studio,storage-api,imgproxy,realtime,logflare,vector,supavisor,postgres-meta >>"$log" 2>&1; then
             echo BHO502_LOCAL_START_FAILED
             exit 1
           fi
@@ -124,14 +138,28 @@ jobs:
           test "$(wc -l <"$root/db-containers")" -eq 1 || { echo BHO676_LOCAL_CONTAINER_NOT_UNIQUE; exit 1; }
           db_container=$(cat "$root/db-containers")
           docker port "$db_container" 5432/tcp | grep -Eq '^(127[.]0[.]0[.]1|0[.]0[.]0[.]0):54322$' || { echo BHO675_LOCAL_CONTAINER_PORT_REJECTED; exit 1; }
-          if ! env -i PATH="$PATH" HOME="$root/home" CI=true BHO675_LOCAL_DB_CONTAINER="$db_container" timeout 180 bun "$RUNNER_TEMP/bho447-private/quote-security-bho668.composition.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
+          comm -13 "$root/containers-before" "$root/containers-after" | grep -E '^supabase_edge_runtime_[a-zA-Z0-9_-]+$' >"$root/edge-containers" || true
+          test "$(wc -l <"$root/edge-containers")" -eq 1 || { echo BHO681_LOCAL_EDGE_NOT_UNIQUE; exit 1; }
+          docker inspect "$(cat "$root/edge-containers")" >"$root/edge-inspect.json"
+          python3 -B - "$root/edge-inspect.json" "$root/status.json" <<'PY'
+          import json,sys,urllib.parse,re
+          container=json.load(open(sys.argv[1]))[0]
+          cfg=json.load(open(sys.argv[2]))
+          env=dict(x.split('=',1) for x in container['Config']['Env'] if '=' in x)
+          u=urllib.parse.urlsplit(env.get('SUPABASE_URL',''))
+          if not (u.scheme=='http' and re.fullmatch(r'(kong|supabase_kong_[a-zA-Z0-9_-]+)',u.hostname or '') and u.port==8000 and not u.username and not u.password and env.get('SUPABASE_SERVICE_ROLE_KEY')==cfg['SERVICE_ROLE_KEY'] and cfg['SERVICE_ROLE_KEY']): raise SystemExit('BHO681_EDGE_LOCAL_IDENTITY_REJECTED')
+          print('BHO681_EDGE_LOCAL_IDENTITY_OK')
+          PY
+          if ! env -i PATH="$PATH" HOME="$root/home" CI=true BHO675_LOCAL_DB_CONTAINER="$db_container" timeout 240 bun "$RUNNER_TEMP/bho447-private/quote-security-bho668.composition.test.mjs" "$root/status.json" >"$root/test.log" 2>&1; then
             grep -E '^BHO668_(FAILURE_STAGE_[A-Z0-9_]+_COUNT_[0-9]+|DIAG_(ASSERT|TYPE|OTHER|SQL_[0-9A-Z]{5})|STAGE_DIAG_(PERMISSION|MISSING|EXISTS|SYNTAX)|CATALOG_FINDINGS=[a-z_,]+)$' "$root/test.log" || true
             grep -E '^BHO672_(MISSING|DENIED)_[A-Z_]+$' "$root/test.log" || true
             grep -E '^BHO675_AUTH_(OWNER_AUTHORITY_REQUIRED|ACL_INCOMPLETE)$|^BHO674_HTTP_[0-9]{3}_[A-Z_]+$' "$root/test.log" || true
             grep -E '^BHO669_SQL_LINE_[0-9]+_STATE_[0-9A-Z]{5}$' "$root/test.log" || true
+            grep -E '^BHO681_EDGE_HTTP_[0-9]{3}$' "$root/test.log" || true
             exit 1
           fi
-          grep -Fx 'BHO668_COMPOSITION_ASSERTIONS=34' "$root/test.log"
+          grep -Fx 'BHO681_ORIGINAL_DISPATCH_AND_RECOVERY_OK' "$root/test.log"
+          grep -Fx 'BHO668_COMPOSITION_ASSERTIONS=39' "$root/test.log"
       - name: Remove ephemeral private sources
         if: ${{ always() }}
         shell: bash
