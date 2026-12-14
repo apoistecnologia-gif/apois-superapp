@@ -1,4 +1,4 @@
-name: BHO690 Passenger isolated dependency preparation
+name: BHO690 Passenger bounded private runtime supervisor
 # Disposable local database only; no hosted access, build, or dispatcher.
 # No APK, release, signing, upload, deployment, ledger or operational service.
 on:
@@ -32,7 +32,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='c88418597cd21bf272e2d2f2726a7a2fbd4e5f24'
+          pin='cac1a453028bd953ea312ca3569aebb2e9f20e52'
           files={
               'quote-private-storage-bho611.stage.sql':'3e83bb39b6470265398ba6e5ce3219f5898ebb79',
               'quote-runtime-bho613.stage.sql':'0613bff8d0fd545e98f593fe5c45f8643fbd8b60',
@@ -43,12 +43,15 @@ jobs:
               'quote-security-bho660.stage.sql':'e843cdb3cfd6caa960f7175bc7f5a7c268d3f1ca',
               'quote-security-bho661.external.stage.sql':'72a7e9b25c971f7bdbc61c16c249f495abbbdeb3',
               'quote-security-bho662.tariff-lock.stage.sql':'b781fc238df858797914fb2479af101c9f18b239',
-              'quote-security-bho668.composition.test.mjs':'3de50cf2bfaae9b85fb37ed163de02ab571de06e',
               'quote-territorial-bho684.probe.mjs':'f7481fc6f89818b468dac7c66b7229aa5d85c2f2',
               'quote-territorial-bho687.fixture.mjs':'ff149de10ef62bb2a5ed79b154a9a04875007e51',
+              'quote-territorial-bho690.supervisor.py':'59337c8c9ad7d5782c2954fa4c8d08de4f71666a',
+              'quote-valhalla-bridge-bho658.candidate.py':'29dea8e41d4eb29da9ea31679b0722925c9e8bce',
+              'quote-valhalla-unix-bho650.candidate.mjs':'f720f78cae6d36f4ee10f93aeb380e71cc70f8c5',
+              'territory-ipea-bho638.candidate.mjs':'72dcf85db02daed6056d1d9ecbe582c4382cdfc7',
+              'territory-policy-bho639.candidate.mjs':'f9b2adc6e07bb6f041c3ea8944ccc62d79bdfe1a',
               'dispatch-original-bho680.sources.json':'fe19e01d7459382a8e01c90f9b63b2205897014d',
               'dispatch-original-scope-bho681.stage.sql':'45b2ba463dcc3ac1812208e6719d7e98b9945676',
-              'quote-security-bho666.catalog-gate.test.mjs':'cb34f0c37a02178aa9c7176047dcf4a07943e0cd',
               'quote-security-bho655.preflight.sql':'db1d683fb364320a96b2ccfc9a5858150cd3b3f2',
               'quote-pilot-server-bho628.candidate.mjs':'8a0776b85bc2f1b4ae99be005e5a863a14a19cc6',
               'auth-session-bho502.mjs':'dc09b887a60a649fd8ba7c19206206587fe2eef3',
@@ -92,131 +95,20 @@ jobs:
               raise SystemExit('BHO447_PRIVATE_INPUT_REJECTED') from None
           print('BHO447_PINNED_PRIVATE_INPUTS_OK')
           PY
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: '1.3.14'
-      - name: Prepare isolated Edge dependency reuse and exact runtime inputs
+      - name: Validate actual bounded supervisor without graph or ride duplication
         shell: bash
         run: |
           set -euo pipefail
-          umask 077
-          root=$(mktemp -d "$RUNNER_TEMP/bho502-local.XXXXXXXX")
-          log="$root/private.log"
-          mkdir -m 700 "$root/home" "$root/bin" "$root/project"
-          cli="$root/bin/supabase"
-          localcli() { env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" "$@"; }
-          cleanup() { if test -x "$cli"; then (cd "$root/project"; localcli stop --no-backup) >>"$log" 2>&1 || true; fi; rm -rf -- "$root"; }
-          trap cleanup EXIT
-          docker info >"$log" 2>&1 || { echo BHO502_DOCKER_UNAVAILABLE; exit 1; }
-          curl --proto '=https' --proto-redir '=https' -fsSL --max-time 180 -o "$root/cli.tar.gz" https://github.com/supabase/cli/releases/download/v3.6.0/supabase_3.6.0_linux_amd64.tar.gz
-          echo "cbba6a39960ff3b4ca8c8052c0ae41dd150d15f0fa50fe1d86e29e2e96890327  $root/cli.tar.gz" | sha256sum -c --status
-          tar -xzf "$root/cli.tar.gz" -C "$root/bin" supabase
-          cd "$root/project"
-          localcli --version >"$log" 2>&1
-          grep -q '3.6.0' "$log" || { echo BHO502_CLI_VERSION_REJECTED; exit 1; }
-          for cmd in init start status stop; do localcli "$cmd" --help >>"$log" 2>&1 || exit 1; done
-          localcli init >>"$log" 2>&1 || { echo BHO502_INIT_FAILED; exit 1; }
-          test ! -e supabase/.temp/project-ref || { echo BHO502_LINK_FORBIDDEN; exit 1; }
-          python3 -B - "$RUNNER_TEMP/bho447-private/dispatch-original-bho680.sources.json" "$root/project/supabase/functions" <<'PY'
-          import sys,json,pathlib
-          bundle=json.loads(pathlib.Path(sys.argv[1]).read_text())
-          expected={'dispatch-ride/index.ts','driver-redispatch-recovery/index.ts','_shared/cors.ts','_shared/ride-feature-flags.ts','_shared/dispatch-engine.ts','_shared/ride-request.ts'}
-          if set(bundle['files'])!=expected or {v['slug']:v['version'] for v in bundle['versions']}!={'dispatch-ride':16,'driver-redispatch-recovery':15}: raise SystemExit('BHO681_SOURCE_REJECTED')
-          root=pathlib.Path(sys.argv[2])
-          for name,source in bundle['files'].items():
-              target=root/name
-              target.parent.mkdir(parents=True,exist_ok=True)
-              with target.open('x',encoding='utf-8') as out: out.write(source)
-          print('BHO681_ORIGINAL_EDGE_SOURCE_STAGED')
+          root="$RUNNER_TEMP/bho447-private"
+          python3 -I - "$root/quote-territorial-bho690.supervisor.py" <<'PY'
+          import sys,runpy,pathlib
+          p=sys.argv[1]; compile(pathlib.Path(p).read_bytes(),p,'exec')
+          m=runpy.run_path(p,run_name='bho690_syntax_only')
+          compile(m['SHIM'],'docker-shim','exec')
+          assert len(m['SOURCE_PINS'])==36
+          print('BHO690_SUPERVISOR_AND_SHIM_SYNTAX_OK')
           PY
-          docker ps -a --format '{{.Names}}' | sort >"$root/containers-before"
-          if ! timeout 900 env -i PATH="$PATH" HOME="$root/home" CI=true "$cli" start --exclude studio,storage-api,imgproxy,realtime,logflare,vector,supavisor,postgres-meta >>"$log" 2>&1; then
-            echo BHO502_LOCAL_START_FAILED
-            exit 1
-          fi
-          localcli status -o json >"$root/status.json" 2>>"$log" || { echo BHO502_STATUS_FAILED; exit 1; }
-          docker ps -a --format '{{.Names}}' | sort >"$root/containers-after"
-          comm -13 "$root/containers-before" "$root/containers-after" | grep -E '^supabase_db_[a-zA-Z0-9_-]+$' >"$root/db-containers" || true
-          test "$(wc -l <"$root/db-containers")" -eq 1 || { echo BHO676_LOCAL_CONTAINER_NOT_UNIQUE; exit 1; }
-          db_container=$(cat "$root/db-containers")
-          docker port "$db_container" 5432/tcp | grep -Eq '^(127[.]0[.]0[.]1|0[.]0[.]0[.]0):54322$' || { echo BHO675_LOCAL_CONTAINER_PORT_REJECTED; exit 1; }
-          comm -13 "$root/containers-before" "$root/containers-after" | grep -E '^supabase_edge_runtime_[a-zA-Z0-9_-]+$' >"$root/edge-containers" || true
-          test "$(wc -l <"$root/edge-containers")" -eq 1 || { echo BHO681_LOCAL_EDGE_NOT_UNIQUE; exit 1; }
-          docker inspect "$(cat "$root/edge-containers")" >"$root/edge-inspect.json"
-          python3 -B - "$root/edge-inspect.json" "$root/status.json" <<'PY'
-          import json,sys,urllib.parse,re
-          container=json.load(open(sys.argv[1]))[0]
-          cfg=json.load(open(sys.argv[2]))
-          env=dict(x.split('=',1) for x in container['Config']['Env'] if '=' in x)
-          u=urllib.parse.urlsplit(env.get('SUPABASE_URL',''))
-          if not (u.scheme=='http' and re.fullmatch(r'(kong|supabase_kong_[a-zA-Z0-9_-]+)',u.hostname or '') and u.port==8000 and not u.username and not u.password and env.get('SUPABASE_SERVICE_ROLE_KEY')==cfg['SERVICE_ROLE_KEY'] and cfg['SERVICE_ROLE_KEY']): raise SystemExit('BHO681_EDGE_LOCAL_IDENTITY_REJECTED')
-          print('BHO681_EDGE_LOCAL_IDENTITY_OK')
-          PY
-          for name in quote-territorial-bho684.probe.mjs quote-territorial-bho687.fixture.mjs; do
-            node --check "$RUNNER_TEMP/bho447-private/$name" >>"$log" 2>&1 || { echo BHO688_NEW_SOURCE_SYNTAX_REJECTED; exit 1; }
-          done
-          echo BHO688_NEW_SOURCE_SYNTAX_OK
-          # This public runner is disposable. Never use its default published ports on the VPS.
-          # Capture public image names and actual Edge cache location; no credentials or source in logs.
-          comm -13 "$root/containers-before" "$root/containers-after" >"$root/local-containers"
-          python3 -B - "$root/local-containers" "$root/edge-inspect.json" <<'PY'
-          import json,subprocess,sys,re
-          names=open(sys.argv[1]).read().splitlines()
-          edge=json.load(open(sys.argv[2]))[0]
-          allowed={'public.ecr.aws/supabase/'+x for x in ['gotrue','postgres','edge-runtime','mailpit','kong','postgrest']}
-          for n in names:
-              c=json.loads(subprocess.check_output(['docker','inspect',n],timeout=10,text=True))[0]
-              image=json.loads(subprocess.check_output(['docker','image','inspect',c['Image']],timeout=10,text=True))[0]
-              ref=c['Config']['Image']
-              if not any(ref.startswith(a+':') or ref.startswith(a+'@') for a in allowed): raise SystemExit('BHO690_UNEXPECTED_IMAGE')
-              print('BHO690_IMAGE_REF='+json.dumps({'ref':ref,'digests':image.get('RepoDigests',[])},separators=(',',':')))
-          for m in edge['Mounts']:
-              print('BHO690_EDGE_MOUNT='+json.dumps({'type':m['Type'],'destination':m['Destination'],'rw':m['RW']},separators=(',',':')))
-          env=dict(x.split('=',1) for x in edge['Config']['Env'] if '=' in x)
-          d=env.get('DENO_DIR','')
-          if d and not re.fullmatch(r'/[A-Za-z0-9._/-]+',d): raise SystemExit('BHO690_UNEXPECTED_CACHE_PATH')
-          print('BHO690_EDGE_DENO_DIR='+ (d or 'DEFAULT'))
-          PY
-          echo "BHO690_BUN_BINARY_SHA256=$(sha256sum "$(command -v bun)" | cut -d' ' -f1)"
-          edge_container=$(cat "$root/edge-containers")
-          # First original dispatcher invocation deliberately rejects a malformed ride ID;
-          # it loads the exact public import but performs no SQL or push.
-          python3 -B - "$root/status.json" dispatch-ride <<'PY'
-          import json,sys,urllib.request,urllib.error
-          cfg=json.load(open(sys.argv[1]))
-          key=cfg['SERVICE_ROLE_KEY']
-          req=urllib.request.Request('http://127.0.0.1:54321/functions/v1/'+sys.argv[2],data=b'{}',headers={'Authorization':'Bearer '+key,'apikey':key,'Content-Type':'application/json'},method='POST')
-          try:
-              urllib.request.urlopen(req,timeout=60)
-          except urllib.error.HTTPError as e:
-              if e.code!=422 or json.loads(e.read()).get('error')!='invalid_ride_id': raise SystemExit('BHO690_PUBLIC_IMPORT_WARM_FAILED')
-          else: raise SystemExit('BHO690_PUBLIC_IMPORT_WARM_FAILED')
-          print('BHO690_ORIGINAL_DISPATCH_IMPORT_READY')
-          PY
-          # Inspect only cache directory candidates, never list or emit cached source.
-          docker exec "$edge_container" sh -c 'for p in "$DENO_DIR" /root/.cache/deno /home/deno/.cache/deno /home/deno/deno_dir /deno-dir; do if [ -n "$p" ] && [ -d "$p" ]; then printf "BHO690_CACHE_PATH=%s\n" "$p"; du -sk "$p" | awk "{print \$1}"; fi; done'
-          pid=$(docker inspect --format '{{.State.Pid}}' "$edge_container")
-          test "$pid" -gt 1
-          test "$(sudo readlink "/proc/$pid/ns/net")" != "$(readlink /proc/self/ns/net)"
-          # Remove external routes only within this fresh Edge container namespace.
-          # No host firewall/DNS changes. Docker-local service traffic remains possible.
-          sudo nsenter --target "$pid" --net ip -4 route flush table main default
-          sudo nsenter --target "$pid" --net ip -6 route flush table main default
-          test -z "$(sudo nsenter --target "$pid" --net ip -4 route show default)"
-          test -z "$(sudo nsenter --target "$pid" --net ip -6 route show default)"
-          # A DIFFERENT original function must load after external routes are gone.
-          # Use the anon JWT: its original handler must reject before any DB call.
-          python3 -B - "$root/status.json" <<'PY'
-          import json,sys,urllib.request,urllib.error
-          cfg=json.load(open(sys.argv[1])); key=cfg['ANON_KEY']
-          req=urllib.request.Request('http://127.0.0.1:54321/functions/v1/driver-redispatch-recovery',data=b'{}',headers={'Authorization':'Bearer '+key,'apikey':key,'Content-Type':'application/json'},method='POST')
-          try: urllib.request.urlopen(req,timeout=60)
-          except urllib.error.HTTPError as e:
-              if e.code!=401 or json.loads(e.read()).get('error')!='unauthorized': raise SystemExit('BHO690_OFFLINE_IMPORT_NOT_CONFIRMED')
-          else: raise SystemExit('BHO690_OFFLINE_IMPORT_NOT_CONFIRMED')
-          print('BHO690_ORIGINAL_RECOVERY_IMPORT_WITHOUT_DEFAULT_ROUTE_OK')
-          PY
-          echo BHO690_RUNTIME_INPUTS_PREPARED
+          sudo -n python3 -I "$root/quote-territorial-bho690.supervisor.py" --runtime-only
       - name: Remove ephemeral private sources
         if: ${{ always() }}
         shell: bash
