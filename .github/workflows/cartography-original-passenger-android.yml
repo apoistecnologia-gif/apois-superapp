@@ -272,6 +272,7 @@ jobs:
               'apply-passenger-home-bho435.candidate.mjs':'9d687940be73efffd30ac14223cccf7686a15c1e',
               'apply-passenger-gps-retry-bho439.candidate.mjs':'c4ddd7c0833e4a8e3c5b6306b95d8dbf10547405',
               'apply-passenger-approved-overlays-bho691.candidate.mjs':'63986bf5b80bb5013989fc11270d33ef6b6c6613',
+              'apply-passenger-address-presentation-bho714.candidate.mjs':'d4839f53313794edce5e20e453497f1db07fcb29',
           }
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -285,7 +286,8 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+pin)
+                  file_pin='7f1fb2090e6e131801e80f8b80b50cd8e88afa69' if name=='apply-passenger-address-presentation-bho714.candidate.mjs' else pin
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
                   if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
@@ -484,6 +486,12 @@ jobs:
               p.write_text(old.replace(needle,'"'+endpoint+'"').replace('Dedicated future HML endpoint; no fallback to legacy creation.','Official existing request-ride endpoint; no fallback to unsigned creation.'))
           print('BHO697_OFFICIAL_API_BINDINGS_OK')
           PY
+          if node "$RUNNER_TEMP/bho447-private/apply-passenger-address-presentation-bho714.candidate.mjs" '.work/corridas' >"$log" 2>&1; then
+            grep -Fx BHO714_ADDRESS_PRESENTATION_ONLY_TWO_SCREENS_OK "$log"
+          else
+            echo BHO714_ADDRESS_PRESENTATION_ANCHOR_FAILED
+            exit 1
+          fi
           cleanup_overlay
           trap - EXIT
           cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
