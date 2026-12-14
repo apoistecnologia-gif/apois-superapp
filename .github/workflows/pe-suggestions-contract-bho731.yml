@@ -1,4 +1,4 @@
-name: BHO731 PE address server contract
+name: BHO732 PE address stage kit self-test
 on:
   push:
     branches: [hml/vps-cartography-apps-20261201]
@@ -12,7 +12,7 @@ jobs:
     environment: apois-public-qa
     timeout-minutes: 5
     steps:
-      - name: Retrieve only pinned inputs and verify isolated server contract
+      - name: Verify only pinned stage kit without server access
         env:
           QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
         shell: bash
@@ -25,18 +25,8 @@ jobs:
           python3 -B - <<'PY'
           import os,pathlib,urllib.request,hashlib,base64,json
           repo='apoistecnologia-gif/apois-build-center'
-          pin='cb77a80ced060e745eb33feaa1b28abadd054f82'
-          files={
-            'cnefe-pe-bridge.candidate.mjs':'f07d635392212ae65bd23fbcb8dc2176e7065d9d',
-            'cnefe_pe_worker.candidate.py':'97e6f0f81bd3303327c62b5ac00732be7852a5ed',
-            'cnefe_pe_lookup.candidate.py':'60a5ce493a5a00e1278a3584f47be5ca9a15b2bc',
-            'cnefe_address_points_candidate.py':'73408e0aabdb9d13ed31ea042747e5888c7ac381',
-            'cnefe_street_candidate.py':'4ada59911f94fb8a498ed07d00633286cc5adff7',
-            'probe_ibge_cnefe.py':'07f6e7ae1552c50303d64052921a3ad01b8c29f1',
-            'cnefe-pe-http.candidate.mjs':'15c6fb20132a124d5ce623212c4680c6356a1520',
-            'fixture.py':'cf540973e539e388bc829fce0626f0b0c3d80248',
-            'test.mjs':'95abc4a850b1a97de017a1e7b3cde3e7466db919'
-          }
+          pin='d750298c6b1621a9c111ff2755268fd536f6407f'
+          files={'stage-bho732.admin.py':'1c0130525918605857fc609b17f5d851cb8cbc97'}
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self,*a,**k): return None
           opener=urllib.request.build_opener(NoRedirect())
@@ -59,9 +49,8 @@ jobs:
           print('BHO731_PRIVATE_PINS_OK')
           PY
           unset QA_READ
-          if ! node "$work/test.mjs" >"$work/test.log" 2>&1; then
-            grep -E '^Error: BHO731_[A-Z_]+$' "$work/test.log" || true
-            echo BHO731_SERVER_CONTRACT_FAILED
+          if ! python3 -I -B "$work/stage-bho732.admin.py" --self-test >"$work/test.log" 2>&1; then
+            echo BHO732_STAGE_SELF_TEST_FAILED
             exit 1
           fi
-          grep -Fx BHO731_SERVER_HTTP_WORKER_SQL_CONTRACT_OK "$work/test.log"
+          grep -Fx BHO732_EMBEDDED_PAYLOAD_PINS_OK "$work/test.log"
