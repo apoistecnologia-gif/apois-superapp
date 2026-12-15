@@ -288,6 +288,7 @@ jobs:
               'apply-driver-clear-parent-bho818.candidate.mjs':'8f824c1990045fb52004f41fbece192bec0e5879',
               'apply-driver-clear-pin-bho822.candidate.mjs':'59fd0928fa6387067fdc2ca411c1f3fb5f830b1e',
               'apply-shared-drive-rural-bho823.candidate.mjs':'0a50f5b7531c238210fdd212c21ec3535a7bed93',
+              'verify-driver-vale-profiles-bho904.qa.mjs':'7bea1080432d79327140eaac4d308d1bba12567e',
               'apply-shared-controls-bho813.candidate.mjs':'513361789b5ae270046482e0d1131bbdd1b73d29',
               'apply-driver-clear-map-bho815.candidate.mjs':'b9e789f2f1bf2dc0790c11ee43a70d204d9eb470',
               'apply-driver-road-cue-bho544.candidate.mjs':'4be2bce859cef7a3b52899d2f4ded3b43e6fa66f',
@@ -322,6 +323,7 @@ jobs:
                   input_pin={'apply-driver-web-gps-resume-probe-bho878.qa.mjs':'4e563e3a0d6487f462363f5f2e45916dcbcaea86','apply-driver-map-instance-probe-bho853.qa.mjs':'089f49a703d4e292bbd818a8d3177e6b4c6f9562','driver-map-instance-bho851.qa.mjs':'c7b64d35fac07d02f5edd4d7fb9eb8506638768e','driver-route-geometry-bho855.qa.mjs':'500349b0cadbefd28ef15fbbed3d7b5a0a5304a0','verify-driver-pickup-pin-bho860.qa.mjs':'fa216d67ebca98022253c19f8867c465d1056df3'}.get(name,input_pin)
                   input_pin={'apply-driver-sonner-region-bho886.candidate.mjs':'88b1132861043c684ba6b14fd579b622f3bcbe70'}.get(name,input_pin)
                   if name=='apply-shared-drive-rural-bho823.candidate.mjs': input_pin='2ab2cffd5831c3431513878277ef297407235ffa'
+                  if name=='verify-driver-vale-profiles-bho904.qa.mjs': input_pin='dad067a297de28f111bb40cd95b998508b439745'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -611,7 +613,27 @@ jobs:
             exit 1
           fi
           '''
-          s=s.replace(shell_end,shell_end+"\n"+browser+"\n"+native+"\n"+verify+"\necho PAY609_INTEGRATED_QA_OK_DISABLED_NO_APK >&3")
+          vale=r'''
+          phase=bho904-real-vale-profiles
+          v="$RUNNER_TEMP/bho447-private/verify-driver-vale-profiles-bho904.qa.mjs"
+          test "$(git hash-object "$v")" = 7bea1080432d79327140eaac4d308d1bba12567e
+          node --check "$v"
+          node "$v" --self-test >&3
+          vlog="$RUNNER_TEMP/bho447-private/bho904.log"
+          if env -i PATH="$PATH" HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" TMPDIR="$RUNNER_TEMP" GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REF="$GITHUB_REF" timeout 240s node "$v" "$RUNNER_TEMP/apois-qa307-official/.work/partner-motorista" >"$vlog" 2>&1; then
+            for profile in drive rural; do
+              for viewport in 320x640 390x844 430x932 844x390; do
+                grep -Fx "BHO904_VALE_ROADS_OK $profile $viewport" "$vlog" >&3
+              done
+            done
+            test "$(grep -c '^BHO904_VALE_ROADS_OK ' "$vlog")" = 8
+            grep -Fx BHO904_DRIVER_LIVE_THEME_REAL_MAPLIBRE_OK_NO_APK "$vlog" >&3
+          else
+            grep -E '^BHO904_(REJECTED_PHASE_[A-Z_]+|(INIT|DRIVE|RURAL|RESTORE)_FAIL_[A-Z_]+)$' "$vlog" >&3 || true
+            exit 1
+          fi
+          '''
+          s=s.replace(shell_end,shell_end+"\n"+browser+"\n"+vale+"\n"+native+"\n"+verify+"\necho PAY609_INTEGRATED_QA_OK_DISABLED_NO_APK >&3")
           p.write_text(s)
           PY
           bash -n "$RUNNER_TEMP/bho494-driver-web.qa.sh"
