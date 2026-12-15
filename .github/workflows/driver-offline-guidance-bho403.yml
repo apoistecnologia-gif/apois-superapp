@@ -319,7 +319,7 @@ jobs:
                   input_pin={'apply-driver-safety-navigation-bho868.candidate.mjs':'faf66a1da1445ef8fa6453b9dce881b9a8fdcb07','driver-active-snapshot-fixture-bho846.qa.mjs':'44d5ecf45f376246bd582746fee1d1f333568199','verify-driver-safety-browser-bho869.qa.mjs':'a4a27481a01eb47acd3fa803a1e8c12fdb64fa45'}.get(name,input_pin)
                   input_pin={'apply-driver-web-gps-resume-probe-bho878.qa.mjs':'4e563e3a0d6487f462363f5f2e45916dcbcaea86','apply-driver-map-instance-probe-bho853.qa.mjs':'089f49a703d4e292bbd818a8d3177e6b4c6f9562','driver-map-instance-bho851.qa.mjs':'c7b64d35fac07d02f5edd4d7fb9eb8506638768e','driver-route-geometry-bho855.qa.mjs':'500349b0cadbefd28ef15fbbed3d7b5a0a5304a0','verify-driver-pickup-pin-bho860.qa.mjs':'925682e14119eb9bd03fbf5727e1145b162ac448'}.get(name,input_pin)
                   input_pin={'apply-driver-sonner-region-bho882.candidate.mjs':'e1fc40df094efacdf6753fdc4eee4a6a89fa4acc'}.get(name,input_pin)
-              item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
+                  item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
                   if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
