@@ -221,7 +221,6 @@ jobs:
 
       - name: Stage approved private Passenger source overlays
         env:
-          APOIS_BHO806_QA: ${{ contains(github.event.head_commit.message, '[apois-integrated-qa]') }}
           APOIS_BHO809_QA: ${{ contains(github.event.head_commit.message, '[apois-integrated-qa]') && !contains(github.event.head_commit.message, '[apois-passenger-official-release]') }}
           QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
         shell: bash
@@ -285,13 +284,13 @@ jobs:
               'apply-passenger-poi-relevance-bho758.candidate.mjs':'b0c439084b85fb9c177c498714247291a612304e',
               'apply-passenger-address-presentation-bho714.candidate.mjs':'d4839f53313794edce5e20e453497f1db07fcb29',
           }
-          if os.environ.get('APOIS_BHO806_QA')=='true':
-              files['apply-shared-live-appearance-bho806.candidate.mjs']='80ec69b9bcc1e1d78b6ba23f05065f13bed30e96'
+          # Approved functional overlays are identical for QA and private device builds.
+          files['apply-shared-live-appearance-bho806.candidate.mjs']='80ec69b9bcc1e1d78b6ba23f05065f13bed30e96'
+          files['apply-shared-controls-bho813.candidate.mjs']='513361789b5ae270046482e0d1131bbdd1b73d29'
+          files['apply-shared-drive-rural-bho823.candidate.mjs']='0a50f5b7531c238210fdd212c21ec3535a7bed93'
           if os.environ.get('APOIS_BHO809_QA')=='true':
-              files['apply-shared-controls-bho813.candidate.mjs']='513361789b5ae270046482e0d1131bbdd1b73d29'
               files['stage-passenger-regional-browser-bho809.qa.py']='b8a7e6249d4ec25a06ad0929f1069bb0770f7b23'
               files['verify-passenger-drive-rural-bho874.qa.mjs']='8b84d61e52320fea4b91cac8c9fbb3c354c18af5'
-              files['apply-shared-drive-rural-bho823.candidate.mjs']='0a50f5b7531c238210fdd212c21ec3535a7bed93'
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
               with opener.open(request,timeout=30) as res:
@@ -346,7 +345,7 @@ jobs:
 
       - name: Apply tested cartography-only overlays to the exact generated original modules
         env:
-          APOIS_BHO796_QA: ${{ contains(github.event.head_commit.message, '[apois-integrated-qa]') }}
+          APOIS_BHO796_COMPOSE: "true"
         run: |
           set -euo pipefail
           find '.work/corridas/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/cartography-before.sha256"
@@ -543,7 +542,7 @@ jobs:
           grep -Fx BHO758_POI_RELEVANCE_AND_SELECTION_OK "$log"
           grep -Fx BHO760_BOUNDED_RECOVERY_AND_AUTH_GUARDS_OK "$log"
           grep -Fx BHO774_EXPLICIT_POI_SCOPE_OK "$log"
-          if [[ "$APOIS_BHO796_QA" == true ]]; then
+          if [[ "$APOIS_BHO796_COMPOSE" == true ]]; then
             if ! node "$RUNNER_TEMP/bho447-private/apply-shared-appearance-bho796.candidate.mjs" .work/corridas >"$log" 2>&1; then
               grep -E "^Error: BHO79[56]_[A-Z_]+$" "$log" || true
               echo BHO796_APPEARANCE_COMPOSITION_FAILED
@@ -605,7 +604,7 @@ jobs:
           grep -R -Fq 'passenger-pricing-estimate' 'superapp/shell/dist/modules/corridas/assets'
           grep -R -Fq 'request-ride' 'superapp/shell/dist/modules/corridas/assets'
           if grep -R -Fq 'request-ride-quote-hml' 'superapp/shell/dist/modules/corridas/assets'; then exit 1; fi
-          if [[ "$APOIS_BHO796_QA" == true ]]; then
+          if [[ "$APOIS_BHO796_COMPOSE" == true ]]; then
             grep -R -Fq "APOIS Classic" superapp/shell/dist/modules/corridas/assets
             grep -R -Fq "APOIS Night" superapp/shell/dist/modules/corridas/assets
             echo BHO796_PASSENGER_APPEARANCE_TYPECHECK_WEB_OK_NO_APK
