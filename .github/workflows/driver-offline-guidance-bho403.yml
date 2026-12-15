@@ -356,9 +356,14 @@ jobs:
           assert s.count(anchor)==1
           extra='python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho823.qa.py" "$stage/.apois-qa307-vps-web.sh"'
           s=s.replace(anchor,anchor+"\n"+extra)
+          # BHO825: preserve the original idle predicate, now enclosing both header buttons.
+          old_guard="assert '!active && !incoming && !ratingRide' in route[max(0,a-100):a]"
+          new_guard="header='{!active && !incoming && !ratingRide && (<div data-apois-driver-clear-idle-header=\"v1\">'\nassert route.count(header)==1, \"BHO825_HEADER_GUARD\"\nh=route.index(header); end=route.index('</div>)}',h)\nassert h<a<b<end, \"BHO825_HEADER_SCOPE\"\nassert route[h:end].count('data-apois-driver-idle-menu=\"true\"')==1 and route[h:end].count('data-apois-driver-availability-bho381=\"true\"')==1 and route[h:end].count('onClick={toggleOnline}')==1, \"BHO825_HEADER_ACTIONS\""
+          assert s.count(old_guard)==1
+          s=s.replace(old_guard,new_guard)
           cleanup_marker="rm -f -- \"$log\"' EXIT"
           assert s.count(cleanup_marker)==1
-          diagnostic='grep -oE "BHO535_(ANCHOR_[0-9]+|SYNC_REJECTED|SYNC_(519|520|521)_[0-9]+|HISTORICAL_HANDLER_BOUNDS|HISTORICAL_GUARD_MISSING|QA209_FINISH_ANCHOR|QA219_QUEUE_ANCHOR|QA219_CANCEL_ANCHOR|SAFE_SYNC_BOUNDS|ROUTE_CLEANUP_COUNT|QA289_POLL_BOUNDS|QA289_POLL_CONTRACT|RAW_SYNC_REMAINS|FINISH_CALLBACK_COUNT|FINISH_ROUTE_REJECTED|ROUTE_OTHER|LIFECYCLE_REJECTED|SOURCE_COMPOSED_NOT_YET_TYPECHECKED)" "$log" | sort -u >&3 || true; '
+          diagnostic='grep -oE "BHO535_(ANCHOR_[0-9]+|SYNC_REJECTED|SYNC_(519|520|521)_[0-9]+|HISTORICAL_HANDLER_BOUNDS|HISTORICAL_GUARD_MISSING|QA209_FINISH_ANCHOR|QA219_QUEUE_ANCHOR|QA219_CANCEL_ANCHOR|SAFE_SYNC_BOUNDS|ROUTE_CLEANUP_COUNT|QA289_POLL_BOUNDS|QA289_POLL_CONTRACT|RAW_SYNC_REMAINS|FINISH_CALLBACK_COUNT|FINISH_ROUTE_REJECTED|ROUTE_OTHER|LIFECYCLE_REJECTED|SOURCE_COMPOSED_NOT_YET_TYPECHECKED)|BHO825_(HEADER_GUARD|HEADER_SCOPE|HEADER_ACTIONS)" "$log" | sort -u >&3 || true; '
           s=s.replace(cleanup_marker,diagnostic+cleanup_marker)
           anchor2='echo BHO300_DRIVER_REFINEMENT_TYPECHECK_WEB_OK_NO_APK >&3'
           assert s.count(anchor2)==1
