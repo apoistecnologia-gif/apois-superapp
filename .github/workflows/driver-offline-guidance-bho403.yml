@@ -33,6 +33,7 @@ jobs:
       VITE_APOIS_PARTNER_CLOUD_STYLE_VERIFIED: 'true'
       VITE_APOIS_DRIVER_NAVIGATION_PILOT: '0'
       VITE_APOIS_PROFILE_MUNICIPALITY_HML: 'false'
+      VITE_APOIS_MONTHLY_PAY_ENABLED: 'false'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -326,6 +327,28 @@ jobs:
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
                   if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
                   with (dest/pathlib.Path(name).name).open('xb') as out: out.write(raw)
+              pay_dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'pay609-private'
+              pay_dest.mkdir(mode=0o700,exist_ok=False)
+              pay_pin='0577ec0ac492e86b172654ef603cb44b559ed653'
+              pay_files={
+                  'prepare-pay590-driver-overlay.mjs':'39f5ced740a0366ec96abb6dca193d8a34f07a57',
+                  'apply-overlay.mjs':'d5f4cb9aa49a183bdb07fa30af9a32b7515a62f5',
+                  'monthly-pay-client.mjs':'31e3f9073bba89e890810c35d572096798f064e1',
+                  'monthly-pay-client.d.mts':'d49507deff72fc0543f242f9bb8c07e75ff901ec',
+                  'MonthlyPayPanel.tsx':'43d648c2804d828b4de30672aa41ed7be9e0273d',
+                  'MonthlyPixQr.tsx':'3c4de572210da67f8417606162dd2331502aca29',
+                  'monthly-qr.mjs':'b307affc5e94e91a88efac1fdea4668022d99f2e',
+                  'monthly-qr.d.mts':'168bcab8b175f3b389ddb3cd0ba331de87554526',
+                  'qrcode-vendor.mjs':'444522524987df3a4e37c2a5150dc5c8a052bd44',
+                  'qrcode-vendor.LICENSE':'150770c0fc2994865ccdbef6662735cc083e780d',
+              }
+              for name,sha in pay_files.items():
+                  item=get('/contents/pay609/'+name+'?ref='+pay_pin)
+                  if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
+                  raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+                  if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
+                  with (pay_dest/name).open('xb') as out: out.write(raw)
+              print('PAY609_RUNNER_PINNED_INPUTS_OK_10',flush=True)
           except urllib.error.HTTPError as e:
               raise SystemExit('BHO447_PRIVATE_INPUT_HTTP_'+str(e.code)) from None
           except Exception:
@@ -397,7 +420,7 @@ jobs:
           test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = f6cbd798b3d690ce5d29e7c033d29c8f1afcb120
           test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 1314b7b5bac0cc49be3117173f85bd2b1cc37c42
           test ! -e release/driver-build-request.json
-          for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org; do
+          for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org pay-hml.apoisbrasil.com.br; do
             printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
           done
           node --experimental-strip-types "$RUNNER_TEMP/bho447-private/apply-driver-confirmed-arrival-bho492.candidate.mjs" --self-test "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE" >/dev/null
@@ -414,6 +437,18 @@ jobs:
           anchor='python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" "$stage/.apois-qa307-vps-web.sh" "$GITHUB_WORKSPACE"'
           assert s.count(anchor)==1
           extra='python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho886.qa.py" "$stage/.apois-qa307-vps-web.sh"'
+          extra += "\n" + r'''python3 -I -B - "$stage/.apois-qa307-vps-web.sh" <<'PAY609PY'
+          import os,pathlib,sys
+          p=pathlib.Path(sys.argv[1])
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          assert p==temp/'apois-qa307-official'/'.apois-qa307-vps-web.sh' and p.is_file() and not p.is_symlink() and p.resolve()==p
+          src=p.read_text()
+          needle='\nbun run typecheck\n'
+          assert src.count(needle)==1 and src.count('\nnpm run build:motorista\n')==1 and 'prepare-pay590-driver-overlay.mjs' not in src
+          assert src.index(needle)<src.index('\nnpm run build:motorista\n')
+          block='\nexport VITE_APOIS_MONTHLY_PAY_ENABLED=false\nnode "$RUNNER_TEMP/pay609-private/prepare-pay590-driver-overlay.mjs" "$MOTORISTA" >&3\nbun run typecheck\n'
+          p.write_text(src.replace(needle,block))
+          PAY609PY'''
           s=s.replace(anchor,anchor+"\n"+extra)
           # BHO825: preserve the original idle predicate, now enclosing both header buttons.
           old_guard="assert '!active && !incoming && !ratingRide' in route[max(0,a-100):a]"
@@ -566,7 +601,7 @@ jobs:
             exit 1
           fi
           '''
-          s=s.replace(shell_end,shell_end+"\n"+browser+"\n"+native+"\n"+verify)
+          s=s.replace(shell_end,shell_end+"\n"+browser+"\n"+native+"\n"+verify+"\necho PAY609_INTEGRATED_QA_OK_DISABLED_NO_APK >&3")
           p.write_text(s)
           PY
           bash -n "$RUNNER_TEMP/bho494-driver-web.qa.sh"
@@ -574,4 +609,4 @@ jobs:
       - name: Remove staged inputs and generated files
         if: ${{ always() }}
         run: |
-          rm -rf -- "$GITHUB_WORKSPACE/build-center" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/pinned-navigation-lab" "$GITHUB_WORKSPACE/official-qa307" "$GITHUB_WORKSPACE/transport" "$RUNNER_TEMP/app15-bho93" "$RUNNER_TEMP/app15-seed" "$RUNNER_TEMP/app15-reviewed" "$RUNNER_TEMP/apois-vale-runtime-assets" "$RUNNER_TEMP/apois-qa307-official" "$RUNNER_TEMP/partner-original-private" "$RUNNER_TEMP/qa307-web-tools" "$RUNNER_TEMP/qa307-confirmed-tools" "$RUNNER_TEMP/partner-original-cert-proof.txt" "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho494-driver-web.qa.sh" "$RUNNER_TEMP/apois-hml-visual-driver"
+          rm -rf -- "$GITHUB_WORKSPACE/build-center" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/pinned-navigation-lab" "$GITHUB_WORKSPACE/official-qa307" "$GITHUB_WORKSPACE/transport" "$RUNNER_TEMP/app15-bho93" "$RUNNER_TEMP/app15-seed" "$RUNNER_TEMP/app15-reviewed" "$RUNNER_TEMP/apois-vale-runtime-assets" "$RUNNER_TEMP/apois-qa307-official" "$RUNNER_TEMP/partner-original-private" "$RUNNER_TEMP/qa307-web-tools" "$RUNNER_TEMP/qa307-confirmed-tools" "$RUNNER_TEMP/partner-original-cert-proof.txt" "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/pay609-private" "$RUNNER_TEMP/bho494-driver-web.qa.sh" "$RUNNER_TEMP/apois-hml-visual-driver"
