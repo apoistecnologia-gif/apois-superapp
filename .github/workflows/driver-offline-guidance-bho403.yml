@@ -329,10 +329,10 @@ jobs:
                   with (dest/pathlib.Path(name).name).open('xb') as out: out.write(raw)
               pay_dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'pay609-private'
               pay_dest.mkdir(mode=0o700,exist_ok=False)
-              pay_pin='0577ec0ac492e86b172654ef603cb44b559ed653'
+              pay_pin='8f408e0339557341d273b76b170cb2c948b993cc'
               pay_files={
-                  'prepare-pay590-driver-overlay.mjs':'39f5ced740a0366ec96abb6dca193d8a34f07a57',
-                  'apply-overlay.mjs':'d5f4cb9aa49a183bdb07fa30af9a32b7515a62f5',
+                  'prepare-pay590-driver-overlay.mjs':'3f2362b17fe5ed7f6b0d7149e94ba742c84d1f76',
+                  'apply-overlay.mjs':'3303fd4e5d455d74d9c063ee41826aa6f81ec5c7',
                   'monthly-pay-client.mjs':'31e3f9073bba89e890810c35d572096798f064e1',
                   'monthly-pay-client.d.mts':'d49507deff72fc0543f242f9bb8c07e75ff901ec',
                   'MonthlyPayPanel.tsx':'43d648c2804d828b4de30672aa41ed7be9e0273d',
