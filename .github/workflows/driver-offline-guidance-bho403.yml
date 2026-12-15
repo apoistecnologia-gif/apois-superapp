@@ -1,5 +1,6 @@
 name: BHO403 — Motorista offline GPS, guidance and geometry QA
 # BHO404: remove only consumed request from current tree; preserve no-request guard.
+# BHO797: delivered-verified 14044 request retired; repeat only integrated QA.
 # BHO405: allowlisted stage diagnostics only; preserve private compiler log and all gates.
 # BHO406: align actual historical camera heading helper and effective selection.
 # BHO414: keep vehicle icon visible when course is unknown; no synthetic heading.
