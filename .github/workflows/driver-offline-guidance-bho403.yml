@@ -443,15 +443,18 @@ jobs:
           temp=pathlib.Path(os.environ['RUNNER_TEMP'])
           assert p==temp/'apois-qa307-official'/'.apois-qa307-vps-web.sh' and p.is_file() and not p.is_symlink() and p.resolve()==p
           src=p.read_text()
-          needle='\nbun run typecheck\n'
-          build='\nnpm run build:motorista\n'
-          final='\nbun install --frozen-lockfile\necho BHO300_STEP_TYPECHECK\nbun run typecheck\necho BHO300_STEP_WEB_BUILD\nnpm run build:motorista\ngrep -R -Fq "data-apois-regional-provider" dist/client/assets\n'
-          assert src.count(needle)==2 and src.count(build)==2 and src.count(final)==1 and 'prepare-pay590-driver-overlay.mjs' not in src, 'PAY609R_FINAL_ANCHOR_REJECTED'
-          pos=src.index(final)
-          assert src.index(needle)<pos and src.index(build)<pos and src.rindex(needle)>pos and src.rindex(build)>src.rindex(needle) and src.index('apply-driver-sonner-region-bho886.candidate.mjs')<pos, 'PAY609R_FINAL_ORDER_REJECTED'
-          block='\nexport VITE_APOIS_MONTHLY_PAY_ENABLED=false\nnode "$RUNNER_TEMP/pay609-private/prepare-pay590-driver-overlay.mjs" "$MOTORISTA" >&3\nbun run typecheck\n'
-          out=src.replace(final,final.replace(needle,block))
-          assert out[:pos]==src[:pos] and out.count('prepare-pay590-driver-overlay.mjs')==1 and out.replace(block,needle)==src, 'PAY609R_HISTORICAL_BUILD_REJECTED'
+          pair='echo BHO300_STEP_TYPECHECK\nbun run typecheck\necho BHO300_STEP_WEB_BUILD\nnpm run build:motorista\n'
+          pre='export VITE_APOIS_MONTHLY_PAY_ENABLED=false\nnode "$RUNNER_TEMP/pay609-private/prepare-pay590-driver-overlay.mjs" "$MOTORISTA" >&3\n'
+          assert 'prepare-pay590-driver-overlay.mjs' not in src and src.count(pair)==2 and src.count('bun run typecheck')==2 and src.count('npm run build:motorista')==2, 'PAY609R_FINAL_ANCHOR_REJECTED'
+          a,b=src.index(pair),src.rindex(pair)
+          anchors=['APP15_DRIVER_INITIAL_RECEIPT','apply-driver-session-continuity.mjs','apply-driver-finish-composition-bho535.candidate.mjs','APP15_DRIVER_FINAL_RECEIPT','QA307_DRIVER_RENDERER_AND_CONFIRMED_BRIDGE_TOGETHER']
+          assert all(src.count(x)==1 for x in anchors), 'PAY609R_FINAL_ANCHOR_REJECTED'
+          i,j,k,l,m=map(src.index,anchors)
+          assert i<a<j<k<l<b<m and src.index('apply-driver-sonner-region-bho886.candidate.mjs')<b, 'PAY609R_FINAL_ORDER_REJECTED'
+          assert src[l:b]=='APP15_DRIVER_FINAL_RECEIPT:?reviewed final lock required}"\n' and src[b+len(pair):].startswith('grep -R -Fq "data-apois-regional-provider" dist/client/assets\n'), 'PAY609R_FINAL_ANCHOR_REJECTED'
+          pos=b+len('echo BHO300_STEP_TYPECHECK\n')
+          out=src[:pos]+pre+src[pos:]
+          assert out[:pos]==src[:pos] and out.count('prepare-pay590-driver-overlay.mjs')==1 and out.replace(pre,'')==src, 'PAY609R_HISTORICAL_BUILD_REJECTED'
           p.write_text(out)
           print('PAY609R_FINAL_ANCHOR_OK',flush=True)
           PAY609PY'''
