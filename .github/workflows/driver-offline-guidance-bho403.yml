@@ -255,14 +255,14 @@ jobs:
               'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
               'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
-              'bho559/insert-driver-contract-bho861.qa.py':'e4cc96341aa1c39a34da47f096bf16d8bae0cf0d',
+              'bho559/insert-driver-contract-bho863.qa.py':'4023c2ac687bd0c43bfa8538a3a62d11e73f43f4',
               'apply-driver-dedicated-menu-profile-bho845.candidate.mjs':'6c23a42efe95f2d38e093d950e84c0f6c6769de3',
-              'apply-driver-dedicated-backdrop-bho861.candidate.mjs':'448a182f2094a4ec8ad1d79202394dc76aa01afa',
+              'apply-driver-dedicated-backdrop-bho863.candidate.mjs':'f8781bb714e3b579c5ebd302a39483f9cbb0cad3',
               'apply-driver-notices-confirmation-bho826.candidate.mjs':'55bebd6de2f25eed50948ae9e1195709090e4c53',
               'apply-driver-clear-arrival-bho832.candidate.mjs':'88fa9ee7f7195a4b183cb0312accaf18a77a630a',
               'inspect-driver-portals-bho837.qa.mjs':'035cdcdc8d4ca1c92259c7e5a1544db9ab14fd68',
               'driver-map-global-geometry-bho821.qa.mjs':'f63506946d058cd20d1d3a08c246bbf7d5c0dd76',
-              'prepare-driver-active-browser-bho861.qa.mjs':'4a56928b1fbad4959676a586fa97e9650c0363a1',
+              'prepare-driver-active-browser-bho863.qa.mjs':'d15cce2110da9aab9f1b42007d70ef728c14d51b',
               'apply-driver-safety-navigation-bho852.candidate.mjs':'074538e583a13570a4dc5f5ef3b0e7074bf6d7d9',
               'driver-active-snapshot-fixture-bho846.qa.mjs':'c7ee14690978d84ee927f63a96a1e5ffed297a30',
               'verify-driver-safety-browser-bho844.qa.mjs':'7a780add792d67f3ea46b0b862883763c08d3920',
@@ -307,9 +307,9 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  input_pin='210f84530176ea3a7c488741a00a326f58879bcf' if name=='apply-driver-clear-map-bho815.candidate.mjs' else '6a39b64951c38feeab87d071eee97ac98d6eecf7' if name=='apply-shared-controls-bho813.candidate.mjs' else 'c8b68fc60c8e88cdb9828b205c30ccd690dd1b7c' if name=='apply-shared-live-appearance-bho806.candidate.mjs' else 'd619f9abda16132d2cea324313a73c2736565f96' if name=='apply-driver-clear-parent-bho818.candidate.mjs' else '6d572225f0fa2385ad760e3201ce4158323ed020' if name=='apply-driver-clear-pin-bho822.candidate.mjs' else '2bcc4b00e247cd809c5159265de2fe924cdafbc5' if name=='bho559/insert-driver-contract-bho861.qa.py' else 'd3ea1f18625b4955f12de423260fc2fe5a374012' if name=='apply-shared-appearance-bho796.candidate.mjs' else 'c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs','OfflineInstallationWire.java','OfflineInstallationKeyStore.java') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
-                  input_pin={'apply-driver-dedicated-backdrop-bho861.candidate.mjs':'1141922fc8de70364d7d5dc3ece936947b3c9452','apply-driver-dedicated-menu-profile-bho845.candidate.mjs':'85339fbe15eb2a5fe9fda133e94fbe442f35aefe','apply-driver-notices-confirmation-bho826.candidate.mjs':'91ddb173ea1f89d38790b8075ade37803c85a9d5','apply-driver-clear-arrival-bho832.candidate.mjs':'256b23913f28529e6eb949457126cdcc889e8f80'}.get(name,input_pin)
-                  input_pin={'inspect-driver-portals-bho837.qa.mjs':'904da20a6820d811649943535a9a5bb07abb8d96','driver-map-global-geometry-bho821.qa.mjs':'ccb47f4c3b18a9ff25892578b4028dc1134a6e8e','prepare-driver-active-browser-bho861.qa.mjs':'eb0ea588a7988ef5b6cd9fb11d3cb2c5a2675b7f'}.get(name,input_pin)
+                  input_pin='210f84530176ea3a7c488741a00a326f58879bcf' if name=='apply-driver-clear-map-bho815.candidate.mjs' else '6a39b64951c38feeab87d071eee97ac98d6eecf7' if name=='apply-shared-controls-bho813.candidate.mjs' else 'c8b68fc60c8e88cdb9828b205c30ccd690dd1b7c' if name=='apply-shared-live-appearance-bho806.candidate.mjs' else 'd619f9abda16132d2cea324313a73c2736565f96' if name=='apply-driver-clear-parent-bho818.candidate.mjs' else '6d572225f0fa2385ad760e3201ce4158323ed020' if name=='apply-driver-clear-pin-bho822.candidate.mjs' else '858ef63ef9fc345c8640eb841b5130d7ac49adcf' if name=='bho559/insert-driver-contract-bho863.qa.py' else 'd3ea1f18625b4955f12de423260fc2fe5a374012' if name=='apply-shared-appearance-bho796.candidate.mjs' else 'c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs','OfflineInstallationWire.java','OfflineInstallationKeyStore.java') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
+                  input_pin={'apply-driver-dedicated-backdrop-bho863.candidate.mjs':'5cddc8b02bd2a7519bc3aa04b18fdcd506932613','apply-driver-dedicated-menu-profile-bho845.candidate.mjs':'85339fbe15eb2a5fe9fda133e94fbe442f35aefe','apply-driver-notices-confirmation-bho826.candidate.mjs':'91ddb173ea1f89d38790b8075ade37803c85a9d5','apply-driver-clear-arrival-bho832.candidate.mjs':'256b23913f28529e6eb949457126cdcc889e8f80'}.get(name,input_pin)
+                  input_pin={'inspect-driver-portals-bho837.qa.mjs':'904da20a6820d811649943535a9a5bb07abb8d96','driver-map-global-geometry-bho821.qa.mjs':'ccb47f4c3b18a9ff25892578b4028dc1134a6e8e','prepare-driver-active-browser-bho863.qa.mjs':'1952b9a05ed46c7835938e719b2f38ead8e1b565'}.get(name,input_pin)
                   input_pin={'apply-driver-safety-navigation-bho852.candidate.mjs':'866f73ef788d07a7a94a53be829aec23c9853590','driver-active-snapshot-fixture-bho846.qa.mjs':'44d5ecf45f376246bd582746fee1d1f333568199','verify-driver-safety-browser-bho844.qa.mjs':'d59fc3896ad0f82a8d78b924d4611b49d20f3cb6'}.get(name,input_pin)
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
@@ -338,7 +338,7 @@ jobs:
           node --check "$RUNNER_TEMP/bho447-private/apply-driver-clear-pin-bho822.candidate.mjs"
           node "$RUNNER_TEMP/bho447-private/apply-driver-clear-pin-bho822.candidate.mjs" --self-test
           node --check "$RUNNER_TEMP/bho447-private/apply-driver-dedicated-menu-profile-bho845.candidate.mjs"
-          node --check "$RUNNER_TEMP/bho447-private/apply-driver-dedicated-backdrop-bho861.candidate.mjs"
+          node --check "$RUNNER_TEMP/bho447-private/apply-driver-dedicated-backdrop-bho863.candidate.mjs"
           node "$RUNNER_TEMP/bho447-private/apply-driver-dedicated-menu-profile-bho845.candidate.mjs" --self-test
           node --check "$RUNNER_TEMP/bho447-private/apply-driver-notices-confirmation-bho826.candidate.mjs"
           node "$RUNNER_TEMP/bho447-private/apply-driver-notices-confirmation-bho826.candidate.mjs" --self-test
@@ -346,13 +346,13 @@ jobs:
           node "$RUNNER_TEMP/bho447-private/apply-driver-clear-arrival-bho832.candidate.mjs" --self-test
           node --check "$RUNNER_TEMP/bho447-private/inspect-driver-portals-bho837.qa.mjs"
           node --check "$RUNNER_TEMP/bho447-private/driver-map-global-geometry-bho821.qa.mjs"
-          node --check "$RUNNER_TEMP/bho447-private/prepare-driver-active-browser-bho861.qa.mjs"
+          node --check "$RUNNER_TEMP/bho447-private/prepare-driver-active-browser-bho863.qa.mjs"
           node --check "$RUNNER_TEMP/bho447-private/apply-driver-safety-navigation-bho852.candidate.mjs"
           node --check "$RUNNER_TEMP/bho447-private/verify-driver-safety-browser-bho844.qa.mjs"
           node --input-type=module -e 'const m=await import("file://"+process.env.RUNNER_TEMP+"/bho447-private/driver-active-snapshot-fixture-bho846.qa.mjs");m.selfTest();'
           node "$RUNNER_TEMP/bho447-private/inspect-driver-portals-bho837.qa.mjs" --self-test
           node --input-type=module -e 'const m=await import("file://"+process.env.RUNNER_TEMP+"/bho447-private/driver-map-global-geometry-bho821.qa.mjs");m.selfTest();'
-          python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho861.qa.py" --self-test
+          python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho863.qa.py" --self-test
           log="$RUNNER_TEMP/bho535-contract.log"
           if ! bun "$RUNNER_TEMP/bho447-private/driver-finish-dual-edge-bho561.test.mjs" >"$log" 2>&1; then echo BHO535_RUNTIME_EDGE_CONTRACT_FAILED; rm -f "$log"; exit 1; fi
           grep -E '^BHO535_RUNTIME_EDGE_CONTRACT_ASSERTIONS=26$' "$log"
@@ -391,7 +391,7 @@ jobs:
           assert s.count(before)==1
           anchor='python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" "$stage/.apois-qa307-vps-web.sh" "$GITHUB_WORKSPACE"'
           assert s.count(anchor)==1
-          extra='python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho861.qa.py" "$stage/.apois-qa307-vps-web.sh"'
+          extra='python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho863.qa.py" "$stage/.apois-qa307-vps-web.sh"'
           s=s.replace(anchor,anchor+"\n"+extra)
           # BHO825: preserve the original idle predicate, now enclosing both header buttons.
           old_guard="assert '!active && !incoming && !ratingRide' in route[max(0,a-100):a]"
@@ -400,7 +400,7 @@ jobs:
           s=s.replace(old_guard,new_guard)
           cleanup_marker="rm -f -- \"$log\"' EXIT"
           assert s.count(cleanup_marker)==1
-          diagnostic='grep -oE "BHO535_(ANCHOR_[0-9]+|SYNC_REJECTED|SYNC_(519|520|521)_[0-9]+|HISTORICAL_HANDLER_BOUNDS|HISTORICAL_GUARD_MISSING|QA209_FINISH_ANCHOR|QA219_QUEUE_ANCHOR|QA219_CANCEL_ANCHOR|SAFE_SYNC_BOUNDS|ROUTE_CLEANUP_COUNT|QA289_POLL_BOUNDS|QA289_POLL_CONTRACT|RAW_SYNC_REMAINS|FINISH_CALLBACK_COUNT|FINISH_ROUTE_REJECTED|ROUTE_OTHER|LIFECYCLE_REJECTED|SOURCE_COMPOSED_NOT_YET_TYPECHECKED)|BHO825_(HEADER_GUARD|HEADER_SCOPE|HEADER_ACTIONS)|BHO824_(PARENT|MENU_STATE|PROFILE_STATE|ROOT|PROFILE_MOUNT|MENU_PORTAL|PROFILE_PROP|PROFILE_TYPE|PROFILE_PORTAL|PROFILE_CONTRACT|SCOPE|ROOT|INPUT)|BHO826_(BASE|PREDICATE_data-apois-driver-clear-(operation|queued)-notice|REGION_data-apois-driver-clear-(operation|queued)-notice|CONFIRMATION|SCOPE|ROOT|INPUT)|BHO827_(BASE|RECOVERY_OWNER|SHEET_CONTRACT|SNAP_ANCHOR|SHEET_RENDER|CALLBACK_PRESERVED|SCOPE|ROOT|INPUT)" "$log" | sort -u >&3 || true; grep -oE "BHO839_(CSS_BASE|CARD_IMPORT|CARD_STATE|SOS_OPEN|REPORT_OPEN|SosSheet_MOUNT|IncidentReportSheet_MOUNT|sos_(PROPS|ARGS|RETURN|OUTER|ROLE|TAIL)|incident_(PROPS|ARGS|RETURN|OUTER|ROLE|TAIL)|SOS_ACTION|REPORT_ACTION|CARD_ACTION|INCIDENT_FENCE|NAV_(BASE|ANCHOR|CONTRACT|INSERT|PRESERVE|FILE)|SCOPE|ROOT|FILE|BASE_PIN_[0-2])" "$log" | sort -u >&3 || true; grep -oE "error TS[0-9]{4}" "$log" | sort -u >&3 || true; grep -oE "(SafetyCard|SosSheet|IncidentReportSheet)\.tsx\([0-9]+,[0-9]+\): error TS[0-9]{4}" "$log" | sort -u >&3 || true; grep -oE "BHO849_EFFECTIVE_PIN [0-2] [0-9a-f]{40}" "$log" | sort -u >&3 || true; '
+          diagnostic='grep -oE "BHO535_(ANCHOR_[0-9]+|SYNC_REJECTED|SYNC_(519|520|521)_[0-9]+|HISTORICAL_HANDLER_BOUNDS|HISTORICAL_GUARD_MISSING|QA209_FINISH_ANCHOR|QA219_QUEUE_ANCHOR|QA219_CANCEL_ANCHOR|SAFE_SYNC_BOUNDS|ROUTE_CLEANUP_COUNT|QA289_POLL_BOUNDS|QA289_POLL_CONTRACT|RAW_SYNC_REMAINS|FINISH_CALLBACK_COUNT|FINISH_ROUTE_REJECTED|ROUTE_OTHER|LIFECYCLE_REJECTED|SOURCE_COMPOSED_NOT_YET_TYPECHECKED)|BHO825_(HEADER_GUARD|HEADER_SCOPE|HEADER_ACTIONS)|BHO824_(PARENT|MENU_STATE|PROFILE_STATE|ROOT|PROFILE_MOUNT|MENU_PORTAL|PROFILE_PROP|PROFILE_TYPE|PROFILE_PORTAL|PROFILE_CONTRACT|SCOPE|ROOT|INPUT)|BHO826_(BASE|PREDICATE_data-apois-driver-clear-(operation|queued)-notice|REGION_data-apois-driver-clear-(operation|queued)-notice|CONFIRMATION|SCOPE|ROOT|INPUT)|BHO827_(BASE|RECOVERY_OWNER|SHEET_CONTRACT|SNAP_ANCHOR|SHEET_RENDER|CALLBACK_PRESERVED|SCOPE|ROOT|INPUT)" "$log" | sort -u >&3 || true; grep -oE "BHO839_(CSS_BASE|CARD_IMPORT|CARD_STATE|SOS_OPEN|REPORT_OPEN|SosSheet_MOUNT|IncidentReportSheet_MOUNT|sos_(PROPS|ARGS|RETURN|OUTER|ROLE|TAIL)|incident_(PROPS|ARGS|RETURN|OUTER|ROLE|TAIL)|SOS_ACTION|REPORT_ACTION|CARD_ACTION|INCIDENT_FENCE|NAV_(BASE|ANCHOR|CONTRACT|INSERT|PRESERVE|FILE)|SCOPE|ROOT|FILE|BASE_PIN_[0-2])" "$log" | sort -u >&3 || true; grep -oE "error TS[0-9]{4}" "$log" | sort -u >&3 || true; grep -oE "(SafetyCard|SosSheet|IncidentReportSheet)\.tsx\([0-9]+,[0-9]+\): error TS[0-9]{4}" "$log" | sort -u >&3 || true; grep -oE "BHO849_EFFECTIVE_PIN [0-2] [0-9a-f]{40}" "$log" | sort -u >&3 || true; grep -oE "BHO863_BACKDROP_(SHEET_PIN|MENU_SCOPE|SHEET_SCOPE|MENU_OPT_IN|PROP_TYPE|PROP_DEFAULT|OVERLAY|RADIX_CONTRACT|RUNNER_SCOPE|ROOT|INPUT)|BHO863_EFFECTIVE_SHEET_PIN [0-9a-f]{40}|BHO863_DEDICATED_BACKDROP_COMPOSED_NOT_HOMOLOGATED" "$log" | sort -u >&3 || true; '
           s=s.replace(cleanup_marker,diagnostic+cleanup_marker)
           anchor2='echo BHO300_DRIVER_REFINEMENT_TYPECHECK_WEB_OK_NO_APK >&3'
           assert s.count(anchor2)==1
@@ -455,7 +455,7 @@ jobs:
           test "$(git hash-object "$GITHUB_WORKSPACE/qa-visual/hml-public-composition.mjs")" = ac4eb93b6917873a1a0f391394a5991c6e8783f1
           inputs="$RUNNER_TEMP/bho447-private"
           test -f "$stage/superapp/partner-shell/dist/modules/motorista/index.html"
-          node "$inputs/prepare-driver-active-browser-bho861.qa.mjs" "$GITHUB_WORKSPACE/qa-visual/hml-public-composition.mjs" "$inputs/driver-global-browser-bho833.generated.mjs" >&3
+          node "$inputs/prepare-driver-active-browser-bho863.qa.mjs" "$GITHUB_WORKSPACE/qa-visual/hml-public-composition.mjs" "$inputs/driver-global-browser-bho833.generated.mjs" >&3
           node --check "$inputs/driver-global-browser-bho833.generated.mjs"
           browserlog="$inputs/bho834-browser.log"
           if env -i PATH="$PATH" HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" TMPDIR="$RUNNER_TEMP" timeout 240s node "$inputs/driver-global-browser-bho833.generated.mjs" driver "$stage/superapp/partner-shell/dist/modules/motorista" index.html >"$browserlog" 2>&1; then
