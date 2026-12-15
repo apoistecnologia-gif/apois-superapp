@@ -99,8 +99,8 @@ jobs:
           test "$(git hash-object scripts/verify-driver-hud-geometry-bho324.candidate.py)" = ea92bb834f387449656ee6f0331911534f3fdbd0
           python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("scripts/verify-driver-hud-geometry-bho324.candidate.py").read_text())'
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 1314b7b5bac0cc49be3117173f85bd2b1cc37c42
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = f6cbd798b3d690ce5d29e7c033d29c8f1afcb120
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = d33066fd198ab83d7511fe9360c8049a196d4ef4
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 9db93b229461007bbbc8d1aff6a82a3af823508c
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           echo BHO407_OFFICIAL_RECIPE_PINS_AND_SYNTAX_OK_NO_EMISSION
           test ! -e release/driver-build-request.json
@@ -419,8 +419,8 @@ jobs:
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           # Work only from an exact verified copy of the historical web QA recipe.
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = f6cbd798b3d690ce5d29e7c033d29c8f1afcb120
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = 1314b7b5bac0cc49be3117173f85bd2b1cc37c42
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 9db93b229461007bbbc8d1aff6a82a3af823508c
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = d33066fd198ab83d7511fe9360c8049a196d4ef4
           test ! -e release/driver-build-request.json
           for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org pay-hml.apoisbrasil.com.br; do
             printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
