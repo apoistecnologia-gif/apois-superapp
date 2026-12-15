@@ -444,10 +444,16 @@ jobs:
           assert p==temp/'apois-qa307-official'/'.apois-qa307-vps-web.sh' and p.is_file() and not p.is_symlink() and p.resolve()==p
           src=p.read_text()
           needle='\nbun run typecheck\n'
-          assert src.count(needle)==1 and src.count('\nnpm run build:motorista\n')==1 and 'prepare-pay590-driver-overlay.mjs' not in src
-          assert src.index(needle)<src.index('\nnpm run build:motorista\n')
+          build='\nnpm run build:motorista\n'
+          final='\nbun install --frozen-lockfile\necho BHO300_STEP_TYPECHECK\nbun run typecheck\necho BHO300_STEP_WEB_BUILD\nnpm run build:motorista\ngrep -R -Fq "data-apois-regional-provider" dist/client/assets\n'
+          assert src.count(needle)==2 and src.count(build)==2 and src.count(final)==1 and 'prepare-pay590-driver-overlay.mjs' not in src, 'PAY609R_FINAL_ANCHOR_REJECTED'
+          pos=src.index(final)
+          assert src.index(needle)<pos and src.index(build)<pos and src.rindex(needle)>pos and src.rindex(build)>src.rindex(needle) and src.index('apply-driver-sonner-region-bho886.candidate.mjs')<pos, 'PAY609R_FINAL_ORDER_REJECTED'
           block='\nexport VITE_APOIS_MONTHLY_PAY_ENABLED=false\nnode "$RUNNER_TEMP/pay609-private/prepare-pay590-driver-overlay.mjs" "$MOTORISTA" >&3\nbun run typecheck\n'
-          p.write_text(src.replace(needle,block))
+          out=src.replace(final,final.replace(needle,block))
+          assert out[:pos]==src[:pos] and out.count('prepare-pay590-driver-overlay.mjs')==1 and out.replace(block,needle)==src, 'PAY609R_HISTORICAL_BUILD_REJECTED'
+          p.write_text(out)
+          print('PAY609R_FINAL_ANCHOR_OK',flush=True)
           PAY609PY'''
           s=s.replace(anchor,anchor+"\n"+extra)
           # BHO825: preserve the original idle predicate, now enclosing both header buttons.
@@ -458,6 +464,7 @@ jobs:
           cleanup_marker="rm -f -- \"$log\"' EXIT"
           assert s.count(cleanup_marker)==1
           diagnostic='grep -oE "BHO535_(ANCHOR_[0-9]+|SYNC_REJECTED|SYNC_(519|520|521)_[0-9]+|HISTORICAL_HANDLER_BOUNDS|HISTORICAL_GUARD_MISSING|QA209_FINISH_ANCHOR|QA219_QUEUE_ANCHOR|QA219_CANCEL_ANCHOR|SAFE_SYNC_BOUNDS|ROUTE_CLEANUP_COUNT|QA289_POLL_BOUNDS|QA289_POLL_CONTRACT|RAW_SYNC_REMAINS|FINISH_CALLBACK_COUNT|FINISH_ROUTE_REJECTED|ROUTE_OTHER|LIFECYCLE_REJECTED|SOURCE_COMPOSED_NOT_YET_TYPECHECKED)|BHO825_(HEADER_GUARD|HEADER_SCOPE|HEADER_ACTIONS)|BHO824_(PARENT|MENU_STATE|PROFILE_STATE|ROOT|PROFILE_MOUNT|MENU_PORTAL|PROFILE_PROP|PROFILE_TYPE|PROFILE_PORTAL|PROFILE_CONTRACT|SCOPE|ROOT|INPUT)|BHO826_(BASE|PREDICATE_data-apois-driver-clear-(operation|queued)-notice|REGION_data-apois-driver-clear-(operation|queued)-notice|CONFIRMATION|SCOPE|ROOT|INPUT)|BHO827_(BASE|RECOVERY_OWNER|SHEET_CONTRACT|SNAP_ANCHOR|SHEET_RENDER|CALLBACK_PRESERVED|SCOPE|ROOT|INPUT)" "$log" | sort -u >&3 || true; grep -oE "BHO839_(CSS_BASE|CARD_IMPORT|CARD_STATE|SOS_OPEN|REPORT_OPEN|SosSheet_MOUNT|IncidentReportSheet_MOUNT|sos_(PROPS|ARGS|RETURN|OUTER|ROLE|TAIL)|incident_(PROPS|ARGS|RETURN|OUTER|ROLE|TAIL)|SOS_ACTION|REPORT_ACTION|CARD_ACTION|INCIDENT_FENCE|NAV_(BASE|ANCHOR|CONTRACT|INSERT|PRESERVE|FILE)|SCOPE|ROOT|FILE|BASE_PIN_[0-2])" "$log" | sort -u >&3 || true; grep -oE "error TS[0-9]{4}" "$log" | sort -u >&3 || true; grep -oE "(SafetyCard|SosSheet|IncidentReportSheet)\.tsx\([0-9]+,[0-9]+\): error TS[0-9]{4}" "$log" | sort -u >&3 || true; grep -oE "BHO849_EFFECTIVE_PIN [0-2] [0-9a-f]{40}" "$log" | sort -u >&3 || true; grep -oE "BHO863_BACKDROP_(SHEET_PIN|MENU_SCOPE|SHEET_SCOPE|MENU_OPT_IN|PROP_TYPE|PROP_DEFAULT|OVERLAY|RADIX_CONTRACT|RUNNER_SCOPE|ROOT|INPUT)|BHO863_EFFECTIVE_SHEET_PIN [0-9a-f]{40}|BHO863_DEDICATED_BACKDROP_COMPOSED_NOT_HOMOLOGATED" "$log" | sort -u >&3 || true; grep -oE "BHO886_(ROOT_TOASTER|SINGLE_TOASTER|SONNER_IMPORT|OWNER|BASE|SCOPE|ROOT|INPUT|SONNER_REGION_COMPOSED_NOT_HOMOLOGATED)" "$log" | sort -u >&3 || true; '
+          diagnostic += 'grep -oE "PAY609R_(FINAL_ANCHOR_REJECTED|FINAL_ORDER_REJECTED|HISTORICAL_BUILD_REJECTED|FINAL_ANCHOR_OK)|PAY590_ROUTE_DRIFT" "$log" | sort -u >&3 || true; '
           s=s.replace(cleanup_marker,diagnostic+cleanup_marker)
           anchor2='echo BHO300_DRIVER_REFINEMENT_TYPECHECK_WEB_OK_NO_APK >&3'
           assert s.count(anchor2)==1
