@@ -265,7 +265,7 @@ jobs:
               'prepare-driver-active-continuity-pin-bho880.qa.mjs':'b40b75788f7b96490873f2899f6093a41dbad348',
               'apply-driver-map-instance-probe-bho853.qa.mjs':'977d3b564178afd81c16dcd07cc6f101563ecf0d',
               'apply-driver-web-gps-resume-probe-bho878.qa.mjs':'78d42fe44caaa286d0c809c019953011fc0c8107',
-              'apply-driver-sonner-region-bho886.candidate.mjs':'e1418f59de660f15893596e1fcce238fde8b5f92',
+              'apply-driver-sonner-region-bho886.candidate.mjs':'e64e78e87593b6179ff02ff3cbd9572a05b688bd',
               'driver-map-instance-bho851.qa.mjs':'942c301b9f530253be5a3b0f7a670b9f4b5d9762',
               'driver-route-geometry-bho855.qa.mjs':'ab8cf73613515968d9f69109f15535e749be146e',
               'verify-driver-pickup-pin-bho860.qa.mjs':'70c641242553e14caac129c300e6c4f033b5290a',
@@ -318,7 +318,7 @@ jobs:
                   input_pin={'inspect-driver-portals-bho837.qa.mjs':'904da20a6820d811649943535a9a5bb07abb8d96','driver-map-global-geometry-bho821.qa.mjs':'ccb47f4c3b18a9ff25892578b4028dc1134a6e8e','prepare-driver-active-continuity-pin-bho880.qa.mjs':'26e6471f690b2b48937d539273081230d572de47'}.get(name,input_pin)
                   input_pin={'apply-driver-safety-navigation-bho868.candidate.mjs':'faf66a1da1445ef8fa6453b9dce881b9a8fdcb07','driver-active-snapshot-fixture-bho846.qa.mjs':'44d5ecf45f376246bd582746fee1d1f333568199','verify-driver-safety-browser-bho869.qa.mjs':'a4a27481a01eb47acd3fa803a1e8c12fdb64fa45'}.get(name,input_pin)
                   input_pin={'apply-driver-web-gps-resume-probe-bho878.qa.mjs':'4e563e3a0d6487f462363f5f2e45916dcbcaea86','apply-driver-map-instance-probe-bho853.qa.mjs':'089f49a703d4e292bbd818a8d3177e6b4c6f9562','driver-map-instance-bho851.qa.mjs':'c7b64d35fac07d02f5edd4d7fb9eb8506638768e','driver-route-geometry-bho855.qa.mjs':'500349b0cadbefd28ef15fbbed3d7b5a0a5304a0','verify-driver-pickup-pin-bho860.qa.mjs':'fa216d67ebca98022253c19f8867c465d1056df3'}.get(name,input_pin)
-                  input_pin={'apply-driver-sonner-region-bho886.candidate.mjs':'10071e1304adb06567dad47cd49855687d4db268'}.get(name,input_pin)
+                  input_pin={'apply-driver-sonner-region-bho886.candidate.mjs':'88b1132861043c684ba6b14fd579b622f3bcbe70'}.get(name,input_pin)
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
