@@ -309,7 +309,6 @@ jobs:
       - name: Build Corridas + direct Cliente shell, exclude Entregas
         shell: bash
         env:
-          APOIS_BHO796_QA: ${{ contains(github.event.head_commit.message, '[apois-integrated-qa]') }}
           CORRIDAS_ANDROID_MAPS_API_KEY: ""
         run: |
           set -euo pipefail
@@ -336,6 +335,8 @@ jobs:
           echo '[OK] Cliente Corridas-only: packaged without Entregas, all protected source pins kept'
 
       - name: Apply tested cartography-only overlays to the exact generated original modules
+        env:
+          APOIS_BHO796_QA: ${{ contains(github.event.head_commit.message, '[apois-integrated-qa]') }}
         run: |
           set -euo pipefail
           find '.work/corridas/src' -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/cartography-before.sha256"
