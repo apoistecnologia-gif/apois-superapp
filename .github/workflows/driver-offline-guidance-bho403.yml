@@ -262,7 +262,7 @@ jobs:
               'apply-driver-clear-arrival-bho832.candidate.mjs':'88fa9ee7f7195a4b183cb0312accaf18a77a630a',
               'inspect-driver-portals-bho837.qa.mjs':'035cdcdc8d4ca1c92259c7e5a1544db9ab14fd68',
               'driver-map-global-geometry-bho821.qa.mjs':'f63506946d058cd20d1d3a08c246bbf7d5c0dd76',
-              'prepare-driver-active-continuity-pin-bho880.qa.mjs':'11e66b28fc6ffae7a7a5b36a4ef27ea4f34fb715',
+              'prepare-driver-active-continuity-pin-bho880.qa.mjs':'37d587054790faf00fdd2bbfbae3e05df8295705',
               'apply-driver-map-instance-probe-bho853.qa.mjs':'977d3b564178afd81c16dcd07cc6f101563ecf0d',
               'apply-driver-web-gps-resume-probe-bho878.qa.mjs':'78d42fe44caaa286d0c809c019953011fc0c8107',
               'apply-driver-sonner-region-bho886.candidate.mjs':'e64e78e87593b6179ff02ff3cbd9572a05b688bd',
@@ -316,7 +316,7 @@ jobs:
               for name,sha in files.items():
                   input_pin='210f84530176ea3a7c488741a00a326f58879bcf' if name=='apply-driver-clear-map-bho815.candidate.mjs' else '6a39b64951c38feeab87d071eee97ac98d6eecf7' if name=='apply-shared-controls-bho813.candidate.mjs' else 'c8b68fc60c8e88cdb9828b205c30ccd690dd1b7c' if name=='apply-shared-live-appearance-bho806.candidate.mjs' else 'd619f9abda16132d2cea324313a73c2736565f96' if name=='apply-driver-clear-parent-bho818.candidate.mjs' else '6d572225f0fa2385ad760e3201ce4158323ed020' if name=='apply-driver-clear-pin-bho822.candidate.mjs' else 'fa0278b97eab725a856f1a7471d9eed5054aaf3f' if name=='bho559/insert-driver-contract-bho886.qa.py' else 'd3ea1f18625b4955f12de423260fc2fe5a374012' if name=='apply-shared-appearance-bho796.candidate.mjs' else 'c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs','OfflineInstallationWire.java','OfflineInstallationKeyStore.java') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
                   input_pin={'apply-driver-dedicated-backdrop-bho863.candidate.mjs':'5cddc8b02bd2a7519bc3aa04b18fdcd506932613','apply-driver-dedicated-menu-profile-bho845.candidate.mjs':'85339fbe15eb2a5fe9fda133e94fbe442f35aefe','apply-driver-notices-confirmation-bho826.candidate.mjs':'91ddb173ea1f89d38790b8075ade37803c85a9d5','apply-driver-clear-arrival-bho832.candidate.mjs':'256b23913f28529e6eb949457126cdcc889e8f80'}.get(name,input_pin)
-                  input_pin={'inspect-driver-portals-bho837.qa.mjs':'904da20a6820d811649943535a9a5bb07abb8d96','driver-map-global-geometry-bho821.qa.mjs':'ccb47f4c3b18a9ff25892578b4028dc1134a6e8e','prepare-driver-active-continuity-pin-bho880.qa.mjs':'0c39056b74166241d39a14a947908f6699bebe01'}.get(name,input_pin)
+                  input_pin={'inspect-driver-portals-bho837.qa.mjs':'904da20a6820d811649943535a9a5bb07abb8d96','driver-map-global-geometry-bho821.qa.mjs':'ccb47f4c3b18a9ff25892578b4028dc1134a6e8e','prepare-driver-active-continuity-pin-bho880.qa.mjs':'7a7ca88f4f16eb5dbb763cc0069ed8bf902a6556'}.get(name,input_pin)
                   input_pin={'apply-driver-safety-navigation-bho868.candidate.mjs':'faf66a1da1445ef8fa6453b9dce881b9a8fdcb07','driver-active-snapshot-fixture-bho846.qa.mjs':'44d5ecf45f376246bd582746fee1d1f333568199','verify-driver-safety-browser-bho869.qa.mjs':'a4a27481a01eb47acd3fa803a1e8c12fdb64fa45'}.get(name,input_pin)
                   input_pin={'apply-driver-web-gps-resume-probe-bho878.qa.mjs':'4e563e3a0d6487f462363f5f2e45916dcbcaea86','apply-driver-map-instance-probe-bho853.qa.mjs':'089f49a703d4e292bbd818a8d3177e6b4c6f9562','driver-map-instance-bho851.qa.mjs':'c7b64d35fac07d02f5edd4d7fb9eb8506638768e','driver-route-geometry-bho855.qa.mjs':'500349b0cadbefd28ef15fbbed3d7b5a0a5304a0','verify-driver-pickup-pin-bho860.qa.mjs':'fa216d67ebca98022253c19f8867c465d1056df3'}.get(name,input_pin)
                   input_pin={'apply-driver-sonner-region-bho886.candidate.mjs':'88b1132861043c684ba6b14fd579b622f3bcbe70'}.get(name,input_pin)
@@ -500,12 +500,20 @@ jobs:
             for viewport in 320x640 390x844 430x932 844x390; do
               grep -Fx "BHO858_IDLE_INSTANCE_OK $viewport" "$browserlog" >&3
               grep -Fx "BHO900_DRIVER_PROFILES_OK $viewport" "$browserlog" >&3
+              grep -Fx "BHO903_TOUCH_OK $viewport" "$browserlog" >&3
+              for profile in drive rural; do
+                grep -Fx "BHO903_PERSIST_OK $profile $viewport" "$browserlog" >&3
+                grep -Fx "BHO903_VISUAL_OK $profile $viewport" "$browserlog" >&3
+              done
               for state in motorista_a_caminho em_viagem; do grep -Fx "BHO858_ACTIVE_NONEMPTY_ROUTE_OK $state $viewport" "$browserlog" >&3; done
               grep -Fx "BHO858_SAFETY_INSTANCE_ROUTE_OK $viewport" "$browserlog" >&3
               grep -Fx "BHO862_PIN_VIEWPORT_OK $viewport" "$browserlog" >&3
             done
             test "$(grep -c '^BHO858_IDLE_INSTANCE_OK ' "$browserlog")" = 4
             test "$(grep -c '^BHO900_DRIVER_PROFILES_OK ' "$browserlog")" = 4
+            test "$(grep -c '^BHO903_TOUCH_OK ' "$browserlog")" = 4
+            test "$(grep -c '^BHO903_PERSIST_OK ' "$browserlog")" = 8
+            test "$(grep -c '^BHO903_VISUAL_OK ' "$browserlog")" = 8
             test "$(grep -c '^BHO858_ACTIVE_NONEMPTY_ROUTE_OK ' "$browserlog")" = 8
             test "$(grep -c '^BHO858_SAFETY_INSTANCE_ROUTE_OK ' "$browserlog")" = 4
             test "$(grep -c '^BHO862_PIN_VIEWPORT_OK ' "$browserlog")" = 4
@@ -539,7 +547,7 @@ jobs:
               echo BHO856_GEOMETRY_DIAGNOSTIC_NOT_EMITTED >&3
             fi
             grep -oE 'BHO850_(PHASE_MISMATCH|NAV_TRIGGER_COUNT)' "$browserlog" | sort -u >&3 || true
-            grep -oE 'BHO902_(IDLE|GPS|EXPECT_IDLE)|BHO901_GATE_(MAP|NO_SELECT|NO_GROUP|MULTIPLE|HIDDEN|DISABLED|LAYER|OPTIONS)|BHO900_PROFILE_(CONTROL|CHANGE|PAINT_(drive|rural|restore))' "$browserlog" | sort -u >&3 || true
+            grep -oE 'BHO903_(TOUCH_HIT|TOUCH_TRUSTED|SELECT|BEFORE_REOPEN|HEALTH|PERSIST|FRESH_DOCUMENT|GPS|RENDERED_FEATURE|SCREENSHOT|RENDERED_PIXELS|RESTORE)|BHO902_(IDLE|GPS|EXPECT_IDLE)|BHO901_GATE_(MAP|NO_SELECT|NO_GROUP|MULTIPLE|HIDDEN|DISABLED|LAYER|OPTIONS)|BHO900_PROFILE_(CONTROL|CHANGE|PAINT_(drive|rural|restore))' "$browserlog" | sort -u >&3 || true
             grep -E '^BHO857_BLOCKER (BEFORE_MENU|MENU_OPEN|AFTER_MENU|ACTIVE|OTHER) (NO_MAP|NO_HIT|MAP|SAME_MENU_BACKDROP|SHEET_BACKDROP_CLOSED|SHEET_BACKDROP_OPEN|SHEET_BACKDROP_OTHER|OTHER)$' "$browserlog" >&3 || true
             grep -E '^BHO859_ATOMIC_BLOCKER (BEFORE_MENU|MENU_OPEN|AFTER_MENU|ACTIVE|OTHER) (MISSING|CLOSED|OPEN|OTHER) (CONNECTED|DETACHED) ([0-9]{1,2} ){6}[0-9]{1,2}$' "$browserlog" >&3 || true
             grep -E '^BHO880_HIT_OWNER_COUNTS ([0-9]{1,2} ){5}[0-9]{1,2}$' "$browserlog" >&3 || true
