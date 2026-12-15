@@ -255,13 +255,16 @@ jobs:
               'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
               'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
-              'bho559/insert-driver-contract-bho845.qa.py':'c9774e52d6d1e31b48ea0721e70cb14ed913fb16',
+              'bho559/insert-driver-contract-bho846.qa.py':'f3e748dac4279c2d32ac69599ad8763d0d06e2ac',
               'apply-driver-dedicated-menu-profile-bho845.candidate.mjs':'6c23a42efe95f2d38e093d950e84c0f6c6769de3',
               'apply-driver-notices-confirmation-bho826.candidate.mjs':'55bebd6de2f25eed50948ae9e1195709090e4c53',
               'apply-driver-clear-arrival-bho832.candidate.mjs':'88fa9ee7f7195a4b183cb0312accaf18a77a630a',
               'inspect-driver-portals-bho837.qa.mjs':'035cdcdc8d4ca1c92259c7e5a1544db9ab14fd68',
               'driver-map-global-geometry-bho821.qa.mjs':'f63506946d058cd20d1d3a08c246bbf7d5c0dd76',
-              'prepare-driver-global-browser-bho842.qa.mjs':'28839ce24a0d206f0f312240962843199bedbc92',
+              'prepare-driver-active-browser-bho847.qa.mjs':'706ed457a866ff84ffda9fefcc0eb2134e5cd633',
+              'apply-driver-safety-dedicated-bho839.candidate.mjs':'4b9ac76a2dcd96d40523edb0ad69611fb2fe0a96',
+              'driver-active-snapshot-fixture-bho846.qa.mjs':'c7ee14690978d84ee927f63a96a1e5ffed297a30',
+              'verify-driver-safety-browser-bho844.qa.mjs':'7a780add792d67f3ea46b0b862883763c08d3920',
               'apply-driver-motion-bho537.candidate.mjs':'cfa91f6a82f15966542f5de7a91a1f708245088a',
               'apply-driver-course-bho538.candidate.mjs':'a3a263b2966009fe3c95c2f7c6e247ec7d0d90c8',
               'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
@@ -294,9 +297,10 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  input_pin='210f84530176ea3a7c488741a00a326f58879bcf' if name=='apply-driver-clear-map-bho815.candidate.mjs' else '6a39b64951c38feeab87d071eee97ac98d6eecf7' if name=='apply-shared-controls-bho813.candidate.mjs' else 'c8b68fc60c8e88cdb9828b205c30ccd690dd1b7c' if name=='apply-shared-live-appearance-bho806.candidate.mjs' else 'd619f9abda16132d2cea324313a73c2736565f96' if name=='apply-driver-clear-parent-bho818.candidate.mjs' else '6d572225f0fa2385ad760e3201ce4158323ed020' if name=='apply-driver-clear-pin-bho822.candidate.mjs' else 'a23d4a56854526dc28c1285176cef85004536cb7' if name=='bho559/insert-driver-contract-bho845.qa.py' else 'd3ea1f18625b4955f12de423260fc2fe5a374012' if name=='apply-shared-appearance-bho796.candidate.mjs' else 'c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs','OfflineInstallationWire.java','OfflineInstallationKeyStore.java') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
+                  input_pin='210f84530176ea3a7c488741a00a326f58879bcf' if name=='apply-driver-clear-map-bho815.candidate.mjs' else '6a39b64951c38feeab87d071eee97ac98d6eecf7' if name=='apply-shared-controls-bho813.candidate.mjs' else 'c8b68fc60c8e88cdb9828b205c30ccd690dd1b7c' if name=='apply-shared-live-appearance-bho806.candidate.mjs' else 'd619f9abda16132d2cea324313a73c2736565f96' if name=='apply-driver-clear-parent-bho818.candidate.mjs' else '6d572225f0fa2385ad760e3201ce4158323ed020' if name=='apply-driver-clear-pin-bho822.candidate.mjs' else 'bec1ed3337a9e222f5d570adbc7ba939cd88bef0' if name=='bho559/insert-driver-contract-bho846.qa.py' else 'd3ea1f18625b4955f12de423260fc2fe5a374012' if name=='apply-shared-appearance-bho796.candidate.mjs' else 'c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs','OfflineInstallationWire.java','OfflineInstallationKeyStore.java') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
                   input_pin={'apply-driver-dedicated-menu-profile-bho845.candidate.mjs':'85339fbe15eb2a5fe9fda133e94fbe442f35aefe','apply-driver-notices-confirmation-bho826.candidate.mjs':'91ddb173ea1f89d38790b8075ade37803c85a9d5','apply-driver-clear-arrival-bho832.candidate.mjs':'256b23913f28529e6eb949457126cdcc889e8f80'}.get(name,input_pin)
-                  input_pin={'inspect-driver-portals-bho837.qa.mjs':'904da20a6820d811649943535a9a5bb07abb8d96','driver-map-global-geometry-bho821.qa.mjs':'ccb47f4c3b18a9ff25892578b4028dc1134a6e8e','prepare-driver-global-browser-bho842.qa.mjs':'bbf3689cb03bbad53046039f8ae85f54dd49e2d2'}.get(name,input_pin)
+                  input_pin={'inspect-driver-portals-bho837.qa.mjs':'904da20a6820d811649943535a9a5bb07abb8d96','driver-map-global-geometry-bho821.qa.mjs':'ccb47f4c3b18a9ff25892578b4028dc1134a6e8e','prepare-driver-active-browser-bho847.qa.mjs':'175dcb01822d915bf43d3e419a29fdc28752931f'}.get(name,input_pin)
+                  input_pin={'apply-driver-safety-dedicated-bho839.candidate.mjs':'ae29023a2883b6328312b62160451d9d8932eb10','driver-active-snapshot-fixture-bho846.qa.mjs':'44d5ecf45f376246bd582746fee1d1f333568199','verify-driver-safety-browser-bho844.qa.mjs':'d59fc3896ad0f82a8d78b924d4611b49d20f3cb6'}.get(name,input_pin)
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -331,10 +335,13 @@ jobs:
           node "$RUNNER_TEMP/bho447-private/apply-driver-clear-arrival-bho832.candidate.mjs" --self-test
           node --check "$RUNNER_TEMP/bho447-private/inspect-driver-portals-bho837.qa.mjs"
           node --check "$RUNNER_TEMP/bho447-private/driver-map-global-geometry-bho821.qa.mjs"
-          node --check "$RUNNER_TEMP/bho447-private/prepare-driver-global-browser-bho842.qa.mjs"
+          node --check "$RUNNER_TEMP/bho447-private/prepare-driver-active-browser-bho847.qa.mjs"
+          node --check "$RUNNER_TEMP/bho447-private/apply-driver-safety-dedicated-bho839.candidate.mjs"
+          node --check "$RUNNER_TEMP/bho447-private/verify-driver-safety-browser-bho844.qa.mjs"
+          node --input-type=module -e 'const m=await import("file://"+process.env.RUNNER_TEMP+"/bho447-private/driver-active-snapshot-fixture-bho846.qa.mjs");m.selfTest();'
           node "$RUNNER_TEMP/bho447-private/inspect-driver-portals-bho837.qa.mjs" --self-test
           node --input-type=module -e 'const m=await import("file://"+process.env.RUNNER_TEMP+"/bho447-private/driver-map-global-geometry-bho821.qa.mjs");m.selfTest();'
-          python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho845.qa.py" --self-test
+          python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho846.qa.py" --self-test
           log="$RUNNER_TEMP/bho535-contract.log"
           if ! bun "$RUNNER_TEMP/bho447-private/driver-finish-dual-edge-bho561.test.mjs" >"$log" 2>&1; then echo BHO535_RUNTIME_EDGE_CONTRACT_FAILED; rm -f "$log"; exit 1; fi
           grep -E '^BHO535_RUNTIME_EDGE_CONTRACT_ASSERTIONS=26$' "$log"
@@ -373,7 +380,7 @@ jobs:
           assert s.count(before)==1
           anchor='python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" "$stage/.apois-qa307-vps-web.sh" "$GITHUB_WORKSPACE"'
           assert s.count(anchor)==1
-          extra='python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho845.qa.py" "$stage/.apois-qa307-vps-web.sh"'
+          extra='python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho846.qa.py" "$stage/.apois-qa307-vps-web.sh"'
           s=s.replace(anchor,anchor+"\n"+extra)
           # BHO825: preserve the original idle predicate, now enclosing both header buttons.
           old_guard="assert '!active && !incoming && !ratingRide' in route[max(0,a-100):a]"
@@ -437,13 +444,16 @@ jobs:
           test "$(git hash-object "$GITHUB_WORKSPACE/qa-visual/hml-public-composition.mjs")" = ac4eb93b6917873a1a0f391394a5991c6e8783f1
           inputs="$RUNNER_TEMP/bho447-private"
           test -f "$stage/superapp/partner-shell/dist/modules/motorista/index.html"
-          node "$inputs/prepare-driver-global-browser-bho842.qa.mjs" "$GITHUB_WORKSPACE/qa-visual/hml-public-composition.mjs" "$inputs/driver-global-browser-bho833.generated.mjs" >&3
+          node "$inputs/prepare-driver-active-browser-bho847.qa.mjs" "$GITHUB_WORKSPACE/qa-visual/hml-public-composition.mjs" "$inputs/driver-global-browser-bho833.generated.mjs" >&3
           node --check "$inputs/driver-global-browser-bho833.generated.mjs"
           browserlog="$inputs/bho834-browser.log"
           if env -i PATH="$PATH" HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" TMPDIR="$RUNNER_TEMP" timeout 180s node "$inputs/driver-global-browser-bho833.generated.mjs" driver "$stage/superapp/partner-shell/dist/modules/motorista" index.html >"$browserlog" 2>&1; then
             grep -E '^BHO833_IDLE_MENU_VIEWPORT_OK (320x640|390x844|430x932|844x390)$|^BHO833_IDLE_MENU_BROWSER_GEOMETRY_OK_NO_APK$' "$browserlog" >&3
             test "$(grep -c '^BHO833_IDLE_MENU_VIEWPORT_OK ' "$browserlog")" = 4
             grep -Fxq BHO833_IDLE_MENU_BROWSER_GEOMETRY_OK_NO_APK "$browserlog"
+            for state in motorista_a_caminho motorista_chegou em_viagem; do grep -Fx "BHO847_ACTIVE_GEOMETRY_OK $state" "$browserlog" >&3; done
+            for state in sos incident; do grep -Fx "BHO844_SAFETY_SCREEN_GEOMETRY_OK $state" "$browserlog" >&3; done
+            grep -Fx BHO847_ACTIVE_SAFETY_SYNTHETIC_OK_NO_REAL_OPERATION "$browserlog" >&3
             grep -Fx BHO838_SYNTHETIC_GEOMETRY_FIXTURE_NO_REAL_GEOGRAPHY "$browserlog" >&3
             grep -Fx BHO842_SYNTHETIC_PROFILE_FIELDS_ONLY_NO_KYC "$browserlog" >&3
             grep -E '^BHO836_ARCHIVE_HEADER \{"magic":(true|false),"version":[0-9]+,"tileType":[0-9]+,"minZoom":[0-9]+,"maxZoom":[0-9]+\}$' "$browserlog" >&3 || true
@@ -456,6 +466,8 @@ jobs:
             grep -E '^BHO841_ACTION_STATE \{"menu":"(COUNT|DISABLED|ENABLED)","availability":"(COUNT|DISABLED|ENABLED)","recenter":"(COUNT|DISABLED|ENABLED)","mode":"(MAP|DEDICATED)"\}$' "$browserlog" >&3 || true
             grep -Fx BHO838_SYNTHETIC_GEOMETRY_FIXTURE_NO_REAL_GEOGRAPHY "$browserlog" >&3 || true
             grep -Fx BHO842_SYNTHETIC_PROFILE_FIELDS_ONLY_NO_KYC "$browserlog" >&3 || true
+            grep -E '^BHO847_ACTIVE_GEOMETRY_OK (motorista_a_caminho|motorista_chegou|em_viagem)$|^BHO844_SAFETY_SCREEN_GEOMETRY_OK (sos|incident)$|^BHO833_IDLE_MENU_VIEWPORT_OK (320x640|390x844|430x932|844x390)$' "$browserlog" >&3 || true
+            grep -oE 'BHO847_(HEALTH|ACTIVE_NOT_MOUNTED|SAFETY_MUTATION_ATTEMPT|SNAPSHOT_READS)|BHO844_(CONTEXT|MAP_BASELINE|TRIGGER_COUNT|DIALOG_NOT_OPEN|INITIAL_FOCUS|PRESENT|MODAL|FULL|HIDDENMAP|FOCUSED|HEADING|SCROLLABLE|POLICE|TEXTAREA|SUBMITDISABLED|FOCUSABLE_COUNT|MAP_REMOUNT_OPEN|FOCUS_ESCAPE|TEXT_INPUT|ESCAPE_CLOSE|FOCUS_RESTORE|MAP_REMOUNT_CLOSE|REOPEN|BUTTON_CLOSE|BUTTON_FOCUS_RESTORE|MAP_REMOUNT_BUTTON_CLOSE)' "$browserlog" | sort -u >&3 || true
             echo BHO834_REAL_DRIVER_BROWSER_FAILED_NO_APK >&3
             exit 1
           fi
