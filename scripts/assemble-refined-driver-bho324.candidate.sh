@@ -234,7 +234,31 @@ node --check "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs"
 node "$GITHUB_WORKSPACE/scripts/apply-driver-ux-bho300.candidate.mjs" --vehicle-self-test
 python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" --self-test
 python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" "$stage/.apois-qa307-vps-web.sh" "$GITHUB_WORKSPACE"
-python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho566.py" "$stage/.apois-qa307-vps-web.sh"
+test "${VITE_APOIS_MONTHLY_PAY_ENABLED:-}" = false
+node "$RUNNER_TEMP/bho447-private/apply-driver-web-gps-resume-bho908.candidate.mjs" --self-test >&3
+python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho908.release.py" --self-test >&3
+python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho908.release.py" "$stage/.apois-qa307-vps-web.sh"
+python3 -I -B - "$stage/.apois-qa307-vps-web.sh" <<'PAY609PY'
+import os,pathlib,sys
+p=pathlib.Path(sys.argv[1])
+temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+assert p==temp/'apois-qa307-official'/'.apois-qa307-vps-web.sh' and p.is_file() and not p.is_symlink() and p.resolve()==p
+src=p.read_text()
+pair='echo BHO300_STEP_TYPECHECK\nbun run typecheck\necho BHO300_STEP_WEB_BUILD\nnpm run build:motorista\n'
+pre='export VITE_APOIS_MONTHLY_PAY_ENABLED=false\nnode "$RUNNER_TEMP/pay609-private/prepare-pay590-driver-overlay.mjs" "$MOTORISTA" >&3\n'
+assert 'prepare-pay590-driver-overlay.mjs' not in src and src.count(pair)==2 and src.count('bun run typecheck')==2 and src.count('npm run build:motorista')==2, 'PAY609R_FINAL_ANCHOR_REJECTED'
+a,b=src.index(pair),src.rindex(pair)
+anchors=['APP15_DRIVER_INITIAL_RECEIPT','apply-driver-session-continuity.mjs','apply-driver-finish-composition-bho535.candidate.mjs','APP15_DRIVER_FINAL_RECEIPT','QA307_DRIVER_RENDERER_AND_CONFIRMED_BRIDGE_TOGETHER']
+assert all(src.count(x)==1 for x in anchors), 'PAY609R_FINAL_ANCHOR_REJECTED'
+i,j,k,l,m=map(src.index,anchors)
+assert i<a<j<k<l<b<m and src.index('apply-driver-sonner-region-bho886.candidate.mjs')<b, 'PAY609R_FINAL_ORDER_REJECTED'
+assert src[l:b]=='APP15_DRIVER_FINAL_RECEIPT:?reviewed final lock required}"\n' and src[b+len(pair):].startswith('grep -R -Fq "data-apois-regional-provider" dist/client/assets\n'), 'PAY609R_FINAL_ANCHOR_REJECTED'
+pos=b+len('echo BHO300_STEP_TYPECHECK\n')
+out=src[:pos]+pre+src[pos:]
+assert out[:pos]==src[:pos] and out.count('prepare-pay590-driver-overlay.mjs')==1 and out.replace(pre,'')==src, 'PAY609R_HISTORICAL_BUILD_REJECTED'
+p.write_text(out)
+print('PAY609R_FINAL_ANCHOR_OK',flush=True)
+PAY609PY
 
 # Reuse only the exact tested transformation, not its QA-only entrypoint.
 phase=maps-requirement-removal
@@ -281,6 +305,16 @@ test ! -d .work/partner-entregador/dist
 test ! -d .work/partner-entregador/.output
 phase=refinement-contract
 root=.work/partner-motorista
+if grep -R -Eq "apois\.qa\.bho(853|876)" "$root/src" "$root/dist/client/assets"; then exit 1; else test "$?" = 1; fi
+grep -Fq APOIS_BHO878_WEB_GPS_RESUME "$root/src/routes/motorista.app.tsx"
+grep -Fq APOIS_BHO806_LIVE_APPEARANCE "$root/src/components/maps/RegionalMapSurface.tsx"
+grep -R -Fq "APOIS Night" "$root/dist/client/assets"
+grep -R -Fq "APOIS Classic" "$root/dist/client/assets"
+grep -R -Fq "APOIS Drive" "$root/dist/client/assets"
+grep -R -Fq "APOIS Rural" "$root/dist/client/assets"
+grep -Fq data-apois-driver-clear-parent "$root/src/routes/motorista.app.tsx"
+grep -Fq data-apois-driver-inline-pin "$root/src/components/ApoisPickupPin.tsx"
+echo BHO908_RELEASE_SOURCE_WITHOUT_QA_PROBES_OK >&3
 grep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/routes/motorista.app.tsx"
 grep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/lib/driver-road-guidance.ts"
 grep -Fq driver_report_stop_position "$root/src/routes/motorista.app.tsx"
@@ -334,7 +368,11 @@ assert route.count('data-apois-driver-availability-bho381="true"')==1
 assert route.count('onClick={toggleOnline}')==1
 a=route.index('data-apois-driver-availability-bho381="true"');b=route.index('</button>',a)
 assert 'aria-checked={online}' in route[a:b] and 'disabled={(!online&&!!effectiveStatusBlock)||gpsStatus==="loading"}' in route[a:b]
-assert '!active && !incoming && !ratingRide' in route[max(0,a-100):a]
+header='{!active && !incoming && !ratingRide && (<div data-apois-driver-clear-idle-header="v1">'
+assert route.count(header)==1, "BHO825_HEADER_GUARD"
+h=route.index(header); end=route.index('</div>)}',h)
+assert h<a<b<end, "BHO825_HEADER_SCOPE"
+assert route[h:end].count('data-apois-driver-idle-menu="true"')==1 and route[h:end].count('data-apois-driver-availability-bho381="true"')==1 and route[h:end].count('onClick={toggleOnline}')==1, "BHO825_HEADER_ACTIONS"
 a=route.index('homeControls=');b=route.index('</div>:null}',a)
 assert 'onClick={toggleOnline}' not in route[a:b] and 'effectiveStatusBlock' in route[a:b] and '<IdleBottomPanel' in route[a:b]
 assert 'data-apois-driver-search-footer' in route and 'ApoisDriverSearchStatus' in route
@@ -425,9 +463,33 @@ phase=native-plugins
 node scripts/install-partner-native-qa280.mjs
 phase=native-navigation-overlay
 node "$GITHUB_WORKSPACE/migration/scripts/hml-navigation/prepare-qa307-official-shell.mjs" "$stage" "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation" "$RUNNER_TEMP/apois-vale-runtime-assets/apois-regional" --compile-enabled
+phase=bho543-native-source-compose
+test "$(realpath "$stage")" = "$stage"
+j="$stage/superapp/partner-shell/android/app/src/main/java/br/com/apois/parceiro"
+inputs="$RUNNER_TEMP/bho447-private"
+test -d "$j" && test ! -L "$j" && test "$(realpath "$j")" = "$j"
+test -f "$j/MainActivity.java" && test ! -L "$j/MainActivity.java"
+main_before="$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)"
+for name in OfflineInstallationWire OfflineInstallationKeyStore; do
+  test -f "$inputs/$name.java" && test ! -L "$inputs/$name.java"
+  test ! -e "$j/$name.java" && test ! -L "$j/$name.java"
+  grep -Fxq 'package br.com.apois.parceiro;' "$inputs/$name.java"
+  ! grep -Eq '@(CapacitorPlugin|PluginMethod)|addJavascriptInterface|registerPlugin\(' "$inputs/$name.java"
+  install -m 600 -- "$inputs/$name.java" "$j/$name.java"
+  cmp -s "$inputs/$name.java" "$j/$name.java"
+done
+test "$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)" = "$main_before"
+! grep -Eq 'OfflineInstallation(Wire|KeyStore)' "$j/MainActivity.java"
+echo BHO543_NATIVE_SOURCE_COMPOSED_NO_PLUGIN >&3
 unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64
 phase=native-gradle
 gradle -p superapp/partner-shell/android :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace
+phase=bho543-native-class-verification
+build="$stage/superapp/partner-shell/android/app/build"
+for name in OfflineInstallationWire OfflineInstallationKeyStore 'OfflineInstallationWire$Controller'; do
+  test -n "$(find "$build" -type f -name "$name.class" -print -quit)"
+done
+test "$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)" = "$main_before"
 phase=native-asset-validation
 python3 "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation/cartography/verify_merged_assets.py" superapp/partner-shell/android/navigation-probe/src/main/assets/apois-regional superapp/partner-shell/android/app/build
 test -z "$(find superapp/partner-shell/android -name '*.apk' -print -quit)"
