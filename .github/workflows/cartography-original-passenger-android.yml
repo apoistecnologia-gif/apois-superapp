@@ -889,3 +889,5 @@ jobs:
 # BHO703: owner-authorized private emission of the official Passenger APK; no Partner build, store publication, or financial activation.
 
 # BHO706: retry once following owner confirmation of the exact protected environment branch rule; approved recipe unchanged.
+
+# BHO907: owner explicitly authorized the private physical-test Passenger APK on 2026-12-15; existing gates and encrypted delivery unchanged.
