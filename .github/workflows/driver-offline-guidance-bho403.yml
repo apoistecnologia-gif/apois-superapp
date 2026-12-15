@@ -1,4 +1,5 @@
 name: BHO403 — Motorista offline GPS, guidance and geometry QA
+# BHO799: owner reports read-only secret restored; QA only, no release.
 # BHO404: remove only consumed request from current tree; preserve no-request guard.
 # BHO797: delivered-verified 14044 request retired; repeat only integrated QA.
 # BHO405: allowlisted stage diagnostics only; preserve private compiler log and all gates.
