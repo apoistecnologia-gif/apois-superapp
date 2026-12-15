@@ -370,7 +370,7 @@ jobs:
           node --input-type=module -e 'const m=await import("file://"+process.env.RUNNER_TEMP+"/bho447-private/driver-active-snapshot-fixture-bho846.qa.mjs");m.selfTest();'
           node "$RUNNER_TEMP/bho447-private/inspect-driver-portals-bho837.qa.mjs" --self-test
           node --input-type=module -e 'const m=await import("file://"+process.env.RUNNER_TEMP+"/bho447-private/driver-map-global-geometry-bho821.qa.mjs");m.selfTest();'
-          python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho885.qa.py" --self-test
+          python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho886.qa.py" --self-test
           log="$RUNNER_TEMP/bho535-contract.log"
           if ! bun "$RUNNER_TEMP/bho447-private/driver-finish-dual-edge-bho561.test.mjs" >"$log" 2>&1; then echo BHO535_RUNTIME_EDGE_CONTRACT_FAILED; rm -f "$log"; exit 1; fi
           grep -E '^BHO535_RUNTIME_EDGE_CONTRACT_ASSERTIONS=26$' "$log"
@@ -409,7 +409,7 @@ jobs:
           assert s.count(before)==1
           anchor='python3 -B "$GITHUB_WORKSPACE/scripts/insert-driver-refinement-bho300.py" "$stage/.apois-qa307-vps-web.sh" "$GITHUB_WORKSPACE"'
           assert s.count(anchor)==1
-          extra='python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho885.qa.py" "$stage/.apois-qa307-vps-web.sh"'
+          extra='python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho886.qa.py" "$stage/.apois-qa307-vps-web.sh"'
           s=s.replace(anchor,anchor+"\n"+extra)
           # BHO825: preserve the original idle predicate, now enclosing both header buttons.
           old_guard="assert '!active && !incoming && !ratingRide' in route[max(0,a-100):a]"
