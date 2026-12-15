@@ -447,20 +447,7 @@ jobs:
           else
             grep -oE 'BHO83[34]_(DRIVER_ONLY|GEOMETRY_RESPONSE|GEOMETRY_REJECTED|ACTION_NOT_HITTABLE|NAV|IDLE_MAP_MISSING|MENU_MISSING|MAP_REMOUNT_ON_OPEN|MENU_FOCUS|MENU_NOT_CLOSED|MAP_REMOUNT_ON_CLOSE|MENU_FOCUS_NOT_RESTORED|BROWSER_EXCEPTION|FIXTURE_MUTATION|ARCHIVE|NO_ARCHIVE_RANGES)' "$browserlog" | sort -u >&3 || true
             grep -oE 'MAP_VISIBLE_DURING_DEDICATED_SCREEN|DEDICATED_SCREEN_MISSING|MAP_MISSING|MAP_MINIMUM_SIZE|MAP_OUTSIDE_VIEWPORT|DIALOG_ON_MAP|EXTERNAL_ACTION_INTERSECTION|EXTERNAL_POSITIONED_INTERSECTION|EXTERNAL_PAINT_INTERSECTION|MAP_HIT_TEST_BLOCKED|EXPECTED_ACTION_MISSING_OR_DUPLICATE|EXPECTED_ACTION_DISABLED|EXPECTED_ACTION_SMALL|EXPECTED_ACTION_OFFSCREEN' "$browserlog" | sort -u >&3 || true
-            grep -E '^BHO835_BROWSER_STATE \{"route":"(APP|LOGIN|OTHER)","owner":(true|false),"host":(true|false),"provider":(true|false),"canvas":(true|false),"menu":(true|false),"state":"(auth|loading|ready|empty|error|degraded|NONE)","codes":\[[a-z_," ]*\],"password":(true|false),"locationWait":(true|false),"profileBlock":(true|false),"fatal":(true|false)\}$|^BHO835_TRAFFIC \{"counts":\[[0-9,]+\],"ranges":[0-9]+,"cartoRequests":[0-9]+,"cartoDenied":[0-9]+,"exceptions":[0-9]+,"blocked":[0-9]+\}
-            exit 1
-          fi
-          '''
-          s=s.replace(shell_end,shell_end+"\n"+browser+"\n"+native+"\n"+verify)
-          p.write_text(s)
-          PY
-          bash -n "$RUNNER_TEMP/bho494-driver-web.qa.sh"
-          bash "$RUNNER_TEMP/bho494-driver-web.qa.sh"
-      - name: Remove staged inputs and generated files
-        if: ${{ always() }}
-        run: |
-          rm -rf -- "$GITHUB_WORKSPACE/build-center" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/pinned-navigation-lab" "$GITHUB_WORKSPACE/official-qa307" "$GITHUB_WORKSPACE/transport" "$RUNNER_TEMP/app15-bho93" "$RUNNER_TEMP/app15-seed" "$RUNNER_TEMP/app15-reviewed" "$RUNNER_TEMP/apois-vale-runtime-assets" "$RUNNER_TEMP/apois-qa307-official" "$RUNNER_TEMP/partner-original-private" "$RUNNER_TEMP/qa307-web-tools" "$RUNNER_TEMP/qa307-confirmed-tools" "$RUNNER_TEMP/partner-original-cert-proof.txt" "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho494-driver-web.qa.sh" "$RUNNER_TEMP/apois-hml-visual-driver"
- "$browserlog" >&3 || true
+            grep -E '^BHO835_BROWSER_STATE \{"route":"(APP|LOGIN|OTHER)","owner":(true|false),"host":(true|false),"provider":(true|false),"canvas":(true|false),"menu":(true|false),"state":"(auth|loading|ready|empty|error|degraded|NONE)","codes":\[[a-z_," ]*\],"password":(true|false),"locationWait":(true|false),"profileBlock":(true|false),"fatal":(true|false)\}$|^BHO835_TRAFFIC \{"counts":\[[0-9,]+\],"ranges":[0-9]+,"cartoRequests":[0-9]+,"cartoDenied":[0-9]+,"exceptions":[0-9]+,"blocked":[0-9]+\}$' "$browserlog" >&3 || true
             echo BHO834_REAL_DRIVER_BROWSER_FAILED_NO_APK >&3
             exit 1
           fi
