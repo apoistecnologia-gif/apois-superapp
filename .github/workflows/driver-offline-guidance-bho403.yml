@@ -261,7 +261,7 @@ jobs:
               'apply-driver-clear-arrival-bho832.candidate.mjs':'88fa9ee7f7195a4b183cb0312accaf18a77a630a',
               'inspect-driver-portals-bho831.qa.mjs':'8d8c306d327d7946335fd6de55ad246beac83773',
               'driver-map-global-geometry-bho821.qa.mjs':'f63506946d058cd20d1d3a08c246bbf7d5c0dd76',
-              'prepare-driver-global-browser-bho834.qa.mjs':'fcad165de0831a9edd178cf9450559b4b53ed808',
+              'prepare-driver-global-browser-bho835.qa.mjs':'57a68bbde57fbd9b6f7fe1aceed6792446fb4c26',
               'apply-driver-motion-bho537.candidate.mjs':'cfa91f6a82f15966542f5de7a91a1f708245088a',
               'apply-driver-course-bho538.candidate.mjs':'a3a263b2966009fe3c95c2f7c6e247ec7d0d90c8',
               'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
@@ -296,7 +296,7 @@ jobs:
               for name,sha in files.items():
                   input_pin='210f84530176ea3a7c488741a00a326f58879bcf' if name=='apply-driver-clear-map-bho815.candidate.mjs' else '6a39b64951c38feeab87d071eee97ac98d6eecf7' if name=='apply-shared-controls-bho813.candidate.mjs' else 'c8b68fc60c8e88cdb9828b205c30ccd690dd1b7c' if name=='apply-shared-live-appearance-bho806.candidate.mjs' else 'd619f9abda16132d2cea324313a73c2736565f96' if name=='apply-driver-clear-parent-bho818.candidate.mjs' else '6d572225f0fa2385ad760e3201ce4158323ed020' if name=='apply-driver-clear-pin-bho822.candidate.mjs' else '5ebe6cc2d33f9395f468ba3ab1d61d9698e9af5e' if name=='bho559/insert-driver-contract-bho832.qa.py' else 'd3ea1f18625b4955f12de423260fc2fe5a374012' if name=='apply-shared-appearance-bho796.candidate.mjs' else 'c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else ('25b4ce9e78793b20f9aabcb92ee397e05e911e26' if name=='apply-driver-continuity-bho541.candidate.mjs' else ('8e1887f084fed4c51ff7f2ca576f9772efa382f4' if name in ('apply-driver-motion-bho537.candidate.mjs','apply-driver-course-bho538.candidate.mjs','apply-driver-camera-bho539.candidate.mjs','apply-driver-precision-bho540.candidate.mjs','apply-driver-scene-session-bho543.candidate.mjs','apply-driver-scene-teardown-bho543.candidate.mjs','apply-driver-hierarchy-bho542.candidate.mjs','apply-driver-road-cue-bho544.candidate.mjs','OfflineInstallationWire.java','OfflineInstallationKeyStore.java') else ('115720e69278586a1419fbf68ae61cca2e60453e' if name.startswith('bho559/') or name=='driver-finish-composition-bho535.candidate.mjs' else pin)))
                   input_pin={'apply-driver-dedicated-menu-profile-bho830.candidate.mjs':'310165d9e24318369adc19df322a20f7bd7d7e7c','apply-driver-notices-confirmation-bho826.candidate.mjs':'91ddb173ea1f89d38790b8075ade37803c85a9d5','apply-driver-clear-arrival-bho832.candidate.mjs':'256b23913f28529e6eb949457126cdcc889e8f80'}.get(name,input_pin)
-                  input_pin={'inspect-driver-portals-bho831.qa.mjs':'8c352b11e426fb1d55bda86a8c2520819ea61a74','driver-map-global-geometry-bho821.qa.mjs':'ccb47f4c3b18a9ff25892578b4028dc1134a6e8e','prepare-driver-global-browser-bho834.qa.mjs':'b1212b0a6266faa46129a57c4bd62ded34168329'}.get(name,input_pin)
+                  input_pin={'inspect-driver-portals-bho831.qa.mjs':'8c352b11e426fb1d55bda86a8c2520819ea61a74','driver-map-global-geometry-bho821.qa.mjs':'ccb47f4c3b18a9ff25892578b4028dc1134a6e8e','prepare-driver-global-browser-bho835.qa.mjs':'65469b5017e96ea9fd45e477bf34dd7e943a9e1e'}.get(name,input_pin)
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -331,7 +331,7 @@ jobs:
           node "$RUNNER_TEMP/bho447-private/apply-driver-clear-arrival-bho832.candidate.mjs" --self-test
           node --check "$RUNNER_TEMP/bho447-private/inspect-driver-portals-bho831.qa.mjs"
           node --check "$RUNNER_TEMP/bho447-private/driver-map-global-geometry-bho821.qa.mjs"
-          node --check "$RUNNER_TEMP/bho447-private/prepare-driver-global-browser-bho834.qa.mjs"
+          node --check "$RUNNER_TEMP/bho447-private/prepare-driver-global-browser-bho835.qa.mjs"
           node "$RUNNER_TEMP/bho447-private/inspect-driver-portals-bho831.qa.mjs" --self-test
           node --input-type=module -e 'const m=await import("file://"+process.env.RUNNER_TEMP+"/bho447-private/driver-map-global-geometry-bho821.qa.mjs");m.selfTest();'
           python3 -I -B "$RUNNER_TEMP/bho447-private/insert-driver-contract-bho832.qa.py" --self-test
@@ -437,7 +437,7 @@ jobs:
           test "$(git hash-object "$GITHUB_WORKSPACE/qa-visual/hml-public-composition.mjs")" = ac4eb93b6917873a1a0f391394a5991c6e8783f1
           inputs="$RUNNER_TEMP/bho447-private"
           test -f "$stage/superapp/partner-shell/dist/modules/motorista/index.html"
-          node "$inputs/prepare-driver-global-browser-bho834.qa.mjs" "$GITHUB_WORKSPACE/qa-visual/hml-public-composition.mjs" "$inputs/driver-global-browser-bho833.generated.mjs" >&3
+          node "$inputs/prepare-driver-global-browser-bho835.qa.mjs" "$GITHUB_WORKSPACE/qa-visual/hml-public-composition.mjs" "$inputs/driver-global-browser-bho833.generated.mjs" >&3
           node --check "$inputs/driver-global-browser-bho833.generated.mjs"
           browserlog="$inputs/bho834-browser.log"
           if env -i PATH="$PATH" HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" TMPDIR="$RUNNER_TEMP" timeout 180s node "$inputs/driver-global-browser-bho833.generated.mjs" driver "$stage/superapp/partner-shell/dist/modules/motorista" index.html >"$browserlog" 2>&1; then
@@ -447,6 +447,20 @@ jobs:
           else
             grep -oE 'BHO83[34]_(DRIVER_ONLY|GEOMETRY_RESPONSE|GEOMETRY_REJECTED|ACTION_NOT_HITTABLE|NAV|IDLE_MAP_MISSING|MENU_MISSING|MAP_REMOUNT_ON_OPEN|MENU_FOCUS|MENU_NOT_CLOSED|MAP_REMOUNT_ON_CLOSE|MENU_FOCUS_NOT_RESTORED|BROWSER_EXCEPTION|FIXTURE_MUTATION|ARCHIVE|NO_ARCHIVE_RANGES)' "$browserlog" | sort -u >&3 || true
             grep -oE 'MAP_VISIBLE_DURING_DEDICATED_SCREEN|DEDICATED_SCREEN_MISSING|MAP_MISSING|MAP_MINIMUM_SIZE|MAP_OUTSIDE_VIEWPORT|DIALOG_ON_MAP|EXTERNAL_ACTION_INTERSECTION|EXTERNAL_POSITIONED_INTERSECTION|EXTERNAL_PAINT_INTERSECTION|MAP_HIT_TEST_BLOCKED|EXPECTED_ACTION_MISSING_OR_DUPLICATE|EXPECTED_ACTION_DISABLED|EXPECTED_ACTION_SMALL|EXPECTED_ACTION_OFFSCREEN' "$browserlog" | sort -u >&3 || true
+            grep -E '^BHO835_BROWSER_STATE \{"route":"(APP|LOGIN|OTHER)","owner":(true|false),"host":(true|false),"provider":(true|false),"canvas":(true|false),"menu":(true|false),"state":"(auth|loading|ready|empty|error|degraded|NONE)","codes":\[[a-z_," ]*\],"password":(true|false),"locationWait":(true|false),"profileBlock":(true|false),"fatal":(true|false)\}$|^BHO835_TRAFFIC \{"counts":\[[0-9,]+\],"ranges":[0-9]+,"cartoRequests":[0-9]+,"cartoDenied":[0-9]+,"exceptions":[0-9]+,"blocked":[0-9]+\}
+            exit 1
+          fi
+          '''
+          s=s.replace(shell_end,shell_end+"\n"+browser+"\n"+native+"\n"+verify)
+          p.write_text(s)
+          PY
+          bash -n "$RUNNER_TEMP/bho494-driver-web.qa.sh"
+          bash "$RUNNER_TEMP/bho494-driver-web.qa.sh"
+      - name: Remove staged inputs and generated files
+        if: ${{ always() }}
+        run: |
+          rm -rf -- "$GITHUB_WORKSPACE/build-center" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/pinned-navigation-lab" "$GITHUB_WORKSPACE/official-qa307" "$GITHUB_WORKSPACE/transport" "$RUNNER_TEMP/app15-bho93" "$RUNNER_TEMP/app15-seed" "$RUNNER_TEMP/app15-reviewed" "$RUNNER_TEMP/apois-vale-runtime-assets" "$RUNNER_TEMP/apois-qa307-official" "$RUNNER_TEMP/partner-original-private" "$RUNNER_TEMP/qa307-web-tools" "$RUNNER_TEMP/qa307-confirmed-tools" "$RUNNER_TEMP/partner-original-cert-proof.txt" "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/bho494-driver-web.qa.sh" "$RUNNER_TEMP/apois-hml-visual-driver"
+ "$browserlog" >&3 || true
             echo BHO834_REAL_DRIVER_BROWSER_FAILED_NO_APK >&3
             exit 1
           fi
