@@ -919,3 +919,5 @@ jobs:
 # BHO931: private Passenger device build authorized after BHO930 QA on 2026-12-16.
 
 # BHO935: authorized private Passenger device build after BHO933 and BHO934 QA.
+
+# BHO937: authorized private Passenger device test following BHO936 integrated QA.
