@@ -906,3 +906,5 @@ jobs:
 # BHO907: owner explicitly authorized the private physical-test Passenger APK on 2026-12-15; existing gates and encrypted delivery unchanged.
 
 # BHO926: owner authorized private Passenger device build after BHO925 QA, 2026-12-16.
+
+# BHO931: private Passenger device build authorized after BHO930 QA on 2026-12-16.
