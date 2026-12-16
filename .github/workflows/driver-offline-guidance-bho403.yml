@@ -99,8 +99,8 @@ jobs:
           test "$(git hash-object scripts/verify-driver-hud-geometry-bho324.candidate.py)" = ea92bb834f387449656ee6f0331911534f3fdbd0
           python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("scripts/verify-driver-hud-geometry-bho324.candidate.py").read_text())'
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = d33066fd198ab83d7511fe9360c8049a196d4ef4
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 9db93b229461007bbbc8d1aff6a82a3af823508c
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = c65cb72006c5ac60d42aec54c1e1ceb866bd6c1a
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = e36d7ae7b3e2619bb09ac691d6a8b5b140bfe2a5
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           echo BHO407_OFFICIAL_RECIPE_PINS_AND_SYNTAX_OK_NO_EMISSION
           test ! -e release/driver-build-request.json
@@ -351,6 +351,17 @@ jobs:
                   if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
                   with (pay_dest/name).open('xb') as out: out.write(raw)
               print('PAY609_RUNNER_PINNED_INPUTS_OK_10',flush=True)
+              pay630_files={
+                  'prepare-pay630-official-hml.mjs':('f8fdc8c0148eeabd46aefd162ef2218b8b506a0a','589e82129553f4994d960cd5dc0ac4d4cdb960c1'),
+                  'pay630-release-gate.test.mjs':('f2628aa4dcd9089c4c4677310cd3762f13c43078','0735fea07314c9bfb4f16e326215509ee0dcb773'),
+              }
+              for name,(ref630,sha) in pay630_files.items():
+                  item=get('/contents/pay630/'+name+'?ref='+ref630)
+                  if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
+                  raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+                  if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
+                  with (pay_dest/name).open('xb') as out: out.write(raw)
+              print('PAY630_RUNNER_PINNED_INPUTS_OK_12',flush=True)
           except urllib.error.HTTPError as e:
               raise SystemExit('BHO447_PRIVATE_INPUT_HTTP_'+str(e.code)) from None
           except Exception:
@@ -419,12 +430,13 @@ jobs:
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           # Work only from an exact verified copy of the historical web QA recipe.
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 9db93b229461007bbbc8d1aff6a82a3af823508c
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = d33066fd198ab83d7511fe9360c8049a196d4ef4
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = e36d7ae7b3e2619bb09ac691d6a8b5b140bfe2a5
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = c65cb72006c5ac60d42aec54c1e1ceb866bd6c1a
           test ! -e release/driver-build-request.json
           for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org pay-hml.apoisbrasil.com.br; do
             printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
           done
+          node --test "$RUNNER_TEMP/pay609-private/pay630-release-gate.test.mjs"
           node --experimental-strip-types "$RUNNER_TEMP/bho447-private/apply-driver-confirmed-arrival-bho492.candidate.mjs" --self-test "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE" >/dev/null
           python3 -B - <<'PY'
           import os,pathlib

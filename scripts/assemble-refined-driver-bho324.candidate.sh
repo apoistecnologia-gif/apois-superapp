@@ -245,8 +245,8 @@ temp=pathlib.Path(os.environ['RUNNER_TEMP'])
 assert p==temp/'apois-qa307-official'/'.apois-qa307-vps-web.sh' and p.is_file() and not p.is_symlink() and p.resolve()==p
 src=p.read_text()
 pair='echo BHO300_STEP_TYPECHECK\nbun run typecheck\necho BHO300_STEP_WEB_BUILD\nnpm run build:motorista\n'
-pre='export VITE_APOIS_MONTHLY_PAY_ENABLED=false\nnode "$RUNNER_TEMP/pay609-private/prepare-pay590-driver-overlay.mjs" "$MOTORISTA" >&3\n'
-assert 'prepare-pay590-driver-overlay.mjs' not in src and src.count(pair)==2 and src.count('bun run typecheck')==2 and src.count('npm run build:motorista')==2, 'PAY609R_FINAL_ANCHOR_REJECTED'
+pre='export VITE_APOIS_MONTHLY_PAY_ENABLED=false\nnode "$RUNNER_TEMP/pay609-private/prepare-pay630-official-hml.mjs" "$MOTORISTA" >&3\n'
+assert 'prepare-pay630-official-hml.mjs' not in src and src.count(pair)==2 and src.count('bun run typecheck')==2 and src.count('npm run build:motorista')==2, 'PAY609R_FINAL_ANCHOR_REJECTED'
 a,b=src.index(pair),src.rindex(pair)
 anchors=['APP15_DRIVER_INITIAL_RECEIPT','apply-driver-session-continuity.mjs','apply-driver-finish-composition-bho535.candidate.mjs','APP15_DRIVER_FINAL_RECEIPT','QA307_DRIVER_RENDERER_AND_CONFIRMED_BRIDGE_TOGETHER']
 assert all(src.count(x)==1 for x in anchors), 'PAY609R_FINAL_ANCHOR_REJECTED'
@@ -255,7 +255,7 @@ assert i<a<j<k<l<b<m and src.index('apply-driver-sonner-region-bho886.candidate.
 assert src[l:b]=='APP15_DRIVER_FINAL_RECEIPT:?reviewed final lock required}"\n' and src[b+len(pair):].startswith('grep -R -Fq "data-apois-regional-provider" dist/client/assets\n'), 'PAY609R_FINAL_ANCHOR_REJECTED'
 pos=b+len('echo BHO300_STEP_TYPECHECK\n')
 out=src[:pos]+pre+src[pos:]
-assert out[:pos]==src[:pos] and out.count('prepare-pay590-driver-overlay.mjs')==1 and out.replace(pre,'')==src, 'PAY609R_HISTORICAL_BUILD_REJECTED'
+assert out[:pos]==src[:pos] and out.count('prepare-pay630-official-hml.mjs')==1 and out.replace(pre,'')==src, 'PAY609R_HISTORICAL_BUILD_REJECTED'
 p.write_text(out)
 print('PAY609R_FINAL_ANCHOR_OK',flush=True)
 PAY609PY
@@ -298,6 +298,16 @@ PY
 bash -n .apois-qa307-vps-web.sh
 bash .apois-qa307-vps-web.sh
 phase=web-output-validation
+python3 -I -B - .work/partner-motorista/dist/client <<'PAY630SCAN'
+import pathlib,sys
+import re
+deny=re.compile(rb'pay-hml\.apoisbrasil\.com\.br|(?:APP_USR|TEST)-[0-9]{6,}-[A-Za-z0-9-]{10,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{12,}|-----BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY-----',re.I)
+root=pathlib.Path(sys.argv[1]); assert root.is_dir() and not root.is_symlink()
+files=[p for p in root.rglob('*') if p.is_file()]
+assert files and all(not p.is_symlink() and p.stat().st_size<=64*1024*1024 for p in files), 'PAY630_WEB_INVENTORY'
+assert not any(deny.search(p.read_bytes()) for p in files), 'PAY630_WEB_FINANCIAL_MARKER_REJECTED'
+print('PAY630_WEB_DORMANT_MARKER_SCAN_OK')
+PAY630SCAN
 grep -Fxq 'VITE_GOOGLE_MAPS_API_KEY=' .work/partner-motorista/.env.mobile.local
 grep -Fxq 'VITE_APOIS_GOOGLE_MAPS_BROWSER_KEY=' .work/partner-motorista/.env.mobile.local
 if grep -R -Eq 'AIza[0-9A-Za-z_-]{35}' .work/partner-motorista/dist/client/assets; then exit 1; else test "$?" = 1; fi
@@ -562,6 +572,17 @@ with zipfile.ZipFile(sys.argv[1]) as z:
 print('UNSIGNED_APK_ORIGINAL_PACKAGE_AND_CARTOGRAPHY_MARKERS_OK')
 PY
 
+
+python3 -I -B - "$apk" <<'PAY630SCAN'
+import sys,zipfile
+import re
+deny=re.compile(rb'pay-hml\.apoisbrasil\.com\.br|(?:APP_USR|TEST)-[0-9]{6,}-[A-Za-z0-9-]{10,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{12,}|-----BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY-----',re.I)
+with zipfile.ZipFile(sys.argv[1]) as z:
+    files=[i for i in z.infolist() if not i.is_dir()]
+    assert files and all(i.file_size<=256*1024*1024 for i in files), 'PAY630_APK_INVENTORY'
+    assert not any(deny.search(z.read(i)) for i in files), 'PAY630_APK_FINANCIAL_MARKER_REJECTED'
+print('PAY630_APK_DORMANT_MARKER_SCAN_OK')
+PAY630SCAN
 
 phase=encrypted-handoff
 # V3 recipient is a PUBLIC certificate, never the Android signing key.
