@@ -284,7 +284,7 @@ jobs:
               'apply-passenger-poi-relevance-bho758.candidate.mjs':'b0c439084b85fb9c177c498714247291a612304e',
               'apply-passenger-address-presentation-bho714.candidate.mjs':'d4839f53313794edce5e20e453497f1db07fcb29',
           }
-          files['apply-passenger-fresh-request-bho923.candidate.mjs']='4dc7245939c66f2183dbf507d212f33c480b7b88'
+          files['apply-passenger-fresh-request-bho923.candidate.mjs']='31eb35ac124630e84b199800930099f7260e6e96'
           # Approved functional overlays are identical for QA and private device builds.
           files['apply-shared-live-appearance-bho806.candidate.mjs']='80ec69b9bcc1e1d78b6ba23f05065f13bed30e96'
           files['apply-shared-controls-bho813.candidate.mjs']='513361789b5ae270046482e0d1131bbdd1b73d29'
@@ -304,7 +304,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  file_pin='a96b14cbadb6fd930cb71e33a7acbe98246e7679' if name=='apply-passenger-fresh-request-bho923.candidate.mjs' else '2ab2cffd5831c3431513878277ef297407235ffa' if name=='apply-shared-drive-rural-bho823.candidate.mjs' else '6a39b64951c38feeab87d071eee97ac98d6eecf7' if name=='apply-shared-controls-bho813.candidate.mjs' else '506cced9d91276859ed1b8efbd6faba65c741a04' if name=='stage-passenger-regional-browser-bho809.qa.py' else '03155db2301c7babebc3cd6e01540b48fc7693de' if name=='verify-passenger-drive-rural-bho874.qa.mjs' else 'c8b68fc60c8e88cdb9828b205c30ccd690dd1b7c' if name=='apply-shared-live-appearance-bho806.candidate.mjs' else 'd3ea1f18625b4955f12de423260fc2fe5a374012' if name=='apply-shared-appearance-bho796.candidate.mjs' else 'e05019fe8d04038c78ab9de272756930aa1efc5b' if name=='apply-passenger-poi-relevance-bho758.candidate.mjs' else '5ef90f6ce2b9bfaec47d6d9b2130032698dfabd9' if name=='apply-passenger-stored-address-bho757.candidate.mjs' else 'c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '740534774aedf493edd0a22bc37c8eef42643f03' if name=='apply-passenger-suggestions-bho730.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '7f1fb2090e6e131801e80f8b80b50cd8e88afa69' if name=='apply-passenger-address-presentation-bho714.candidate.mjs' else pin
+                  file_pin='170f1e60d3e0f1276ae4857942a6216ae6ac7b06' if name=='apply-passenger-fresh-request-bho923.candidate.mjs' else '2ab2cffd5831c3431513878277ef297407235ffa' if name=='apply-shared-drive-rural-bho823.candidate.mjs' else '6a39b64951c38feeab87d071eee97ac98d6eecf7' if name=='apply-shared-controls-bho813.candidate.mjs' else '506cced9d91276859ed1b8efbd6faba65c741a04' if name=='stage-passenger-regional-browser-bho809.qa.py' else '03155db2301c7babebc3cd6e01540b48fc7693de' if name=='verify-passenger-drive-rural-bho874.qa.mjs' else 'c8b68fc60c8e88cdb9828b205c30ccd690dd1b7c' if name=='apply-shared-live-appearance-bho806.candidate.mjs' else 'd3ea1f18625b4955f12de423260fc2fe5a374012' if name=='apply-shared-appearance-bho796.candidate.mjs' else 'e05019fe8d04038c78ab9de272756930aa1efc5b' if name=='apply-passenger-poi-relevance-bho758.candidate.mjs' else '5ef90f6ce2b9bfaec47d6d9b2130032698dfabd9' if name=='apply-passenger-stored-address-bho757.candidate.mjs' else 'c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '740534774aedf493edd0a22bc37c8eef42643f03' if name=='apply-passenger-suggestions-bho730.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '7f1fb2090e6e131801e80f8b80b50cd8e88afa69' if name=='apply-passenger-address-presentation-bho714.candidate.mjs' else pin
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -576,6 +576,9 @@ jobs:
             grep -Fx BHO823_DRIVE_RURAL_COMPOSED_NOT_HOMOLOGATED "$log"
           fi
           if ! node "$RUNNER_TEMP/bho447-private/apply-passenger-fresh-request-bho923.candidate.mjs" .work/corridas >"$log" 2>&1; then
+            for code in BHO923_BOUNDARY BHO923_SUBMIT_ANCHOR BHO923_RECEIPT_ANCHOR BHO924_READ_SERVICE_ALIAS BHO923_REVIEW_GUARDS BHO923_FILE_BOUNDARY BHO923_ORDER; do
+              if grep -Fxq "AssertionError [ERR_ASSERTION]: $code" "$log"; then echo "$code"; fi
+            done
             echo BHO923_FRESH_REQUEST_COMPOSITION_FAILED
             exit 1
           fi
