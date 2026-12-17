@@ -977,3 +977,5 @@ jobs:
 
 # BHO937: authorized private Passenger device test following BHO936 integrated QA.
 # BHO946: emissao oficial para teste fisico (autorizada pelo owner)
+
+# BHO947: emissao oficial do Passageiro (autorizada pelo owner)
