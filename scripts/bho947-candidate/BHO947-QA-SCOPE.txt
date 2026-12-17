@@ -1,0 +1,10 @@
+BHO947 — QA da recuperação de corridas do Passageiro (executor público, sem APK, sem produção).
+Espelho de apoistecnologia-gif/apois-build-center, branch hml/bho947-passenger-recovery-20261217, scripts/bho435-candidate.
+Blobs esperados:
+apply-passenger-recovery-cycle-bho947.candidate.mjs febb1f19a1023e9e2beb9371ed2ae454b36c7867
+passenger-recovery-cycle-bho947.mjs 2a7b2a0be216c3f885884620e346143f2bcc080b
+passenger-recovery-cycle-bho947.d.mts d7a744536546b203b13448f9229c2ed15f09a6d6
+passenger-pending-panel-bho947.tsx a468ef542a3e9b7ea8390a7917ea9ee91aa52da2
+passenger-recovery-cycle-bho947.test.mjs ee7119346ad2bd3b788caa413daf04ac0ad51593
+request-ride-v39-bho947.ts 7c688de2e02242a2d9e6a2a3760f88faff0c5017
+verify-request-ride-v39-bho947.candidate.mjs 0014b976b40d12359a544c9ea057e4818f5c3bc8
