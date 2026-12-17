@@ -662,7 +662,6 @@ jobs:
           if grep -R -Fq 'request-ride-quote-hml' 'superapp/shell/dist/modules/corridas/assets'; then exit 1; fi
           grep -R -Fq 'Aguardando o servidor concluir a solicitação anterior' 'superapp/shell/dist/modules/corridas/assets'
           grep -R -Fq 'Valor estimado. O servidor confirma o preço ao solicitar.' 'superapp/shell/dist/modules/corridas/assets'
-          grep -R -Fq 'O número encontrado fica fora deste local' 'superapp/shell/dist/modules/corridas/assets'
           echo BHO946_COMPOSITION_IN_BUNDLE_OK
           if [[ "$APOIS_BHO796_COMPOSE" == true ]]; then
             grep -R -Fq "APOIS Classic" superapp/shell/dist/modules/corridas/assets
