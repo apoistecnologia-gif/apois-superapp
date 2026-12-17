@@ -1,0 +1,37 @@
+# BHO947: targeted QA of the passenger recovery fix on the public executor.
+# No APK, no production, no secrets. The candidate files mirror
+# apoistecnologia-gif/apois-build-center branch hml/bho947-passenger-recovery-20261217
+# (scripts/bho435-candidate); the blob SHAs printed below must match that branch.
+name: BHO947 Passageiro — recuperação de corridas (QA)
+on:
+  push:
+    branches: [hml/bho947-passenger-recovery-qa-20261217]
+    paths: ['.github/workflows/bho947-passenger-recovery-qa.yml', 'scripts/bho947-candidate/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qa:
+    if: ${{ github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/hml/bho947-passenger-recovery-qa-20261217' && github.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: BHO947 source fingerprints
+        run: |
+          set -euo pipefail
+          cd scripts/bho947-candidate
+          for f in apply-passenger-recovery-cycle-bho947.candidate.mjs passenger-recovery-cycle-bho947.mjs passenger-recovery-cycle-bho947.d.mts passenger-pending-panel-bho947.tsx passenger-recovery-cycle-bho947.test.mjs request-ride-v39-bho947.ts verify-request-ride-v39-bho947.candidate.mjs; do echo "BHO947_BLOB $(git hash-object "$f") $f"; done
+      - name: BHO947 recovery regression (real guard and transport, no network)
+        run: |
+          set -euo pipefail
+          cd scripts/bho947-candidate
+          node --test passenger-recovery-cycle-bho947.test.mjs
+          node apply-passenger-recovery-cycle-bho947.candidate.mjs --self-test
+          node verify-request-ride-v39-bho947.candidate.mjs
+          echo BHO947_PASSENGER_RECOVERY_QA_OK
