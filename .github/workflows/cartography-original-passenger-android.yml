@@ -966,3 +966,4 @@ jobs:
 # BHO935: authorized private Passenger device build after BHO933 and BHO934 QA.
 
 # BHO937: authorized private Passenger device test following BHO936 integrated QA.
+# BHO946: emissao oficial para teste fisico (autorizada pelo owner)
