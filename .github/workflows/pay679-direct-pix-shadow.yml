@@ -1,0 +1,99 @@
+# PAY679: banco sombra descartável para as migrações candidatas do Pix direto ao motorista.
+# Somente leitura autenticada do build-center privado; nada é implantado em produção; não gera APK;
+# não altera o Passageiro, o Motorista nem os fluxos de provedor.
+name: PAY679 direct Pix shadow DB
+on:
+  push:
+    branches: [hml/vps-cartography-apps-20261201]
+    paths: ['.github/workflows/pay679-direct-pix-shadow.yml']
+permissions:
+  contents: read
+jobs:
+  shadow:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false && contains(github.event.head_commit.message, '[apois-integrated-qa]') }}
+    environment: apois-public-qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Fetch pinned private candidates
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -B - <<'PY'
+          import os, pathlib, urllib.request, urllib.error, hashlib, base64, json
+          token=os.environ.get('QA_READ')
+          if not token: raise SystemExit('PAY679_READONLY_QA_SECRET_MISSING')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          repo='apoistecnologia-gif/apois-build-center'
+          pin='282eda0e5a26c3f5dfa254f1141fb27add6f6645'
+          base='scripts/pay679-direct-pix-candidate/'
+          files={
+              'docs/PAY679-DIRECT-PIX-POLICY.md':'80a56492eb82affd56fec5af679260bf904736e4',
+              'migrations/20261217000001_apois_direct_pix_schema.sql':'99aee725de9decc68ab7769b41c4ceb6ad260027',
+              'migrations/20261217000002_apois_direct_pix_functions.sql':'210dde696b1187829ca5c35452ff4be134576363',
+              'migrations/20261217000003_apois_direct_pix_ride_policy.sql':'67ed0c4f8bad4c2670367ba5e381ffe5b466cca1',
+              'migrations/20261217000004_apois_passenger_request_terminal_v2.sql':'fdf3ef63d30f3d95d44d40a4419d029b454679f4',
+              'tests/pay679/00_shadow_schema.sql':'df81ff9e6f4a0d655c3803cdbf0e443853b534b4',
+              'tests/pay679/01_baseline.sql':'992ece1fe7baf9d20df94ba5dbf64d0ed6798ed8',
+              'tests/pay679/02_direct_pix.sql':'6b4170220833c02687b435df0530adf70c6b1357',
+              'tests/pay679/vector.mjs':'e3375eac5bfdd758b0a635edbde143acd4a70735',
+          }
+          def get(path):
+              request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+              with opener.open(request,timeout=30) as res:
+                  raw=res.read(2*1024*1024+1)
+                  if len(raw)>2*1024*1024: raise ValueError()
+                  return json.loads(raw)
+          try:
+              meta=get('')
+              if meta.get('id')!=1487144629 or meta.get('full_name')!=repo or meta.get('private') is not True: raise ValueError()
+              commit=get('/commits/'+pin)
+              if commit.get('sha')!=pin: raise ValueError()
+              dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'pay679'
+              dest.mkdir(mode=0o700,exist_ok=False)
+              for name,sha in files.items():
+                  item=get('/contents/'+base+name+'?ref='+pin)
+                  if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
+                  raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+                  if len(raw)!=item.get('size') or len(raw)>1024*1024 or hashlib.sha1(('blob '+str(len(raw))).encode()+b'\x00'+raw).hexdigest()!=sha: raise ValueError()
+                  out=dest/name
+                  out.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+                  with out.open('xb') as f: f.write(raw)
+          except urllib.error.HTTPError as e:
+              raise SystemExit('PAY679_PRIVATE_INPUT_HTTP_'+str(e.code)) from None
+          except Exception:
+              raise SystemExit('PAY679_PRIVATE_INPUT_REJECTED') from None
+          print('PAY679_PINNED_PRIVATE_INPUTS_OK')
+          PY
+      - name: Start disposable PostgreSQL 16
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name pay679-pg -e POSTGRES_PASSWORD=pay679 -e POSTGRES_DB=pay679 postgres:16 >/dev/null
+          for i in $(seq 1 90); do
+            if docker exec pay679-pg pg_isready -U postgres -d pay679 >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec pay679-pg pg_isready -U postgres -d pay679
+      - name: Baseline, migrations and direct Pix checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/pay679"
+          run_sql() { docker exec -i pay679-pg psql -v ON_ERROR_STOP=1 -q -U postgres -d pay679 -f - < "$1"; }
+          run_sql "$D/tests/pay679/00_shadow_schema.sql"
+          run_sql "$D/tests/pay679/01_baseline.sql"
+          for f in "$D"/migrations/*.sql; do run_sql "$f"; done
+          run_sql "$D/tests/pay679/02_direct_pix.sql"
+          n=$(docker exec pay679-pg psql -At -U postgres -d pay679 -c 'SELECT count(*) FROM public.pay679_results')
+          test "$n" = "61"
+          echo "PAY679_DIRECT_PIX_SHADOW_OK checks=$n"
+      - name: Cleanup
+        if: always()
+        shell: bash
+        run: docker rm -f pay679-pg >/dev/null 2>&1 || true
