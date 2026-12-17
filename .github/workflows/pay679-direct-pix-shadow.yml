@@ -30,7 +30,7 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='726a710bd83bac04812c7856912cfe093d2597e1'
+          pin='649cacb4080a2d4a09c7d8a9acf65b3024106f05'
           base='scripts/pay679-direct-pix-candidate/'
           files={
               'docs/PAY679-DIRECT-PIX-POLICY.md':'80a56492eb82affd56fec5af679260bf904736e4',
@@ -40,7 +40,7 @@ jobs:
               'migrations/20261217000004_apois_passenger_request_terminal_v2.sql':'fdf3ef63d30f3d95d44d40a4419d029b454679f4',
               'tests/pay679/00_shadow_schema.sql':'df81ff9e6f4a0d655c3803cdbf0e443853b534b4',
               'tests/pay679/01_baseline.sql':'992ece1fe7baf9d20df94ba5dbf64d0ed6798ed8',
-              'tests/pay679/02_direct_pix.sql':'38d6b925fdafa7f29257483d8e0268581b5a192f',
+              'tests/pay679/02_direct_pix.sql':'02e9441e28653e7f0b205f5aac209ce6f3c9c520',
               'tests/pay679/vector.mjs':'e3375eac5bfdd758b0a635edbde143acd4a70735',
           }
           def get(path):
