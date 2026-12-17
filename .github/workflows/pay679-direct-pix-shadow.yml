@@ -30,12 +30,12 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           repo='apoistecnologia-gif/apois-build-center'
-          pin='8ed9230292a496e4726cc87b335f4660241ea89c'
+          pin='d54731c0d102a66fd1cb240a139629acd201034d'
           base='scripts/pay679-direct-pix-candidate/'
           files={
               'docs/PAY679-DIRECT-PIX-POLICY.md':'80a56492eb82affd56fec5af679260bf904736e4',
-              'migrations/20261217000001_apois_direct_pix_schema.sql':'99aee725de9decc68ab7769b41c4ceb6ad260027',
-              'migrations/20261217000002_apois_direct_pix_functions.sql':'c3bad4a6cd4c138d833f4be948f0fbbf01b70850',
+              'migrations/20261217000001_apois_direct_pix_schema.sql':'bcf71b583d18748e3ff7f02bbd68b5dd461b1581',
+              'migrations/20261217000002_apois_direct_pix_functions.sql':'7f60b74a9a6ce93af929390cb3f779360b94ebb7',
               'migrations/20261217000003_apois_direct_pix_ride_policy.sql':'67ed0c4f8bad4c2670367ba5e381ffe5b466cca1',
               'migrations/20261217000004_apois_passenger_request_terminal_v2.sql':'fdf3ef63d30f3d95d44d40a4419d029b454679f4',
               'tests/pay679/00_shadow_schema.sql':'df81ff9e6f4a0d655c3803cdbf0e443853b534b4',
