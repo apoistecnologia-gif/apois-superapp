@@ -134,3 +134,4 @@ for attempt in 1 2; do
  echo "ANDROID_OFFLINE_START_OK role=$package attempt=$attempt"
 done
 echo ANDROID_OFFLINE_NATIVE_LAUNCH_OK
+# BHO941: owner authorized private Passenger device build after BHO938-BHO940 integrated QA on 2026-12-16.
