@@ -135,3 +135,4 @@ for attempt in 1 2; do
 done
 echo ANDROID_OFFLINE_NATIVE_LAUNCH_OK
 # BHO941: owner authorized private Passenger device build after BHO938-BHO940 integrated QA on 2026-12-16.
+# BHO945: owner authorized private Passenger build after BHO943+BHO944 integrated QA on 2026-12-17.
