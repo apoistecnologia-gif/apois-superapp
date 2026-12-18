@@ -324,15 +324,18 @@ jobs:
           files['apply-shared-live-appearance-bho806.candidate.mjs']='80ec69b9bcc1e1d78b6ba23f05065f13bed30e96'
           files['apply-shared-controls-bho813.candidate.mjs']='a4dbc7cc4b14d41f7b011ada018370087a4284a7'
           files['apply-shared-drive-rural-bho823.candidate.mjs']='0a50f5b7531c238210fdd212c21ec3535a7bed93'
-          files['apply-passenger-session-bho963.candidate.mjs']='6e6b681b5c62c07d8326f3c9e850f5934c76e633'
-          files['passenger-session-bho963.mjs']='a534f656a778630a629a740aba60fbe20b9ed62f'
-          files['passenger-session-bho963.d.mts']='297ffdc32ea332a3a5ab7051170994aa2b3fbcdd'
-          files['passenger-session-bho963.test.mjs']='0ae3aa3173a68b89eeeb230aac9271a0fdc1628f'
-          files['apply-passenger-ride-ui-bho966.candidate.mjs']='ddd969553d1938a08f8d242cbb70f23b890aa77b'
+          files['apply-passenger-session-bho963.candidate.mjs']='a0ce170c83a0c847fb557e6124b42991532ce57a'
+          files['passenger-session-bho963.mjs']='6ca30b4316234807aa270476e8e3fa2a87341ea4'
+          files['passenger-session-bho963.d.mts']='2a5ca45b49fe4470d4b66f416f49811344d21600'
+          files['passenger-session-bho963.test.mjs']='02a94be1061a027c0f416100a7590497dfd5316c'
+          files['apply-passenger-ride-ui-bho966.candidate.mjs']='d67a37b797764ab4b2ecf34bfae5538f7b74f7e1'
           files['apply-passenger-request-bho967.candidate.mjs']='bb34d4d7986e5a4fe6549b9906a5ce188b530dd6'
           files['passenger-request-bho967.test.mjs']='3e1b1b62f8da6866b40cd87ff49fc50e473a5a0b'
           if os.environ.get('APOIS_BHO809_QA')=='true':
               files['stage-passenger-regional-browser-bho809.qa.py']='b8a7e6249d4ec25a06ad0929f1069bb0770f7b23'
+              files['request-ride-bho969.candidate.ts']='c6de398edc168d9a336981441d1067571ac0ce93'
+              files['request-ride-bho969.test.mjs']='d799b25df825fe858ceced8c05480baed193bfbb'
+              files['verify-passenger-ride-ui-bho970.qa.mjs']='9ebea53e9446a9c47cf5da84cffbfe8f2cccf6ad'
               files['verify-passenger-drive-rural-bho874.qa.mjs']='c4f17bbabf94f77ece8b77cef542949947556e49'
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -348,13 +351,16 @@ jobs:
               for name,sha in files.items():
                   file_pin='6325d1d1b209a3fd4a190b76e7a2d3ed0bac8514' if name=='apply-passenger-address-presentation-bho953.candidate.mjs' else 'cf43e91443a547ae6b5fd9f70a58169699a1adb9' if name=='apply-passenger-approved-overlays-bho691.candidate.mjs' else '50517f75715ea4493894c65784a9742a951b9c73' if name=='apply-passenger-number-ui-bho938.candidate.mjs' else 'aff774157a86eafc4eaa934e501152101ef21ca0' if name=='apply-shared-controls-bho813.candidate.mjs' else '01cbd336a462d0bec0edb34b8f785c72f34af68c' if name=='apply-passenger-numbered-entrance-bho481.candidate.mjs' else '041ee044b7941b0b97dfc8c424dd0b2e04c01694' if name=='apply-passenger-unmapped-bho930.candidate.mjs' else '6dec8ad5232731854b7d97a6331983fe3165f62a' if name=='apply-ride-continuity-bho719.candidate.mjs' else 'fac90ded38ba5818de968dbd914676773c959ca0' if name=='passenger-recovery-cycle-bho947.mjs' else '9ff50806267921f5a905fc56ccffdf5c9749bc1c' if 'bho948' in name else 'ba0848df66639fba45fc0965bec7a49d74abf780' if 'bho947' in name else '6038a0aede6576d130d73fc0d206730d6d705b17' if 'bho946' in name else '9c3b96f880ea6b23380642d8f7ea212fbf2156d2' if name=='apply-passenger-fare-payment-bho944.candidate.mjs' else 'ed1fe2d37d36c5d038ff6e5e038315c3fbb27275' if name=='apply-passenger-auto-recovery-bho943.candidate.mjs' else '80494ed5fd07e8f47a3e1fd1f1278523f9009ac4' if name=='apply-passenger-feedback-bho940.candidate.mjs' else 'b0567da1d1c0cf07444a57c44f1d4bc1c7136432' if name=='apply-passenger-visible-submit-bho939.candidate.mjs' else '488bf99e7f8b2fdf5a44d83da6e824db1cbfb5f6' if name=='apply-passenger-number-ui-bho938.candidate.mjs' else 'de52b3588f66ed3b4c2579a05a5df274c02d2260' if name=='apply-passenger-retry-bho936.candidate.mjs' else '0bfc655a939d4f4b91e36af64c33e1e568418f0b' if name=='apply-passenger-origin-bho934.candidate.mjs' else '00295bf87257b3818000a773ecfebc008b157c0c' if name=='apply-passenger-panel-bho933.candidate.mjs' else '0e2ba9264e4dafddf73690481dd86ca2d4a62351' if name=='apply-passenger-unmapped-bho930.candidate.mjs' else '170f1e60d3e0f1276ae4857942a6216ae6ac7b06' if name=='apply-passenger-fresh-request-bho923.candidate.mjs' else '2ab2cffd5831c3431513878277ef297407235ffa' if name=='apply-shared-drive-rural-bho823.candidate.mjs' else '6a39b64951c38feeab87d071eee97ac98d6eecf7' if name=='apply-shared-controls-bho813.candidate.mjs' else '506cced9d91276859ed1b8efbd6faba65c741a04' if name=='stage-passenger-regional-browser-bho809.qa.py' else '31a8c444f9537d1acf56f1feeea664277f532ada' if name=='verify-passenger-drive-rural-bho874.qa.mjs' else 'c8b68fc60c8e88cdb9828b205c30ccd690dd1b7c' if name=='apply-shared-live-appearance-bho806.candidate.mjs' else 'd3ea1f18625b4955f12de423260fc2fe5a374012' if name=='apply-shared-appearance-bho796.candidate.mjs' else 'cae31e6667c89d171a5d54168f0436285d549385' if name=='apply-passenger-poi-relevance-bho758.candidate.mjs' else '5ef90f6ce2b9bfaec47d6d9b2130032698dfabd9' if name=='apply-passenger-stored-address-bho757.candidate.mjs' else 'c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '740534774aedf493edd0a22bc37c8eef42643f03' if name=='apply-passenger-suggestions-bho730.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '7f1fb2090e6e131801e80f8b80b50cd8e88afa69' if name=='apply-passenger-address-presentation-bho714.candidate.mjs' else pin
                   if name in ('apply-driver-motion-bho537.candidate.mjs', 'apply-passenger-approved-overlays-bho691.candidate.mjs', 'apply-passenger-address-presentation-bho953.candidate.mjs', 'passenger-recovery-cycle-bho947.mjs'): file_pin='f332f974d74dac22135a46e63a52ca70ab71138c'
-                  if name=='apply-passenger-session-bho963.candidate.mjs': file_pin='ad6ec7295ad639250b5305d0fc02e1e6ea1eb9f4'
-                  if name=='passenger-session-bho963.mjs': file_pin='ad6ec7295ad639250b5305d0fc02e1e6ea1eb9f4'
-                  if name=='passenger-session-bho963.d.mts': file_pin='ad6ec7295ad639250b5305d0fc02e1e6ea1eb9f4'
-                  if name=='passenger-session-bho963.test.mjs': file_pin='ad6ec7295ad639250b5305d0fc02e1e6ea1eb9f4'
-                  if name=='apply-passenger-ride-ui-bho966.candidate.mjs': file_pin='ddd796a8a90f3d11c12139f8087299749d33fef6'
+                  if name=='apply-passenger-session-bho963.candidate.mjs': file_pin='b0a08efb19bab69608ba82e27dcf1fae99a05bda'
+                  if name=='passenger-session-bho963.mjs': file_pin='b0a08efb19bab69608ba82e27dcf1fae99a05bda'
+                  if name=='passenger-session-bho963.d.mts': file_pin='b0a08efb19bab69608ba82e27dcf1fae99a05bda'
+                  if name=='passenger-session-bho963.test.mjs': file_pin='b0a08efb19bab69608ba82e27dcf1fae99a05bda'
+                  if name=='apply-passenger-ride-ui-bho966.candidate.mjs': file_pin='b0a08efb19bab69608ba82e27dcf1fae99a05bda'
                   if name=='apply-passenger-request-bho967.candidate.mjs': file_pin='2917151c6f946d0411365be163266fb7d6ce18d6'
                   if name=='passenger-request-bho967.test.mjs': file_pin='2917151c6f946d0411365be163266fb7d6ce18d6'
+                  if name=='request-ride-bho969.candidate.ts': file_pin='e1a08d81311de2e17615960b2a6378542fb8c9b5'
+                  if name=='request-ride-bho969.test.mjs': file_pin='e1a08d81311de2e17615960b2a6378542fb8c9b5'
+                  if name=='verify-passenger-ride-ui-bho970.qa.mjs': file_pin='dd998cbb24af353a6bd9953781bffa4dad754bb0'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -696,7 +702,7 @@ jobs:
           # BHO963/966: same sources for integrated web QA and a separately authorized future build.
           verified_overlay() {
             if ! "$@" >"$log" 2>&1; then
-              grep -oE 'BHO(963|966|967)_[A-Z0-9_]{1,75}' "$log" | sort -u || true
+              grep -oE 'BHO(963|966|967|969|971)_[A-Z0-9_]{1,75}' "$log" | sort -u || true
               grep -oE '^not ok [0-9]{1,3} ' "$log" || true
               echo BHO963_PASSENGER_STAGE_REJECTED
               return 1
@@ -726,13 +732,19 @@ jobs:
           grep -Fx BHO963_PASSENGER_SESSION_COMPOSED_NO_BUILD "$log"
           cmp "$private_dir/passenger-session-bho963.mjs" .work/corridas/src/lib/passenger-session-bho963.mjs
           verified_overlay node --test --test-reporter=tap "$private_dir/passenger-session-bho963.test.mjs"
-          grep -Fxq '# pass 38' "$log"
+          grep -Fxq '# pass 52' "$log"
           grep -Fxq '# fail 0' "$log"
-          echo BHO963_PASSENGER_SESSION_38_OK
+          echo BHO963_PASSENGER_SESSION_52_OK
           verified_overlay env APOIS_BHO967_ROOT=.work/corridas node --test --test-reporter=tap "$private_dir/passenger-request-bho967.test.mjs"
           grep -Fxq '# pass 37' "$log"
           grep -Fxq '# fail 0' "$log"
           echo BHO967_PASSENGER_REQUEST_37_OK
+          if [[ "$QA_WEB_ONLY_963" == true ]]; then
+            verified_overlay env -i PATH="$PATH" node --test --test-reporter=tap "$private_dir/request-ride-bho969.test.mjs"
+            grep -Fxq '# pass 43' "$log"
+            grep -Fxq '# fail 0' "$log"
+            echo BHO969_REQUEST_CONTRACT_OFFLINE_43_OK_NO_DEPLOY
+          fi
           grep -Fq 'data-apois-ride-check' .work/corridas/src/components/rides/active/ApoisTripInProgressPremium.tsx
           grep -Fq 'ride.passenger_id!==pendingPassenger.current' '.work/corridas/src/routes/_authenticated.corrida.$rideId.tsx'
           cleanup_overlay
@@ -840,6 +852,10 @@ jobs:
           unset BHO809_ARTIFACT_READ
           test -s "$stage/vale.pmtiles"
           harness="$RUNNER_TEMP/bho447-private/verify-passenger-drive-rural-bho874.qa.mjs"
+          node --check "$harness"
+          node "$harness" --self-test
+          env -i PATH="$PATH" HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" GITHUB_WORKSPACE="$GITHUB_WORKSPACE" GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REF="$GITHUB_REF" GITHUB_EVENT_PATH="$GITHUB_EVENT_PATH" node "$harness" "$PWD/.work/corridas"
+          harness="$RUNNER_TEMP/bho447-private/verify-passenger-ride-ui-bho970.qa.mjs"
           node --check "$harness"
           node "$harness" --self-test
           env -i PATH="$PATH" HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" GITHUB_WORKSPACE="$GITHUB_WORKSPACE" GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REF="$GITHUB_REF" GITHUB_EVENT_PATH="$GITHUB_EVENT_PATH" node "$harness" "$PWD/.work/corridas"
