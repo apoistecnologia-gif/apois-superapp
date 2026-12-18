@@ -208,7 +208,23 @@ jobs:
             local repo="$1" commit="$2" dir="$3"
             git init -q "$dir"
             git -C "$dir" remote add origin "https://github.com/apoistecnologia-gif/$repo.git"
-            git -C "$dir" -c credential.helper= -c http.extraHeader= fetch --quiet --no-tags --depth=1 origin "$commit"
+            # BHO1017: a read-only fetch may stall before an object is received.
+            # Never retry auth/TLS errors, a missing revision, or a provenance mismatch.
+            local log status attempt
+            log="$(mktemp "$RUNNER_TEMP/bho1017.XXXXXXXX")"
+            for attempt in 1 2; do
+              status=0
+              LC_ALL=C timeout -k 5s 100s git -C "$dir" -c credential.helper= -c http.extraHeader= -c http.lowSpeedLimit=1 -c http.lowSpeedTime=40 fetch --quiet --no-tags --depth=1 origin "$commit" 2>"$log" || status=$?
+              if [[ "$status" == 0 ]]; then break; fi
+              if [[ "$attempt" == 2 ]] || { [[ "$status" != 124 ]] && ! grep -Eiq '(Connection timed out|Operation timed out|Could not resolve host: github[.]com|Connection reset by peer|Operation too slow|returned error: (502|503|504)$)' "$log"; }; then
+                echo "BHO1017_PUBLIC_SOURCE_REJECTED $dir $status"
+                exit 1
+              fi
+              echo "BHO1017_TRANSIENT_PUBLIC_SOURCE_RETRY $dir"
+              sleep 3
+            done
+            test "$status" = 0
+            echo "BHO1017_PUBLIC_SOURCE_RECEIVED $dir attempt=$attempt"
             git -C "$dir" checkout -q --detach FETCH_HEAD
             test "$(git -C "$dir" rev-parse HEAD)" = "$commit"
           }
