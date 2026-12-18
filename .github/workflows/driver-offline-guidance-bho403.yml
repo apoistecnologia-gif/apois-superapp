@@ -433,8 +433,8 @@ jobs:
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           # Work only from an exact verified copy of the historical web QA recipe.
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = afcd9453caca9a4b9be1bf12e8113f76ca4bc7fe
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = c65cb72006c5ac60d42aec54c1e1ceb866bd6c1a
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = b1b8285b0e038879cd2c00de33c89e1a018b057b
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = fa8f72ff479651063425b56acd7719f47c2619f1
           test ! -e release/driver-build-request.json
           for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org pay-hml.apoisbrasil.com.br; do
             printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
