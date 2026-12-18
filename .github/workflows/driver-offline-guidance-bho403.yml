@@ -260,8 +260,11 @@ jobs:
               'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
               'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
-              'bho559/insert-driver-contract-bho886.qa.py':'d6cc76ef2708eefbdfb956a246ccc2648ce154f3',
+              'bho559/insert-driver-contract-bho886.qa.py':'ffe7db956b1c1b0cf6ebe40d09366fde76d81697',
               'apply-driver-reliability-bho964.candidate.mjs':'779150cd88aaf012b015f49a386fc393412ad0f6',
+              'verify-corridas-origin-bho993.py':'3a2681477348a450763bc060a28a01fcf755bb8e',
+              'shared-map-bho988.test.mjs':'1c33c5400b9ee3718668a68d644d302290efe5c4',
+              'apply-shared-map-bho988.candidate.mjs':'3fe5e723bee59637b192b68375cc45a4af0ea9db',
               'apply-driver-location-generation-bho979.candidate.mjs':'175d1e1437a47d7b42547e9349519f6dd69955a6',
               'driver-location-generation-bho979.test.mjs':'a50e8254dbe8085f98749b9fd274209cd13f0b83',
               'driver-reliability-bho964.test.mjs':'2a2ae3e5373e7960a884667d11ba895f2eb409c0',
@@ -272,7 +275,7 @@ jobs:
               'apply-driver-clear-arrival-bho832.candidate.mjs':'88fa9ee7f7195a4b183cb0312accaf18a77a630a',
               'inspect-driver-portals-bho837.qa.mjs':'035cdcdc8d4ca1c92259c7e5a1544db9ab14fd68',
               'driver-map-global-geometry-bho821.qa.mjs':'f63506946d058cd20d1d3a08c246bbf7d5c0dd76',
-              'prepare-driver-active-continuity-pin-bho880.qa.mjs':'d4cd7f0087e91d16063ee232013f0ec36538271b',
+              'prepare-driver-active-continuity-pin-bho880.qa.mjs':'a97475405fbf448530f5dc69b4506e1294e976b7',
               'apply-driver-map-instance-probe-bho853.qa.mjs':'977d3b564178afd81c16dcd07cc6f101563ecf0d',
               'apply-driver-web-gps-resume-probe-bho878.qa.mjs':'78d42fe44caaa286d0c809c019953011fc0c8107',
               'apply-driver-sonner-region-bho886.candidate.mjs':'e64e78e87593b6179ff02ff3cbd9572a05b688bd',
@@ -297,7 +300,7 @@ jobs:
               'apply-driver-clear-parent-bho818.candidate.mjs':'8f824c1990045fb52004f41fbece192bec0e5879',
               'apply-driver-clear-pin-bho822.candidate.mjs':'59fd0928fa6387067fdc2ca411c1f3fb5f830b1e',
               'apply-shared-drive-rural-bho823.candidate.mjs':'0a50f5b7531c238210fdd212c21ec3535a7bed93',
-              'verify-driver-vale-profiles-bho904.qa.mjs':'7bea1080432d79327140eaac4d308d1bba12567e',
+              'verify-driver-vale-profiles-bho904.qa.mjs':'f08369372858ea1e519fde1e0a5ac3b47b0cea49',
               'apply-shared-controls-bho813.candidate.mjs':'513361789b5ae270046482e0d1131bbdd1b73d29',
               'apply-driver-clear-map-bho815.candidate.mjs':'b9e789f2f1bf2dc0790c11ee43a70d204d9eb470',
               'apply-driver-road-cue-bho544.candidate.mjs':'4be2bce859cef7a3b52899d2f4ded3b43e6fa66f',
@@ -336,6 +339,12 @@ jobs:
                   if name=='apply-driver-motion-bho537.candidate.mjs': input_pin='f332f974d74dac22135a46e63a52ca70ab71138c'
                   if name in ('bho559/insert-driver-contract-bho886.qa.py', 'apply-driver-reliability-bho964.candidate.mjs', 'driver-reliability-bho964.test.mjs', 'driver-gps-recovery-bho968.test.mjs'): input_pin='579ce118ac4cfb6aa84904686c7f0152736748ef'
                   if name in ('apply-driver-location-generation-bho979.candidate.mjs', 'driver-location-generation-bho979.test.mjs'): input_pin='825049d68a52aaf3db551929b7ef352054f25377'
+                  if name=='verify-corridas-origin-bho993.py': input_pin='0013f34f28e1c9cc3f4f9ca805b2fb08ac484e17'
+                  if name=='shared-map-bho988.test.mjs': input_pin='8ad95d45c63ad444321afc929ac14b27ea6a92dd'
+                  if name=='apply-shared-map-bho988.candidate.mjs': input_pin='8ad95d45c63ad444321afc929ac14b27ea6a92dd'
+                  if name=='bho559/insert-driver-contract-bho886.qa.py': input_pin='8ad95d45c63ad444321afc929ac14b27ea6a92dd'
+                  if name=='verify-driver-vale-profiles-bho904.qa.mjs': input_pin='8ad95d45c63ad444321afc929ac14b27ea6a92dd'
+                  if name=='prepare-driver-active-continuity-pin-bho880.qa.mjs': input_pin='6c777d37b80ff9255834c4eb52f3859432446698'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -421,6 +430,15 @@ jobs:
           grep -Fxq "# pass 31" "$log"
           grep -Fxq "# fail 0" "$log"
           echo BHO964_DRIVER_REGRESSIONS_31_OK_NO_APK
+          log="$RUNNER_TEMP/bho447-private/shared-map-bho988.tap"
+          if ! env -i PATH="$PATH" node --test --test-reporter=tap "$RUNNER_TEMP/bho447-private/shared-map-bho988.test.mjs" >"$log" 2>&1; then
+            grep -oE 'BHO98[89]_[A-Z0-9_]{1,76}|^not ok [0-9]{1,3} ' "$log" || true
+            exit 1
+          fi
+          grep -Fxq '# pass 11' "$log"
+          grep -Fxq '# fail 0' "$log"
+          grep -oE 'BHO98[89]_[A-Z0-9_]{1,76}' "$log" | sort -u
+          echo BHO988_SHARED_MAP_11_OK_NO_APK
           log="$RUNNER_TEMP/bho447-private/driver-gps-recovery-bho968.tap"
           if ! node --test --test-reporter=tap "$RUNNER_TEMP/bho447-private/driver-gps-recovery-bho968.test.mjs" >"$log" 2>&1; then echo BHO968_DRIVER_GPS_REGRESSION_FAILED; exit 1; fi
           grep -Fxq "# pass 30" "$log"
@@ -507,13 +525,13 @@ jobs:
           assert s.count(cleanup_marker)==1
           diagnostic='grep -oE "BHO535_(ANCHOR_[0-9]+|SYNC_REJECTED|SYNC_(519|520|521)_[0-9]+|HISTORICAL_HANDLER_BOUNDS|HISTORICAL_GUARD_MISSING|QA209_FINISH_ANCHOR|QA219_QUEUE_ANCHOR|QA219_CANCEL_ANCHOR|SAFE_SYNC_BOUNDS|ROUTE_CLEANUP_COUNT|QA289_POLL_BOUNDS|QA289_POLL_CONTRACT|RAW_SYNC_REMAINS|FINISH_CALLBACK_COUNT|FINISH_ROUTE_REJECTED|ROUTE_OTHER|LIFECYCLE_REJECTED|SOURCE_COMPOSED_NOT_YET_TYPECHECKED)|BHO825_(HEADER_GUARD|HEADER_SCOPE|HEADER_ACTIONS)|BHO824_(PARENT|MENU_STATE|PROFILE_STATE|ROOT|PROFILE_MOUNT|MENU_PORTAL|PROFILE_PROP|PROFILE_TYPE|PROFILE_PORTAL|PROFILE_CONTRACT|SCOPE|ROOT|INPUT)|BHO826_(BASE|PREDICATE_data-apois-driver-clear-(operation|queued)-notice|REGION_data-apois-driver-clear-(operation|queued)-notice|CONFIRMATION|SCOPE|ROOT|INPUT)|BHO827_(BASE|RECOVERY_OWNER|SHEET_CONTRACT|SNAP_ANCHOR|SHEET_RENDER|CALLBACK_PRESERVED|SCOPE|ROOT|INPUT)" "$log" | sort -u >&3 || true; grep -oE "BHO839_(OFFER_ADDRESS_COMPONENT|OFFER_ADDRESS_DISPLAY|OFFER_ADDRESS_LABELS|OFFER_ADDRESS_PICKUP|OFFER_ADDRESS_DESTINATION|OFFER_ADDRESS_DUPLICATE|CARD_COLLAPSE_STATE|CARD_COLLAPSE_SCOPE|CARD_COLLAPSE_TOGGLE|CSS_BASE|CARD_IMPORT|CARD_STATE|SOS_OPEN|REPORT_OPEN|SosSheet_MOUNT|IncidentReportSheet_MOUNT|sos_(PROPS|ARGS|RETURN|OUTER|ROLE|TAIL)|incident_(PROPS|ARGS|RETURN|OUTER|ROLE|TAIL)|SOS_ACTION|REPORT_ACTION|CARD_ACTION|INCIDENT_FENCE|NAV_(BASE|ANCHOR|CONTRACT|INSERT|PRESERVE|FILE)|SCOPE|ROOT|FILE|BASE_PIN_[0-2])" "$log" | sort -u >&3 || true; grep -oE "error TS[0-9]{4}" "$log" | sort -u >&3 || true; grep -oE "(SafetyCard|SosSheet|IncidentReportSheet)\.tsx\([0-9]+,[0-9]+\): error TS[0-9]{4}" "$log" | sort -u >&3 || true; grep -oE "BHO849_EFFECTIVE_PIN [0-2] [0-9a-f]{40}" "$log" | sort -u >&3 || true; grep -oE "BHO863_BACKDROP_(SHEET_PIN|MENU_SCOPE|SHEET_SCOPE|MENU_OPT_IN|PROP_TYPE|PROP_DEFAULT|OVERLAY|RADIX_CONTRACT|RUNNER_SCOPE|ROOT|INPUT)|BHO863_EFFECTIVE_SHEET_PIN [0-9a-f]{40}|BHO863_DEDICATED_BACKDROP_COMPOSED_NOT_HOMOLOGATED" "$log" | sort -u >&3 || true; grep -oE "BHO886_(ROOT_TOASTER|SINGLE_TOASTER|SONNER_IMPORT|OWNER|BASE|SCOPE|ROOT|INPUT|SONNER_REGION_COMPOSED_NOT_HOMOLOGATED)" "$log" | sort -u >&3 || true; '
           diagnostic += 'grep -oE "PAY609R_(FINAL_ANCHOR_REJECTED|FINAL_ORDER_REJECTED|HISTORICAL_BUILD_REJECTED|FINAL_ANCHOR_OK)|PAY590_ROUTE_DRIFT" "$log" | sort -u >&3 || true; '
-          diagnostic += 'grep -oE "BHO964_[A-Z0-9_]{2,60}|((motorista[.](app|corridas)|SafetyCard)[.]tsx|driverNativeLocation[.]ts)\\([0-9]+,[0-9]+\\): error TS[0-9]{4}" "$log" | sort -u >&3 || true; '
+          diagnostic += 'grep -oE "BHO964_[A-Z0-9_]{2,60}|BHO988_[A-Z0-9_]{1,68}|((motorista[.](app|corridas)|SafetyCard)[.]tsx|driverNativeLocation[.]ts)\\([0-9]+,[0-9]+\\): error TS[0-9]{4}" "$log" | sort -u >&3 || true; '
           s=s.replace(cleanup_marker,diagnostic+cleanup_marker)
           anchor2='echo BHO300_DRIVER_REFINEMENT_TYPECHECK_WEB_OK_NO_APK >&3'
           assert s.count(anchor2)==1
           s=s.replace(anchor2,'grep -Fq APOIS_BHO973_RECOVERY_ROLLBACK "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO973_NATIVE_OWNER "$root/src/lib/driverNativeLocation.ts"\ngrep -Fq "await stopNativeDriverLocation(ticket973)" "$root/src/routes/motorista.app.tsx"\ngrep -R -Fq "Não foi possível confirmar a parada do GPS." "$root/dist/client/assets"\necho BHO973_DRIVER_GPS_COMPOSED_TYPECHECK_OK_NO_APK >&3\n'+anchor2)
           s=s.replace(anchor2,'grep -Fq APOIS_BHO968_RECOVERY "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO968_PRESENCE "$root/src/hooks/useDriverBroadcast.ts"\ngrep -Fq "function recoveryFix" "$root/src/lib/driver-reliability-bho964.mjs"\ngrep -Fq "function presencePoint" "$root/src/lib/driver-reliability-bho964.mjs"\ngrep -R -Fq "Aguarde uma leitura de GPS precisa e atual." "$root/dist/client/assets"\necho BHO968_DRIVER_GPS_COMPOSED_TYPECHECK_OK_NO_APK >&3\n'+anchor2)
-          s=s.replace(anchor2,'grep -Fq APOIS_BHO964_DRIVER "$root/src/routes/motorista.app.tsx"\ngrep -Fq readableAddress964 "$root/src/routes/motorista.corridas.tsx"\ngrep -Fq shareEpoch964 "$root/src/components/safety/SafetyCard.tsx"\ngrep -Fq APOIS_BHO964_SAFE_AREAS "$root/src/styles.css"\ngrep -Fq "function measuredFix" "$root/src/lib/driver-reliability-bho964.mjs"\ngrep -R -Fq "apois:driver-resync-964" "$root/dist/client/assets"\necho BHO964_DRIVER_WEB_COMPOSED_TYPECHECK_OK_NO_APK >&3\n'+anchor2)
+          s=s.replace(anchor2,'grep -Fq APOIS_BHO988_MAP_MOTION "$root/src/components/maps/RegionalMapSurface.tsx"\necho BHO988_MAP_MOTION_COMPOSED_OK >&3\ngrep -Fq APOIS_BHO964_DRIVER "$root/src/routes/motorista.app.tsx"\ngrep -Fq readableAddress964 "$root/src/routes/motorista.corridas.tsx"\ngrep -Fq shareEpoch964 "$root/src/components/safety/SafetyCard.tsx"\ngrep -Fq APOIS_BHO964_SAFE_AREAS "$root/src/styles.css"\ngrep -Fq "function measuredFix" "$root/src/lib/driver-reliability-bho964.mjs"\ngrep -R -Fq "apois:driver-resync-964" "$root/dist/client/assets"\necho BHO964_DRIVER_WEB_COMPOSED_TYPECHECK_OK_NO_APK >&3\n'+anchor2)
           s=s.replace(anchor2,'grep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO492_CONFIRMED_ARRIVAL "$root/src/lib/driver-road-guidance.ts"\ngrep -R -Fq "O ponto confirmado ainda está distante" "$root/dist/client/assets"\necho BHO494_ARRIVAL_COMPOSED_TYPECHECK_WEB_OK_NO_APK >&3\ngrep -Fq recoverPendingDriverFinishes "$root/src/routes/motorista.app.tsx"\ngrep -Fq driver_finish_operation_status "$root/src/lib/driverRideLifecycle.mobile.ts"\ngrep -Fq ratingInFlight535 "$root/src/routes/motorista.app.tsx"\ngrep -Fq driver_report_stop_position "$root/src/routes/motorista.app.tsx"\necho BHO566_SHARED_RECIPE_SOURCE_CONTRACT_OK_NO_APK >&3\ngrep -Fq APOIS_BHO537_VISUAL_MOTION "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO538_IDLE_COURSE "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO539_ACTIVE_CAMERA "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO540_VISUAL_PRECISION "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO541_MAP_CONTINUITY "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO543_SCENE_SESSION_SCOPE "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO543_SCENE_TEARDOWN "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO542_CARTOGRAPHIC_HIERARCHY "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -Fq APOIS_BHO544_ROAD_CUE "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO544_ROAD_CUE "$root/src/lib/driver-road-guidance.ts"\necho BHO571_COMBINED_NAVIGATION_SOURCE_OK_NO_APK >&3\ngrep -Fq APOIS_BHO795_APPEARANCE "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -R -Fq "APOIS Classic" "$root/dist/client/assets"\ngrep -R -Fq "APOIS Night" "$root/dist/client/assets"\necho BHO796_DRIVER_APPEARANCE_TYPECHECK_WEB_OK_NO_APK >&3\ngrep -Fq APOIS_BHO806_LIVE_APPEARANCE "$root/src/components/maps/RegionalMapSurface.tsx"\ngrep -R -Fq "apois.maps.appearance.v1" "$root/dist/client/assets"\necho BHO807_DRIVER_LIVE_APPEARANCE_TYPECHECK_WEB_OK_NO_APK >&3\nphase=bho823-parent-pin-composition-check\ngrep -Fq data-apois-driver-clear-parent "$root/src/routes/motorista.app.tsx"\ngrep -Fq data-apois-driver-inline-pin "$root/src/components/ApoisPickupPin.tsx"\ngrep -Fq APOIS_BHO822_CLEAR_PIN "$root/src/styles.css"\necho BHO823_PARENT_PIN_COMPOSED_TYPECHECK_WEB_OK_NO_APK >&3\nphase=bho829-dedicated-regions-composition-check\ngrep -Fq data-apois-driver-dedicated-screen "$root/src/routes/motorista.app.tsx"\ngrep -Fq data-apois-driver-dedicated-portal "$root/src/components/DriverSideMenu.tsx"\ngrep -Fq data-apois-driver-dedicated-portal "$root/src/components/ApoisDriverOfferPassengerProfile.tsx"\ngrep -Fq data-apois-driver-clear-operation-notice "$root/src/routes/motorista.app.tsx"\ngrep -Fq data-apois-driver-clear-queued-notice "$root/src/routes/motorista.app.tsx"\ngrep -Fq data-apois-driver-arrival-region "$root/src/routes/motorista.app.tsx"\ngrep -Fq qa280GpsRecoveryAction "$root/src/routes/motorista.app.tsx"\ngrep -Fq APOIS_BHO824_DEDICATED "$root/src/styles.css"\ngrep -Fq APOIS_BHO826_NOTICES "$root/src/styles.css"\ngrep -Fq APOIS_BHO827_ARRIVAL "$root/src/styles.css"\necho BHO829_DEDICATED_REGIONS_COMPOSED_TYPECHECK_WEB_OK_NO_APK >&3\necho BHO535_FULL_DRIVER_WEB_COMPOSED_TYPECHECK_OK_NO_APK >&3\nphase=bho831-portal-inventory\nnode "$RUNNER_TEMP/bho447-private/inspect-driver-portals-bho837.qa.mjs" "$(realpath "$root")" >&3\n'+anchor2)
           # Reuse only the exact historical native compile recipe, in the same staged shell.
           # No APK/AAB packaging, no offline endpoint, no registration or activation.
@@ -606,6 +624,7 @@ jobs:
           test "$(git hash-object "$GITHUB_WORKSPACE/qa-visual/hml-public-composition.mjs")" = ac4eb93b6917873a1a0f391394a5991c6e8783f1
           inputs="$RUNNER_TEMP/bho447-private"
           test -f "$stage/superapp/partner-shell/dist/modules/motorista/index.html"
+          env -i PATH="$PATH" python3 -I -B "$RUNNER_TEMP/bho447-private/verify-corridas-origin-bho993.py" --mode assembly --role driver --package "$PARTNER_APP_PACKAGE" --origin "$CORRIDAS_VITE_SUPABASE_URL" --bundle "$stage/superapp/partner-shell/dist/modules/motorista" --original "$stage/sources/apois-corridas-motorista-admin/src" --composed "$stage/.work/partner-motorista/src" >&3
           node "$inputs/prepare-driver-active-continuity-pin-bho880.qa.mjs" "$GITHUB_WORKSPACE/qa-visual/hml-public-composition.mjs" "$inputs/driver-global-browser-bho833.generated.mjs" >&3
           node --check "$inputs/driver-global-browser-bho833.generated.mjs"
           browserlog="$inputs/bho834-browser.log"
@@ -698,7 +717,7 @@ jobs:
           vale=r'''
           phase=bho904-real-vale-profiles
           v="$RUNNER_TEMP/bho447-private/verify-driver-vale-profiles-bho904.qa.mjs"
-          test "$(git hash-object "$v")" = 7bea1080432d79327140eaac4d308d1bba12567e
+          test "$(git hash-object "$v")" = f08369372858ea1e519fde1e0a5ac3b47b0cea49
           node --check "$v"
           node "$v" --self-test >&3
           vlog="$RUNNER_TEMP/bho447-private/bho904.log"
@@ -709,9 +728,12 @@ jobs:
               done
             done
             test "$(grep -c '^BHO904_VALE_ROADS_OK ' "$vlog")" = 8
+            for viewport in 320x640 390x844 430x932 844x390; do
+              grep -Fx "BHO988_NIGHT_CLASSIC_OK $viewport" "$vlog" >&3
+            done
             grep -Fx BHO904_DRIVER_LIVE_THEME_REAL_MAPLIBRE_OK_NO_APK "$vlog" >&3
           else
-            grep -E '^BHO904_(REJECTED_PHASE_[A-Z_]+|(INIT|DRIVE|RURAL|RESTORE)_FAIL_[A-Z_]+)$' "$vlog" >&3 || true
+            grep -E '^BHO904_(REJECTED_PHASE_[A-Z_]+|(INIT|DRIVE|RURAL|RESTORE|NIGHT)_FAIL_[A-Z_]+)$' "$vlog" >&3 || true
             exit 1
           fi
           '''
