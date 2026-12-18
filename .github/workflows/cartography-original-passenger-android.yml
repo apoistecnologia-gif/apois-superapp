@@ -286,7 +286,7 @@ jobs:
               'apply-passenger-poi-relevance-bho758.candidate.mjs':'5d8ff9fc80b3b47933efabb9e6c2a338f7836973',
               'apply-passenger-address-presentation-bho714.candidate.mjs':'d4839f53313794edce5e20e453497f1db07fcb29',
           }
-          files['apply-passenger-address-presentation-bho953.candidate.mjs']='4ef0ec4278b900d022542403c1c9f0de6748307e'
+          files['apply-passenger-address-presentation-bho953.candidate.mjs']='91ca569d2c2e87af28710ec8b3191bbd68af360d'
           files['apply-passenger-unmapped-bho930.candidate.mjs']='dc5c9d98a03bfa785cdfddbd50543538ce87b6e2'
           files['apply-passenger-panel-bho933.candidate.mjs']='41545a058fd63c6cf75e915722b643d28b11f642'
           files['apply-passenger-feedback-bho940.candidate.mjs']='cc5ab4a96a268d4eb43ef6555e61e7ca0c40464f'
@@ -338,7 +338,7 @@ jobs:
               dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'bho447-private'
               dest.mkdir(mode=0o700,exist_ok=False)
               for name,sha in files.items():
-                  file_pin='9fc04b35d1d53158b84e654ac5dce6f33d33f918' if name=='apply-passenger-address-presentation-bho953.candidate.mjs' else 'cf43e91443a547ae6b5fd9f70a58169699a1adb9' if name=='apply-passenger-approved-overlays-bho691.candidate.mjs' else '50517f75715ea4493894c65784a9742a951b9c73' if name=='apply-passenger-number-ui-bho938.candidate.mjs' else 'aff774157a86eafc4eaa934e501152101ef21ca0' if name=='apply-shared-controls-bho813.candidate.mjs' else '01cbd336a462d0bec0edb34b8f785c72f34af68c' if name=='apply-passenger-numbered-entrance-bho481.candidate.mjs' else '041ee044b7941b0b97dfc8c424dd0b2e04c01694' if name=='apply-passenger-unmapped-bho930.candidate.mjs' else '6dec8ad5232731854b7d97a6331983fe3165f62a' if name=='apply-ride-continuity-bho719.candidate.mjs' else 'fac90ded38ba5818de968dbd914676773c959ca0' if name=='passenger-recovery-cycle-bho947.mjs' else '9ff50806267921f5a905fc56ccffdf5c9749bc1c' if 'bho948' in name else 'ba0848df66639fba45fc0965bec7a49d74abf780' if 'bho947' in name else '6038a0aede6576d130d73fc0d206730d6d705b17' if 'bho946' in name else '9c3b96f880ea6b23380642d8f7ea212fbf2156d2' if name=='apply-passenger-fare-payment-bho944.candidate.mjs' else 'ed1fe2d37d36c5d038ff6e5e038315c3fbb27275' if name=='apply-passenger-auto-recovery-bho943.candidate.mjs' else '80494ed5fd07e8f47a3e1fd1f1278523f9009ac4' if name=='apply-passenger-feedback-bho940.candidate.mjs' else 'b0567da1d1c0cf07444a57c44f1d4bc1c7136432' if name=='apply-passenger-visible-submit-bho939.candidate.mjs' else '488bf99e7f8b2fdf5a44d83da6e824db1cbfb5f6' if name=='apply-passenger-number-ui-bho938.candidate.mjs' else 'de52b3588f66ed3b4c2579a05a5df274c02d2260' if name=='apply-passenger-retry-bho936.candidate.mjs' else '0bfc655a939d4f4b91e36af64c33e1e568418f0b' if name=='apply-passenger-origin-bho934.candidate.mjs' else '00295bf87257b3818000a773ecfebc008b157c0c' if name=='apply-passenger-panel-bho933.candidate.mjs' else '0e2ba9264e4dafddf73690481dd86ca2d4a62351' if name=='apply-passenger-unmapped-bho930.candidate.mjs' else '170f1e60d3e0f1276ae4857942a6216ae6ac7b06' if name=='apply-passenger-fresh-request-bho923.candidate.mjs' else '2ab2cffd5831c3431513878277ef297407235ffa' if name=='apply-shared-drive-rural-bho823.candidate.mjs' else '6a39b64951c38feeab87d071eee97ac98d6eecf7' if name=='apply-shared-controls-bho813.candidate.mjs' else '506cced9d91276859ed1b8efbd6faba65c741a04' if name=='stage-passenger-regional-browser-bho809.qa.py' else '31a8c444f9537d1acf56f1feeea664277f532ada' if name=='verify-passenger-drive-rural-bho874.qa.mjs' else 'c8b68fc60c8e88cdb9828b205c30ccd690dd1b7c' if name=='apply-shared-live-appearance-bho806.candidate.mjs' else 'd3ea1f18625b4955f12de423260fc2fe5a374012' if name=='apply-shared-appearance-bho796.candidate.mjs' else 'cae31e6667c89d171a5d54168f0436285d549385' if name=='apply-passenger-poi-relevance-bho758.candidate.mjs' else '5ef90f6ce2b9bfaec47d6d9b2130032698dfabd9' if name=='apply-passenger-stored-address-bho757.candidate.mjs' else 'c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '740534774aedf493edd0a22bc37c8eef42643f03' if name=='apply-passenger-suggestions-bho730.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '7f1fb2090e6e131801e80f8b80b50cd8e88afa69' if name=='apply-passenger-address-presentation-bho714.candidate.mjs' else pin
+                  file_pin='a79c6ac76519f1e6b5c60eeea4fc74670459279c' if name=='apply-passenger-address-presentation-bho953.candidate.mjs' else 'cf43e91443a547ae6b5fd9f70a58169699a1adb9' if name=='apply-passenger-approved-overlays-bho691.candidate.mjs' else '50517f75715ea4493894c65784a9742a951b9c73' if name=='apply-passenger-number-ui-bho938.candidate.mjs' else 'aff774157a86eafc4eaa934e501152101ef21ca0' if name=='apply-shared-controls-bho813.candidate.mjs' else '01cbd336a462d0bec0edb34b8f785c72f34af68c' if name=='apply-passenger-numbered-entrance-bho481.candidate.mjs' else '041ee044b7941b0b97dfc8c424dd0b2e04c01694' if name=='apply-passenger-unmapped-bho930.candidate.mjs' else '6dec8ad5232731854b7d97a6331983fe3165f62a' if name=='apply-ride-continuity-bho719.candidate.mjs' else 'fac90ded38ba5818de968dbd914676773c959ca0' if name=='passenger-recovery-cycle-bho947.mjs' else '9ff50806267921f5a905fc56ccffdf5c9749bc1c' if 'bho948' in name else 'ba0848df66639fba45fc0965bec7a49d74abf780' if 'bho947' in name else '6038a0aede6576d130d73fc0d206730d6d705b17' if 'bho946' in name else '9c3b96f880ea6b23380642d8f7ea212fbf2156d2' if name=='apply-passenger-fare-payment-bho944.candidate.mjs' else 'ed1fe2d37d36c5d038ff6e5e038315c3fbb27275' if name=='apply-passenger-auto-recovery-bho943.candidate.mjs' else '80494ed5fd07e8f47a3e1fd1f1278523f9009ac4' if name=='apply-passenger-feedback-bho940.candidate.mjs' else 'b0567da1d1c0cf07444a57c44f1d4bc1c7136432' if name=='apply-passenger-visible-submit-bho939.candidate.mjs' else '488bf99e7f8b2fdf5a44d83da6e824db1cbfb5f6' if name=='apply-passenger-number-ui-bho938.candidate.mjs' else 'de52b3588f66ed3b4c2579a05a5df274c02d2260' if name=='apply-passenger-retry-bho936.candidate.mjs' else '0bfc655a939d4f4b91e36af64c33e1e568418f0b' if name=='apply-passenger-origin-bho934.candidate.mjs' else '00295bf87257b3818000a773ecfebc008b157c0c' if name=='apply-passenger-panel-bho933.candidate.mjs' else '0e2ba9264e4dafddf73690481dd86ca2d4a62351' if name=='apply-passenger-unmapped-bho930.candidate.mjs' else '170f1e60d3e0f1276ae4857942a6216ae6ac7b06' if name=='apply-passenger-fresh-request-bho923.candidate.mjs' else '2ab2cffd5831c3431513878277ef297407235ffa' if name=='apply-shared-drive-rural-bho823.candidate.mjs' else '6a39b64951c38feeab87d071eee97ac98d6eecf7' if name=='apply-shared-controls-bho813.candidate.mjs' else '506cced9d91276859ed1b8efbd6faba65c741a04' if name=='stage-passenger-regional-browser-bho809.qa.py' else '31a8c444f9537d1acf56f1feeea664277f532ada' if name=='verify-passenger-drive-rural-bho874.qa.mjs' else 'c8b68fc60c8e88cdb9828b205c30ccd690dd1b7c' if name=='apply-shared-live-appearance-bho806.candidate.mjs' else 'd3ea1f18625b4955f12de423260fc2fe5a374012' if name=='apply-shared-appearance-bho796.candidate.mjs' else 'cae31e6667c89d171a5d54168f0436285d549385' if name=='apply-passenger-poi-relevance-bho758.candidate.mjs' else '5ef90f6ce2b9bfaec47d6d9b2130032698dfabd9' if name=='apply-passenger-stored-address-bho757.candidate.mjs' else 'c6d3a084964f5e43c5c4e3495cc8a5eba0d948e5' if name=='apply-shared-poi-bho735.candidate.mjs' else '740534774aedf493edd0a22bc37c8eef42643f03' if name=='apply-passenger-suggestions-bho730.candidate.mjs' else '750d6a2c55658bc2b95c9b4846d36408e0b3b00d' if name=='apply-ride-continuity-bho719.candidate.mjs' else '7f1fb2090e6e131801e80f8b80b50cd8e88afa69' if name=='apply-passenger-address-presentation-bho714.candidate.mjs' else pin
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -674,7 +674,342 @@ jobs:
           # BHO953: presentation only, after all prior overlays and BHO951 line guard.
           node --check "$RUNNER_TEMP/bho447-private/apply-passenger-address-presentation-bho953.candidate.mjs"
           node "$RUNNER_TEMP/bho447-private/apply-passenger-address-presentation-bho953.candidate.mjs" --self-test
-          node "$RUNNER_TEMP/bho447-private/apply-passenger-address-presentation-bho953.candidate.mjs" .work/corridas >"$log" 2>&1 || { echo BHO953_ADDRESS_PRESENTATION_FAILED; exit 1; }
+          node "$RUNNER_TEMP/bho447-private/apply-passenger-address-presentation-bho953.candidate.mjs" .work/corridas >"$log" 2>&1 || { grep -E '^BHO953_(INPUT_STAGE_[0-9]+|CARD_STAGE_[0-9]+|TRIP_LAYOUT_STAGE|TRIP_RECOVERY_STAGE|DIAGNOSTIC BHO953_[A-Z0-9_]+)
+          grep -Fx BHO953_ADDRESS_PRESENTATION_COMPOSED_NO_BUILD "$log"
+          cleanup_overlay
+          trap - EXIT
+          cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
+          cd '.work/corridas'
+          bun install --lockfile-only --ignore-scripts
+          bun install --frozen-lockfile
+          bun run typecheck
+          VITE_APOIS_RIDE_QUOTE_HML=true VITE_APOIS_RIDE_QUOTE_CASH_CAR_PILOT=false VITE_APOIS_NATIONAL_ADDRESS_HML=true VITE_APOIS_PROFILE_MUNICIPALITY_HML=false VITE_APOIS_NAVIGATION_PILOT=0 VITE_APOIS_CNEFE_HML=true VITE_APOIS_OSM_SEARCH_V2=true VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 VITE_PUBLIC_APP_URL="$CORRIDAS_PUBLIC_APP_URL" VITE_SUPABASE_URL="$CORRIDAS_VITE_SUPABASE_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" VITE_GOOGLE_MAPS_API_KEY= VITE_GOOGLE_MAPS_NATIVE_API_KEY= bun run 'build:capacitor'
+          grep -R -Fq 'UF e código IBGE ainda não confirmados no cadastro.' 'dist/assets'
+          if grep -R -Fq 'Município residencial (opcional)' 'dist/assets'; then echo 'Structured signup unexpectedly enabled'; exit 1; fi
+          echo PASSENGER_MUNICIPALITY_LEGACY_SAFE_SIGNED_CHAIN_VERIFIED
+          grep -R -Fq 'Rua sem nome oficial' 'dist/assets'
+          grep -R -Fq '/maps/v2/street-search' 'dist/assets'
+          grep -R -Fq '/maps/v2/search' 'dist/assets'
+          grep -R -Fq '/maps/v3/reverse' 'dist/assets'
+          grep -R -Fq 'data-apois-regional-provider' 'dist/assets'
+          grep -R -Fq 'cartografia-hml.apoisbrasil.com.br' 'dist/assets'
+          grep -R -Fq 'Continuar com Google' 'dist/assets'
+          grep -R -Fq "$CORRIDAS_VITE_SUPABASE_URL" 'dist/assets'
+          grep -R -Fq "$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" 'dist/assets'
+          if grep -R -Fq 'sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE' 'dist/assets'; then exit 1; fi
+          node ../../../migration/scripts/cartography-only/restore-official-entry-bridges.mjs "$RUNNER_TEMP/official-client-entry.html" dist/index.html
+          cd ../..
+          node 'superapp/shell/build.mjs'
+          node --experimental-strip-types ../migration/scripts/cartography-only/install-passenger-email-return-bridge.mjs superapp/shell/dist
+          node scripts/qa/verify-client-corridas-loading-v1.mjs superapp/shell/dist/modules/corridas/index.html
+          grep -R -Fq 'data-apois-regional-provider' 'superapp/shell/dist/modules/corridas'
+          grep -R -Fq 'passenger-pricing-estimate' 'superapp/shell/dist/modules/corridas/assets'
+          grep -R -Fq 'request-ride' 'superapp/shell/dist/modules/corridas/assets'
+          if grep -R -Fq 'request-ride-quote-hml' 'superapp/shell/dist/modules/corridas/assets'; then exit 1; fi
+          grep -R -Fq 'Aguardando o servidor concluir a solicitação anterior' 'superapp/shell/dist/modules/corridas/assets'
+          grep -R -Fq 'Valor estimado. O servidor confirma o preço ao solicitar.' 'superapp/shell/dist/modules/corridas/assets'
+          grep -R -Fq 'O servidor não aceitou a conexão do aplicativo' 'superapp/shell/dist/modules/corridas/assets'
+          grep -R -Fq 'A solicitação anterior já foi encerrada no servidor' 'superapp/shell/dist/modules/corridas/assets'
+          echo BHO946_COMPOSITION_IN_BUNDLE_OK
+          if [[ "$APOIS_BHO796_COMPOSE" == true ]]; then
+            grep -R -Fq "APOIS Classic" superapp/shell/dist/modules/corridas/assets
+            grep -R -Fq "APOIS Night" superapp/shell/dist/modules/corridas/assets
+            echo BHO796_PASSENGER_APPEARANCE_TYPECHECK_WEB_OK_NO_APK
+            grep -R -Fq 'apois.maps.appearance.v1' superapp/shell/dist/modules/corridas/assets
+            grep -R -Fq 'Sempre escuro' superapp/shell/dist/modules/corridas/assets
+            echo BHO806_PASSENGER_LIVE_APPEARANCE_TYPECHECK_WEB_OK_NO_APK
+            grep -R -Fq 'APOIS Drive' superapp/shell/dist/modules/corridas/assets
+            grep -R -Fq 'APOIS Rural' superapp/shell/dist/modules/corridas/assets
+            echo BHO871_PASSENGER_PROFILES_TYPECHECK_WEB_OK_NO_APK
+          fi
+          echo BHO701_OFFICIAL_PASSENGER_COMPOSITION_READY
+          echo OFFICIAL_ORIGINAL_SHELL_CARTOGRAPHY_VERIFIED
+      - name: BHO874 Passenger Drive Rural real MapLibre live and reload QA only
+        if: ${{ contains(github.event.head_commit.message, '[apois-integrated-qa]') && !contains(github.event.head_commit.message, '[apois-passenger-official-release]') }}
+        env:
+          BHO809_ARTIFACT_READ: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          stage="$RUNNER_TEMP/bho809-passenger-regional"
+          test ! -e "$stage" && test ! -L "$stage"
+          trap 'rm -rf -- "$stage"' EXIT
+          python3 -I -B "$RUNNER_TEMP/bho447-private/stage-passenger-regional-browser-bho809.qa.py"
+          unset BHO809_ARTIFACT_READ
+          test -s "$stage/vale.pmtiles"
+          harness="$RUNNER_TEMP/bho447-private/verify-passenger-drive-rural-bho874.qa.mjs"
+          node --check "$harness"
+          node "$harness" --self-test
+          env -i PATH="$PATH" HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" GITHUB_WORKSPACE="$GITHUB_WORKSPACE" GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REF="$GITHUB_REF" GITHUB_EVENT_PATH="$GITHUB_EVENT_PATH" node "$harness" "$PWD/.work/corridas"
+      - name: Remove private source staging
+        if: ${{ always() }}
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/bho447-private"
+      - name: Record integrated web QA only (no APK or distribution)
+        if: contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        run: echo INTEGRATED_OVERLAYS_TYPECHECK_WEB_SHELL_PASSED_NO_ANDROID_BUILD
+      - name: Create Android project
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        shell: bash
+        env:
+          CORRIDAS_ANDROID_MAPS_API_KEY: ""
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.bun/bin:$PATH"
+          cd superapp/shell
+          bun install
+          rm -rf android
+          bunx cap add android
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+          bunx cap sync android
+          cd ../..
+          node scripts/configure-superapp-android.mjs
+          node scripts/install-apois-client-native-geocoder.mjs
+          test -s superapp/shell/android/app/src/main/java/br/com/apois/app/APOISNativeGeocoderPlugin.java
+          grep -Fq 'registerPlugin(APOISNativeGeocoderPlugin.class)' superapp/shell/android/app/src/main/java/br/com/apois/app/MainActivity.java
+          grep -Fq 'APOIS_NATIVE_GEOCODER_RECOVERY_V1' .work/corridas/src/hooks/use-pickup-address.tsx
+          echo '[OK] Android Cliente: fallback nativo de endereco instalado e registrado'
+          node --test scripts/qa/test-corridas-only-launch-v1.test.mjs --client
+          # The legacy viewport verifier expects the preserved Entregas module; public APK must not include it.
+          MANIFEST="superapp/shell/android/app/src/main/AndroidManifest.xml"
+          grep -Fq 'com.google.android.geo.API_KEY' "$MANIFEST"
+          echo "[OK] Android Cliente oficial preparado; cartografia própria e chave Maps vazia"
+
+      - name: Restore persistent QA Android debug signing
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.APOIS_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android" .qa-signing
+          KEYSTORE="$HOME/.android/debug.keystore"
+          ENCRYPTED=".qa-signing/android-debug-keystore.enc"
+          if [ -n "${QA_DEBUG_KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$QA_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+            echo "[OK] QA signing restored from protected GitHub Actions secret"
+          elif [ -s "$ENCRYPTED" ]; then
+            test -n "${GH_TOKEN:-}" || { echo "::error::QA encrypted key requires token"; exit 1; }
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$ENCRYPTED" -out "$KEYSTORE" -pass env:GH_TOKEN
+            echo "[OK] Reused encrypted QA signing identity"
+          else
+            echo "::error::Original Client QA signing key unavailable; no secret or encrypted cache. Never create another key."
+            exit 1
+          fi
+          test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -alias androiddebugkey -storepass android >/dev/null
+          keytool -list -v -keystore "$KEYSTORE" -alias androiddebugkey -storepass android | grep 'SHA256:' | head -n 1
+          ACTUAL_FINGERPRINT="$(keytool -list -v -keystore "$KEYSTORE" -alias androiddebugkey -storepass android | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          REQUIRED_FINGERPRINT="$(printf '%s' "${QA_CERT_EXPECTED_SHA256:-}" | tr -cd '[:xdigit:]' | tr '[:upper:]' '[:lower:]')"
+          test "${#REQUIRED_FINGERPRINT}" -eq 64 || { echo "::error::Cliente QA certificado SHA-256 configurado invalido ou ausente"; exit 1; }
+          test "$ACTUAL_FINGERPRINT" = "$REQUIRED_FINGERPRINT" || { echo "::error::QA certificate changed or cache lost; do not rotate signature automatically"; exit 1; }
+          echo "[OK] Reusable QA signing identity verified"
+
+      - name: Stamp monotonic QA Android version
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          GRADLE_FILE="superapp/shell/android/app/build.gradle"
+          test -s "$GRADLE_FILE"
+          # Keep installable QA above historical 1.0.11-qa.1001 test builds.
+          QA_VERSION_CODE="$((12000 + GITHUB_RUN_NUMBER))"
+          # Last verified delivered Passenger: 12200 (BHO753, run 49396821046).
+          test "$QA_VERSION_CODE" -gt 12200 || { echo "::error::Non-increasing passenger versionCode"; exit 1; }
+          sed -i -E "s/(versionCode[[:space:]]+)[0-9]+/\\1${QA_VERSION_CODE}/" "$GRADLE_FILE"
+          sed -i -E "s/(versionName[[:space:]]+)\"[^\"]*\"/\\1\"1.0.11-corridas.${GITHUB_RUN_NUMBER}\"/" "$GRADLE_FILE"
+          grep -Fq "versionCode ${QA_VERSION_CODE}" "$GRADLE_FILE"
+          grep -Fq "versionName \"1.0.11-corridas.${GITHUB_RUN_NUMBER}\"" "$GRADLE_FILE"
+          echo "[OK] Android QA versionCode=${QA_VERSION_CODE} stamped"
+
+      - name: Force persisted QA debug signing in generated Gradle
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/configure-apois-client-qa-debug-signing.mjs
+
+      - name: Build installable debug APK
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd superapp/shell/android
+          chmod +x gradlew
+          # Maven Central sometimes rate-limits CI with HTTP 429.
+          # Retry ONLY that transient failure; preserve genuine compile errors.
+          for attempt in 1 2 3; do
+            set +e
+            ./gradlew clean assembleDebug --no-daemon --stacktrace 2>&1 | tee "/tmp/apois-gradle-${attempt}.log"
+            gradle_status="${PIPESTATUS[0]}"
+            set -e
+            if [ "$gradle_status" -eq 0 ]; then break; fi
+            if [ "$attempt" -eq 3 ] || ! grep -Eq "Received status code 429|HTTP 429|Too Many Requests" "/tmp/apois-gradle-${attempt}.log"; then
+              echo "::error::Android build failed (not a retryable Maven HTTP 429)"
+              exit "$gradle_status"
+            fi
+            sleep "$((15 * attempt))"
+          done
+          cd ../../..
+          mkdir -p build
+          APK="$(find superapp/shell/android/app/build/outputs/apk/debug -name '*.apk' | head -n 1)"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name apksigner -perm -111 | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK" >/dev/null
+          APK_CERT_DETAILS="$("$APKSIGNER" verify --print-certs "$APK")"
+          echo "[DIAG] Android signer certificate information:"
+          printf '%s\n' "$APK_CERT_DETAILS" | grep -Ei 'Signer|certificate' | head -n 8 || true
+          APK_CERT="$(printf '%s\n' "$APK_CERT_DETAILS" | grep -Eio '[[:xdigit:]]{64}' | head -n 1 | tr '[:upper:]' '[:lower:]' || true)"
+          QA_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          echo "[DIAG] Expected QA certificate SHA-256: ${QA_CERT:-empty}"
+          echo "[DIAG] Actual APK certificate SHA-256: ${APK_CERT:-empty}"
+          if [ -z "$APK_CERT" ] || [ "$APK_CERT" != "$QA_CERT" ]; then
+            echo "::error::APK signer is not the persisted QA identity; blocking artifact"
+            exit 1
+          fi
+          echo "[OK] APK signer matches protected pinned QA signing certificate"
+          AAPT="$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
+          test -n "$AAPT" || { echo "::error::aapt missing; cannot verify Cliente APK package/version"; exit 1; }
+          "$AAPT" dump badging "$APK" | node scripts/qa/verify-android-apk-badging-v1.mjs "$APP_PACKAGE" "$((12000 + GITHUB_RUN_NUMBER))" "1.0.11-corridas.${GITHUB_RUN_NUMBER}"
+          echo "[OK] Cliente APK package/version verified against QA configuration"
+          # Verify the ACTUAL APK ZIP payload, not only intermediate web/dist.
+          TEMP_APK_ASSETS="$(mktemp -d)"
+          trap 'rm -rf "$TEMP_APK_ASSETS"' EXIT
+          unzip -q "$APK" 'assets/public/*' -d "$TEMP_APK_ASSETS"
+          test -s "$TEMP_APK_ASSETS/assets/public/index.html"
+          node --input-type=module -e "import {verifyClientBundleAssets} from './scripts/qa/verify-client-static-assets-v1.mjs'; verifyClientBundleAssets(process.argv[1],['corridas'])" "$TEMP_APK_ASSETS/assets/public"
+          test ! -e "$TEMP_APK_ASSETS/assets/public/modules/entregas"
+          grep -Fq 'APOIS_CORRIDAS_ONLY_CLIENT_BOOT_V1' "$TEMP_APK_ASSETS/assets/public/index.html"
+          grep -Fq 'data-apois-client-welcome-v1' "$TEMP_APK_ASSETS/assets/public/index.html" || { echo '[FAIL] Cliente APK: boas-vindas aprovada ausente'; exit 1; }
+          grep -Fq 'data-apois-approved-branded-car-v2' "$TEMP_APK_ASSETS/assets/public/index.html" || { echo '[FAIL] APK: carro adesivado APOIS V2 ausente'; exit 1; }
+          grep -Fq 'data-apois-enter-safe-area-v2' "$TEMP_APK_ASSETS/assets/public/index.html" || { echo '[FAIL] APK: botão de login em posição segura ausente'; exit 1; }
+          grep -R -Fq 'data-apois-client-login-stable-v2' "$TEMP_APK_ASSETS/assets/public/modules/corridas/assets" || { echo '[FAIL] APK: estabilização do login ausente'; exit 1; }
+          grep -Fq 'id="apois-corridas-welcome-enter"' "$TEMP_APK_ASSETS/assets/public/index.html" || { echo '[FAIL] Cliente APK: botão Entrar funcional ausente'; exit 1; }
+          grep -R -Fq 'data-apois-client-login-approved-v1' "$TEMP_APK_ASSETS/assets/public/modules/corridas/assets" || { echo '[FAIL] Cliente APK: login visual aprovado ausente'; exit 1; }
+          echo '[OK] Cliente APK contém boas-vindas e formulário de login real'
+          grep -R -Fq 'data-apois-corridas-auth-viewport-v2' "$TEMP_APK_ASSETS/assets/public/modules/corridas/assets" || { echo '[FAIL] Cliente APK: correção global de viewport ausente'; exit 1; }
+          for path in index.html modules/corridas/index.html; do
+            grep -Fq 'data-apois-embedded-viewport-v1' "$TEMP_APK_ASSETS/assets/public/$path" || { echo "[FAIL] Cliente APK: proteção global ausente: $path"; exit 1; }
+          done
+          echo '[OK] Cliente APK contém apenas Corridas e seu bootstrap'
+          node scripts/qa/verify-client-corridas-loading-v1.mjs "$TEMP_APK_ASSETS/assets/public/modules/corridas/index.html"
+          grep -R -Fq 'Recalculando tarifa...' "$TEMP_APK_ASSETS/assets/public/modules/corridas/assets" || { echo '[FAIL] Cliente APK: aviso de tarifa indisponível não empacotado'; exit 1; }
+          echo '[OK] APK Cliente tem tarifa pendente explícita sem liberar solicitação'
+          echo "[OK] Cliente APK verified after Capacitor packaging: entrypoints, CSS and JS dependency graph"
+          rm -rf "$TEMP_APK_ASSETS"
+          trap - EXIT
+          cp "$APK" build/APOIS-Cliente-Corridas.apk
+          test -s build/APOIS-Cliente-Corridas.apk
+          echo "[OK] APK Cliente oficial gerado para entrega privada"
+
+      - name: Verify native Android startup on isolated offline emulator
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        shell: bash
+        timeout-minutes: 22
+        run: |
+          set -euo pipefail
+          bash -n ../migration/scripts/cartography-only/android-offline-launch-smoke.sh
+          bash ../migration/scripts/cartography-only/android-offline-launch-smoke.sh 'build/APOIS-Cliente-Corridas.apk' 'br.com.apois.app'
+      - name: Inspect final package and encrypt for private delivery
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        run: |
+          set -euo pipefail
+          apk='build/APOIS-Cliente-Corridas.apk'
+          test -s "$apk"
+          signer=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$signer" verify --print-certs "$apk" | grep -Fiq '3f7e522f8aacc663843714225077087c5ffd6c1c81a81866383ef8a12fde4609'
+          python3 - "$apk" <<'PY'
+          import sys,zipfile,json
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.testzip() is None
+              names=z.namelist()
+              module='assets/public/modules/corridas/'
+              assert module+'index.html' in names
+              files=[z.read(n) for n in names if n.startswith(module) and n.endswith('.js')]
+              for marker in (b'data-apois-regional-provider',b'cartografia-hml.apoisbrasil.com.br',b'tbbzkrfupmqdywnzgnms.supabase.co',b'Continuar com Google','Rua sem nome oficial'.encode(),b'/maps/v2/street-search',b'/maps/v2/search',b'/maps/v3/reverse',b'request-ride','Solicitar corrida'.encode(), 'Local de partida · automático'.encode(), 'Selecionar no mapa'.encode(), b'data-apois-map-picker-visible', 'Validando preço e solicitação...'.encode(), 'Preço atualizado pelo servidor'.encode()):
+                  assert any(marker in f for f in files),marker
+              for marker in (b'apois-ana-bho6-pilot', b'apois-ana-waterway', b'apois-ana-waterway-label', b'ana-bho6:445368', b'ana-bho6:5318526', b'ana-bho6:3472184', b'ana-bho6:5407897'):
+                  assert any(marker in f for f in files), ('BHO6 missing in final APK', marker)
+              print('BHO6_PILOT_FINAL_APK_MARKERS_VERIFIED')
+              assert not any(b'apois-cartografia-hml-apoistecnologia-dev.apps.rm3.7wse.p1.openshiftapps.com' in f for f in files), 'legacy cartography endpoint in final module'
+              assert any(b'passenger-pricing-estimate' in f for f in files)
+              assert not any(b'request-ride-quote-hml' in f for f in files)
+              assert not any(b'OFFLINE_BASELINE_QA_NOT_A_GOOGLE_KEY' in f for f in files)
+              assert not any(b'sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE' in f for f in files)
+              assert len([n for n in names if n.endswith('/ic_launcher.png')])>=5
+              cfg=json.loads(z.read('assets/capacitor.config.json'))
+              assert not cfg.get('server',{}).get('url')
+          print('FINAL_APK_ORIGINAL_PACKAGE_CERTIFICATE_AND_CARTOGRAPHY_OK')
+          PY
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          cat > "$tmp/recipient.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEQTCCAqmgAwIBAgIUQ+h7HOwykM92DVW3rmuYIehTgpswDQYJKoZIhvcNAQEL
+          BQAwMDEuMCwGA1UEAwwlQVBPSVMgVlBTIHByaXZhdGUgSE1MIEFQSyB0cmFuc2Zl
+          ciB2MjAeFw0yNjEyMDIxMTUwMjZaFw0yNzAzMDIxMTUwMjZaMDAxLjAsBgNVBAMM
+          JUFQT0lTIFZQUyBwcml2YXRlIEhNTCBBUEsgdHJhbnNmZXIgdjIwggGiMA0GCSqG
+          SIb3DQEBAQUAA4IBjwAwggGKAoIBgQC7vvq5QjkR9eBWcNTR6LW+yEcdrhF2dfh5
+          GLenaz7BVOPHw78ZLkN2jXZ8XPiKAJSHQKUGwMDekyXU3jGo5eRUC9X6uqWxG90/
+          QXHAAVB4Z6BXOZUhWQwbPHRVSueoT8oYpbhuLYhj2kFt2GybQ8EVpET3xbiBuWJV
+          S0dPTvcmZjyFYrT2m++cDZRjpfSfY8KrUIUemd9sk36dzD18NUJf1tj2jQ+LOLTc
+          fggjnP//2RGZcB5zR/Apg3PCZmLr1FBvLgRWztVbr7O4aKXlc67IXJLi+4a+4oBG
+          rFO1IgKPywNRSqz1SVcBAQK5LTPzFIDmnsQcA0zasT+uISG18jxIn7NyY0zhwT6X
+          zMCxSR+Bdh2TxbwLNyC8rRMqdjQjb+J3It+iKePw3tpevHGIwNNucJnjTz6Cgn3P
+          Rvco3PdSEKagU3hZj8qiFGn1eZkrBqazX7uE++OIgOHhGHXorhyd5JtvkUTbA3+B
+          NAPS87hC7vv3vjmiV40K7CjYpEwPVXMCAwEAAaNTMFEwHQYDVR0OBBYEFLO+lhO3
+          H1YTQyD0QCDHv85PvlxEMB8GA1UdIwQYMBaAFLO+lhO3H1YTQyD0QCDHv85PvlxE
+          MA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAGMVXjuFyVjM3Fkt
+          /s9X3nTdRWXL2l4i3ZqXuReqnQwHUCmzFHavdZqN1PtryoDGE+Rq+3dsYwhVG+vK
+          NgYnj4MYWDBOzQhlcWvENKFXMaI77uD+Ccts8o6h4v3VV0ieCR0jDth+/TOw0pPk
+          QlbsE3yBO6IXUfGcBu1Mtp+6WrhFPFNpux40hshT3mMG9YMZLqaw6qW6a/m1sHlB
+          qjGWbnU3goIm0gHA9gvjX3bcgHVQTlSr/MnXXZrunDr25MLlGyvcR7SWlvfRn5fq
+          6IRc7v9vUanxuYtAW3CDaPzG3OVk1zMDeni4q9XB9rYuXah2Apur5zcaj3LAmU6U
+          UDlE3/FM0siNfZ9Ns0P6UzyxikJV/f69bqmZsAZTzdIJR/mGikd3YGO+06IAYV2I
+          tVfXbTnq6fS0Uij4H96psnfEAuoKcx8mgK+XGhFHOGM23rWLblcbgr7xRr0KwUXi
+          w/dWiUX/O+Y4/3K51XoDws6ChZRFViLTR4nc3S1rm4055OB7ig==
+          -----END CERTIFICATE-----
+          PEM
+          test "$(openssl x509 -in "$tmp/recipient.pem" -noout -fingerprint -sha256)" = 'sha256 Fingerprint=FE:28:A2:29:B5:C5:63:1D:1C:BA:CB:E8:E5:94:BA:6E:B8:B2:62:20:92:5B:C3:24:DB:7E:7D:BA:2F:14:D0:75'
+          mkdir -p "$tmp/package" "$RUNNER_TEMP/cartography-encrypted"
+          cp "$apk" "$tmp/package/"
+          cd "$tmp/package"
+          sha256sum 'APOIS-Cliente-Corridas.apk' > SHA256SUMS
+          printf '%s\n' 'ORIGINAL_BASELINE=c96395de164e78109c0153d33b1276560a506771' 'CARTOGRAPHY_ONLY=false' 'SIGNED_NAVIGATION_RECEIPT_PILOT=false' 'NORMAL_AUTHENTICATED_RIDE_FLOW=true' 'DEVICE_TEST_REQUIRED=true' 'ACTIVE_GATEWAY=app-mainland-route-reverse-v3-20261203' 'PILOT_CITY_GATE_DISABLED=true' 'WESTERN_MARANHAO_VECTOR_COVERAGE_PENDING=true' 'CNEFE_VPS_REGIONAL_HML=true' 'OSM_SEARCH_V2_HML=true' 'OFFICIAL_BACKEND_BHO700_DEPLOYED=true' 'SIGNED_QUOTE_RUNTIME_DEVICE_VALIDATION_PENDING=true' 'MAP_GATEWAY_NETWORK_COVERAGE_REQUIRES_DEVICE_QA=true' 'LIVE_RIDE_REQUEST_NOT_HOMOLOGATED=true' 'ORIGINAL_BACKEND=true' 'DO_NOT_DISTRIBUTE_PUBLICLY=true' > TEST-SCOPE.txt
+          printf 'MIGRATION_COMMIT=%s\nBHO6_PILOT_FINAL_APK_MARKERS_VERIFIED=true\n' "$GITHUB_SHA" >> TEST-SCOPE.txt
+          tar -cf "$tmp/package.tar" 'APOIS-Cliente-Corridas.apk' SHA256SUMS TEST-SCOPE.txt
+          openssl cms -encrypt -binary -aes-256-gcm -in "$tmp/package.tar" -outform DER -out "$RUNNER_TEMP/cartography-encrypted/passenger.cms" "$tmp/recipient.pem"
+      - uses: actions/upload-artifact@v4
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        with:
+          name: apois-passenger-official-signed-receipt-encrypted
+          path: ${{ runner.temp }}/cartography-encrypted/passenger.cms
+          retention-days: 7
+          if-no-files-found: error
+
+# HML rebuild: verified map canvas dimensions and camera drag regression b97442e.
+
+# BHO703: owner-authorized private emission of the official Passenger APK; no Partner build, store publication, or financial activation.
+
+# BHO706: retry once following owner confirmation of the exact protected environment branch rule; approved recipe unchanged.
+
+# BHO907: owner explicitly authorized the private physical-test Passenger APK on 2026-12-15; existing gates and encrypted delivery unchanged.
+
+# BHO926: owner authorized private Passenger device build after BHO925 QA, 2026-12-16.
+
+# BHO931: private Passenger device build authorized after BHO930 QA on 2026-12-16.
+
+# BHO935: authorized private Passenger device build after BHO933 and BHO934 QA.
+
+# BHO937: authorized private Passenger device test following BHO936 integrated QA.
+# BHO946: emissao oficial para teste fisico (autorizada pelo owner)
+
+# BHO947: emissao oficial do Passageiro (autorizada pelo owner)
+ "$log" || true; echo BHO953_ADDRESS_PRESENTATION_FAILED; exit 1; }
           grep -Fx BHO953_ADDRESS_PRESENTATION_COMPOSED_NO_BUILD "$log"
           cleanup_overlay
           trap - EXIT
