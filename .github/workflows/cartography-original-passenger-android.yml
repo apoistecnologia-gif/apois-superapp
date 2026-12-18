@@ -331,13 +331,15 @@ jobs:
           files['apply-passenger-ride-ui-bho966.candidate.mjs']='afe4848866b9108f67a83b612a62bb97db84330f'
           files['apply-passenger-request-bho967.candidate.mjs']='bb34d4d7986e5a4fe6549b9906a5ce188b530dd6'
           files['apply-passenger-cancel-bho980.candidate.mjs']='4c7c7b15ad7a341c029fd1233240344b6ead8818'
+          files['apply-passenger-entrance-bho984.candidate.mjs']='9ab21718de135e861b1cb52a4d9334f169d24659'
           files['passenger-request-bho967.test.mjs']='1bcfd070676cc7a7b2d00843072b7bbe2a34445e'
           if os.environ.get('APOIS_BHO809_QA')=='true':
               files['stage-passenger-regional-browser-bho809.qa.py']='b8a7e6249d4ec25a06ad0929f1069bb0770f7b23'
-              files['request-ride-bho969.candidate.ts']='e58486d89eb35d8a3a347ce83283934839f0f469'
-              files['request-ride-bho969.test.mjs']='8be59cd2eeed31a529a239e25348354a4a4d2683'
-              files['cancel-ride-bho981.test.mjs']='1695055fd5d0e01518291366b31b9deb5dac1176'
-              files['cancel-ride-bho981.candidate.ts']='e85dbb2e8a214780c87463c9c83042056cd7a6d3'
+              files['request-ride-bho969.candidate.ts']='7a365c25d6c15db88f9590004287197b95bf546d'
+              files['passenger-cancel-policy-bho983.ts']='4664c82a5650ac1547ec22ed37bf7e7b5c5ef5ee'
+              files['request-ride-bho969.test.mjs']='667921ae091c420a42ba963a857825d4a7ed30a4'
+              files['cancel-ride-bho981.test.mjs']='95135b3783009c82310db24abaf9a6952414ddd7'
+              files['cancel-ride-bho981.candidate.ts']='778fde0d41d4a45f6bfe27cbe5fca48944892695'
               files['passenger-cancel-bho980.test.mjs']='2b179436731282a19bb1c854e8f4a6aac797df15'
               files['verify-passenger-ride-ui-bho970.qa.mjs']='255398a2edebf8ca5082eb7948529e38ec30fd02'
               files['verify-passenger-drive-rural-bho874.qa.mjs']='c4f17bbabf94f77ece8b77cef542949947556e49'
@@ -362,11 +364,13 @@ jobs:
                   if name=='apply-passenger-ride-ui-bho966.candidate.mjs': file_pin='b1f909980d4605407c5e64321c864899417ddcaa'
                   if name=='apply-passenger-request-bho967.candidate.mjs': file_pin='2917151c6f946d0411365be163266fb7d6ce18d6'
                   if name=='apply-passenger-cancel-bho980.candidate.mjs': file_pin='1ebb603e112c684fb01893e1049211c4a84f299f'
+                  if name=='apply-passenger-entrance-bho984.candidate.mjs': file_pin='b77b0d8a9bbf40fa4d55cabc987e60174f18babd'
                   if name=='passenger-request-bho967.test.mjs': file_pin='4b4da5c659cf495234ef6c11a66e2117d75bd213'
-                  if name=='request-ride-bho969.candidate.ts': file_pin='4b4da5c659cf495234ef6c11a66e2117d75bd213'
-                  if name=='request-ride-bho969.test.mjs': file_pin='4b4da5c659cf495234ef6c11a66e2117d75bd213'
-                  if name=='cancel-ride-bho981.test.mjs': file_pin='af730ae88a0f6309e19c57c6b337d2ec7b8e96e8'
-                  if name=='cancel-ride-bho981.candidate.ts': file_pin='af730ae88a0f6309e19c57c6b337d2ec7b8e96e8'
+                  if name=='request-ride-bho969.candidate.ts': file_pin='70f8474fb0e1d689de6917d29eb3630c3cdb055a'
+                  if name=='passenger-cancel-policy-bho983.ts': file_pin='70f8474fb0e1d689de6917d29eb3630c3cdb055a'
+                  if name=='request-ride-bho969.test.mjs': file_pin='70f8474fb0e1d689de6917d29eb3630c3cdb055a'
+                  if name=='cancel-ride-bho981.test.mjs': file_pin='70f8474fb0e1d689de6917d29eb3630c3cdb055a'
+                  if name=='cancel-ride-bho981.candidate.ts': file_pin='70f8474fb0e1d689de6917d29eb3630c3cdb055a'
                   if name=='passenger-cancel-bho980.test.mjs': file_pin='1ebb603e112c684fb01893e1049211c4a84f299f'
                   if name=='verify-passenger-ride-ui-bho970.qa.mjs': file_pin='cc5ccf91d98d89f08fb64fe39c72d51c8b3107c6'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
@@ -710,7 +714,7 @@ jobs:
           # BHO963/966: same sources for integrated web QA and a separately authorized future build.
           verified_overlay() {
             if ! "$@" >"$log" 2>&1; then
-              grep -oE 'BHO(963|966|967|969|971|980|981)_[A-Z0-9_]{1,75}' "$log" | sort -u || true
+              grep -oE 'BHO(963|966|967|969|971|980|981|983|984)_[A-Z0-9_]{1,75}' "$log" | sort -u || true
               grep -oE '^not ok [0-9]{1,3} ' "$log" || true
               echo BHO963_PASSENGER_STAGE_REJECTED
               return 1
@@ -750,6 +754,9 @@ jobs:
           echo BHO971_SDK_BOOT_PROFILE_SCOPE_OK
           verified_overlay node "$private_dir/apply-passenger-cancel-bho980.candidate.mjs" .work/corridas
           grep -Fx BHO980_PASSENGER_CANCEL_COMPOSED "$log"
+          verified_overlay env -i PATH="$PATH" node "$private_dir/apply-passenger-entrance-bho984.candidate.mjs" .work/corridas
+          grep -Fx BHO984_ENTRANCE_16_OK_NO_APK "$log"
+          grep -Fx BHO984_PASSENGER_ENTRANCE_COMPOSED_OK "$log"
           if [[ "$QA_WEB_ONLY_963" == true ]]; then
             verified_overlay env -i PATH="$PATH" node --test --test-reporter=tap "$private_dir/passenger-cancel-bho980.test.mjs"
             grep -Fxq '# pass 56' "$log"
@@ -766,9 +773,9 @@ jobs:
           echo BHO977_PASSENGER_REQUEST_41_OK
           if [[ "$QA_WEB_ONLY_963" == true ]]; then
             verified_overlay env -i PATH="$PATH" node --test --test-reporter=tap "$private_dir/request-ride-bho969.test.mjs"
-            grep -Fxq '# pass 92' "$log"
+            grep -Fxq '# pass 111' "$log"
             grep -Fxq '# fail 0' "$log"
-            echo BHO977_REQUEST_CONTRACT_OFFLINE_92_OK_NO_DEPLOY
+            echo BHO983_REQUEST_CONTRACT_OFFLINE_111_OK_NO_DEPLOY
           fi
           grep -Fq 'data-apois-ride-check' .work/corridas/src/components/rides/active/ApoisTripInProgressPremium.tsx
           grep -Fq 'ride.passenger_id!==pendingPassenger.current' '.work/corridas/src/routes/_authenticated.corrida.$rideId.tsx'
@@ -779,6 +786,12 @@ jobs:
           bun install --lockfile-only --ignore-scripts
           bun install --frozen-lockfile
           if [[ "$GITHUB_REF" == refs/heads/hml/vps-cartography-apps-20261201 && "$QA_WEB_ONLY_963" == true ]]; then
+            tsc983="$PWD/node_modules/.bin/tsc"
+            if ! (cd "$private_dir" && env -i PATH="$PATH" "$tsc983" --noEmit --strict --target es2022 --module esnext --lib es2022,dom --pretty false passenger-cancel-policy-bho983.ts) >"$private_dir/tsc983.log" 2>&1; then
+              grep -oE 'TS[0-9]{4,5}' "$private_dir/tsc983.log" | sort -u || true
+              echo BHO983_POLICY_TYPECHECK_FAILED; exit 1
+            fi
+            echo BHO983_POLICY_TYPECHECK_OK_NO_DEPLOY
             report963="$RUNNER_TEMP/bho963-eslint.json"
             lint_result=0
             ./node_modules/.bin/eslint . --format json --output-file "$report963" >"$RUNNER_TEMP/bho963-eslint.log" 2>&1 || lint_result=$?
@@ -852,6 +865,8 @@ jobs:
           grep -R -Fq 'cancel-ride' 'superapp/shell/dist/modules/corridas/assets'
           grep -R -Fq 'Cancelamento em andamento. Aguarde' 'superapp/shell/dist/modules/corridas/assets'
           echo BHO980_CANCEL_SERVICE_IN_BUNDLE_OK
+          grep -R -Fq 'O acesso ao mapa mudou. Localize o número novamente e confira o ponto.' 'superapp/shell/dist/modules/corridas/assets'
+          echo BHO984_ENTRANCE_IN_BUNDLE_OK
           echo BHO963_BHO966_PASSENGER_BUNDLE_OK
           if [[ "$APOIS_BHO796_COMPOSE" == true ]]; then
             grep -R -Fq "APOIS Classic" superapp/shell/dist/modules/corridas/assets
