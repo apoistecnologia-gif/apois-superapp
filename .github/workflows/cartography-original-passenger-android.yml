@@ -328,7 +328,7 @@ jobs:
           files['passenger-session-bho963.mjs']='182c0d7c5222cd1d3e6ddd934a7f36f2f280ee93'
           files['passenger-session-bho963.d.mts']='2a5ca45b49fe4470d4b66f416f49811344d21600'
           files['passenger-session-bho963.test.mjs']='b2bcc8ef6a8c12fc2489dd1f253819748852ba6e'
-          files['apply-passenger-ride-ui-bho966.candidate.mjs']='ed889eb513b1ae3468ad289910876394592e3681'
+          files['apply-passenger-ride-ui-bho966.candidate.mjs']='afe4848866b9108f67a83b612a62bb97db84330f'
           files['apply-passenger-request-bho967.candidate.mjs']='bb34d4d7986e5a4fe6549b9906a5ce188b530dd6'
           files['passenger-request-bho967.test.mjs']='1bcfd070676cc7a7b2d00843072b7bbe2a34445e'
           if os.environ.get('APOIS_BHO809_QA')=='true':
@@ -355,7 +355,7 @@ jobs:
                   if name=='passenger-session-bho963.mjs': file_pin='22ed3346bb8149e17ead0380147c19e2ceb1199e'
                   if name=='passenger-session-bho963.d.mts': file_pin='22ed3346bb8149e17ead0380147c19e2ceb1199e'
                   if name=='passenger-session-bho963.test.mjs': file_pin='22ed3346bb8149e17ead0380147c19e2ceb1199e'
-                  if name=='apply-passenger-ride-ui-bho966.candidate.mjs': file_pin='4b4da5c659cf495234ef6c11a66e2117d75bd213'
+                  if name=='apply-passenger-ride-ui-bho966.candidate.mjs': file_pin='b1f909980d4605407c5e64321c864899417ddcaa'
                   if name=='apply-passenger-request-bho967.candidate.mjs': file_pin='2917151c6f946d0411365be163266fb7d6ce18d6'
                   if name=='passenger-request-bho967.test.mjs': file_pin='4b4da5c659cf495234ef6c11a66e2117d75bd213'
                   if name=='request-ride-bho969.candidate.ts': file_pin='4b4da5c659cf495234ef6c11a66e2117d75bd213'
