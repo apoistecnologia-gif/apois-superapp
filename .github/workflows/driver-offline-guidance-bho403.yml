@@ -262,7 +262,7 @@ jobs:
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
               'bho559/insert-driver-contract-bho886.qa.py':'df127d98d30aa5167c83d179d1463a8b6cf988ce',
               'apply-driver-reliability-bho964.candidate.mjs':'779150cd88aaf012b015f49a386fc393412ad0f6',
-              'verify-corridas-origin-bho993.py':'3a2681477348a450763bc060a28a01fcf755bb8e',
+              'verify-corridas-origin-bho993.py':'e2f3fcd08999a3ab79a80ea872931918385e8aba',
               'shared-map-bho988.test.mjs':'9e22448bdc5df835f6eb2a31251bb136e2b9cdb7',
               'apply-shared-map-bho988.candidate.mjs':'fdaa991a74066c6a8135b05626770b129ed594b7',
               'apply-driver-location-generation-bho979.candidate.mjs':'175d1e1437a47d7b42547e9349519f6dd69955a6',
@@ -339,7 +339,7 @@ jobs:
                   if name=='apply-driver-motion-bho537.candidate.mjs': input_pin='f332f974d74dac22135a46e63a52ca70ab71138c'
                   if name in ('bho559/insert-driver-contract-bho886.qa.py', 'apply-driver-reliability-bho964.candidate.mjs', 'driver-reliability-bho964.test.mjs', 'driver-gps-recovery-bho968.test.mjs'): input_pin='579ce118ac4cfb6aa84904686c7f0152736748ef'
                   if name in ('apply-driver-location-generation-bho979.candidate.mjs', 'driver-location-generation-bho979.test.mjs'): input_pin='825049d68a52aaf3db551929b7ef352054f25377'
-                  if name=='verify-corridas-origin-bho993.py': input_pin='0013f34f28e1c9cc3f4f9ca805b2fb08ac484e17'
+                  if name=='verify-corridas-origin-bho993.py': input_pin='a1bd433bda7aaa43cf0b25afff5c7a7b0d194841'
                   if name=='shared-map-bho988.test.mjs': input_pin='631d495bcde3934db1b68ec1fe2c00b742d5726e'
                   if name=='apply-shared-map-bho988.candidate.mjs': input_pin='631d495bcde3934db1b68ec1fe2c00b742d5726e'
                   if name=='bho559/insert-driver-contract-bho886.qa.py': input_pin='631d495bcde3934db1b68ec1fe2c00b742d5726e'
@@ -624,7 +624,9 @@ jobs:
           test "$(git hash-object "$GITHUB_WORKSPACE/qa-visual/hml-public-composition.mjs")" = ac4eb93b6917873a1a0f391394a5991c6e8783f1
           inputs="$RUNNER_TEMP/bho447-private"
           test -f "$stage/superapp/partner-shell/dist/modules/motorista/index.html"
+          phase=bho993-driver-bundle-origin
           env -i PATH="$PATH" python3 -I -B "$RUNNER_TEMP/bho447-private/verify-corridas-origin-bho993.py" --mode assembly --role driver --package "$PARTNER_APP_PACKAGE" --origin "$CORRIDAS_VITE_SUPABASE_URL" --bundle "$stage/superapp/partner-shell/dist/modules/motorista" --original "$stage/sources/apois-corridas-motorista-admin/src" --composed "$stage/.work/partner-motorista/src" >&3
+          phase=bho834-real-driver-browser
           node "$inputs/prepare-driver-active-continuity-pin-bho880.qa.mjs" "$GITHUB_WORKSPACE/qa-visual/hml-public-composition.mjs" "$inputs/driver-global-browser-bho833.generated.mjs" >&3
           node --check "$inputs/driver-global-browser-bho833.generated.mjs"
           browserlog="$inputs/bho834-browser.log"
