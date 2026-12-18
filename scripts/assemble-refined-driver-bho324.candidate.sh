@@ -491,6 +491,10 @@ done
 test "$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)" = "$main_before"
 ! grep -Eq 'OfflineInstallation(Wire|KeyStore)' "$j/MainActivity.java"
 echo BHO543_NATIVE_SOURCE_COMPOSED_NO_PLUGIN >&3
+phase=bho979-native-generation
+test "$(git hash-object "$inputs/apply-driver-location-generation-bho979.candidate.mjs")" = 175d1e1437a47d7b42547e9349519f6dd69955a6
+env -i PATH="$PATH" RUNNER_TEMP="$RUNNER_TEMP" GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REF="$GITHUB_REF" GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" node "$inputs/apply-driver-location-generation-bho979.candidate.mjs" "$stage"
+echo BHO979_DRIVER_GENERATION_COMPOSED >&3
 unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64
 phase=native-gradle
 native_log=$(mktemp "$RUNNER_TEMP/apois-native-gradle.XXXXXXXX")
@@ -505,6 +509,9 @@ else
 fi
 phase=bho543-native-class-verification
 build="$stage/superapp/partner-shell/android/app/build"
+test -n "$(find "$build" -type f -name 'DriverLocationService$Command979.class' -print -quit)"
+test -n "$(find "$build" -type f -name 'DriverLocationService$Request979.class' -print -quit)"
+echo BHO979_NATIVE_GENERATION_COMPILE_OK_NO_APK >&3
 for name in OfflineInstallationWire OfflineInstallationKeyStore 'OfflineInstallationWire$Controller'; do
   test -n "$(find "$build" -type f -name "$name.class" -print -quit)"
 done

@@ -99,8 +99,8 @@ jobs:
           test "$(git hash-object scripts/verify-driver-hud-geometry-bho324.candidate.py)" = ea92bb834f387449656ee6f0331911534f3fdbd0
           python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("scripts/verify-driver-hud-geometry-bho324.candidate.py").read_text())'
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = fa8f72ff479651063425b56acd7719f47c2619f1
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 40b1dee76584d5991711f27e57e068f5c535ff39
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = f23d24105bd4042f93d286fa78e421640aff8a4b
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 0ef92d319899ec89db60ca1d27a8011efa628aca
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           test "$(git hash-object scripts/diagnose-driver-gradle-bho956.py)" = 9945ffc3f03d8000c7f74dd4451652d4749bc0cd
           python3 -I scripts/diagnose-driver-gradle-bho956.py --self-test
@@ -260,6 +260,8 @@ jobs:
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
               'bho559/insert-driver-contract-bho886.qa.py':'d6cc76ef2708eefbdfb956a246ccc2648ce154f3',
               'apply-driver-reliability-bho964.candidate.mjs':'779150cd88aaf012b015f49a386fc393412ad0f6',
+              'apply-driver-location-generation-bho979.candidate.mjs':'175d1e1437a47d7b42547e9349519f6dd69955a6',
+              'driver-location-generation-bho979.test.mjs':'a50e8254dbe8085f98749b9fd274209cd13f0b83',
               'driver-reliability-bho964.test.mjs':'2a2ae3e5373e7960a884667d11ba895f2eb409c0',
               'driver-gps-recovery-bho968.test.mjs':'a4de1a255fd8d66845b0af062d5666a1e0cc494d',
               'apply-driver-dedicated-menu-profile-bho845.candidate.mjs':'6c23a42efe95f2d38e093d950e84c0f6c6769de3',
@@ -331,6 +333,7 @@ jobs:
                   if name=='verify-driver-vale-profiles-bho904.qa.mjs': input_pin='dad067a297de28f111bb40cd95b998508b439745'
                   if name=='apply-driver-motion-bho537.candidate.mjs': input_pin='f332f974d74dac22135a46e63a52ca70ab71138c'
                   if name in ('bho559/insert-driver-contract-bho886.qa.py', 'apply-driver-reliability-bho964.candidate.mjs', 'driver-reliability-bho964.test.mjs', 'driver-gps-recovery-bho968.test.mjs'): input_pin='579ce118ac4cfb6aa84904686c7f0152736748ef'
+                  if name in ('apply-driver-location-generation-bho979.candidate.mjs', 'driver-location-generation-bho979.test.mjs'): input_pin='825049d68a52aaf3db551929b7ef352054f25377'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -450,8 +453,8 @@ jobs:
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           # Work only from an exact verified copy of the historical web QA recipe.
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 40b1dee76584d5991711f27e57e068f5c535ff39
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = fa8f72ff479651063425b56acd7719f47c2619f1
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 0ef92d319899ec89db60ca1d27a8011efa628aca
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = f23d24105bd4042f93d286fa78e421640aff8a4b
           test ! -e release/driver-build-request.json
           for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org pay-hml.apoisbrasil.com.br; do
             printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
@@ -541,6 +544,15 @@ jobs:
           test "$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)" = "$main_before"
           ! grep -Eq 'OfflineInstallation(Wire|KeyStore)' "$j/MainActivity.java"
           echo BHO543_NATIVE_SOURCE_COMPOSED_NO_PLUGIN >&3
+          phase=bho979-native-generation
+          test "$(git hash-object "$inputs/apply-driver-location-generation-bho979.candidate.mjs")" = 175d1e1437a47d7b42547e9349519f6dd69955a6
+          env -i PATH="$PATH" RUNNER_TEMP="$RUNNER_TEMP" GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REF="$GITHUB_REF" GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" node "$inputs/apply-driver-location-generation-bho979.candidate.mjs" "$stage"
+          echo BHO979_DRIVER_GENERATION_COMPOSED >&3
+          test "$(git hash-object "$inputs/driver-location-generation-bho979.test.mjs")" = a50e8254dbe8085f98749b9fd274209cd13f0b83
+          phase=bho979-native-generation-tests
+          if ! env -i PATH="$PATH" RUNNER_TEMP="$RUNNER_TEMP" GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REF="$GITHUB_REF" GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" PARTNER_VERSION_CODE="$PARTNER_VERSION_CODE" PARTNER_VERSION_NAME="$PARTNER_VERSION_NAME" node "$inputs/driver-location-generation-bho979.test.mjs" "$stage" >"$inputs/bho979-jvm.log" 2>&1; then echo BHO979_JVM_QA_FAILED >&3; exit 1; fi
+          grep -Fxq 'BHO979_NATIVE_GENERATION_22_OK_NO_APK' "$inputs/bho979-jvm.log"
+          echo BHO979_NATIVE_GENERATION_22_OK_NO_APK >&3
           '''
           native=native.replace("unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64",install+"\nunset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64")
           gradle_line="gradle -p superapp/partner-shell/android :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace"
@@ -549,6 +561,9 @@ jobs:
           verify=r'''
           phase=bho543-native-class-verification
           build="$stage/superapp/partner-shell/android/app/build"
+          test -n "$(find "$build" -type f -name 'DriverLocationService$Command979.class' -print -quit)"
+          test -n "$(find "$build" -type f -name 'DriverLocationService$Request979.class' -print -quit)"
+          echo BHO979_NATIVE_GENERATION_COMPILE_OK_NO_APK >&3
           for name in OfflineInstallationWire OfflineInstallationKeyStore 'OfflineInstallationWire$Controller'; do
             test -n "$(find "$build" -type f -name "$name.class" -print -quit)"
           done
