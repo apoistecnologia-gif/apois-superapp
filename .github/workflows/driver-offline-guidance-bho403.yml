@@ -258,7 +258,7 @@ jobs:
               'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
               'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
-              'bho559/insert-driver-contract-bho886.qa.py':'2999c4c2214f7cfdc219d510d3f09bbca0138e00',
+              'bho559/insert-driver-contract-bho886.qa.py':'742ece7c7441172be6cfe8017a025c1b3bfb60f6',
               'apply-driver-dedicated-menu-profile-bho845.candidate.mjs':'6c23a42efe95f2d38e093d950e84c0f6c6769de3',
               'apply-driver-dedicated-backdrop-bho863.candidate.mjs':'f8781bb714e3b579c5ebd302a39483f9cbb0cad3',
               'apply-driver-notices-confirmation-bho826.candidate.mjs':'55bebd6de2f25eed50948ae9e1195709090e4c53',
@@ -275,7 +275,7 @@ jobs:
               'apply-driver-safety-navigation-bho868.candidate.mjs':'35c78ed280fc0c1cf95e404ed69273adc4e40b4e',
               'driver-active-snapshot-fixture-bho846.qa.mjs':'c7ee14690978d84ee927f63a96a1e5ffed297a30',
               'verify-driver-safety-browser-bho869.qa.mjs':'9e02329e1d865ea12a67cf72cb67b842f691efc6',
-              'apply-driver-motion-bho537.candidate.mjs':'cfa91f6a82f15966542f5de7a91a1f708245088a',
+              'apply-driver-motion-bho537.candidate.mjs':'d196fff56d9c3c6996f7f07f3f2d358b7b142d4d',
               'apply-driver-course-bho538.candidate.mjs':'a3a263b2966009fe3c95c2f7c6e247ec7d0d90c8',
               'apply-driver-camera-bho539.candidate.mjs':'a7cb3f6fbfd144ac5a353f347a51bafaef9ea363',
               'apply-driver-precision-bho540.candidate.mjs':'2dad6712e21814553f6676ec60fe7e24d01a5867',
@@ -326,6 +326,7 @@ jobs:
                   input_pin={'apply-driver-sonner-region-bho886.candidate.mjs':'88b1132861043c684ba6b14fd579b622f3bcbe70'}.get(name,input_pin)
                   if name=='apply-shared-drive-rural-bho823.candidate.mjs': input_pin='2ab2cffd5831c3431513878277ef297407235ffa'
                   if name=='verify-driver-vale-profiles-bho904.qa.mjs': input_pin='dad067a297de28f111bb40cd95b998508b439745'
+                  if name in ('apply-driver-motion-bho537.candidate.mjs', 'bho559/insert-driver-contract-bho886.qa.py'): input_pin='f332f974d74dac22135a46e63a52ca70ab71138c'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
