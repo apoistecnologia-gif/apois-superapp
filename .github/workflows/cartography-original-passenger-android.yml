@@ -329,8 +329,8 @@ jobs:
           files['passenger-session-bho963.d.mts']='297ffdc32ea332a3a5ab7051170994aa2b3fbcdd'
           files['passenger-session-bho963.test.mjs']='0ae3aa3173a68b89eeeb230aac9271a0fdc1628f'
           files['apply-passenger-ride-ui-bho966.candidate.mjs']='ddd969553d1938a08f8d242cbb70f23b890aa77b'
-          files['apply-passenger-request-bho967.candidate.mjs']='efae31f4f0e919e90b2fdf6c7c7acc1490334bc8'
-          files['passenger-request-bho967.test.mjs']='6d30e1828a567cc6ddac17f02254b4d3e3f0aed4'
+          files['apply-passenger-request-bho967.candidate.mjs']='bb34d4d7986e5a4fe6549b9906a5ce188b530dd6'
+          files['passenger-request-bho967.test.mjs']='3e1b1b62f8da6866b40cd87ff49fc50e473a5a0b'
           if os.environ.get('APOIS_BHO809_QA')=='true':
               files['stage-passenger-regional-browser-bho809.qa.py']='b8a7e6249d4ec25a06ad0929f1069bb0770f7b23'
               files['verify-passenger-drive-rural-bho874.qa.mjs']='c4f17bbabf94f77ece8b77cef542949947556e49'
@@ -353,8 +353,8 @@ jobs:
                   if name=='passenger-session-bho963.d.mts': file_pin='ad6ec7295ad639250b5305d0fc02e1e6ea1eb9f4'
                   if name=='passenger-session-bho963.test.mjs': file_pin='ad6ec7295ad639250b5305d0fc02e1e6ea1eb9f4'
                   if name=='apply-passenger-ride-ui-bho966.candidate.mjs': file_pin='ddd796a8a90f3d11c12139f8087299749d33fef6'
-                  if name=='apply-passenger-request-bho967.candidate.mjs': file_pin='2f850f68d6453af55e9151dc523b1e731b286133'
-                  if name=='passenger-request-bho967.test.mjs': file_pin='2f850f68d6453af55e9151dc523b1e731b286133'
+                  if name=='apply-passenger-request-bho967.candidate.mjs': file_pin='2917151c6f946d0411365be163266fb7d6ce18d6'
+                  if name=='passenger-request-bho967.test.mjs': file_pin='2917151c6f946d0411365be163266fb7d6ce18d6'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -703,6 +703,19 @@ jobs:
             fi
           }
           private_dir="$RUNNER_TEMP/bho447-private"
+          if [[ "$QA_WEB_ONLY_963" == true ]]; then
+            # Preserve only a private, transient source baseline; no source or lint messages leave this job.
+            node --input-type=module - "$private_dir/lint967.before" <<'JS'
+          import {readdirSync,readFileSync,writeFileSync,lstatSync} from 'node:fs';
+          import {resolve} from 'node:path';
+          const root=resolve('.work/corridas/src'), files={};
+          for(const path of readdirSync(root,{recursive:true})){
+            if(!/\.tsx?$/.test(path)||!lstatSync(resolve(root,path)).isFile())continue;
+            files[path]=readFileSync(resolve(root,path),'utf8');
+          }
+          writeFileSync(process.argv[2],JSON.stringify(files),{mode:0o600,flag:'wx'});
+          JS
+          fi
           verified_overlay node "$private_dir/apply-passenger-request-bho967.candidate.mjs" .work/corridas
           grep -Fx BHO967_PASSENGER_REQUEST_COMPOSED "$log"
           verified_overlay node "$private_dir/apply-passenger-ride-ui-bho966.candidate.mjs" --self-test
@@ -717,9 +730,9 @@ jobs:
           grep -Fxq '# fail 0' "$log"
           echo BHO963_PASSENGER_SESSION_38_OK
           verified_overlay env APOIS_BHO967_ROOT=.work/corridas node --test --test-reporter=tap "$private_dir/passenger-request-bho967.test.mjs"
-          grep -Fxq '# pass 26' "$log"
+          grep -Fxq '# pass 37' "$log"
           grep -Fxq '# fail 0' "$log"
-          echo BHO967_PASSENGER_REQUEST_26_OK
+          echo BHO967_PASSENGER_REQUEST_37_OK
           grep -Fq 'data-apois-ride-check' .work/corridas/src/components/rides/active/ApoisTripInProgressPremium.tsx
           grep -Fq 'ride.passenger_id!==pendingPassenger.current' '.work/corridas/src/routes/_authenticated.corrida.$rideId.tsx'
           cleanup_overlay
@@ -733,20 +746,36 @@ jobs:
             lint_result=0
             ./node_modules/.bin/eslint . --format json --output-file "$report963" >"$RUNNER_TEMP/bho963-eslint.log" 2>&1 || lint_result=$?
             if [[ "$lint_result" -gt 1 || ! -s "$report963" ]]; then echo BHO963_LINT_TOOL_ERROR; exit 1; fi
-            node --input-type=module - "$report963" <<'JS'
-          import {readFileSync} from 'node:fs';
+            node --input-type=module - "$report963" "$private_dir/lint967.before" <<'JS'
+          import {readFileSync,unlinkSync} from 'node:fs';
+          import {resolve,relative,basename} from 'node:path';
+          import {ESLint} from 'eslint';
+          import {createHash} from 'node:crypto';
           const files=JSON.parse(readFileSync(process.argv[2],'utf8'));
-          const totals=[0,0],rules=new Map();
+          const before=JSON.parse(readFileSync(process.argv[3],'utf8'));
+          unlinkSync(process.argv[3]);
+          const totals=[0,0], carried=[0,0],introduced=[0,0], rules=new Map();
+          const eslint=new ESLint(), key=e=>JSON.stringify([e.severity,e.ruleId,e.message]);
+          let touched=0;
           for(const f of files){
             totals[0]+=f.errorCount;totals[1]+=f.warningCount;
-            if(!/\/(?:ApoisTripInProgressPremium|use-auth|RegionalMapSurface|_authenticated\.(?:corrida\.\$rideId|revisar-solicitacao|inicio|buscar-destino)|use-ride-request|hml-regional-assets|CancellationDialog|PassengerMap|passenger-pending-panel-bho459|RideStopsTimeline|regional-map-model|apois-address-presentation-bho953)\.(?:tsx|ts)$/.test(f.filePath))continue;
-            for(const e of f.messages.filter(x=>x.severity===2)){
-              const name=f.filePath.split('/').pop(),rule=(e.ruleId||'parse').replace(/[^a-zA-Z0-9@/_-]/g,'');
-              rules.set(name+':'+e.line+':'+rule,true);
+            const path=relative(resolve('src'),f.filePath),prior=before[path];
+            const dirty=typeof prior==='string'&&prior!==readFileSync(f.filePath,'utf8');
+            if(dirty)touched++;
+            const prev=dirty?(await eslint.lintText(prior,{filePath:f.filePath}))[0]:f;
+            const available=(prev?.messages||[]).map(key);
+            for(const e of f.messages){
+              let idx=available.indexOf(key(e));
+              if(idx>=0)available.splice(idx,1);
+              (idx>=0?carried:introduced)[e.severity===2?0:1]++;
+              const name=basename(f.filePath).replace(/[^a-zA-Z_.$0-9-]/g,''),rule=(e.ruleId||'parse').replace(/[^a-zA-Z0-9@/_-]/g,'');
+              const fp=createHash('sha256').update(String(e.message)).digest('hex').slice(0,10);
+              const loc=[name,e.line,e.column,e.nodeType||'n/a',rule,fp].join(':');
+              if(e.severity===2||dirty)rules.set(loc,[idx>=0?'base':'new',dirty?'changed':'unchanged',e.severity]);
             }
           }
-          console.log('BHO963_LINT_SUMMARY',files.length,...totals,'touched',rules.size);
-          for(const rule of Array.from(rules.keys()).slice(0,60))console.log('BHO963_LINT',rule);
+          console.log('BHO963_LINT_SUMMARY',files.length,...totals,'touched',touched,'carried',...carried,'introduced',...introduced);
+          for(const [loc,category] of rules)console.log('BHO967_LINT',...category,loc);
           JS
           fi
           bun run typecheck
