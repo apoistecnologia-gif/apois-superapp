@@ -330,11 +330,13 @@ jobs:
           files['passenger-session-bho963.test.mjs']='b2bcc8ef6a8c12fc2489dd1f253819748852ba6e'
           files['apply-passenger-ride-ui-bho966.candidate.mjs']='afe4848866b9108f67a83b612a62bb97db84330f'
           files['apply-passenger-request-bho967.candidate.mjs']='bb34d4d7986e5a4fe6549b9906a5ce188b530dd6'
+          files['apply-passenger-cancel-bho980.candidate.mjs']='ad4194e83087e7024b7e39e4ad7cf66beec2c2c3'
           files['passenger-request-bho967.test.mjs']='1bcfd070676cc7a7b2d00843072b7bbe2a34445e'
           if os.environ.get('APOIS_BHO809_QA')=='true':
               files['stage-passenger-regional-browser-bho809.qa.py']='b8a7e6249d4ec25a06ad0929f1069bb0770f7b23'
               files['request-ride-bho969.candidate.ts']='e58486d89eb35d8a3a347ce83283934839f0f469'
               files['request-ride-bho969.test.mjs']='8be59cd2eeed31a529a239e25348354a4a4d2683'
+              files['passenger-cancel-bho980.test.mjs']='61235667cb55c1d73a8c2640f4cbbfc312dd2e86'
               files['verify-passenger-ride-ui-bho970.qa.mjs']='255398a2edebf8ca5082eb7948529e38ec30fd02'
               files['verify-passenger-drive-rural-bho874.qa.mjs']='c4f17bbabf94f77ece8b77cef542949947556e49'
           def get(path):
@@ -357,9 +359,11 @@ jobs:
                   if name=='passenger-session-bho963.test.mjs': file_pin='22ed3346bb8149e17ead0380147c19e2ceb1199e'
                   if name=='apply-passenger-ride-ui-bho966.candidate.mjs': file_pin='b1f909980d4605407c5e64321c864899417ddcaa'
                   if name=='apply-passenger-request-bho967.candidate.mjs': file_pin='2917151c6f946d0411365be163266fb7d6ce18d6'
+                  if name=='apply-passenger-cancel-bho980.candidate.mjs': file_pin='b7ea879fe148d530ace26a862ae253fbf4769157'
                   if name=='passenger-request-bho967.test.mjs': file_pin='4b4da5c659cf495234ef6c11a66e2117d75bd213'
                   if name=='request-ride-bho969.candidate.ts': file_pin='4b4da5c659cf495234ef6c11a66e2117d75bd213'
                   if name=='request-ride-bho969.test.mjs': file_pin='4b4da5c659cf495234ef6c11a66e2117d75bd213'
+                  if name=='passenger-cancel-bho980.test.mjs': file_pin='b7ea879fe148d530ace26a862ae253fbf4769157'
                   if name=='verify-passenger-ride-ui-bho970.qa.mjs': file_pin='cc5ccf91d98d89f08fb64fe39c72d51c8b3107c6'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
@@ -702,7 +706,7 @@ jobs:
           # BHO963/966: same sources for integrated web QA and a separately authorized future build.
           verified_overlay() {
             if ! "$@" >"$log" 2>&1; then
-              grep -oE 'BHO(963|966|967|969|971)_[A-Z0-9_]{1,75}' "$log" | sort -u || true
+              grep -oE 'BHO(963|966|967|969|971|980)_[A-Z0-9_]{1,75}' "$log" | sort -u || true
               grep -oE '^not ok [0-9]{1,3} ' "$log" || true
               echo BHO963_PASSENGER_STAGE_REJECTED
               return 1
@@ -740,6 +744,14 @@ jobs:
           grep -Fq 'useState<AuthState>("initializing")' .work/corridas/src/hooks/use-auth.tsx
           if grep -Fq 'persistedBootSession' .work/corridas/src/hooks/use-auth.tsx; then exit 1; fi
           echo BHO971_SDK_BOOT_PROFILE_SCOPE_OK
+          verified_overlay node "$private_dir/apply-passenger-cancel-bho980.candidate.mjs" .work/corridas
+          grep -Fx BHO980_PASSENGER_CANCEL_COMPOSED "$log"
+          if [[ "$QA_WEB_ONLY_963" == true ]]; then
+            verified_overlay env -i PATH="$PATH" node --test --test-reporter=tap "$private_dir/passenger-cancel-bho980.test.mjs"
+            grep -Fxq '# pass 54' "$log"
+            grep -Fxq '# fail 0' "$log"
+            echo BHO980_PASSENGER_CANCEL_54_OK_NO_DEPLOY
+          fi
           verified_overlay env APOIS_BHO967_ROOT=.work/corridas node --test --test-reporter=tap "$private_dir/passenger-request-bho967.test.mjs"
           grep -Fxq '# pass 41' "$log"
           grep -Fxq '# fail 0' "$log"
@@ -829,6 +841,9 @@ jobs:
           grep -R -Fq 'Após a chegada, o' 'superapp/shell/dist/modules/corridas/assets'
           grep -R -Fq 'Verificar pedido' 'superapp/shell/dist/modules/corridas/assets'
           echo BHO967_PASSENGER_REQUEST_BUNDLE_OK
+          grep -R -Fq 'cancel-ride' 'superapp/shell/dist/modules/corridas/assets'
+          grep -R -Fq 'Cancelamento em andamento. Aguarde' 'superapp/shell/dist/modules/corridas/assets'
+          echo BHO980_CANCEL_SERVICE_IN_BUNDLE_OK
           echo BHO963_BHO966_PASSENGER_BUNDLE_OK
           if [[ "$APOIS_BHO796_COMPOSE" == true ]]; then
             grep -R -Fq "APOIS Classic" superapp/shell/dist/modules/corridas/assets
