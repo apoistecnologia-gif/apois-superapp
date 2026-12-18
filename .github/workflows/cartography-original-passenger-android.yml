@@ -1,4 +1,5 @@
 name: APOIS Passageiro oficial — emissão privada Android
+# BHO954: owner authorized both official APKs on 2026-12-18 after BHO953 QA 50223044146 and 50301280726.
 # BHO952: owner authorized official Passenger APK after BHO951 integrated QA 50194284036; preserve Motorista 14046.
 # BHO948: owner authorized official signed Passenger APK after integrated QA 50180091610.
 # BHO801: owner reports read permission corrected; QA only, no release.
