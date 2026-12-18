@@ -100,7 +100,7 @@ jobs:
           python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("scripts/verify-driver-hud-geometry-bho324.candidate.py").read_text())'
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
           test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = f23d24105bd4042f93d286fa78e421640aff8a4b
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = b2779037eb9e448da4ca9304e5dd964e05d7dc6b
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = a7d3cc49a74049aa8ed513ad0f149637b6cb23da
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           test "$(git hash-object scripts/diagnose-driver-gradle-bho956.py)" = 9945ffc3f03d8000c7f74dd4451652d4749bc0cd
           python3 -I scripts/diagnose-driver-gradle-bho956.py --self-test
@@ -260,11 +260,11 @@ jobs:
               'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
               'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
-              'bho559/insert-driver-contract-bho886.qa.py':'ffe7db956b1c1b0cf6ebe40d09366fde76d81697',
+              'bho559/insert-driver-contract-bho886.qa.py':'df127d98d30aa5167c83d179d1463a8b6cf988ce',
               'apply-driver-reliability-bho964.candidate.mjs':'779150cd88aaf012b015f49a386fc393412ad0f6',
               'verify-corridas-origin-bho993.py':'3a2681477348a450763bc060a28a01fcf755bb8e',
-              'shared-map-bho988.test.mjs':'1c33c5400b9ee3718668a68d644d302290efe5c4',
-              'apply-shared-map-bho988.candidate.mjs':'3fe5e723bee59637b192b68375cc45a4af0ea9db',
+              'shared-map-bho988.test.mjs':'9e22448bdc5df835f6eb2a31251bb136e2b9cdb7',
+              'apply-shared-map-bho988.candidate.mjs':'fdaa991a74066c6a8135b05626770b129ed594b7',
               'apply-driver-location-generation-bho979.candidate.mjs':'175d1e1437a47d7b42547e9349519f6dd69955a6',
               'driver-location-generation-bho979.test.mjs':'a50e8254dbe8085f98749b9fd274209cd13f0b83',
               'driver-reliability-bho964.test.mjs':'2a2ae3e5373e7960a884667d11ba895f2eb409c0',
@@ -340,10 +340,10 @@ jobs:
                   if name in ('bho559/insert-driver-contract-bho886.qa.py', 'apply-driver-reliability-bho964.candidate.mjs', 'driver-reliability-bho964.test.mjs', 'driver-gps-recovery-bho968.test.mjs'): input_pin='579ce118ac4cfb6aa84904686c7f0152736748ef'
                   if name in ('apply-driver-location-generation-bho979.candidate.mjs', 'driver-location-generation-bho979.test.mjs'): input_pin='825049d68a52aaf3db551929b7ef352054f25377'
                   if name=='verify-corridas-origin-bho993.py': input_pin='0013f34f28e1c9cc3f4f9ca805b2fb08ac484e17'
-                  if name=='shared-map-bho988.test.mjs': input_pin='8ad95d45c63ad444321afc929ac14b27ea6a92dd'
-                  if name=='apply-shared-map-bho988.candidate.mjs': input_pin='8ad95d45c63ad444321afc929ac14b27ea6a92dd'
-                  if name=='bho559/insert-driver-contract-bho886.qa.py': input_pin='8ad95d45c63ad444321afc929ac14b27ea6a92dd'
-                  if name=='verify-driver-vale-profiles-bho904.qa.mjs': input_pin='8ad95d45c63ad444321afc929ac14b27ea6a92dd'
+                  if name=='shared-map-bho988.test.mjs': input_pin='631d495bcde3934db1b68ec1fe2c00b742d5726e'
+                  if name=='apply-shared-map-bho988.candidate.mjs': input_pin='631d495bcde3934db1b68ec1fe2c00b742d5726e'
+                  if name=='bho559/insert-driver-contract-bho886.qa.py': input_pin='631d495bcde3934db1b68ec1fe2c00b742d5726e'
+                  if name=='verify-driver-vale-profiles-bho904.qa.mjs': input_pin='631d495bcde3934db1b68ec1fe2c00b742d5726e'
                   if name=='prepare-driver-active-continuity-pin-bho880.qa.mjs': input_pin='6c777d37b80ff9255834c4eb52f3859432446698'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
@@ -435,10 +435,10 @@ jobs:
             grep -oE 'BHO98[89]_[A-Z0-9_]{1,76}|^not ok [0-9]{1,3} ' "$log" || true
             exit 1
           fi
-          grep -Fxq '# pass 11' "$log"
+          grep -Fxq '# pass 12' "$log"
           grep -Fxq '# fail 0' "$log"
           grep -oE 'BHO98[89]_[A-Z0-9_]{1,76}' "$log" | sort -u
-          echo BHO988_SHARED_MAP_11_OK_NO_APK
+          echo BHO988_SHARED_MAP_12_OK_NO_APK
           log="$RUNNER_TEMP/bho447-private/driver-gps-recovery-bho968.tap"
           if ! node --test --test-reporter=tap "$RUNNER_TEMP/bho447-private/driver-gps-recovery-bho968.test.mjs" >"$log" 2>&1; then echo BHO968_DRIVER_GPS_REGRESSION_FAILED; exit 1; fi
           grep -Fxq "# pass 30" "$log"
@@ -473,7 +473,7 @@ jobs:
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           # Work only from an exact verified copy of the historical web QA recipe.
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = b2779037eb9e448da4ca9304e5dd964e05d7dc6b
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = a7d3cc49a74049aa8ed513ad0f149637b6cb23da
           test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = f23d24105bd4042f93d286fa78e421640aff8a4b
           test ! -e release/driver-build-request.json
           for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org pay-hml.apoisbrasil.com.br; do
