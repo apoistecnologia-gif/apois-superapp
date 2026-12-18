@@ -328,14 +328,14 @@ jobs:
           files['passenger-session-bho963.mjs']='182c0d7c5222cd1d3e6ddd934a7f36f2f280ee93'
           files['passenger-session-bho963.d.mts']='2a5ca45b49fe4470d4b66f416f49811344d21600'
           files['passenger-session-bho963.test.mjs']='b2bcc8ef6a8c12fc2489dd1f253819748852ba6e'
-          files['apply-passenger-ride-ui-bho966.candidate.mjs']='9c9edc925504814c8941117874b5c8213d003a56'
+          files['apply-passenger-ride-ui-bho966.candidate.mjs']='e1642852705252e230e6ef273589666c1d61fba4'
           files['apply-passenger-request-bho967.candidate.mjs']='bb34d4d7986e5a4fe6549b9906a5ce188b530dd6'
           files['passenger-request-bho967.test.mjs']='3e1b1b62f8da6866b40cd87ff49fc50e473a5a0b'
           if os.environ.get('APOIS_BHO809_QA')=='true':
               files['stage-passenger-regional-browser-bho809.qa.py']='b8a7e6249d4ec25a06ad0929f1069bb0770f7b23'
               files['request-ride-bho969.candidate.ts']='c6de398edc168d9a336981441d1067571ac0ce93'
               files['request-ride-bho969.test.mjs']='d799b25df825fe858ceced8c05480baed193bfbb'
-              files['verify-passenger-ride-ui-bho970.qa.mjs']='ba022659d789a111d95172863b6598e5fbb171b3'
+              files['verify-passenger-ride-ui-bho970.qa.mjs']='255398a2edebf8ca5082eb7948529e38ec30fd02'
               files['verify-passenger-drive-rural-bho874.qa.mjs']='c4f17bbabf94f77ece8b77cef542949947556e49'
           def get(path):
               request=urllib.request.Request('https://api.github.com/repos/'+repo+path,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
@@ -355,12 +355,12 @@ jobs:
                   if name=='passenger-session-bho963.mjs': file_pin='22ed3346bb8149e17ead0380147c19e2ceb1199e'
                   if name=='passenger-session-bho963.d.mts': file_pin='22ed3346bb8149e17ead0380147c19e2ceb1199e'
                   if name=='passenger-session-bho963.test.mjs': file_pin='22ed3346bb8149e17ead0380147c19e2ceb1199e'
-                  if name=='apply-passenger-ride-ui-bho966.candidate.mjs': file_pin='22ed3346bb8149e17ead0380147c19e2ceb1199e'
+                  if name=='apply-passenger-ride-ui-bho966.candidate.mjs': file_pin='3de5ef6546a1b9b0b0de5a5a870a47716d318706'
                   if name=='apply-passenger-request-bho967.candidate.mjs': file_pin='2917151c6f946d0411365be163266fb7d6ce18d6'
                   if name=='passenger-request-bho967.test.mjs': file_pin='2917151c6f946d0411365be163266fb7d6ce18d6'
                   if name=='request-ride-bho969.candidate.ts': file_pin='e1a08d81311de2e17615960b2a6378542fb8c9b5'
                   if name=='request-ride-bho969.test.mjs': file_pin='e1a08d81311de2e17615960b2a6378542fb8c9b5'
-                  if name=='verify-passenger-ride-ui-bho970.qa.mjs': file_pin='75742e90e0a07bc3c4ef313f6c3b27a728aa5eaa'
+                  if name=='verify-passenger-ride-ui-bho970.qa.mjs': file_pin='cc5ccf91d98d89f08fb64fe39c72d51c8b3107c6'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
