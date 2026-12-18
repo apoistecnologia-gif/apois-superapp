@@ -104,6 +104,8 @@ jobs:
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           test "$(git hash-object scripts/diagnose-driver-gradle-bho956.py)" = 9945ffc3f03d8000c7f74dd4451652d4749bc0cd
           python3 -I scripts/diagnose-driver-gradle-bho956.py --self-test
+          test "$(git hash-object scripts/diagnose-driver-gradle-bho982.qa.mjs)" = ac8b5bac606c8c4ad3b7e13eac6fe60eb917fb86
+          node scripts/diagnose-driver-gradle-bho982.qa.mjs --self-test
           echo BHO407_OFFICIAL_RECIPE_PINS_AND_SYNTAX_OK_NO_EMISSION
           test ! -e release/driver-build-request.json
           echo "BHO379_REVIEWED_RECIPE_TREE=$(git rev-parse 'HEAD^{tree}')"
@@ -557,7 +559,33 @@ jobs:
           native=native.replace("unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64",install+"\nunset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64")
           gradle_line="gradle -p superapp/partner-shell/android :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace"
           assert native.count(gradle_line)==1
-          native=native.replace(gradle_line,"native_log=$(mktemp \"$RUNNER_TEMP/apois-native-gradle.XXXXXXXX\")\nif gradle -p superapp/partner-shell/android :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace --console=plain >\"$native_log\" 2>&1; then\n  rm -f -- \"$native_log\"\n  echo BHO956_NATIVE_GRADLE_OK >&3\nelse\n  rc=$?\n  python3 -I \"$GITHUB_WORKSPACE/scripts/diagnose-driver-gradle-bho956.py\" \"$native_log\" >&3\n  rm -f -- \"$native_log\"\n  exit \"$rc\"\nfi")
+          qa982=r'''diag982="$GITHUB_WORKSPACE/scripts/diagnose-driver-gradle-bho982.qa.mjs"
+          test "$(git hash-object "$diag982")" = ac8b5bac606c8c4ad3b7e13eac6fe60eb917fb86
+          for attempt982 in 1 2; do
+            native_log=$(mktemp "$RUNNER_TEMP/apois-native-gradle.XXXXXXXX")
+            if @GRADLE_982@ --console=plain >"$native_log" 2>&1; then
+              rm -f -- "$native_log"
+              echo BHO956_NATIVE_GRADLE_OK >&3
+              if [ "$attempt982" = 2 ]; then echo BHO982_TRANSIENT_RETRY_OK_NO_APK >&3; fi
+              break
+            else
+              rc=$?
+            fi
+            if ! python3 -I "$GITHUB_WORKSPACE/scripts/diagnose-driver-gradle-bho956.py" "$native_log" >&3 ||
+               ! report982=$(env -i PATH="$PATH" RUNNER_TEMP="$RUNNER_TEMP" node "$diag982" "$native_log"); then
+              rm -f -- "$native_log"
+              echo BHO982_DIAGNOSTIC_FAILED >&3
+              exit "$rc"
+            fi
+            rm -f -- "$native_log"
+            printf '%s\n' "$report982" >&3
+            if [ "$attempt982" = 2 ]; then echo BHO982_RETRY_EXHAUSTED >&3; exit "$rc"; fi
+            if ! grep -Fxq 'BHO982_GRADLE_DECISION=TRANSIENT' <<<"$report982"; then exit "$rc"; fi
+            echo BHO982_TRANSIENT_RETRY_ONCE_NO_APK >&3
+            sleep 5
+          done'''
+          assert qa982.count('@GRADLE_982@')==1
+          native=native.replace(gradle_line,qa982.replace('@GRADLE_982@',gradle_line))
           verify=r'''
           phase=bho543-native-class-verification
           build="$stage/superapp/partner-shell/android/app/build"
