@@ -223,6 +223,7 @@ jobs:
           grep -Fq 'get_passenger_ride_security_code' scripts/harden-corridas-driver-accept-pin-visibility.mjs
 
       - name: Stage approved private Passenger source overlays
+        id: verified_private_inputs
         env:
           APOIS_BHO809_QA: ${{ contains(github.event.head_commit.message, '[apois-integrated-qa]') && !contains(github.event.head_commit.message, '[apois-passenger-official-release]') }}
           QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
@@ -333,7 +334,12 @@ jobs:
           files['apply-passenger-cancel-bho980.candidate.mjs']='4c7c7b15ad7a341c029fd1233240344b6ead8818'
           files['apply-passenger-entrance-bho984.candidate.mjs']='9ab21718de135e861b1cb52a4d9334f169d24659'
           files['passenger-request-bho967.test.mjs']='1bcfd070676cc7a7b2d00843072b7bbe2a34445e'
+          files['verify-corridas-origin-bho993.py']='3a2681477348a450763bc060a28a01fcf755bb8e'
           if os.environ.get('APOIS_BHO809_QA')=='true':
+              files['infra-bho990.json']='90c1fa3e07c8bb04c782477e30bc8b27d10d0edc'
+              files['run-infra-bho990.py']='a5ccbe3dcfe531df42c52e9b599c7e567330c9f3'
+              files['movvi-bho995.fixture.json']='be4826c666d1b72f95f6ef4cd090d7a392feb122'
+              files['check-movvi-bho996.qa.py']='0271410429beb5a5153fbc0b85df2cc9e0a4db97'
               files['stage-passenger-regional-browser-bho809.qa.py']='b8a7e6249d4ec25a06ad0929f1069bb0770f7b23'
               files['request-ride-bho969.candidate.ts']='70ddd1c6d9be3a32c22541de201088e5395f672e'
               files['passenger-trip-retry-bho985.test.mjs']='2e00e4cee4c616d040d7d40eec4b29ebc5719f91'
@@ -375,6 +381,11 @@ jobs:
                   if name=='cancel-ride-bho981.candidate.ts': file_pin='70f8474fb0e1d689de6917d29eb3630c3cdb055a'
                   if name=='passenger-cancel-bho980.test.mjs': file_pin='1ebb603e112c684fb01893e1049211c4a84f299f'
                   if name=='verify-passenger-ride-ui-bho970.qa.mjs': file_pin='cc5ccf91d98d89f08fb64fe39c72d51c8b3107c6'
+                  if name=='verify-corridas-origin-bho993.py': file_pin='0013f34f28e1c9cc3f4f9ca805b2fb08ac484e17'
+                  if name=='movvi-bho995.fixture.json': file_pin='751d1baa93af08409f94e4d0459b1c5ad7e4a327'
+                  if name=='check-movvi-bho996.qa.py': file_pin='751d1baa93af08409f94e4d0459b1c5ad7e4a327'
+                  if name=='infra-bho990.json': file_pin='34ca6046ea2c438d8185361c0a256a43ec17f2b6'
+                  if name=='run-infra-bho990.py': file_pin='34ca6046ea2c438d8185361c0a256a43ec17f2b6'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -858,6 +869,7 @@ jobs:
           grep -R -Fq 'data-apois-regional-provider' 'superapp/shell/dist/modules/corridas'
           grep -R -Fq 'passenger-pricing-estimate' 'superapp/shell/dist/modules/corridas/assets'
           grep -R -Fq 'request-ride' 'superapp/shell/dist/modules/corridas/assets'
+          env -i PATH="$PATH" python3 -I -B "$RUNNER_TEMP/bho447-private/verify-corridas-origin-bho993.py" --mode assembly --role passenger --package "$APP_PACKAGE" --tracker "$CORRIDAS_PUBLIC_APP_URL" --origin "$CORRIDAS_VITE_SUPABASE_URL" --bundle superapp/shell/dist/modules/corridas --original sources/apois-corridas-passageiro/src --composed .work/corridas/src
           if grep -R -Fq 'request-ride-quote-hml' 'superapp/shell/dist/modules/corridas/assets'; then exit 1; fi
           grep -R -Fq 'Aguardando o servidor concluir a solicitação anterior' 'superapp/shell/dist/modules/corridas/assets'
           grep -R -Fq 'Valor estimado. O servidor confirma o preço ao solicitar.' 'superapp/shell/dist/modules/corridas/assets'
@@ -911,6 +923,29 @@ jobs:
           node --check "$harness"
           node "$harness" --self-test
           env -i PATH="$PATH" HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" GITHUB_WORKSPACE="$GITHUB_WORKSPACE" GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REF="$GITHUB_REF" GITHUB_EVENT_PATH="$GITHUB_EVENT_PATH" node "$harness" "$PWD/.work/corridas"
+      - name: Isolated Corridas HML regressions without application credentials
+        if: ${{ !cancelled() && steps.verified_private_inputs.outcome == 'success' && contains(github.event.head_commit.message, '[apois-integrated-qa]') && !contains(github.event.head_commit.message, '[apois-passenger-official-release]') }}
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          umask 077
+          checks=0
+          verify_private_suite() {
+            local expected="$1" report status=0
+            shift
+            report="$(mktemp "$RUNNER_TEMP/contract.XXXXXXXX")"
+            env -i PATH="$PATH" python3 -I -B "$@" >"$report" 2>&1 || status=$?
+            grep -E '^BHO(990|996)_[A-Z0-9_]+( [a-zA-Z0-9_=]+){0,16}$' "$report" || true
+            if [[ "$status" != 0 ]] || ! grep -Fxq "$expected" "$report"; then
+              echo "BHO996_MISSING_OR_FAILED $expected"
+              checks=1
+            fi
+          }
+          verify_private_suite BHO996_MOVVI_PRIVATE_TESTS_OK_NO_DEPLOY "$RUNNER_TEMP/bho447-private/check-movvi-bho996.qa.py" backend
+          verify_private_suite BHO990_QA_ISOLATED_OK_NO_DEPLOY "$RUNNER_TEMP/bho447-private/run-infra-bho990.py"
+          test "$checks" = 0
       - name: Remove private source staging
         if: ${{ always() }}
         working-directory: ${{ github.workspace }}
