@@ -335,10 +335,10 @@ jobs:
           files['passenger-request-bho967.test.mjs']='1bcfd070676cc7a7b2d00843072b7bbe2a34445e'
           if os.environ.get('APOIS_BHO809_QA')=='true':
               files['stage-passenger-regional-browser-bho809.qa.py']='b8a7e6249d4ec25a06ad0929f1069bb0770f7b23'
-              files['request-ride-bho969.candidate.ts']='7a365c25d6c15db88f9590004287197b95bf546d'
+              files['request-ride-bho969.candidate.ts']='70ddd1c6d9be3a32c22541de201088e5395f672e'
               files['passenger-trip-retry-bho985.test.mjs']='2e00e4cee4c616d040d7d40eec4b29ebc5719f91'
               files['passenger-cancel-policy-bho983.ts']='4664c82a5650ac1547ec22ed37bf7e7b5c5ef5ee'
-              files['request-ride-bho969.test.mjs']='667921ae091c420a42ba963a857825d4a7ed30a4'
+              files['request-ride-bho969.test.mjs']='b72f23722a49264edb4870adaa0475a64710fc6c'
               files['cancel-ride-bho981.test.mjs']='95135b3783009c82310db24abaf9a6952414ddd7'
               files['cancel-ride-bho981.candidate.ts']='778fde0d41d4a45f6bfe27cbe5fca48944892695'
               files['passenger-cancel-bho980.test.mjs']='2b179436731282a19bb1c854e8f4a6aac797df15'
@@ -367,10 +367,10 @@ jobs:
                   if name=='apply-passenger-cancel-bho980.candidate.mjs': file_pin='1ebb603e112c684fb01893e1049211c4a84f299f'
                   if name=='apply-passenger-entrance-bho984.candidate.mjs': file_pin='b77b0d8a9bbf40fa4d55cabc987e60174f18babd'
                   if name=='passenger-request-bho967.test.mjs': file_pin='4b4da5c659cf495234ef6c11a66e2117d75bd213'
-                  if name=='request-ride-bho969.candidate.ts': file_pin='70f8474fb0e1d689de6917d29eb3630c3cdb055a'
+                  if name=='request-ride-bho969.candidate.ts': file_pin='0c63e7d10f568fd1439a10b02df3277c64c29575'
                   if name=='passenger-trip-retry-bho985.test.mjs': file_pin='3e35ee780b21b8d0f6542bd55e5f28c5bdaf4376'
                   if name=='passenger-cancel-policy-bho983.ts': file_pin='70f8474fb0e1d689de6917d29eb3630c3cdb055a'
-                  if name=='request-ride-bho969.test.mjs': file_pin='70f8474fb0e1d689de6917d29eb3630c3cdb055a'
+                  if name=='request-ride-bho969.test.mjs': file_pin='0c63e7d10f568fd1439a10b02df3277c64c29575'
                   if name=='cancel-ride-bho981.test.mjs': file_pin='70f8474fb0e1d689de6917d29eb3630c3cdb055a'
                   if name=='cancel-ride-bho981.candidate.ts': file_pin='70f8474fb0e1d689de6917d29eb3630c3cdb055a'
                   if name=='passenger-cancel-bho980.test.mjs': file_pin='1ebb603e112c684fb01893e1049211c4a84f299f'
@@ -779,9 +779,9 @@ jobs:
           echo BHO977_PASSENGER_REQUEST_41_OK
           if [[ "$QA_WEB_ONLY_963" == true ]]; then
             verified_overlay env -i PATH="$PATH" node --test --test-reporter=tap "$private_dir/request-ride-bho969.test.mjs"
-            grep -Fxq '# pass 111' "$log"
+            grep -Fxq '# pass 123' "$log"
             grep -Fxq '# fail 0' "$log"
-            echo BHO983_REQUEST_CONTRACT_OFFLINE_111_OK_NO_DEPLOY
+            echo BHO991_REQUEST_CONTRACT_OFFLINE_123_OK_NO_DEPLOY
           fi
           grep -Fq 'data-apois-ride-check' .work/corridas/src/components/rides/active/ApoisTripInProgressPremium.tsx
           grep -Fq 'ride.passenger_id!==pendingPassenger.current' '.work/corridas/src/routes/_authenticated.corrida.$rideId.tsx'
@@ -1178,3 +1178,21 @@ jobs:
 # BHO946: emissao oficial para teste fisico (autorizada pelo owner)
 
 # BHO947: emissao oficial do Passageiro (autorizada pelo owner)
+
+  # BHO992: this job has no app secrets, signing, deployment or networked DB.
+  corridas-contracts:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false && !contains(github.event.head_commit.message, '[apois-passenger-official-release]') && contains(github.event.head_commit.message, '[apois-integrated-qa]') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/qa
+            supabase/corridas-forward-migrations
+      - name: Cash ride RPCs and concurrent acceptance in disposable PostgreSQL
+        shell: bash
+        run: bash scripts/qa/test-corridas-hml-bho992.sh
