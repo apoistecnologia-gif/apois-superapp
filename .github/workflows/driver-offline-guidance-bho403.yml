@@ -100,7 +100,7 @@ jobs:
           python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("scripts/verify-driver-hud-geometry-bho324.candidate.py").read_text())'
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
           test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = fa8f72ff479651063425b56acd7719f47c2619f1
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = b1b8285b0e038879cd2c00de33c89e1a018b057b
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = d33a4d1b2c03f0174bda6f08c54bdb6527200412
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           test "$(git hash-object scripts/diagnose-driver-gradle-bho956.py)" = 9945ffc3f03d8000c7f74dd4451652d4749bc0cd
           python3 -I scripts/diagnose-driver-gradle-bho956.py --self-test
@@ -434,7 +434,7 @@ jobs:
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           # Work only from an exact verified copy of the historical web QA recipe.
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = b1b8285b0e038879cd2c00de33c89e1a018b057b
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = d33a4d1b2c03f0174bda6f08c54bdb6527200412
           test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = fa8f72ff479651063425b56acd7719f47c2619f1
           test ! -e release/driver-build-request.json
           for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org pay-hml.apoisbrasil.com.br; do
