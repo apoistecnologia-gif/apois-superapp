@@ -493,7 +493,16 @@ test "$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)" = "$main_before"
 echo BHO543_NATIVE_SOURCE_COMPOSED_NO_PLUGIN >&3
 unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64
 phase=native-gradle
-gradle -p superapp/partner-shell/android :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace
+native_log=$(mktemp "$RUNNER_TEMP/apois-native-gradle.XXXXXXXX")
+if gradle -p superapp/partner-shell/android :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace --console=plain >"$native_log" 2>&1; then
+  rm -f -- "$native_log"
+  echo BHO956_NATIVE_GRADLE_OK >&3
+else
+  rc=$?
+  python3 -I "$GITHUB_WORKSPACE/scripts/diagnose-driver-gradle-bho956.py" "$native_log" >&3
+  rm -f -- "$native_log"
+  exit "$rc"
+fi
 phase=bho543-native-class-verification
 build="$stage/superapp/partner-shell/android/app/build"
 for name in OfflineInstallationWire OfflineInstallationKeyStore 'OfflineInstallationWire$Controller'; do
