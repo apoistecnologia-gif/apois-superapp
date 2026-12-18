@@ -743,7 +743,11 @@ jobs:
           p.write_text(s)
           PY
           bash -n "$RUNNER_TEMP/bho494-driver-web.qa.sh"
-          bash "$RUNNER_TEMP/bho494-driver-web.qa.sh"
+          # BHO1008: loadEnv must not combine the archived project identifier with the reviewed URL.
+          [[ "$CORRIDAS_VITE_SUPABASE_URL" =~ ^https://([a-z0-9]{20})\.supabase\.co$ ]]
+          driver_ref_1008="${BASH_REMATCH[1]}"
+          test "$CORRIDAS_VITE_SUPABASE_URL" = https://tbbzkrfupmqdywnzgnms.supabase.co
+          VITE_SUPABASE_PROJECT_ID="$driver_ref_1008" bash "$RUNNER_TEMP/bho494-driver-web.qa.sh"
       - name: Remove staged inputs and generated files
         if: ${{ always() }}
         run: |
