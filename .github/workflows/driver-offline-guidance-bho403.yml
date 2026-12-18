@@ -735,7 +735,7 @@ jobs:
           vale=r'''
           phase=bho904-real-vale-profiles
           v="$RUNNER_TEMP/bho447-private/verify-driver-vale-profiles-bho904.qa.mjs"
-          test "$(git hash-object "$v")" = f08369372858ea1e519fde1e0a5ac3b47b0cea49
+          test "$(git hash-object "$v")" = 89976dba733d64786aaf9904c7eeee5025e97db5
           node --check "$v"
           node "$v" --self-test >&3
           vlog="$RUNNER_TEMP/bho447-private/bho904.log"
