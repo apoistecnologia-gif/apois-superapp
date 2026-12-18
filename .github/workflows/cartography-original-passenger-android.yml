@@ -335,15 +335,15 @@ jobs:
           files['apply-passenger-entrance-bho984.candidate.mjs']='9ab21718de135e861b1cb52a4d9334f169d24659'
           files['passenger-request-bho967.test.mjs']='1bcfd070676cc7a7b2d00843072b7bbe2a34445e'
           files['verify-corridas-origin-bho993.py']='3a2681477348a450763bc060a28a01fcf755bb8e'
-          files['passenger-search-bho987.mjs']='37edf21ab0fcfa3eebfa79dcde118a4fda6d259b'
+          files['passenger-search-bho987.mjs']='8451463e9d180803af5e1744846a345bf255e054'
           files['passenger-search-bho987.d.mts']='108aee9649147abeae1175a4c471c4d633b93366'
-          files['apply-passenger-search-bho987.candidate.mjs']='fd3ea435639152727da85ad92c28873d506717f8'
-          files['apply-shared-map-bho988.candidate.mjs']='3fe5e723bee59637b192b68375cc45a4af0ea9db'
+          files['apply-passenger-search-bho987.candidate.mjs']='872311db4ecaff6b33ae8fe0d5964f23270385f7'
+          files['apply-shared-map-bho988.candidate.mjs']='fdaa991a74066c6a8135b05626770b129ed594b7'
           if os.environ.get('APOIS_BHO809_QA')=='true':
-              files['shared-map-bho988.test.mjs']='1c33c5400b9ee3718668a68d644d302290efe5c4'
-              files['passenger-search-bho987.test.mjs']='b5a58c568b771cb1dcf4c60c53f0c6b0bb719b39'
-              files['infra-bho990.json']='90c1fa3e07c8bb04c782477e30bc8b27d10d0edc'
-              files['run-infra-bho990.py']='a5ccbe3dcfe531df42c52e9b599c7e567330c9f3'
+              files['shared-map-bho988.test.mjs']='9e22448bdc5df835f6eb2a31251bb136e2b9cdb7'
+              files['passenger-search-bho987.test.mjs']='6974cff3e0286d07e75918e1b8286073b4ba41d1'
+              files['infra-bho990.json']='9b6fe4aca3025a1563fda68c522491c4b83cfe1b'
+              files['run-infra-bho990.py']='c3357bc2205447bf3548863bedd2b7cec3d35ace'
               files['movvi-bho995.fixture.json']='cb7a957082d281607083f5e2fc88d3d55fe7a967'
               files['check-movvi-bho996.qa.py']='0271410429beb5a5153fbc0b85df2cc9e0a4db97'
               files['stage-passenger-regional-browser-bho809.qa.py']='b8a7e6249d4ec25a06ad0929f1069bb0770f7b23'
@@ -390,15 +390,15 @@ jobs:
                   if name=='verify-corridas-origin-bho993.py': file_pin='0013f34f28e1c9cc3f4f9ca805b2fb08ac484e17'
                   if name=='movvi-bho995.fixture.json': file_pin='cb01a016e1dad58ea8dd0a15252b767308a22a3d'
                   if name=='check-movvi-bho996.qa.py': file_pin='cb01a016e1dad58ea8dd0a15252b767308a22a3d'
-                  if name=='infra-bho990.json': file_pin='34ca6046ea2c438d8185361c0a256a43ec17f2b6'
-                  if name=='run-infra-bho990.py': file_pin='34ca6046ea2c438d8185361c0a256a43ec17f2b6'
-                  if name=='passenger-search-bho987.test.mjs': file_pin='18756f3a2234704ff16d3c91b652c4c04722bd6d'
-                  if name=='passenger-search-bho987.mjs': file_pin='18756f3a2234704ff16d3c91b652c4c04722bd6d'
-                  if name=='passenger-search-bho987.d.mts': file_pin='18756f3a2234704ff16d3c91b652c4c04722bd6d'
-                  if name=='apply-passenger-search-bho987.candidate.mjs': file_pin='18756f3a2234704ff16d3c91b652c4c04722bd6d'
-                  if name=='shared-map-bho988.test.mjs': file_pin='8ad95d45c63ad444321afc929ac14b27ea6a92dd'
-                  if name=='verify-passenger-drive-rural-bho874.qa.mjs': file_pin='8ad95d45c63ad444321afc929ac14b27ea6a92dd'
-                  if name=='apply-shared-map-bho988.candidate.mjs': file_pin='8ad95d45c63ad444321afc929ac14b27ea6a92dd'
+                  if name=='infra-bho990.json': file_pin='35aac62a0d878d68b878d9db1bf83dd061642571'
+                  if name=='run-infra-bho990.py': file_pin='35aac62a0d878d68b878d9db1bf83dd061642571'
+                  if name=='passenger-search-bho987.test.mjs': file_pin='96f128d1a2db05b85565200261357d1dd88643a4'
+                  if name=='passenger-search-bho987.mjs': file_pin='96f128d1a2db05b85565200261357d1dd88643a4'
+                  if name=='passenger-search-bho987.d.mts': file_pin='96f128d1a2db05b85565200261357d1dd88643a4'
+                  if name=='apply-passenger-search-bho987.candidate.mjs': file_pin='96f128d1a2db05b85565200261357d1dd88643a4'
+                  if name=='shared-map-bho988.test.mjs': file_pin='631d495bcde3934db1b68ec1fe2c00b742d5726e'
+                  if name=='verify-passenger-drive-rural-bho874.qa.mjs': file_pin='631d495bcde3934db1b68ec1fe2c00b742d5726e'
+                  if name=='apply-shared-map-bho988.candidate.mjs': file_pin='631d495bcde3934db1b68ec1fe2c00b742d5726e'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -795,10 +795,10 @@ jobs:
             grep -Fxq '# fail 0' "$log"
             echo BHO987_SEARCH_31_OK_NO_APK
             verified_overlay env -i PATH="$PATH" node --test --test-reporter=tap "$private_dir/shared-map-bho988.test.mjs"
-            grep -Fxq '# pass 11' "$log"
+            grep -Fxq '# pass 12' "$log"
             grep -Fxq '# fail 0' "$log"
             grep -oE 'BHO98[89]_[A-Z0-9_]{1,76}' "$log" | sort -u
-            echo BHO988_SHARED_MAP_11_OK_NO_APK
+            echo BHO988_SHARED_MAP_12_OK_NO_APK
           fi
           if [[ "$QA_WEB_ONLY_963" == true ]]; then
             verified_overlay env -i PATH="$PATH" node --test --test-reporter=tap "$private_dir/passenger-trip-retry-bho985.test.mjs"
