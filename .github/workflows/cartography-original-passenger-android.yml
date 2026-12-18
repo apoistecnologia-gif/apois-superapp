@@ -328,7 +328,9 @@ jobs:
           files['passenger-session-bho963.mjs']='a534f656a778630a629a740aba60fbe20b9ed62f'
           files['passenger-session-bho963.d.mts']='297ffdc32ea332a3a5ab7051170994aa2b3fbcdd'
           files['passenger-session-bho963.test.mjs']='0ae3aa3173a68b89eeeb230aac9271a0fdc1628f'
-          files['apply-passenger-ride-ui-bho966.candidate.mjs']='dd9bc1266679aa86ce201aa40cbec619b383edc5'
+          files['apply-passenger-ride-ui-bho966.candidate.mjs']='ddd969553d1938a08f8d242cbb70f23b890aa77b'
+          files['apply-passenger-request-bho967.candidate.mjs']='efae31f4f0e919e90b2fdf6c7c7acc1490334bc8'
+          files['passenger-request-bho967.test.mjs']='6d30e1828a567cc6ddac17f02254b4d3e3f0aed4'
           if os.environ.get('APOIS_BHO809_QA')=='true':
               files['stage-passenger-regional-browser-bho809.qa.py']='b8a7e6249d4ec25a06ad0929f1069bb0770f7b23'
               files['verify-passenger-drive-rural-bho874.qa.mjs']='c4f17bbabf94f77ece8b77cef542949947556e49'
@@ -350,7 +352,9 @@ jobs:
                   if name=='passenger-session-bho963.mjs': file_pin='ad6ec7295ad639250b5305d0fc02e1e6ea1eb9f4'
                   if name=='passenger-session-bho963.d.mts': file_pin='ad6ec7295ad639250b5305d0fc02e1e6ea1eb9f4'
                   if name=='passenger-session-bho963.test.mjs': file_pin='ad6ec7295ad639250b5305d0fc02e1e6ea1eb9f4'
-                  if name=='apply-passenger-ride-ui-bho966.candidate.mjs': file_pin='d18d0d314eb0b8867a5195b23280f955bb8c6fbe'
+                  if name=='apply-passenger-ride-ui-bho966.candidate.mjs': file_pin='ddd796a8a90f3d11c12139f8087299749d33fef6'
+                  if name=='apply-passenger-request-bho967.candidate.mjs': file_pin='2f850f68d6453af55e9151dc523b1e731b286133'
+                  if name=='passenger-request-bho967.test.mjs': file_pin='2f850f68d6453af55e9151dc523b1e731b286133'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -693,11 +697,14 @@ jobs:
           verified_overlay() {
             if ! "$@" >"$log" 2>&1; then
               grep -oE 'BHO(963|966|967)_[A-Z0-9_]{1,75}' "$log" | sort -u || true
+              grep -oE '^not ok [0-9]{1,3} ' "$log" || true
               echo BHO963_PASSENGER_STAGE_REJECTED
               return 1
             fi
           }
           private_dir="$RUNNER_TEMP/bho447-private"
+          verified_overlay node "$private_dir/apply-passenger-request-bho967.candidate.mjs" .work/corridas
+          grep -Fx BHO967_PASSENGER_REQUEST_COMPOSED "$log"
           verified_overlay node "$private_dir/apply-passenger-ride-ui-bho966.candidate.mjs" --self-test
           grep -Fx BHO966_RIDE_UI_SELF_TEST_OK "$log"
           verified_overlay node "$private_dir/apply-passenger-ride-ui-bho966.candidate.mjs" .work/corridas
@@ -709,6 +716,10 @@ jobs:
           grep -Fxq '# pass 38' "$log"
           grep -Fxq '# fail 0' "$log"
           echo BHO963_PASSENGER_SESSION_38_OK
+          verified_overlay env APOIS_BHO967_ROOT=.work/corridas node --test --test-reporter=tap "$private_dir/passenger-request-bho967.test.mjs"
+          grep -Fxq '# pass 26' "$log"
+          grep -Fxq '# fail 0' "$log"
+          echo BHO967_PASSENGER_REQUEST_26_OK
           grep -Fq 'data-apois-ride-check' .work/corridas/src/components/rides/active/ApoisTripInProgressPremium.tsx
           grep -Fq 'ride.passenger_id!==pendingPassenger.current' '.work/corridas/src/routes/_authenticated.corrida.$rideId.tsx'
           cleanup_overlay
@@ -769,6 +780,8 @@ jobs:
           echo BHO946_COMPOSITION_IN_BUNDLE_OK
           grep -R -Fq 'data-apois-ride-check' 'superapp/shell/dist/modules/corridas/assets'
           grep -R -Fq 'Após a chegada, o' 'superapp/shell/dist/modules/corridas/assets'
+          grep -R -Fq 'Verificar pedido' 'superapp/shell/dist/modules/corridas/assets'
+          echo BHO967_PASSENGER_REQUEST_BUNDLE_OK
           echo BHO963_BHO966_PASSENGER_BUNDLE_OK
           if [[ "$APOIS_BHO796_COMPOSE" == true ]]; then
             grep -R -Fq "APOIS Classic" superapp/shell/dist/modules/corridas/assets
