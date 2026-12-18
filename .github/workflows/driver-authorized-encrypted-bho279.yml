@@ -167,7 +167,8 @@ jobs:
               'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
               'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
-              'bho559/insert-driver-contract-bho908.release.py':'42a35e775aabc3ea5d4d98e72b6c0eed51fbde01',
+              'bho559/insert-driver-contract-bho908.release.py':'f5ff7704bbfac0447e8ef7f209e98658828753c2',
+              'apply-driver-reliability-bho964.candidate.mjs':'9e090f908e6020b63c7c587cc585b3d2f473c915',
               'apply-driver-dedicated-menu-profile-bho845.candidate.mjs':'6c23a42efe95f2d38e093d950e84c0f6c6769de3',
               'apply-driver-dedicated-backdrop-bho863.candidate.mjs':'f8781bb714e3b579c5ebd302a39483f9cbb0cad3',
               'apply-driver-notices-confirmation-bho826.candidate.mjs':'55bebd6de2f25eed50948ae9e1195709090e4c53',
@@ -227,7 +228,8 @@ jobs:
                   if name=='verify-driver-vale-profiles-bho904.qa.mjs': input_pin='dad067a297de28f111bb40cd95b998508b439745'
                   if name=='bho559/insert-driver-contract-bho908.release.py': input_pin='1da83dc286e7c36e1775be4772df26e8b1ea5380'
                   elif name=='apply-driver-web-gps-resume-bho908.candidate.mjs': input_pin='0160dcf2ac32b1bfdf29a004f249917e40cb21bc'
-                  if name in ('apply-driver-motion-bho537.candidate.mjs', 'bho559/insert-driver-contract-bho908.release.py'): input_pin='f332f974d74dac22135a46e63a52ca70ab71138c'
+                  if name=='apply-driver-motion-bho537.candidate.mjs': input_pin='f332f974d74dac22135a46e63a52ca70ab71138c'
+                  if name in ('bho559/insert-driver-contract-bho908.release.py', 'apply-driver-reliability-bho964.candidate.mjs'): input_pin='08dac769b59a44008be55fc9f075005fbc9bec32'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
