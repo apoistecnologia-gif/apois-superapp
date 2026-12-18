@@ -652,6 +652,23 @@ jobs:
           APOIS_BHO948_ROOT=.work/corridas node --test "$RUNNER_TEMP/bho447-private/passenger-recovery-bho948.test.mjs"
           node "$RUNNER_TEMP/bho447-private/apply-passenger-recovery-bho948.candidate.mjs" .work/corridas >"$log" 2>&1 || { echo BHO948_RECOVERY_FAILED; tail -n 20 "$log"; exit 1; }
           grep -Fx BHO948_RECOVERY_QUOTE_APPLIED "$log"
+          # BHO951: narrow the optional address subtitle on the composed route only.
+          python3 - <<'PY'
+          import pathlib,re
+          p=pathlib.Path('.work/corridas/src/routes/_authenticated.buscar-destino.tsx')
+          lines=p.read_text().splitlines(keepends=True)
+          # The exact BHO950 compiler diagnostic points to two accesses on line 468.
+          line=lines[467]
+          pattern=r'\b([A-Za-z_$][\w$]*)\.subLabel\b'
+          matches=list(re.finditer(pattern,line))
+          assert len(matches)==2 and matches[0].group(1)==matches[1].group(1), 'BHO951_SUBLABEL_ANCHOR'
+          def safe(m):
+              v=m.group(1)
+              return f'("subLabel" in {v} && typeof {v}.subLabel === "string" ? {v}.subLabel : "")'
+          lines[467]=re.sub(pattern,safe,line)
+          p.write_text(''.join(lines))
+          print('BHO951_OPTIONAL_SUBLABEL_GUARD_APPLIED')
+          PY
           cleanup_overlay
           trap - EXIT
           cp .work/corridas/dist/index.html "$RUNNER_TEMP/official-client-entry.html"
