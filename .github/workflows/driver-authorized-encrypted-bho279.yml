@@ -169,6 +169,7 @@ jobs:
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
               'bho559/insert-driver-contract-bho908.release.py':'1c801563b45f24d725bd1154019e1dfc5da891fd',
               'apply-driver-reliability-bho964.candidate.mjs':'779150cd88aaf012b015f49a386fc393412ad0f6',
+              'apply-driver-location-generation-bho979.candidate.mjs':'175d1e1437a47d7b42547e9349519f6dd69955a6',
               'apply-driver-dedicated-menu-profile-bho845.candidate.mjs':'6c23a42efe95f2d38e093d950e84c0f6c6769de3',
               'apply-driver-dedicated-backdrop-bho863.candidate.mjs':'f8781bb714e3b579c5ebd302a39483f9cbb0cad3',
               'apply-driver-notices-confirmation-bho826.candidate.mjs':'55bebd6de2f25eed50948ae9e1195709090e4c53',
@@ -230,6 +231,7 @@ jobs:
                   elif name=='apply-driver-web-gps-resume-bho908.candidate.mjs': input_pin='0160dcf2ac32b1bfdf29a004f249917e40cb21bc'
                   if name=='apply-driver-motion-bho537.candidate.mjs': input_pin='f332f974d74dac22135a46e63a52ca70ab71138c'
                   if name in ('bho559/insert-driver-contract-bho908.release.py', 'apply-driver-reliability-bho964.candidate.mjs'): input_pin='579ce118ac4cfb6aa84904686c7f0152736748ef'
+                  if name in ('apply-driver-location-generation-bho979.candidate.mjs',): input_pin='825049d68a52aaf3db551929b7ef352054f25377'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -310,7 +312,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = fa8f72ff479651063425b56acd7719f47c2619f1
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = f23d24105bd4042f93d286fa78e421640aff8a4b
           test "$(git hash-object scripts/diagnose-driver-gradle-bho956.py)" = 9945ffc3f03d8000c7f74dd4451652d4749bc0cd
           python3 -I scripts/diagnose-driver-gradle-bho956.py --self-test
           node --test "$RUNNER_TEMP/pay609-private/pay630-release-gate.test.mjs"
