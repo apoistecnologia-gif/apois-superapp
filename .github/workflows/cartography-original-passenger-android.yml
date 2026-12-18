@@ -336,6 +336,8 @@ jobs:
               files['stage-passenger-regional-browser-bho809.qa.py']='b8a7e6249d4ec25a06ad0929f1069bb0770f7b23'
               files['request-ride-bho969.candidate.ts']='e58486d89eb35d8a3a347ce83283934839f0f469'
               files['request-ride-bho969.test.mjs']='8be59cd2eeed31a529a239e25348354a4a4d2683'
+              files['cancel-ride-bho981.test.mjs']='1695055fd5d0e01518291366b31b9deb5dac1176'
+              files['cancel-ride-bho981.candidate.ts']='e85dbb2e8a214780c87463c9c83042056cd7a6d3'
               files['passenger-cancel-bho980.test.mjs']='2b179436731282a19bb1c854e8f4a6aac797df15'
               files['verify-passenger-ride-ui-bho970.qa.mjs']='255398a2edebf8ca5082eb7948529e38ec30fd02'
               files['verify-passenger-drive-rural-bho874.qa.mjs']='c4f17bbabf94f77ece8b77cef542949947556e49'
@@ -363,6 +365,8 @@ jobs:
                   if name=='passenger-request-bho967.test.mjs': file_pin='4b4da5c659cf495234ef6c11a66e2117d75bd213'
                   if name=='request-ride-bho969.candidate.ts': file_pin='4b4da5c659cf495234ef6c11a66e2117d75bd213'
                   if name=='request-ride-bho969.test.mjs': file_pin='4b4da5c659cf495234ef6c11a66e2117d75bd213'
+                  if name=='cancel-ride-bho981.test.mjs': file_pin='af730ae88a0f6309e19c57c6b337d2ec7b8e96e8'
+                  if name=='cancel-ride-bho981.candidate.ts': file_pin='af730ae88a0f6309e19c57c6b337d2ec7b8e96e8'
                   if name=='passenger-cancel-bho980.test.mjs': file_pin='1ebb603e112c684fb01893e1049211c4a84f299f'
                   if name=='verify-passenger-ride-ui-bho970.qa.mjs': file_pin='cc5ccf91d98d89f08fb64fe39c72d51c8b3107c6'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
@@ -706,7 +710,7 @@ jobs:
           # BHO963/966: same sources for integrated web QA and a separately authorized future build.
           verified_overlay() {
             if ! "$@" >"$log" 2>&1; then
-              grep -oE 'BHO(963|966|967|969|971|980)_[A-Z0-9_]{1,75}' "$log" | sort -u || true
+              grep -oE 'BHO(963|966|967|969|971|980|981)_[A-Z0-9_]{1,75}' "$log" | sort -u || true
               grep -oE '^not ok [0-9]{1,3} ' "$log" || true
               echo BHO963_PASSENGER_STAGE_REJECTED
               return 1
@@ -751,6 +755,10 @@ jobs:
             grep -Fxq '# pass 56' "$log"
             grep -Fxq '# fail 0' "$log"
             echo BHO980_PASSENGER_CANCEL_56_OK_NO_DEPLOY
+            verified_overlay env -i PATH="$PATH" node --test --test-reporter=tap "$private_dir/cancel-ride-bho981.test.mjs"
+            grep -Fxq '# pass 83' "$log"
+            grep -Fxq '# fail 0' "$log"
+            echo BHO981_CANCEL_RIDE_OFFLINE_83_OK_NO_DEPLOY
           fi
           verified_overlay env APOIS_BHO967_ROOT=.work/corridas node --test --test-reporter=tap "$private_dir/passenger-request-bho967.test.mjs"
           grep -Fxq '# pass 41' "$log"
