@@ -1,0 +1,62 @@
+"""Private Passenger channel: compose the official shell, keeping original HML intact."""
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from recipe import NEW, OLD, PROFILE, commands, cut, main, one, pinned
+
+PIN = '8f0ac54db944fae505b768ef64a8657fb113f4b9'
+GUARD = 'scripts/qa/verify-passenger-release-bho1094.py'
+CERT = '3f7e522f8aacc663843714225077087c5ffd6c1c81a81866383ef8a12fde4609'
+
+
+def build(mode):
+    wf = pinned('.github/workflows/cartography-original-passenger-android.yml', PIN)
+    pinned(GUARD, 'de5232e3316c9ee6bb062469940fc5020b3e85f2')
+    read = lambda k: commands(wf, k)
+    compose = read('Apply tested cartography-only overlays to the exact generated original modules')
+    compose = one(compose, OLD + ' maps.googleapis.com', OLD + ' ' + NEW + ' maps.googleapis.com')
+    compose = one(compose, '\nbun run typecheck\n', '\npython3 -I -B ' + PROFILE + ' source passenger "$PWD"\nbun run typecheck\n')
+    compose = one(compose, 'VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 ', 'VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=1 ')
+    compose = one(compose, "grep -R -Fq '" + OLD + "' 'dist/assets'", "grep -R -Fq '" + NEW + "' 'dist/assets'")
+    # BHO993 still validates the original source/project and tracker binding. Validate the final production profile independently.
+    compose = one(compose, '--bundle superapp/shell/dist/modules/corridas --original', '--original')
+    compose = one(compose, 'echo OFFICIAL_ORIGINAL_SHELL_CARTOGRAPHY_VERIFIED', 'python3 -I -B ' + PROFILE + ' bundle passenger superapp/shell/dist/modules/corridas')
+    native = read('Create Android project for release variant (no packaging)').replace('/release-check/scripts/qa/', '/scripts/qa/')
+    native = cut(native, '# BHO1101: absent Firebase', 'guard="$GITHUB_WORKSPACE/', '''test -s superapp/shell/android/app/google-services.json
+''')
+    native = one(native, 'node scripts/configure-superapp-android.mjs', 'python3 -I -B '+PROFILE+' mobile passenger\nnode scripts/validate-rides-push-firebase.mjs >/dev/null 2>&1\nnode scripts/configure-superapp-android.mjs >/dev/null 2>&1')
+    compile_native = read('Preflight release Java and merged manifest without signing or packaging').replace('/release-check/scripts/qa/', '/scripts/qa/')
+    compile_native = one(compile_native, './gradlew :app:processReleaseMainManifest', './gradlew :app:processReleaseGoogleServices :app:processReleaseMainManifest')
+    compile_native += 'python3 -I -B ' + PROFILE + ' resources passenger superapp/shell/android/app\necho BHO1116_PASSENGER_PRECHECK_OK_NO_APK\n'
+    steps = {'sources': read('Checkout protected APOIS sources'), 'pins': read('Verify source pins'),
+             'private': read('Stage approved private Passenger source overlays'),
+             'baseline': read('Build Corridas + direct Cliente shell, exclude Entregas'),
+             'compose': compose, 'native': native, 'compile': compile_native}
+    if mode == 'qa':
+        return steps
+    stamp = '''set -euo pipefail
+python3 -I -B "$GITHUB_WORKSPACE/scripts/channel-production-private/passenger_request.py" stamp
+'''
+    package = read('Build the single unsigned Passenger release after approved preflight').replace('/release-check/scripts/qa/', '/scripts/qa/')
+    sign = read('Use the pinned original Passenger identity only for this verified release')
+    sign = one(sign, 'test "$ACTUAL_FINGERPRINT" = "$REQUIRED_FINGERPRINT"', 'test "$REQUIRED_FINGERPRINT" = '+CERT+' && test "$ACTUAL_FINGERPRINT" = "$REQUIRED_FINGERPRINT"')
+    verify = read('Verify signed release identity, manifest and payload').replace('/release-check/scripts/qa/', '/scripts/qa/')
+    verify = one(verify, '"$((12000 + GITHUB_RUN_NUMBER))" "1.0.11-corridas.${GITHUB_RUN_NUMBER}"', '"$PRIVATE_VERSION_CODE" "$PRIVATE_VERSION_NAME"')
+    encrypt = read('Inspect final package and encrypt for private delivery')
+    encrypt = one(encrypt, "b'" + OLD + "'", "b'" + NEW + "'")
+    encrypt = one(encrypt, 'umask 077\n', 'python3 -I -B '+PROFILE+' apk passenger "$apk"\numask 077\n')
+    encrypt = one(encrypt, 'mkdir -p "$tmp/package"', 'openssl x509 -in "$tmp/recipient.pem" -checkend 86400 -noout\nmkdir -p "$tmp/package"')
+    encrypt = cut(encrypt, "printf '%s\\n' 'ORIGINAL_BASELINE=", 'tar -cf ', r'''printf '%s\n' 'CHANNEL=production-private' 'FIREBASE_PROJECT=movvi-4d041' 'DEVICE_TEST_REQUIRED=true' 'NO_PUBLIC_DISTRIBUTION=true' 'MAP_GATEWAY=cartografia.apoisbrasil.com.br' > TEST-SCOPE.txt
+printf 'REQUEST=%s\nRECIPE=%s\nVERSION_CODE=%s\nVERSION_NAME=%s\n' "$PRIVATE_REQUEST" "$PRIVATE_RECIPE" "$PRIVATE_VERSION_CODE" "$PRIVATE_VERSION_NAME" >> TEST-SCOPE.txt
+''')
+    encrypt = encrypt.replace('cartography-encrypted', 'passenger-production-private-encrypted')
+    steps.update(stamp=stamp, package=package, sign=sign, verify=verify,
+                 smoke=read('Verify native Android startup on isolated offline emulator'), encrypt=encrypt)
+    return steps
+
+
+if __name__ == '__main__':
+    try:
+        main(build)
+    except Exception:
+        raise SystemExit('BHO1116_PASSENGER_RECIPE_REJECTED') from None
