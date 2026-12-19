@@ -1394,24 +1394,27 @@ jobs:
               with op.open(req,timeout=35) as r:
                   need(r.status==200 and r.geturl()==url)
                   return json.loads(r.read(1500000))
-          revision="d8b3259698c67437d09c1af38e98fec59871d63a"
+          revision="0c57996249c04a289a40f85dde13dcdac8a9142a"
           pins={
-            "bho1047-drive.py": "48a658e8ad7df0f5a6bd8ca2c7f9bf95917bd868",
+            "bho1047-drive.py": "85c32abcb1d8f96aa23be930113877a3a86503ad",
             "bho1047-driver.sql": "444ac24bd2a4b702b104c4715bfcaf97945acc40",
             "bho1048-passenger.sql": "57c9b44844cad0df456dda9d00a752dfed5c2d09",
             "bho1048-terminal.sql": "16fdfbe7408b16a926989b8024cc412432f68e8c",
-            "bho1053-edge.py": "f28a7df2e9bf2a9a76f3ffb66a8dd7cbf4b83793",
-            "bho1053-edge.ts": "5564881e16322524ffb30745f2e2e0a80f0e7bbe",
+            "bho1053-edge.py": "603c066440b77e9727db0950f3c9a5c1b2c859bb",
+            "bho1053-edge.ts": "51926a4d4543fd6be2b60462c6dd86b2410f5fd9",
             "bho1054-gateway.mjs": "f8fe375a830909f5f59b1472ad7ad7c7fc0fff5a",
             "bho1055-bootstrap.sql": "5d724e69c4e27449df2395e89c53ea6edaedfa1f",
             "bho1055-auth.sql": "a63ce77538e0bf7acdf9984449fd52eb3c910620",
-            "bho1055-run.py": "577da8542dc839f712f2784ec287abc06513fdeb",
+            "bho1055-run.py": "54b79c4ea7ca0b3753105fbca52d0ddc358d7236",
             "passenger-pricing-estimate.ts": "9974a8cf2a9bc8346360873c280de0fad20b66d0",
             "cartography-edge-session.mjs": "388724f2dc0e7fa5ef800dc7847a27056f2167d6",
             "request-ride-bho969.candidate.ts": "70ddd1c6d9be3a32c22541de201088e5395f672e",
             "cancel-ride-bho981.candidate.ts": "778fde0d41d4a45f6bfe27cbe5fca48944892695",
             "passenger-cancel-policy-bho983.ts": "4664c82a5650ac1547ec22ed37bf7e7b5c5ef5ee",
-            "bho1052-passenger.py": "e457a179e3aedfbcc88d6e5e79d5823a5ba86cdb"
+            "bho1052-passenger.py": "474bed49272a7a1dc7f16c1b1470cc4b1bc549f1",
+            "bho1060-dispatch.sql": "e8af85762dbb17a2d42739b28a969612ca5f01c1",
+            "dispatch-original-bho680.sources.json": "fe19e01d7459382a8e01c90f9b63b2205897014d",
+            "dispatch-original-scope-bho681.stage.sql": "45b2ba463dcc3ac1812208e6719d7e98b9945676"
           }
           try:
               repo=get('')
