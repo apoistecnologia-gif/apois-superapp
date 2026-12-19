@@ -1060,6 +1060,7 @@ jobs:
         shell: bash
         env:
           FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64 }}
+          BHO1101_QA_ONLY: ${{ contains(github.event.head_commit.message, '[apois-integrated-qa]') && !contains(github.event.head_commit.message, '[apois-passenger-official-release]') }}
           CORRIDAS_ANDROID_MAPS_API_KEY: ""
         run: |
           set -euo pipefail
@@ -1072,7 +1073,33 @@ jobs:
           bunx cap sync android
           cd ../..
           node scripts/configure-superapp-android.mjs
-          test -s superapp/shell/android/app/google-services.json || { echo BHO1094_FIREBASE_CONFIGURATION_MISSING; exit 1; }
+          # BHO1101: absent Firebase is permitted only for this explicit, push-off, non-packaging QA.
+          configured1101=false
+          if [[ -n "$FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64" ]]; then configured1101=true; fi
+          env -i PATH="$PATH" node --input-type=module - "$BHO1101_QA_ONLY" "$APOIS_SUPERAPP_RIDES_PUSH_ENABLED" "$configured1101" <<'JS'
+          import {lstatSync,readFileSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          const allowAbsent=(qa,push,supplied)=>qa==='true' && push==='0' && supplied==='false';
+          assert.equal(allowAbsent('true','0','false'),true);
+          for(const test of [['false','0','false'],['false','1','false'],['true','1','false'],['true','','false'],['true','0','true'],['','0','false']]) {
+            assert.equal(allowAbsent(...test),false);
+          }
+          console.log('BHO1101_FIREBASE_GATE_OK positives=1 negatives=6');
+          const [qa,push,supplied]=process.argv.slice(2);
+          const cfg=lstatSync('superapp/shell/android/app/google-services.json',{throwIfNoEntry:false});
+          if(supplied==='true' && cfg?.isFile() && cfg.size>0 && cfg.nlink===1) {
+            console.log('BHO1101_FIREBASE_MATERIALIZED');
+          } else if(!cfg && allowAbsent(qa,push,supplied)) {
+            const hook=readFileSync('.work/corridas/src/hooks/use-push-notifications.tsx','utf8');
+            if(!hook.includes('if (import.meta.env["VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED"] !== "1") return;'))throw Error('BHO1101_PUSH_GUARD_MISSING');
+            console.log('BHO1101_ONLY_QA_NO_FIREBASE_NO_PUSH_NO_PACKAGING');
+          } else {
+            console.log('BHO1094_FIREBASE_CONFIGURATION_MISSING');process.exitCode=1;
+          }
+          JS
+          if [[ "$BHO1101_QA_ONLY" != true ]]; then
+            test -s superapp/shell/android/app/google-services.json || { echo BHO1094_FIREBASE_CONFIGURATION_MISSING; exit 1; }
+          fi
           guard="$GITHUB_WORKSPACE/release-check/scripts/qa/verify-passenger-release-bho1094.py"
           test "$(git hash-object "$guard")" = 'de5232e3316c9ee6bb062469940fc5020b3e85f2'
           python3 -I -B "$guard" --self-test
