@@ -35,9 +35,9 @@ jobs:
               with op.open(req,timeout=35) as r:
                   need(r.status==200 and r.geturl()==url)
                   return json.loads(r.read(1500000))
-          revision="19626cd56895667a4df1f035f5f686daea975b78"
+          revision="ac9c1ece28bdee57cd4328e6c6df6001dd061e37"
           pins={
-            "bho1095-scenario.py": "87cab3ad8388de4de52124f213df8f7e9e55dea1",
+            "bho1095-scenario.py": "96228c26e87107aa190801ce1e43d109afb9b963",
             "bho1047-drive.py": "44ff3b945db04817a9e8dc8a638405c974ad2b79",
             "bho1047-driver.sql": "444ac24bd2a4b702b104c4715bfcaf97945acc40",
             "bho1048-passenger.sql": "57c9b44844cad0df456dda9d00a752dfed5c2d09",
@@ -57,7 +57,12 @@ jobs:
             "bho1065-driver-edge.ts": "273cc5167dd1f10988e1ca44cf9109c80100c791",
             "bho1065-finish.py": "acc720961c40a1558a6252d3db921eab3a49be4a",
             "bho1096-official-ride-source.json": "0dabeae974c0958ff63975c843fe877eecd9e760",
-            "bho1095-prepare.py": "7fb0437ba90fe88b70cf589ccb73fefdbdcb147d"
+            "bho1099-projection.sql": "605b75785213acf485dcb8e5a1df3d711d58cf54",
+            "bho1099-reads.ts": "1e7a188ea4b704f9952770550b02fc7a2f540644",
+            "apply-passenger-pin-bho1012.candidate.mjs": "583b6e4b0157a3ffcdb88b165483a22533322905",
+            "apply-passenger-continuity-bho1091.candidate.mjs": "22103bf42307629781d6a1e7445a8f152a1bc6ff",
+            "passenger-continuity-bho1091.test.mjs": "c10e1aa8176228388be07255d938a5b7f50ce33f",
+            "bho1095-prepare.py": "130a570d7ee69bdc8ded2b63d5722f4983cd9e5a"
           }
           try:
               repo=get('')
