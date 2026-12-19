@@ -1,0 +1,109 @@
+name: APOIS Corridas - paridade dos contratos publicados sem deploy
+on:
+  push:
+    branches: [hml/vps-cartography-apps-20261201]
+    paths: [.github/workflows/corridas-published-contract-bho1098.yml]
+permissions: {}
+jobs:
+  corridas-published-contract:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false && !contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]') && !contains(github.event.head_commit.message, '[apois-corridas-hml-lab]') && !contains(github.event.head_commit.message, '[apois-corridas-isolated-qa]') && github.event.created == false && github.actor_id == '341550645' && github.event.after == github.sha && github.event.head_commit.id == github.sha && contains(github.event.head_commit.message, '[apois-parity-cash-qa]') }}
+    environment: apois-public-qa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - name: Verify exact private QA inputs
+        shell: bash
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -I -B - <<'PY'
+          import os,pathlib,base64,hashlib,urllib.request,urllib.error,json,re
+          class Closed(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kw): return None
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),Closed())
+          if os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted':raise SystemExit('HML_HOSTED_ONLY')
+          key=os.environ.pop('QA_READ')
+          def need(value):
+              if not value:raise ValueError()
+          def get(path):
+              url='https://api.github.com/repos/apoistecnologia-gif/apois-build-center'+path
+              req=urllib.request.Request(url,headers={'Authorization':'Bearer '+key,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+              with op.open(req,timeout=35) as r:
+                  need(r.status==200 and r.geturl()==url)
+                  return json.loads(r.read(1500000))
+          revision="19626cd56895667a4df1f035f5f686daea975b78"
+          pins={
+            "bho1095-scenario.py": "87cab3ad8388de4de52124f213df8f7e9e55dea1",
+            "bho1047-drive.py": "44ff3b945db04817a9e8dc8a638405c974ad2b79",
+            "bho1047-driver.sql": "444ac24bd2a4b702b104c4715bfcaf97945acc40",
+            "bho1048-passenger.sql": "57c9b44844cad0df456dda9d00a752dfed5c2d09",
+            "bho1048-terminal.sql": "16fdfbe7408b16a926989b8024cc412432f68e8c",
+            "bho1053-edge.py": "c9789da3639b5c6732648ed995e223a5879a2f3d",
+            "bho1053-edge.ts": "9e542eb2bddd685ecf976a89c507269cf7b1f280",
+            "bho1055-auth.sql": "a63ce77538e0bf7acdf9984449fd52eb3c910620",
+            "bho1055-bootstrap.sql": "5d724e69c4e27449df2395e89c53ea6edaedfa1f",
+            "bho1055-run.py": "2bf6772f99921ca53d5efdf823f1adbb5e2bbd4c",
+            "bho1052-passenger.py": "474bed49272a7a1dc7f16c1b1470cc4b1bc549f1",
+            "passenger-pricing-estimate.ts": "9974a8cf2a9bc8346360873c280de0fad20b66d0",
+            "bho1060-dispatch.sql": "e8af85762dbb17a2d42739b28a969612ca5f01c1",
+            "dispatch-original-bho680.sources.json": "fe19e01d7459382a8e01c90f9b63b2205897014d",
+            "dispatch-original-scope-bho681.stage.sql": "45b2ba463dcc3ac1812208e6719d7e98b9945676",
+            "bho1065-session.sql": "6ddbee6f641ba61bad00e776e308fb61ac81af16",
+            "bho1065-driver-contract.sql": "a2b230c97b97be7f62b9c4da0f22284dc1f8717d",
+            "bho1065-driver-edge.ts": "273cc5167dd1f10988e1ca44cf9109c80100c791",
+            "bho1065-finish.py": "acc720961c40a1558a6252d3db921eab3a49be4a",
+            "bho1096-official-ride-source.json": "0dabeae974c0958ff63975c843fe877eecd9e760",
+            "bho1095-prepare.py": "7fb0437ba90fe88b70cf589ccb73fefdbdcb147d"
+          }
+          try:
+              repo=get('')
+              need(repo['id']==1487144629 and repo['private'] is True and repo['full_name']=='apoistecnologia-gif/apois-build-center')
+              root=pathlib.Path(os.environ['RUNNER_TEMP']).resolve(strict=True)/'qa-corridas-isolated'
+              root.mkdir(mode=0o700,exist_ok=False)
+              for name,digest in pins.items():
+                  need(re.fullmatch(r'[a-zA-Z0-9_-]+(?:[.][a-zA-Z0-9_-]+)+',name) and re.fullmatch('[0-9a-f]{40}',revision) and re.fullmatch('[0-9a-f]{40}',digest))
+                  obj=get('/contents/scripts/bho435-candidate/'+name+'?ref='+revision)
+                  need(obj['sha']==digest and obj['type']=='file' and obj['encoding']=='base64')
+                  raw=base64.b64decode(''.join(obj['content'].split()),validate=True)
+                  need(0<len(raw)==obj['size']<=900000 and hashlib.sha1(('blob '+str(len(raw))).encode()+bytes(1)+raw).hexdigest()==digest)
+                  with (root/name).open('xb') as f:need(f.write(raw)==len(raw))
+          except urllib.error.HTTPError as exc:raise SystemExit('HML_INPUT_HTTP_'+str(exc.code)) from None
+          except Exception:raise SystemExit('HML_INPUT_INTEGRITY_REJECTED') from None
+          print('APOIS_HML_READONLY_INPUTS_OK',len(pins))
+          PY
+      - name: Exercise isolated HTTP, real sessions and two consecutive cash rides
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP/qa-corridas-isolated"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(id -u)" != 0
+          command -v psql >/dev/null
+          command -v node >/dev/null
+          command -v setpriv >/dev/null
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --max-time 75 --retry 2 -o deno.zip https://github.com/denoland/deno/releases/download/v2.4.5/deno-x86_64-unknown-linux-gnu.zip
+          echo '6f9d8115bb3df582c0c5674507e906323b680be0f0b15e735d0cd5ec6be44444  deno.zip' | sha256sum --check --status
+          mkdir -m 700 bin
+          unzip -p deno.zip deno > bin/deno
+          chmod 700 bin/deno
+          env -i PATH="$PWD/bin:$PATH" DENO_DIR="$PWD/.deno" DENO_NO_UPDATE_CHECK=1 APOIS_QA_SCOPE=BHO1095_DISPOSABLE python3 -I -B bho1095-prepare.py
+          env -i PATH="$PWD/bin:$PATH" DENO_DIR="$PWD/.deno" DENO_NO_UPDATE_CHECK=1 APOIS_QA_SCOPE=BHO1095_DISPOSABLE python3 -I -B bho1095-run.py start
+      - name: Remove only the pinned private QA workspace
+        if: always()
+        shell: bash
+        run: |
+          python3 -I -B - <<'PY'
+          import os,pathlib,shutil
+          root=pathlib.Path(os.environ['RUNNER_TEMP']).resolve(strict=True)
+          target=root/'qa-corridas-isolated'
+          if target.exists():
+              if target.is_symlink() or target.resolve().parent!=root:raise SystemExit('HML_CLEANUP_SCOPE')
+              shutil.rmtree(target)
+          assert not target.exists()
+          print('BHO1098_PRIVATE_INPUTS_REMOVED')
+          PY
