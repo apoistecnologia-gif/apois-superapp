@@ -1090,8 +1090,16 @@ jobs:
           if(supplied==='true' && cfg?.isFile() && cfg.size>0 && cfg.nlink===1) {
             console.log('BHO1101_FIREBASE_MATERIALIZED');
           } else if(!cfg && allowAbsent(qa,push,supplied)) {
-            const hook=readFileSync('.work/corridas/src/hooks/use-push-notifications.tsx','utf8');
-            if(!hook.includes('if (import.meta.env["VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED"] !== "1") return;'))throw Error('BHO1101_PUSH_GUARD_MISSING');
+            // The pinned Passenger registers through initializePush. The native lifecycle overlay
+            // returns unsupported at that entry, before any permission, plugin or registration call.
+            const service=readFileSync('.work/corridas/src/services/push/push-service.ts','utf8');
+            const guard=['export const initializePush = async (): Promise<PushState> => {',
+              '  if (import.meta.env["VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED"] === "0") {',
+              '    setState({ status: "unsupported", token: null, lastError: null });',
+              '    return state;','  }'].join('\n');
+            if(service.split(guard).length!==2 || service.split('await PushNotifications.register();').length!==2 ||
+              service.indexOf(guard)>service.indexOf('await PushNotifications.register();'))throw Error('BHO1102_PUSH_GUARD_MISSING');
+            console.log('BHO1102_PUSH_ENTRY_BLOCKED_BEFORE_REGISTRATION');
             console.log('BHO1101_ONLY_QA_NO_FIREBASE_NO_PUSH_NO_PACKAGING');
           } else {
             console.log('BHO1094_FIREBASE_CONFIGURATION_MISSING');process.exitCode=1;
