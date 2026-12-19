@@ -1363,3 +1363,100 @@ jobs:
           p.rmdir()
           print('BHO1046_ONLY_PM_TILES_V3_MVT_VERIFIED_AND_CLEANED')
           PY
+
+  corridas-isolated-qa:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false && !contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]') && !contains(github.event.head_commit.message, '[apois-corridas-hml-lab]') && contains(github.event.head_commit.message, '[apois-corridas-isolated-qa]') }}
+    environment: apois-public-qa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - name: Verify exact private QA inputs
+        shell: bash
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -I -B - <<'PY'
+          import os,pathlib,base64,hashlib,urllib.request,urllib.error,json,re
+          class Closed(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kw): return None
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),Closed())
+          if os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted':raise SystemExit('HML_HOSTED_ONLY')
+          key=os.environ.pop('QA_READ')
+          def need(value):
+              if not value:raise ValueError()
+          def get(path):
+              url='https://api.github.com/repos/apoistecnologia-gif/apois-build-center'+path
+              req=urllib.request.Request(url,headers={'Authorization':'Bearer '+key,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+              with op.open(req,timeout=35) as r:
+                  need(r.status==200 and r.geturl()==url)
+                  return json.loads(r.read(1500000))
+          revision="d8b3259698c67437d09c1af38e98fec59871d63a"
+          pins={
+            "bho1047-drive.py": "48a658e8ad7df0f5a6bd8ca2c7f9bf95917bd868",
+            "bho1047-driver.sql": "444ac24bd2a4b702b104c4715bfcaf97945acc40",
+            "bho1048-passenger.sql": "57c9b44844cad0df456dda9d00a752dfed5c2d09",
+            "bho1048-terminal.sql": "16fdfbe7408b16a926989b8024cc412432f68e8c",
+            "bho1053-edge.py": "f28a7df2e9bf2a9a76f3ffb66a8dd7cbf4b83793",
+            "bho1053-edge.ts": "5564881e16322524ffb30745f2e2e0a80f0e7bbe",
+            "bho1054-gateway.mjs": "f8fe375a830909f5f59b1472ad7ad7c7fc0fff5a",
+            "bho1055-bootstrap.sql": "5d724e69c4e27449df2395e89c53ea6edaedfa1f",
+            "bho1055-auth.sql": "a63ce77538e0bf7acdf9984449fd52eb3c910620",
+            "bho1055-run.py": "577da8542dc839f712f2784ec287abc06513fdeb",
+            "passenger-pricing-estimate.ts": "9974a8cf2a9bc8346360873c280de0fad20b66d0",
+            "cartography-edge-session.mjs": "388724f2dc0e7fa5ef800dc7847a27056f2167d6",
+            "request-ride-bho969.candidate.ts": "70ddd1c6d9be3a32c22541de201088e5395f672e",
+            "cancel-ride-bho981.candidate.ts": "778fde0d41d4a45f6bfe27cbe5fca48944892695",
+            "passenger-cancel-policy-bho983.ts": "4664c82a5650ac1547ec22ed37bf7e7b5c5ef5ee",
+            "bho1052-passenger.py": "e457a179e3aedfbcc88d6e5e79d5823a5ba86cdb"
+          }
+          try:
+              repo=get('')
+              need(repo['id']==1487144629 and repo['private'] is True and repo['full_name']=='apoistecnologia-gif/apois-build-center')
+              root=pathlib.Path(os.environ['RUNNER_TEMP']).resolve(strict=True)/'qa-corridas-isolated'
+              root.mkdir(mode=0o700,exist_ok=False)
+              for name,digest in pins.items():
+                  need(re.fullmatch(r'[a-zA-Z0-9_-]+(?:[.][a-zA-Z0-9_-]+)+',name) and re.fullmatch('[0-9a-f]{40}',revision) and re.fullmatch('[0-9a-f]{40}',digest))
+                  obj=get('/contents/scripts/bho435-candidate/'+name+'?ref='+revision)
+                  need(obj['sha']==digest and obj['type']=='file' and obj['encoding']=='base64')
+                  raw=base64.b64decode(''.join(obj['content'].split()),validate=True)
+                  need(0<len(raw)==obj['size']<=900000 and hashlib.sha1(('blob '+str(len(raw))).encode()+bytes(1)+raw).hexdigest()==digest)
+                  with (root/name).open('xb') as f:need(f.write(raw)==len(raw))
+          except urllib.error.HTTPError as exc:raise SystemExit('HML_INPUT_HTTP_'+str(exc.code)) from None
+          except Exception:raise SystemExit('HML_INPUT_INTEGRITY_REJECTED') from None
+          print('APOIS_HML_READONLY_INPUTS_OK',len(pins))
+          PY
+      - name: Exercise isolated HTTP, real sessions and two consecutive cash rides
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP/qa-corridas-isolated"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(id -u)" != 0
+          command -v psql >/dev/null
+          command -v node >/dev/null
+          command -v setpriv >/dev/null
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --max-time 75 --retry 2 -o deno.zip https://github.com/denoland/deno/releases/download/v2.4.5/deno-x86_64-unknown-linux-gnu.zip
+          echo '6f9d8115bb3df582c0c5674507e906323b680be0f0b15e735d0cd5ec6be44444  deno.zip' | sha256sum --check --status
+          mkdir -m 700 bin
+          unzip -p deno.zip deno > bin/deno
+          chmod 700 bin/deno
+          env -i PATH="$PWD/bin:$PATH" DENO_DIR="$PWD/.deno" DENO_NO_UPDATE_CHECK=1 APOIS_QA_SCOPE=BHO1055_DISPOSABLE python3 -I -B bho1055-run.py start
+      - name: Remove only the pinned private QA workspace
+        if: always()
+        shell: bash
+        run: |
+          python3 -I -B - <<'PY'
+          import os,pathlib,shutil
+          root=pathlib.Path(os.environ['RUNNER_TEMP']).resolve(strict=True)
+          target=root/'qa-corridas-isolated'
+          if target.exists():
+              if target.is_symlink() or target.resolve().parent!=root:raise SystemExit('HML_CLEANUP_SCOPE')
+              shutil.rmtree(target)
+          assert not target.exists()
+          print('BHO1058_PRIVATE_INPUTS_REMOVED')
+          PY
