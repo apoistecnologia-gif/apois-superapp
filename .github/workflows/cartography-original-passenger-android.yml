@@ -30,9 +30,6 @@ jobs:
       APP_LABEL: "APOIS Cliente"
       APP_VERSION_CODE: "12"
       APP_VERSION_NAME: "1.0.11"
-      QA_DEBUG_KEYSTORE_BASE64: ${{ secrets.APOIS_CLIENT_QA_DEBUG_KEYSTORE_BASE64 }}
-      QA_CERT_EXPECTED_SHA256: ${{ secrets.APOIS_CLIENT_QA_CERT_SHA256 }}
-      APOIS_REPO_TOKEN: ${{ secrets.APOIS_REPO_TOKEN }}
       CORRIDAS_VITE_SUPABASE_URL: ${{ secrets.CORRIDAS_VITE_SUPABASE_URL }}
       CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY }}
       # Inert value only for historical intermediate web assembly; final bundle has no Maps key.
@@ -42,7 +39,6 @@ jobs:
       ENTREGAS_GOOGLE_MAPS_MAP_ID: ${{ vars.ENTREGAS_GOOGLE_MAPS_MAP_ID }}
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
-      FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64 }}
       APOIS_SUPERAPP_RIDES_PUSH_ENABLED: "0"
       VITE_APOIS_NAVIGATION_PILOT: "0"
       VITE_APOIS_ANDROID_GEOCODER_FALLBACK: "false"
@@ -92,6 +88,8 @@ jobs:
           case "$CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY" in sb_publishable_*) ;; *) echo ORIGINAL_PUBLISHABLE_KEY_REQUIRED; exit 1;; esac
           echo ORIGINAL_CORRIDAS_BACKEND_VERIFIED
       - name: Validate required GitHub secrets
+        env:
+          APOIS_REPO_TOKEN: ${{ secrets.APOIS_REPO_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
@@ -123,22 +121,30 @@ jobs:
 
       - name: Require original Cliente QA signing BEFORE module compilation
         if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        env:
+          HAS_IDENTITY: ${{ secrets.APOIS_CLIENT_QA_DEBUG_KEYSTORE_BASE64 != '' }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "${QA_DEBUG_KEYSTORE_BASE64:-}" ] && [ ! -s .qa-signing/android-debug-keystore.enc ]; then
+          if [ "$HAS_IDENTITY" != true ] && [ ! -s .qa-signing/android-debug-keystore.enc ]; then
             echo "::error::Original Client QA signing identity missing. Restore protected APOIS_CLIENT_QA_DEBUG_KEYSTORE_BASE64 or original encrypted cache before compiling."
             exit 1
           fi
           echo "[OK] Original QA keystore candidate available; pinned certificate still checked after restore"
 
       - name: Checkout protected APOIS sources
+        env:
+          APOIS_REPO_TOKEN: ${{ secrets.APOIS_REPO_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
-          git config --global url."https://x-access-token:${APOIS_REPO_TOKEN}@github.com/".insteadOf "https://github.com/"
+          # Scope the private git credential to these two subprocesses, never global gitconfig.
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0='http.https://github.com/.extraheader'
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$APOIS_REPO_TOKEN" | base64 -w0)"
+          export GIT_CONFIG_VALUE_0
           git submodule sync --recursive
           git submodule update --init --recursive
+          unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 APOIS_REPO_TOKEN
           test -d sources/apois-corridas-passageiro
           test -d sources/apois-entregas
           echo "[OK] Fontes protegidas carregadas"
@@ -338,8 +344,14 @@ jobs:
           files['passenger-search-bho987.d.mts']='108aee9649147abeae1175a4c471c4d633b93366'
           files['apply-passenger-search-bho987.candidate.mjs']='bfe3d546da429c981ea86108c8da3c287a1d5f7a'
           files['apply-shared-map-bho988.candidate.mjs']='c0870cc8ad20ea7f0486cd88f1c84c2eb38330b6'
+          files['apply-passenger-continuity-bho1091.candidate.mjs']='22103bf42307629781d6a1e7445a8f152a1bc6ff'
+          files['PassengerShare-bho1092.tsx']='08d0f5fb09c6041454acaf28534994ad48e9ce4b'
+          files['passenger-share-bho1092.ts']='efaa1c74655646c6e4aa8e9f6004213220c0e799'
+          files['apply-passenger-share-bho1092.candidate.mjs']='bdf6bc583e4fbd8ae6861c31921cd5cb4cee2861'
           files['apply-passenger-pin-bho1012.candidate.mjs']='583b6e4b0157a3ffcdb88b165483a22533322905'
           if os.environ.get('APOIS_BHO809_QA')=='true':
+              files['passenger-continuity-bho1091.test.mjs']='c10e1aa8176228388be07255d938a5b7f50ce33f'
+              files['passenger-share-bho1092.test.mjs']='4cdf9cbffbde6f264702f79c51433d25bdd6a342'
               files['passenger-pin-bho1012.test.mjs']='15508fce912b464d40195ef048f1e618238c71e0'
               files['verify-passenger-search-bho1007.qa.mjs']='67e63f1f8481337ed9747a3e6797e05eb0eca264'
               files['verify-themes-bho1010.mjs']='30320f647745b887835095596cb8b82005574f3c'
@@ -405,6 +417,7 @@ jobs:
                   if name=='verify-themes-bho1010.mjs': file_pin='b6791be77aac48c2b134b22d21a69de1d97ee41b'
                   if name=='verify-passenger-search-bho1007.qa.mjs': file_pin='f17898369ea2dafabf7b97318ed8f16c8320a5d2'
                   if name=='apply-passenger-pin-bho1012.candidate.mjs': file_pin='6ebd5172481270f247057f7eda24c0d280b53235'
+                  if name in ('apply-passenger-continuity-bho1091.candidate.mjs', 'passenger-continuity-bho1091.test.mjs', 'PassengerShare-bho1092.tsx', 'passenger-share-bho1092.ts', 'passenger-share-bho1092.test.mjs', 'apply-passenger-share-bho1092.candidate.mjs'): file_pin='f44351a6570a153dae8a86348569998785f9a0ab'
                   if name=='passenger-pin-bho1012.test.mjs': file_pin='6ebd5172481270f247057f7eda24c0d280b53235'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+file_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
@@ -751,7 +764,7 @@ jobs:
           # BHO963/966: same sources for integrated web QA and a separately authorized future build.
           verified_overlay() {
             if ! "$@" >"$log" 2>&1; then
-              grep -oE 'BHO(963|966|967|969|971|980|981|983|984|985|987|988|989|991|993|1012)_[A-Z0-9_]{1,75}' "$log" | sort -u || true
+              grep -oE 'BHO(963|966|967|969|971|980|981|983|984|985|987|988|989|991|993|1012|1091|1092)_[A-Z0-9_]{1,75}' "$log" | sort -u || true
               grep -oE '^not ok [0-9]{1,3} ' "$log" || true
               echo BHO963_PASSENGER_STAGE_REJECTED
               return 1
@@ -817,6 +830,18 @@ jobs:
             grep -Fxq '# fail 0' "$log"
             echo BHO1012_PASSENGER_PIN_23_OK_NO_APK
           fi
+          verified_overlay env -i PATH="$PATH" node "$private_dir/apply-passenger-continuity-bho1091.candidate.mjs" .work/corridas
+          grep -Fx BHO1091_PASSENGER_CONTINUITY_COMPOSED "$log"
+          if [[ "$QA_WEB_ONLY_963" == true ]]; then
+            verified_overlay env -i PATH="$PATH" APOIS_BHO1091_ROOT=.work/corridas node --test --test-reporter=tap "$private_dir/passenger-continuity-bho1091.test.mjs"
+            grep -Fxq '# pass 30' "$log" && grep -Fxq '# fail 0' "$log" || exit 1
+            echo BHO1091_PASSENGER_CONTINUITY_30_OK
+            verified_overlay env -i PATH="$PATH" APOIS_BHO1092_ROOT=.work/corridas node --test --test-reporter=tap "$private_dir/passenger-share-bho1092.test.mjs"
+            grep -Fxq '# pass 20' "$log" && grep -Fxq '# fail 0' "$log" || exit 1
+            echo BHO1092_OWNER_SHARE_20_OK
+          fi
+          verified_overlay env -i PATH="$PATH" node "$private_dir/apply-passenger-share-bho1092.candidate.mjs" --stage .work/corridas
+          grep -Fx BHO1092_OWNER_SCOPED_SUMMARY_COMPOSED_NO_BUILD "$log"
           if [[ "$QA_WEB_ONLY_963" == true ]]; then
             verified_overlay env -i PATH="$PATH" node --test --test-reporter=tap "$private_dir/passenger-trip-retry-bho985.test.mjs"
             grep -Fxq '# pass 21' "$log"
@@ -882,7 +907,7 @@ jobs:
             const path=relative(resolve('src'),f.filePath),prior=before[path];
             const dirty=typeof prior==='string'&&prior!==readFileSync(f.filePath,'utf8');
             if(dirty)touched++;
-            const prev=dirty?(await eslint.lintText(prior,{filePath:f.filePath}))[0]:f;
+            const prev=dirty?(await eslint.lintText(prior,{filePath:f.filePath}))[0]:typeof prior==='string'?f:null;
             const available=(prev?.messages||[]).map(key);
             for(const e of f.messages){
               let idx=available.indexOf(key(e));
@@ -924,6 +949,9 @@ jobs:
           grep -R -Fq 'request-ride' 'superapp/shell/dist/modules/corridas/assets'
           env -i PATH="$PATH" python3 -I -B "$RUNNER_TEMP/bho447-private/verify-corridas-origin-bho993.py" --mode assembly --role passenger --package "$APP_PACKAGE" --tracker "$CORRIDAS_PUBLIC_APP_URL" --origin "$CORRIDAS_VITE_SUPABASE_URL" --bundle superapp/shell/dist/modules/corridas --original sources/apois-corridas-passageiro/src --composed .work/corridas/src
           if grep -R -Fq 'request-ride-quote-hml' 'superapp/shell/dist/modules/corridas/assets'; then exit 1; fi
+          grep -R -Fq 'Atualização manual. Não é rastreamento ao vivo.' superapp/shell/dist/modules/corridas/assets
+          grep -R -Fq 'Ainda não foi possível atualizar a corrida.' superapp/shell/dist/modules/corridas/assets
+          echo BHO1094_RELEASE_WEB_SCOPE_MARKERS
           grep -R -Fq 'Aguardando o servidor concluir a solicitação anterior' 'superapp/shell/dist/modules/corridas/assets'
           grep -R -Fq 'Valor estimado. O servidor confirma o preço ao solicitar.' 'superapp/shell/dist/modules/corridas/assets'
           grep -R -Fq 'O servidor não aceitou a conexão do aplicativo' 'superapp/shell/dist/modules/corridas/assets'
@@ -1012,10 +1040,17 @@ jobs:
       - name: Record integrated web QA only (no APK or distribution)
         if: contains(github.event.head_commit.message, '[apois-integrated-qa]')
         run: echo INTEGRATED_OVERLAYS_TYPECHECK_WEB_SHELL_PASSED_NO_ANDROID_BUILD
-      - name: Create Android project
-        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+      - name: Load only the reviewed Android variant verifier
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: release-check
+          sparse-checkout: scripts/qa/verify-passenger-release-bho1094.py
+          sparse-checkout-cone-mode: false
+      - name: Create Android project for release variant (no packaging)
         shell: bash
         env:
+          FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64 }}
           CORRIDAS_ANDROID_MAPS_API_KEY: ""
         run: |
           set -euo pipefail
@@ -1028,6 +1063,11 @@ jobs:
           bunx cap sync android
           cd ../..
           node scripts/configure-superapp-android.mjs
+          test -s superapp/shell/android/app/google-services.json || { echo BHO1094_FIREBASE_CONFIGURATION_MISSING; exit 1; }
+          guard="$GITHUB_WORKSPACE/release-check/scripts/qa/verify-passenger-release-bho1094.py"
+          test "$(git hash-object "$guard")" = 'de5232e3316c9ee6bb062469940fc5020b3e85f2'
+          python3 -I -B "$guard" --self-test
+          python3 -I -B "$guard" --prepare
           node scripts/install-apois-client-native-geocoder.mjs
           test -s superapp/shell/android/app/src/main/java/br/com/apois/app/APOISNativeGeocoderPlugin.java
           grep -Fq 'registerPlugin(APOISNativeGeocoderPlugin.class)' superapp/shell/android/app/src/main/java/br/com/apois/app/MainActivity.java
@@ -1039,15 +1079,93 @@ jobs:
           grep -Fq 'com.google.android.geo.API_KEY' "$MANIFEST"
           echo "[OK] Android Cliente oficial preparado; cartografia própria e chave Maps vazia"
 
-      - name: Restore persistent QA Android debug signing
+      - name: Preflight release Java and merged manifest without signing or packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "${QA_DEBUG_KEYSTORE_BASE64:-}"
+          guard="$GITHUB_WORKSPACE/release-check/scripts/qa/verify-passenger-release-bho1094.py"
+          test "$(git hash-object "$guard")" = 'de5232e3316c9ee6bb062469940fc5020b3e85f2'
+          cd superapp/shell/android
+          chmod +x gradlew
+          log="$RUNNER_TEMP/passenger-compile-release.log"
+          for attempt in 1 2 3; do
+            if ./gradlew :app:processReleaseMainManifest :app:compileReleaseJavaWithJavac --no-daemon --stacktrace >"$log" 2>&1; then break; fi
+            if [[ "$attempt" == 3 ]] || ! grep -Eq 'Received status code 429|HTTP 429|Too Many Requests' "$log"; then
+              grep -oE "Execution failed for task ':[A-Za-z0-9:_-]{1,120}'|Received status code [0-9]{3}|[A-Za-z0-9_-]+[.]java:[0-9]{1,5}: error: [A-Za-z ]{2,55}" "$log" | sort -u | head -n 10 || true
+              echo BHO1094_JAVA_PREFLIGHT_REJECTED; exit 1
+            fi
+            sleep "$((10 * attempt))"
+          done
+          test -n "$(find app/build/intermediates/javac/release -name MainActivity.class -print -quit)"
+          cd ../../..
+          python3 -I -B "$guard" --merged
+          echo BHO1094_RELEASE_JAVA_COMPILED_NO_APK
+
+      - name: Stamp monotonic QA Android version
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          GRADLE_FILE="superapp/shell/android/app/build.gradle"
+          test -s "$GRADLE_FILE"
+          # Keep installable QA above historical 1.0.11-qa.1001 test builds.
+          QA_VERSION_CODE="$((12000 + GITHUB_RUN_NUMBER))"
+          # Last verified delivered Passenger: 12267 (BHO961, run 50305081586).
+          test "$QA_VERSION_CODE" -gt 12267 || { echo "::error::Non-increasing passenger versionCode"; exit 1; }
+          sed -i -E "s/(versionCode[[:space:]]+)[0-9]+/\\1${QA_VERSION_CODE}/" "$GRADLE_FILE"
+          sed -i -E "s/(versionName[[:space:]]+)\"[^\"]*\"/\\1\"1.0.11-corridas.${GITHUB_RUN_NUMBER}\"/" "$GRADLE_FILE"
+          grep -Fq "versionCode ${QA_VERSION_CODE}" "$GRADLE_FILE"
+          grep -Fq "versionName \"1.0.11-corridas.${GITHUB_RUN_NUMBER}\"" "$GRADLE_FILE"
+          echo "[OK] Android QA versionCode=${QA_VERSION_CODE} stamped"
+
+      - name: Build the single unsigned Passenger release after approved preflight
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd superapp/shell/android
+          chmod +x gradlew
+          # Maven Central sometimes rate-limits CI with HTTP 429.
+          # Retry ONLY that transient failure; preserve genuine compile errors.
+          for attempt in 1 2 3; do
+            set +e
+            ./gradlew clean :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee "/tmp/apois-gradle-${attempt}.log"
+            gradle_status="${PIPESTATUS[0]}"
+            set -e
+            if [ "$gradle_status" -eq 0 ]; then break; fi
+            if [ "$attempt" -eq 3 ] || ! grep -Eq "Received status code 429|HTTP 429|Too Many Requests" "/tmp/apois-gradle-${attempt}.log"; then
+              echo "::error::Android build failed (not a retryable Maven HTTP 429)"
+              exit "$gradle_status"
+            fi
+            sleep "$((15 * attempt))"
+          done
+          cd ../../..
+          mkdir -p build
+          out=superapp/shell/android/app/build/outputs/apk/release
+          mapfile -t outputs < <(find "$out" -maxdepth 1 -type f -name '*.apk')
+          test "${#outputs[@]}" = 1 && test "${outputs[0]}" = "$out/app-release-unsigned.apk"
+          test -s "$out/app-release-unsigned.apk" && test ! -L "$out/app-release-unsigned.apk"
+          test -z "$(find superapp/shell/android/app/build/outputs -name '*.aab' -print -quit)"
+          apkanalyzer="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name apkanalyzer | sort -V | tail -1)"
+          test -x "$apkanalyzer"
+          "$apkanalyzer" manifest print "$out/app-release-unsigned.apk" | python3 -I -B "$GITHUB_WORKSPACE/release-check/scripts/qa/verify-passenger-release-bho1094.py" --decoded-manifest
+          unzip -p "$out/app-release-unsigned.apk" assets/capacitor.config.json | python3 -I -B "$GITHUB_WORKSPACE/release-check/scripts/qa/verify-passenger-release-bho1094.py" --capacitor
+          echo BHO1094_UNSIGNED_MANIFEST_RELEASE_OK
+
+      - name: Use the pinned original Passenger identity only for this verified release
         if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.APOIS_REPO_TOKEN }}
+          QA_DEBUG_KEYSTORE_BASE64: ${{ secrets.APOIS_CLIENT_QA_DEBUG_KEYSTORE_BASE64 }}
+          QA_CERT_EXPECTED_SHA256: ${{ secrets.APOIS_CLIENT_QA_CERT_SHA256 }}
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.android" .qa-signing
-          KEYSTORE="$HOME/.android/debug.keystore"
+          umask 077
+          identity_dir="$(mktemp -d "$RUNNER_TEMP/passenger-identity.XXXXXXXX")"
+          KEYSTORE="$identity_dir/identity.jks"
+          trap 'rm -f -- "$KEYSTORE"; rmdir -- "$identity_dir"' EXIT
           ENCRYPTED=".qa-signing/android-debug-keystore.enc"
           if [ -n "${QA_DEBUG_KEYSTORE_BASE64:-}" ]; then
             printf '%s' "$QA_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
@@ -1067,57 +1185,28 @@ jobs:
           REQUIRED_FINGERPRINT="$(printf '%s' "${QA_CERT_EXPECTED_SHA256:-}" | tr -cd '[:xdigit:]' | tr '[:upper:]' '[:lower:]')"
           test "${#REQUIRED_FINGERPRINT}" -eq 64 || { echo "::error::Cliente QA certificado SHA-256 configurado invalido ou ausente"; exit 1; }
           test "$ACTUAL_FINGERPRINT" = "$REQUIRED_FINGERPRINT" || { echo "::error::QA certificate changed or cache lost; do not rotate signature automatically"; exit 1; }
-          echo "[OK] Reusable QA signing identity verified"
-
-      - name: Stamp monotonic QA Android version
-        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
-        shell: bash
-        run: |
-          set -euo pipefail
-          GRADLE_FILE="superapp/shell/android/app/build.gradle"
-          test -s "$GRADLE_FILE"
-          # Keep installable QA above historical 1.0.11-qa.1001 test builds.
-          QA_VERSION_CODE="$((12000 + GITHUB_RUN_NUMBER))"
-          # Last verified delivered Passenger: 12267 (BHO961, run 50305081586).
-          test "$QA_VERSION_CODE" -gt 12267 || { echo "::error::Non-increasing passenger versionCode"; exit 1; }
-          sed -i -E "s/(versionCode[[:space:]]+)[0-9]+/\\1${QA_VERSION_CODE}/" "$GRADLE_FILE"
-          sed -i -E "s/(versionName[[:space:]]+)\"[^\"]*\"/\\1\"1.0.11-corridas.${GITHUB_RUN_NUMBER}\"/" "$GRADLE_FILE"
-          grep -Fq "versionCode ${QA_VERSION_CODE}" "$GRADLE_FILE"
-          grep -Fq "versionName \"1.0.11-corridas.${GITHUB_RUN_NUMBER}\"" "$GRADLE_FILE"
-          echo "[OK] Android QA versionCode=${QA_VERSION_CODE} stamped"
-
-      - name: Force persisted QA debug signing in generated Gradle
-        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
-        shell: bash
-        run: |
-          set -euo pipefail
-          node scripts/configure-apois-client-qa-debug-signing.mjs
-
-      - name: Build installable debug APK
-        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd superapp/shell/android
-          chmod +x gradlew
-          # Maven Central sometimes rate-limits CI with HTTP 429.
-          # Retry ONLY that transient failure; preserve genuine compile errors.
-          for attempt in 1 2 3; do
-            set +e
-            ./gradlew clean assembleDebug --no-daemon --stacktrace 2>&1 | tee "/tmp/apois-gradle-${attempt}.log"
-            gradle_status="${PIPESTATUS[0]}"
-            set -e
-            if [ "$gradle_status" -eq 0 ]; then break; fi
-            if [ "$attempt" -eq 3 ] || ! grep -Eq "Received status code 429|HTTP 429|Too Many Requests" "/tmp/apois-gradle-${attempt}.log"; then
-              echo "::error::Android build failed (not a retryable Maven HTTP 429)"
-              exit "$gradle_status"
-            fi
-            sleep "$((15 * attempt))"
-          done
-          cd ../../..
-          mkdir -p build
-          APK="$(find superapp/shell/android/app/build/outputs/apk/debug -name '*.apk' | head -n 1)"
+          echo "[OK] Pinned existing Passenger certificate verified"
+          UNSIGNED=superapp/shell/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          APK=build/APOIS-Cliente-Corridas.apk
+          test -f "$UNSIGNED" && test ! -L "$UNSIGNED" && test ! -e "$APK"
+          SIGNER="$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name apksigner -perm -111 | sort -V | tail -1)"
+          ZIPALIGN="$(dirname "$SIGNER")/zipalign"; test -x "$ZIPALIGN"
+          if "$SIGNER" verify "$UNSIGNED" >/dev/null 2>&1; then exit 1; fi
+          "$ZIPALIGN" -c 4 "$UNSIGNED" >/dev/null
+          "$SIGNER" sign --ks "$KEYSTORE" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v2-signing-enabled true --out "$APK" "$UNSIGNED"
           test -s "$APK"
+
+      - name: Verify signed release identity, manifest and payload
+        if: contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]')
+        env:
+          QA_CERT_EXPECTED_SHA256: ${{ secrets.APOIS_CLIENT_QA_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=build/APOIS-Cliente-Corridas.apk
+          apkanalyzer="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name apkanalyzer | sort -V | tail -1)"
+          "$apkanalyzer" manifest print "$APK" | python3 -I -B "$GITHUB_WORKSPACE/release-check/scripts/qa/verify-passenger-release-bho1094.py" --decoded-manifest
+          unzip -p "$APK" assets/capacitor.config.json | python3 -I -B "$GITHUB_WORKSPACE/release-check/scripts/qa/verify-passenger-release-bho1094.py" --capacitor
           APKSIGNER="$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name apksigner -perm -111 | sort -V | tail -n 1)"
           test -n "$APKSIGNER"
           "$APKSIGNER" verify --verbose "$APK" >/dev/null
@@ -1125,7 +1214,9 @@ jobs:
           echo "[DIAG] Android signer certificate information:"
           printf '%s\n' "$APK_CERT_DETAILS" | grep -Ei 'Signer|certificate' | head -n 8 || true
           APK_CERT="$(printf '%s\n' "$APK_CERT_DETAILS" | grep -Eio '[[:xdigit:]]{64}' | head -n 1 | tr '[:upper:]' '[:lower:]' || true)"
-          QA_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          QA_CERT="$(printf '%s' "$QA_CERT_EXPECTED_SHA256" | tr -cd '[:xdigit:]' | tr '[:upper:]' '[:lower:]')"
+          test "${#QA_CERT}" = 64
+          "$APKSIGNER" verify --verbose "$APK" | grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' >/dev/null
           echo "[DIAG] Expected QA certificate SHA-256: ${QA_CERT:-empty}"
           echo "[DIAG] Actual APK certificate SHA-256: ${APK_CERT:-empty}"
           if [ -z "$APK_CERT" ] || [ "$APK_CERT" != "$QA_CERT" ]; then
@@ -1163,7 +1254,6 @@ jobs:
           echo "[OK] Cliente APK verified after Capacitor packaging: entrypoints, CSS and JS dependency graph"
           rm -rf "$TEMP_APK_ASSETS"
           trap - EXIT
-          cp "$APK" build/APOIS-Cliente-Corridas.apk
           test -s build/APOIS-Cliente-Corridas.apk
           echo "[OK] APK Cliente oficial gerado para entrega privada"
 
