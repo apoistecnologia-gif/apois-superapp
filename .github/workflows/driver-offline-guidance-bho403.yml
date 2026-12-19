@@ -101,7 +101,7 @@ jobs:
           python3 -B scripts/verify-driver-hud-geometry-bho324.candidate.py --test-discovery
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
           test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = ea47d2d2c34a853b202bb324f8052f4978287359
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = ff5851374807e1bb5a9516a216a19aaeb01829f5
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = be7d548ab2a10b9410aa6aeb48dbbd62cf90004e
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           test "$(git hash-object scripts/diagnose-driver-gradle-bho956.py)" = 9945ffc3f03d8000c7f74dd4451652d4749bc0cd
           python3 -I scripts/diagnose-driver-gradle-bho956.py --self-test
@@ -277,12 +277,12 @@ jobs:
               'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
               'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
-              'bho559/insert-driver-contract-bho886.qa.py':'522cbd145f167ad0536bd44157d46fc33b4a53f0',
-              'bho559/insert-driver-contract-bho908.release.py':'ff0f7bbd49c63d2614e2e5f99b05f1003cc8abf4',
+              'bho559/insert-driver-contract-bho886.qa.py':'3255e60e1a8f21a3197d5e7dbd1494d4b1f750cb',
+              'bho559/insert-driver-contract-bho908.release.py':'5655670685abc8e7c508a1e020a0c4e8f78cd69b',
               'apply-driver-reliability-bho964.candidate.mjs':'779150cd88aaf012b015f49a386fc393412ad0f6',
               'verify-corridas-origin-bho993.py':'e2f3fcd08999a3ab79a80ea872931918385e8aba',
-              'shared-map-bho988.test.mjs':'9ac8f058f4ad704e249acde432686277641dc8c9',
-              'apply-shared-map-bho988.candidate.mjs':'0da1308b83805645be516d0ad9ec06ea4437ecf4',
+              'shared-map-bho988.test.mjs':'993cd81423a2aa5d3dab102cdd7d28e83bac0106',
+              'apply-shared-map-bho988.candidate.mjs':'c73f55c13388c9cf41fa2ce553829dc1bf181afe',
               'apply-driver-location-generation-bho979.candidate.mjs':'175d1e1437a47d7b42547e9349519f6dd69955a6',
               'driver-location-generation-bho979.test.mjs':'a50e8254dbe8085f98749b9fd274209cd13f0b83',
               'driver-reliability-bho964.test.mjs':'2a2ae3e5373e7960a884667d11ba895f2eb409c0',
@@ -358,10 +358,10 @@ jobs:
                   if name in ('bho559/insert-driver-contract-bho886.qa.py', 'apply-driver-reliability-bho964.candidate.mjs', 'driver-reliability-bho964.test.mjs', 'driver-gps-recovery-bho968.test.mjs'): input_pin='579ce118ac4cfb6aa84904686c7f0152736748ef'
                   if name in ('apply-driver-location-generation-bho979.candidate.mjs', 'driver-location-generation-bho979.test.mjs'): input_pin='825049d68a52aaf3db551929b7ef352054f25377'
                   if name=='verify-corridas-origin-bho993.py': input_pin='a1bd433bda7aaa43cf0b25afff5c7a7b0d194841'
-                  if name=='shared-map-bho988.test.mjs': input_pin='662af16f0b4d77d3f7a9afded890548d924a4407'
-                  if name=='apply-shared-map-bho988.candidate.mjs': input_pin='662af16f0b4d77d3f7a9afded890548d924a4407'
-                  if name=='bho559/insert-driver-contract-bho886.qa.py': input_pin='662af16f0b4d77d3f7a9afded890548d924a4407'
-                  if name=='bho559/insert-driver-contract-bho908.release.py': input_pin='662af16f0b4d77d3f7a9afded890548d924a4407'
+                  if name=='shared-map-bho988.test.mjs': input_pin='a4f811356703b9902253c1492998d46f41e4515c'
+                  if name=='apply-shared-map-bho988.candidate.mjs': input_pin='a4f811356703b9902253c1492998d46f41e4515c'
+                  if name=='bho559/insert-driver-contract-bho886.qa.py': input_pin='a4f811356703b9902253c1492998d46f41e4515c'
+                  if name=='bho559/insert-driver-contract-bho908.release.py': input_pin='a4f811356703b9902253c1492998d46f41e4515c'
                   if name=='verify-driver-vale-profiles-bho904.qa.mjs': input_pin='dcf82a3fbf8b28c18c34bfa1b80c66ceef9bb6d5'
                   if name=='prepare-driver-active-continuity-pin-bho880.qa.mjs': input_pin='6c777d37b80ff9255834c4eb52f3859432446698'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
@@ -524,7 +524,7 @@ jobs:
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           # Work only from an exact verified copy of the historical web QA recipe.
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = ff5851374807e1bb5a9516a216a19aaeb01829f5
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = be7d548ab2a10b9410aa6aeb48dbbd62cf90004e
           test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = ea47d2d2c34a853b202bb324f8052f4978287359
           test ! -e release/driver-build-request.json
           for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org pay-hml.apoisbrasil.com.br; do
