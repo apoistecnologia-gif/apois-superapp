@@ -1394,7 +1394,7 @@ jobs:
               with op.open(req,timeout=35) as r:
                   need(r.status==200 and r.geturl()==url)
                   return json.loads(r.read(1500000))
-          revision="0630b2b70e7732f4d15f5b0235dffe73760b9daf"
+          revision="d5fd578509d082fb90b590117002f763575075f8"
           pins={
             "bho1047-drive.py": "44ff3b945db04817a9e8dc8a638405c974ad2b79",
             "bho1047-driver.sql": "444ac24bd2a4b702b104c4715bfcaf97945acc40",
@@ -1428,11 +1428,14 @@ jobs:
             "bho990_preflight.py": "5d0a41555996459b17e198c05f5178161e36f08f",
             "bho1071_origin_test.py": "47c93912d63aee61ae41b9bbbe29447672249f2b",
             "bho1072-paired.py": "a886ab7840bdcd1190cee3fb60ac0aedb0002fa5",
-            "bho1069-realtime.py": "6d0589c156ca829f953c0f05e9021563c6fb25fb",
+            "bho1069-realtime.py": "c8265c96f1f67c5609f7435b4f0ca2faf749f906",
             "bho1069-realtime.sql": "1bcc84aad4a31d1c802801f4e8aeabd5c864ecde",
-            "bho1074-passenger.sql": "471d01643f9a97d26122dd2f7326a17037cb16a7",
-            "bho1074-passenger.ts": "59ff23c33076d3c8713506cb162ac2972883fade",
-            "bho1074-passenger.py": "cdbbb3c02a0743c1eb5786a64b69d0be1599bdad"
+            "bho1074-passenger.sql": "5d5f817df08946040a4e67116ac444cc0069a127",
+            "bho1074-passenger.ts": "18f94e06addd7dc51706da591ac24eb432ce3701",
+            "bho1074-passenger.py": "37b3c90fcfc83d35370d72a5ee676c43922f96e2",
+            "bho1081-driver.mjs": "c0288b981618113890afd56115806eb65bea624e",
+            "passenger-session-bho963.mjs": "ea3acb96831bbd2640e242e02f231610e5b680f9",
+            "apply-driver-reliability-bho964.candidate.mjs": "779150cd88aaf012b015f49a386fc393412ad0f6"
           }
           try:
               repo=get('')
