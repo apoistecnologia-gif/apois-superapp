@@ -167,10 +167,10 @@ jobs:
               'driver-finish-composition-bho535.test.mjs':'97bae54d2e576bcf1bf0ea20bdbb766c5d0edfe6',
               'bho559/driver-finish-dual-edge-bho561.test.mjs':'f71aaa92baa958dc4e4046bbd5a15575a22b1f09',
               'bho559/driver-finish-redispatch.compat.candidate.ts':'273cc5167dd1f10988e1ca44cf9109c80100c791',
-              'bho559/insert-driver-contract-bho908.release.py':'ff0f7bbd49c63d2614e2e5f99b05f1003cc8abf4',
+              'bho559/insert-driver-contract-bho908.release.py':'5655670685abc8e7c508a1e020a0c4e8f78cd69b',
               'apply-driver-reliability-bho964.candidate.mjs':'779150cd88aaf012b015f49a386fc393412ad0f6',
               'verify-corridas-origin-bho993.py':'e2f3fcd08999a3ab79a80ea872931918385e8aba',
-              'apply-shared-map-bho988.candidate.mjs':'0da1308b83805645be516d0ad9ec06ea4437ecf4',
+              'apply-shared-map-bho988.candidate.mjs':'c73f55c13388c9cf41fa2ce553829dc1bf181afe',
               'apply-driver-location-generation-bho979.candidate.mjs':'175d1e1437a47d7b42547e9349519f6dd69955a6',
               'apply-driver-dedicated-menu-profile-bho845.candidate.mjs':'6c23a42efe95f2d38e093d950e84c0f6c6769de3',
               'apply-driver-dedicated-backdrop-bho863.candidate.mjs':'f8781bb714e3b579c5ebd302a39483f9cbb0cad3',
@@ -235,8 +235,8 @@ jobs:
                   if name in ('bho559/insert-driver-contract-bho908.release.py', 'apply-driver-reliability-bho964.candidate.mjs'): input_pin='579ce118ac4cfb6aa84904686c7f0152736748ef'
                   if name in ('apply-driver-location-generation-bho979.candidate.mjs',): input_pin='825049d68a52aaf3db551929b7ef352054f25377'
                   if name=='verify-corridas-origin-bho993.py': input_pin='a1bd433bda7aaa43cf0b25afff5c7a7b0d194841'
-                  if name=='bho559/insert-driver-contract-bho908.release.py': input_pin='662af16f0b4d77d3f7a9afded890548d924a4407'
-                  if name=='apply-shared-map-bho988.candidate.mjs': input_pin='662af16f0b4d77d3f7a9afded890548d924a4407'
+                  if name=='bho559/insert-driver-contract-bho908.release.py': input_pin='a4f811356703b9902253c1492998d46f41e4515c'
+                  if name=='apply-shared-map-bho988.candidate.mjs': input_pin='a4f811356703b9902253c1492998d46f41e4515c'
                   item=get('/contents/scripts/bho435-candidate/'+name+'?ref='+input_pin)
                   if item.get('type')!='file' or item.get('encoding')!='base64' or item.get('sha')!=sha: raise ValueError()
                   raw=base64.b64decode(''.join(item['content'].split()),validate=True)
@@ -317,7 +317,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = f23d24105bd4042f93d286fa78e421640aff8a4b
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = ea47d2d2c34a853b202bb324f8052f4978287359
           test "$(git hash-object scripts/diagnose-driver-gradle-bho956.py)" = 9945ffc3f03d8000c7f74dd4451652d4749bc0cd
           python3 -I scripts/diagnose-driver-gradle-bho956.py --self-test
           node --test "$RUNNER_TEMP/pay609-private/pay630-release-gate.test.mjs"

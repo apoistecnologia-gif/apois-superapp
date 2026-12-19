@@ -97,6 +97,66 @@ def contents(path):
     return ([b.decode() for n,b in entries if n.endswith(".js")],
             [b.decode() for n,b in entries if n.endswith(".css")])
 
+# BHO1035: the same discovery function is exercised by the offline preflight and Chrome.
+CDP_DISCOVERY = r'''async function discoverPage(port,read,wait,alive){
+  if(!Number.isInteger(port)||port<1||port>65535) throw Error('port');
+  const address='127.0.0.1:'+port;
+  // Chrome may write DevToolsActivePort before it publishes the blank tab.
+  // Only discovery can wait; never replay a WebSocket, navigation or assertion.
+  for(let i=0;i<12;i++){
+    if(!alive()) throw Error('closed');
+    let targets;
+    try { targets=await read('http://'+address+'/json/list'); }
+    catch { targets=null; }
+    if(targets!==null&&!Array.isArray(targets)) throw Error('targets');
+    const page=targets?.find(t=>t?.type==='page'&&t.url==='about:blank');
+    if(page?.webSocketDebuggerUrl){
+      if(typeof page.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(page.id)||
+         page.webSocketDebuggerUrl!=='ws://'+address+'/devtools/page/'+page.id)
+        throw Error('unexpected socket');
+      return page;
+    }
+    if(i<11) await wait(150);
+  }
+  throw Error('no page');
+}
+'''
+
+def test_discovery():
+    script = CDP_DISCOVERY + r'''async function testDiscovery(discoverPage){
+  const page={type:'page',url:'about:blank',id:'A1b2',webSocketDebuggerUrl:'ws://127.0.0.1:9900/devtools/page/A1b2'};
+  const always=()=>true;
+  let passed=0;
+  async function check(seq,limit,reason='',alive=always,port=9900){
+    let count=0,result,err='';
+    try{
+      result=await discoverPage(port,async url=>{
+        if(url!=='http://127.0.0.1:9900/json/list')throw Error('bad address');
+        const item=seq[count++]??[];
+        if(item==='busy')throw Error('not ready');
+        return item;
+      },async()=>{},alive);
+    }catch(e){err=e.message}
+    if(count!==limit||err!==reason||(!reason&&result!==page))throw Error('discovery case '+passed);
+    passed++;
+  }
+  await check([[page]],1);
+  await check([[],[{...page,type:'worker'}],[page]],3);
+  await check(['busy',[page]],2);
+  await check([[]],12,'no page');
+  await check([[{...page,url:'chrome://version'}]],12,'no page');
+  await check([[{...page,id:'../bad'}]],1,'unexpected socket');
+  await check([[{...page,webSocketDebuggerUrl:page.webSocketDebuggerUrl.replace('9900','9901')}]],1,'unexpected socket');
+  await check([{}],1,'targets');
+  await check([],0,'closed',()=>false);
+  await check([],0,'port',always,99999);
+  return passed;
+}
+if(await testDiscovery(discoverPage)!==10) throw Error('case count');
+'''
+    subprocess.run(['node','--input-type=module','-'],input=script.encode('utf-8'),check=True,timeout=10)
+    print('BHO1035_CDP_DISCOVERY_10_OK')
+
 def verify(path):
     verify_compat(path)
     js,css=contents(path)
@@ -139,7 +199,58 @@ def verify(path):
         page.write_text("<!doctype html><html><head><meta charset='utf-8'></head><body>"+"".join(frames)+script+"</body></html>")
         # CDP reads the live DOM rather than relying on dump-dom virtual time.
         runner=pathlib.Path(temp)/"geometry.mjs"
-        runner.write_text("\nimport {spawn} from \"node:child_process\";\nimport {readFile} from \"node:fs/promises\";\nimport {join} from \"node:path\";\nconst [chrome,profile,url]=process.argv.slice(2);\nconst child=spawn(chrome,[\"--headless\",\"--no-sandbox\",\"--disable-gpu\",\"--disable-dev-shm-usage\",\"--disable-background-networking\",\"--host-resolver-rules=MAP * ~NOTFOUND\",\"--no-first-run\",\"--no-default-browser-check\",\"--remote-debugging-port=0\",\"--user-data-dir=\"+profile,\"about:blank\"],{stdio:[\"ignore\",\"ignore\",\"pipe\"]});\nlet spawnFailed=false,diagnostic=\"NONE\";\nchild.on(\"error\",()=>{spawnFailed=true;diagnostic=\"SPAWN_ERROR\";});\nchild.stderr?.on(\"data\",chunk=>{\n const msg=String(chunk);\n // Never emit raw Chrome logs, paths, URLs, or command arguments.\n if(/error while loading shared libraries|cannot open shared object file/i.test(msg))diagnostic=\"MISSING_LIBRARY\";\n else if(/no space left on device|disk quota exceeded/i.test(msg))diagnostic=\"DISK\";\n else if(/resource temporarily unavailable|cannot allocate memory|out of memory|pthread_create/i.test(msg))diagnostic=\"RESOURCE\";\n else if(/permission denied|operation not permitted/i.test(msg)&&diagnostic===\"NONE\")diagnostic=\"PERMISSION\";\n});\nlet socket;\nconst sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));\nlet stage=\"CHROME_START\";\ntry{\n let port;\n for(let i=0;i<220;i++){\n  if(spawnFailed||child.exitCode!==null||child.signalCode!==null){if(diagnostic===\"NONE\")diagnostic=\"EARLY_EXIT\";throw Error(\"chrome exited\");}\n  try{port=Number((await readFile(join(profile,\"DevToolsActivePort\"),\"utf8\")).split(\"\\n\")[0]);if(port>0)break;}catch{}\n  await sleep(100);\n }\n if(!port){if(diagnostic===\"NONE\")diagnostic=\"PORT_TIMEOUT\";throw Error(\"no port\");}\n stage=\"CDP_CONNECT\";\n const targets=await (await fetch(\"http://127.0.0.1:\"+port+\"/json/list\",{signal:AbortSignal.timeout(3000)})).json();\n const target=targets.find(t=>t.type===\"page\");\n if(!target)throw Error(\"no page\");\n socket=new WebSocket(target.webSocketDebuggerUrl);\n await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(\"socket timeout\")),5000);socket.onopen=()=>{clearTimeout(timer);resolve()};socket.onerror=()=>{clearTimeout(timer);reject(Error(\"socket error\"))};});\n let id=0;const pending=new Map();\n socket.onmessage=e=>{const message=JSON.parse(e.data);const p=pending.get(message.id);if(p){pending.delete(message.id);clearTimeout(p.timer);message.error?p.reject(Error(\"cdp error\")):p.resolve(message.result);}};\n const send=(method,params={})=>new Promise((resolve,reject)=>{const key=++id;const timer=setTimeout(()=>{pending.delete(key);reject(Error(\"cdp timeout\"));},5000);pending.set(key,{resolve,reject,timer});socket.send(JSON.stringify({id:key,method,params}));});\n stage=\"CDP_NAVIGATE\";\n await send(\"Page.enable\");const nav=await send(\"Page.navigate\",{url});if(nav.errorText)throw Error(\"navigation\");\n stage=\"CDP_GEOMETRY_RESULT\";\n for(let i=0;i<200;i++){\n  const result=await send(\"Runtime.evaluate\",{expression:\"document.body?.dataset.result || ''\",returnByValue:true});\n  const value=result.result?.value;\n  if(typeof value===\"string\"&&/^(?:BHO324_BROWSER_GEOMETRY_(?:OK|FAILED)|BHO337_GEOMETRY_(?:PICKUP|TRIP)_(?:320|360|412|540|800)_(?:BASE|OVERRIDE))$/.test(value)){process.stdout.write(value);process.exitCode=value.endsWith(\"_OK\")?0:1;stage=\"DONE\";break;}\n  await sleep(100);\n }\n if(stage!==\"DONE\")throw Error(\"no result\");\n}catch{if(stage===\"CHROME_START\")process.stderr.write(\"BHO424_CHROME_\"+(diagnostic===\"NONE\"?\"UNKNOWN\":diagnostic)+\"\\n\");process.stdout.write(\"BHO328_\"+stage+\"_FAILED\");process.exitCode=1;}\nfinally{try{socket?.close();}catch{}if(child.exitCode===null&&child.signalCode===null){const closed=new Promise(resolve=>child.once(\"close\",resolve));child.kill(\"SIGTERM\");await Promise.race([closed,sleep(3000)]);if(child.exitCode===null&&child.signalCode===null){child.kill(\"SIGKILL\");await Promise.race([closed,sleep(3000)]);}}}\n")
+        runner.write_text(CDP_DISCOVERY + r'''
+import {spawn} from "node:child_process";
+import {readFile} from "node:fs/promises";
+import {join} from "node:path";
+const [chrome,profile,url]=process.argv.slice(2);
+const child=spawn(chrome,["--headless","--no-sandbox","--disable-gpu","--disable-dev-shm-usage","--disable-background-networking","--host-resolver-rules=MAP * ~NOTFOUND","--no-first-run","--no-default-browser-check","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe"]});
+let spawnFailed=false,diagnostic="NONE";
+child.on("error",()=>{spawnFailed=true;diagnostic="SPAWN_ERROR";});
+child.stderr?.on("data",chunk=>{
+ const msg=String(chunk);
+ // Never emit raw Chrome logs, paths, URLs, or command arguments.
+ if(/error while loading shared libraries|cannot open shared object file/i.test(msg))diagnostic="MISSING_LIBRARY";
+ else if(/no space left on device|disk quota exceeded/i.test(msg))diagnostic="DISK";
+ else if(/resource temporarily unavailable|cannot allocate memory|out of memory|pthread_create/i.test(msg))diagnostic="RESOURCE";
+ else if(/permission denied|operation not permitted/i.test(msg)&&diagnostic==="NONE")diagnostic="PERMISSION";
+});
+let socket;
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+let stage="CHROME_START";
+try{
+ let port;
+ for(let i=0;i<220;i++){
+  if(spawnFailed||child.exitCode!==null||child.signalCode!==null){if(diagnostic==="NONE")diagnostic="EARLY_EXIT";throw Error("chrome exited");}
+  try{port=Number((await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]);if(port>0)break;}catch{}
+  await sleep(100);
+ }
+ if(!port){if(diagnostic==="NONE")diagnostic="PORT_TIMEOUT";throw Error("no port");}
+ stage="CDP_DISCOVERY";
+ const target=await discoverPage(port,async address=>{
+  const response=await fetch(address,{redirect:'error',signal:AbortSignal.timeout(1200)});
+  if(!response.ok)throw Error('not ready');
+  return response.json();
+ },sleep,()=>!spawnFailed&&child.exitCode===null&&child.signalCode===null);
+ stage="CDP_CONNECT";
+ socket=new WebSocket(target.webSocketDebuggerUrl);
+ await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("socket timeout")),5000);socket.onopen=()=>{clearTimeout(timer);resolve()};socket.onerror=()=>{clearTimeout(timer);reject(Error("socket error"))};});
+ let id=0;const pending=new Map();
+ socket.onmessage=e=>{const message=JSON.parse(e.data);const p=pending.get(message.id);if(p){pending.delete(message.id);clearTimeout(p.timer);message.error?p.reject(Error("cdp error")):p.resolve(message.result);}};
+ const send=(method,params={})=>new Promise((resolve,reject)=>{const key=++id;const timer=setTimeout(()=>{pending.delete(key);reject(Error("cdp timeout"));},5000);pending.set(key,{resolve,reject,timer});socket.send(JSON.stringify({id:key,method,params}));});
+ stage="CDP_NAVIGATE";
+ await send("Page.enable");const nav=await send("Page.navigate",{url});if(nav.errorText)throw Error("navigation");
+ stage="CDP_GEOMETRY_RESULT";
+ for(let i=0;i<200;i++){
+  const result=await send("Runtime.evaluate",{expression:"document.body?.dataset.result || ''",returnByValue:true});
+  const value=result.result?.value;
+  if(typeof value==="string"&&/^(?:BHO324_BROWSER_GEOMETRY_(?:OK|FAILED)|BHO337_GEOMETRY_(?:PICKUP|TRIP)_(?:320|360|412|540|800)_(?:BASE|OVERRIDE))$/.test(value)){process.stdout.write(value);process.exitCode=value.endsWith("_OK")?0:1;stage="DONE";break;}
+  await sleep(100);
+ }
+ if(stage!=="DONE")throw Error("no result");
+}catch{if(stage==="CHROME_START")process.stderr.write("BHO424_CHROME_"+(diagnostic==="NONE"?"UNKNOWN":diagnostic)+"\n");process.stdout.write("BHO328_"+stage+"_FAILED");process.exitCode=1;}
+finally{try{socket?.close();}catch{}if(child.exitCode===null&&child.signalCode===null){const closed=new Promise(resolve=>child.once("close",resolve));child.kill("SIGTERM");await Promise.race([closed,sleep(3000)]);if(child.exitCode===null&&child.signalCode===null){child.kill("SIGKILL");await Promise.race([closed,sleep(3000)]);}}}
+''',encoding='utf-8')
         node=shutil.which("node")
         assert node,"BHO328_NODE_REQUIRED"
         try:
@@ -162,7 +273,7 @@ def verify(path):
                 raise AssertionError("BHO328_CDP_PROCESS_TIMEOUT") from None
             report_launch_diagnostic(proc)
             code=proc.stdout.decode(errors="replace").strip()
-        allowed={"BHO328_CHROME_START_FAILED","BHO328_CDP_CONNECT_FAILED","BHO328_CDP_NAVIGATE_FAILED","BHO328_CDP_GEOMETRY_RESULT_FAILED","BHO324_BROWSER_GEOMETRY_FAILED"}
+        allowed={"BHO328_CHROME_START_FAILED","BHO328_CDP_DISCOVERY_FAILED","BHO328_CDP_CONNECT_FAILED","BHO328_CDP_NAVIGATE_FAILED","BHO328_CDP_GEOMETRY_RESULT_FAILED","BHO324_BROWSER_GEOMETRY_FAILED"}
         assert proc.returncode==0 and code=="BHO324_BROWSER_GEOMETRY_OK",code if code in allowed or re.fullmatch(r"BHO337_GEOMETRY_(?:PICKUP|TRIP)_(?:320|360|412|540|800)_(?:BASE|OVERRIDE)",code) else "BHO328_CDP_UNEXPECTED_RESULT"
     print("BHO324_COMPILED_HUD_FULL_WIDTH_10_CASES_OK_NOT_PHYSICAL_APPROVAL")
     print("BHO390_COMPILED_IDLE_CONTROLS_15_CASES_OK_NOT_PHYSICAL_APPROVAL")
@@ -170,7 +281,8 @@ def verify(path):
 if __name__=="__main__":
     assert len(sys.argv)==2 or (len(sys.argv)==3 and sys.argv[1]=="--install-compat")
     try:
-        if len(sys.argv)==3:install_compat(pathlib.Path(sys.argv[2]))
+        if sys.argv[1:]==["--test-discovery"]:test_discovery()
+        elif len(sys.argv)==3:install_compat(pathlib.Path(sys.argv[2]))
         else:verify(pathlib.Path(sys.argv[1]))
     except AssertionError as e:
         code=str(e)
