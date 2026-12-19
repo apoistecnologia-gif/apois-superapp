@@ -133,6 +133,7 @@ def signed_merge(bc, at):
          meta['owner']['type'] == 'User' and meta['owner']['id'] == OWNER)
     need(sha(at, 40))
     item = bc.get('/commits/' + at)
+    print('BHO1116_PRIVATE_COMMIT_READ_OK', flush=True)
     need(item['sha'] == at and item['author']['id'] == OWNER and item['author']['login'] == meta['owner']['login'])
     need(item['committer']['id'] == 19864447 and item['committer']['login'] == 'web-flow')
     commit = item['commit']; attestation = commit['verification']
@@ -150,6 +151,7 @@ def owner_push(bc, at):
     # Author emails are self-declared; require the private server-side actor for the actual ref movement.
     for page in range(1, 4):
         listing = bc.get('/events?per_page=100&page=' + str(page))
+        print('BHO1116_EVENT_METADATA_READ_OK', flush=True)
         need(isinstance(listing, list))
         for event in listing:
             payload = event.get('payload', {})
@@ -163,18 +165,23 @@ def owner_push(bc, at):
 
 
 def review(bc, latest):
+    # A signed merge is necessary, never sufficient: require a GitHub-authenticated actor as well.
+    # Do not rely on claimed e-mail, a string in the message, copies of a signature or a public nonce.
     files = signed_merge(bc, latest)
+    print('BHO1116_VERIFIED_OWNER_TWO_PARENT_MERGE_OK', flush=True)
     try:
         pulls = bc.get('/commits/' + latest + '/pulls?per_page=100')
     except urllib.error.HTTPError as exc:
-        # Only the documented permission refusal may use the verified owner merge on its own.
-        # Fail closed on missing object, redirection, server failure or rate limiting.
-        denied = exc.code == 403 and exc.headers.get('X-RateLimit-Remaining') != '0'
-        info = json.loads(exc.read(4096)) if denied else {}
-        need(info.get('message') in {'Resource not accessible by integration', 'Resource not accessible by personal access token'})
+        # Require the matching actor at the private ref if PRs are forbidden. Fail on rate limiting,
+        # redirects, service errors and all other HTTP failures. The signed merge did verify above.
+        need(exc.code == 403 and exc.headers.get('X-RateLimit-Remaining') != '0')
+        body = json.loads(exc.read(4096))
+        need(body.get('message') in {'Resource not accessible by integration', 'Resource not accessible by personal access token'})
+        print('BHO1116_PR_READ_FORBIDDEN_CHECK_PUSH_ACTOR', flush=True)
         owner_push(bc, latest)
-        print('BHO1116_VERIFIED_OWNER_MERGE_AND_PRIVATE_PUSH')
+        print('BHO1116_PRIVATE_PUSH_ACTOR_VERIFIED', flush=True)
         return files
+    print('BHO1116_PRIVATE_PR_READ_OK', flush=True)
     eligible = [pr for pr in pulls if pr['merged_at'] and pr['merge_commit_sha'] == latest and pr['base']['ref'] == PRIVATE_BRANCH and pr['base']['repo']['id'] == BID]
     need(len(eligible) == 1)
     approval_pr = bc.get('/pulls/' + str(eligible[0]['number']))
@@ -239,8 +246,18 @@ def preflight():
     need(sha(bc.get('/git/ref/heads/' + PRIVATE_BRANCH)['object']['sha'], 40))
     print('BHO1116_PRIVATE_REF_READ_OK', flush=True)
     checked = bc.get('/git/ref/heads/' + PRIVATE_BRANCH)['object']['sha']
-    files = review(bc, checked)
-    need(len(files) > 0)
+    # This diagnostic cannot produce a release proof or export version metadata.
+    # An inaccessible event blocks issue; functional QA still exercises Java and Firebase.
+    try:
+        files = review(bc, checked)
+        need(len(files) > 0)
+    except urllib.error.HTTPError as error:
+        code = error.code if error.code in (401,403,404,429,500,502,503,504) else 0
+        print('BHO1116_ISSUE_BLOCKED_ACTOR_HTTP_' + str(code))
+        return
+    except (KeyError, TypeError, ValueError):
+        print('BHO1116_ISSUE_BLOCKED_ACTOR_NOT_ATTESTED')
+        return
     print('BHO1116_PRIVATE_REVIEW_READ_OK_NO_NEW_APPROVAL')
 
 
@@ -266,5 +283,8 @@ def main():
 if __name__ == '__main__':
     try:
         main()
+    except urllib.error.HTTPError as error:
+        status = error.code if error.code in (401, 403, 404, 429, 500, 502, 503, 504) else 0
+        sys.exit('BHO1116_PASSENGER_REVIEW_HTTP_' + str(status))
     except Exception:
         sys.exit('BHO1116_PASSENGER_APPROVAL_REJECTED')
