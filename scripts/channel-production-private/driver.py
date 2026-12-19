@@ -1,0 +1,95 @@
+"""Re-use BHO279/BHO324 checked inputs; separate preflight from the issue-only tail."""
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from recipe import NEW, OLD, PROFILE, commands, cut, main, need, one, pinned
+
+PIN = '4b0b8342f9539f2f71902f6d5976e7d04c61ae70'
+ASSETS = 'a852e26213734d7633d4451abf497729bff87f1b'
+ALLOC = '100297d48263c2d519c665a967e19c2924cbfa2e'
+PROOF = 'official-driver-production-private-allocation.json'
+PREFIX = 'apois-driver-production-private-'
+RECEIPT = 'official-driver-production-private-unsigned'
+
+
+def ingredients(recipe, issue):
+    code = commands(recipe, 'Retrieve allowlisted private inputs through read-only REST')
+    old_alloc = "    'verify-official-driver-allocation-bho279.py':'9a61512466ec970a26cfb77ad566896240824ec1',\n"
+    code = one(code, old_alloc, "    'verify_allocation.py':'" + ALLOC + "',\n" if issue else '')
+    code = one(code, "'verify-final-driver-corrections-bho349.candidate.py':'7f13977050a6de0e473bdc8dad171833b0984e3e'",
+               "'assets.py':'" + ASSETS + "'")
+    code = cut(code, '    selected_pin = ', '    if not item or ', '''    is_profile = name in ('assets.py', 'verify_allocation.py')
+    selected_pin = 'PIN_HERE' if is_profile else newer_pin if name == 'android-unsigned-driver.candidate.init.gradle' else pin
+    path = 'driver-private-production-v1/' + name if is_profile else name
+    item = content if name == 'source-lock.json' else get('/contents/scripts/'+path+'?ref='+selected_pin,'PINNED_FILE')
+'''.replace('PIN_HERE', PIN))
+    code = cut(code, '# Verify the official immutable claim', '# Same reviewed input functions',
+               'python3 -I -B build-center/scripts/verify_allocation.py\n' if issue else '')
+    need(('verify_allocation.py\n' in code) == issue)
+    return code
+
+
+def web_overlay():
+    # Executed at the very end of the generated web recipe after its two-pass integrity checks.
+    return r'''phase=private-map-source
+python3 -I -B - "$stage/.apois-qa307-vps-web.sh" <<'BHO1115WEB'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text()
+anchor = 'bun run typecheck\necho BHO300_STEP_WEB_BUILD\nnpm run build:motorista\n'
+old = 'grep -R -Fq "cartografia-hml.apoisbrasil.com.br" dist/client/assets'
+if s.count(anchor) != 2 or s.count(old) != 1 or s.index(old) < s.rindex(anchor):
+    raise SystemExit('BHO1115_WEB_ORDER')
+at = s.rindex(anchor)
+add = 'python3 -I -B "$GITHUB_WORKSPACE/scripts/channel-production-private/profile.py" source driver "$MOTORISTA" >&3\n'
+s = s[:at] + add + s[at:]
+p.write_text(s.replace(old, old.replace('cartografia-hml.', 'cartografia.')))
+BHO1115WEB
+'''
+
+
+def build(mode):
+    issue = mode == 'issue'
+    wf = pinned('.github/workflows/driver-authorized-encrypted-bho279.yml', 'abab81d3c08e452e47b0950a637c94d445d8ce42')
+    code = pinned('scripts/assemble-refined-driver-bho324.candidate.sh', 'a5dc6e3dbc7f9216c62d2ea5ec0184b2912a0730')
+    if issue:
+        code = one(code, 'official-driver-allocation.json', PROOF)
+        code = one(code, 'official-driver-hml-allocation-verified', 'official-driver-production-private-allocation-verified')
+        code = one(code, '14035<a["version_code"]', '14048<a["version_code"]')
+        code = one(code, "b'" + OLD + "'", "b'" + NEW + "'")
+        code = one(code, 'phase=encrypted-handoff\n', 'phase=private-apk\npython3 -I -B ' + PROFILE + ' apk driver "$apk" >&3\nphase=encrypted-handoff\n')
+        code = one(code, 'official-driver-hml-unsigned', RECEIPT)
+        code = one(code, 'apois-driver-hml-encrypted', PREFIX + 'encrypted')
+    else:
+        # No allocation, claim, keystore, package or private delivery command in QA.
+        code = cut(code, '# Only an official, read-only verified receipt', 'case "${CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY',
+                   '''test -z "${APOIS_DRIVER_REQUEST:-}"
+test -z "${APOIS_DRIVER_JOURNAL_SHA256:-}"
+export PARTNER_VERSION_CODE=1 PARTNER_VERSION_NAME=0.0.0-qa
+''')
+        at = 'phase=authorized-final-assembly\n'
+        need(code.count(at) == 1)
+        code = code[:code.index(at)] + 'echo BHO1115_DRIVER_PRECHECK_OK_NO_APK >&3\n'
+        need(not any(x in code for x in (':app:assemble', ':app:package', 'openssl cms', 'official-driver-allocation', 'driver.cms')))
+    code = one(code, OLD + ' maps.googleapis.com', OLD + ' ' + NEW + ' maps.googleapis.com')
+    code = one(code, 'unset BHO219_STAGE\n', 'unset BHO219_STAGE\n' + web_overlay())
+    code = one(code, 'phase=shell-validation\n', 'phase=shell-validation\npython3 -I -B ' + PROFILE + ' bundle driver superapp/partner-shell/dist/modules/motorista >&3\n')
+    code = one(code, '--compile-enabled\n', '--disabled\npython3 -I -B ' + PROFILE + ' native driver superapp/partner-shell/android >&3\n')
+    code = one(code, ':app:compileReleaseJavaWithJavac ', ':app:processReleaseGoogleServices :app:compileReleaseJavaWithJavac ')
+    code = one(code, 'phase=native-asset-validation\n', 'phase=native-asset-validation\npython3 -I -B ' + PROFILE + ' resources driver "$APOIS_DRIVER_ANDROID_ROOT/app" >&3\n')
+    need(code.count('7f13977050a6de0e473bdc8dad171833b0984e3e') == (2 if issue else 1))
+    code = code.replace('7f13977050a6de0e473bdc8dad171833b0984e3e', ASSETS).replace('verify-final-driver-corrections-bho349.candidate.py', 'assets.py')
+    return {
+        'ingredients': ingredients(wf, issue),
+        'overlays': commands(wf, 'Stage only pinned reviewed Motorista contract files'),
+        'sources': commands(wf, 'Checkout exact public sources'),
+        'assemble': code,
+    }
+
+
+if __name__ == '__main__':
+    try:
+        main(build)
+    except Exception:
+        raise SystemExit('BHO1115_DRIVER_RECIPE_REJECTED') from None
