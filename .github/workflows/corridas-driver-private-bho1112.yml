@@ -34,99 +34,159 @@ jobs:
           pins={
             "001.sql": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "ledger/neon/001-reservation-ledger.sql",
               "ebf757ed76ceeee07f122b0df11919bcee15b465"
             ],
             "002.sql": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "ledger/neon/002-historical-github-guards.sql",
               "607e833e770b431f29e00a8490dab8f3292c3a6c"
             ],
             "004.sql": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "ledger/neon/004-checkpoint-snapshot-hardening.candidate.sql",
               "c6876c429979d41b1463b23a99613b830aa2dd6a"
             ],
             "005.sql": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "ledger/neon/005-broker-checked-allocation.candidate.sql",
               "9d86a9b0fb668db486f0437b15f84ca23bdde70f"
             ],
             "007.sql": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "ledger/neon/007-release-broker-readonly-bho277.sql",
               "e432e2af5e4df3872e8db6ca6188e56d0827adf4"
             ],
             "008.sql": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "ledger/neon/008-managed-broker-login-bho278.sql",
               "04e04d85e1f45c0124e49722a11d12c79739fd36"
             ],
             "010.sql": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "ledger/neon/010-driver-standing-authorization-bho322.sql",
               "d9a086ab7d2a4066759d18dc496b591524335433"
             ],
             "011.down.sql": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "ledger/neon/011-driver-private-bho1111.down.sql",
               "77e2426e7d8beb734ef44dcc40658861bdda662f"
             ],
             "011.sql": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "ledger/neon/011-driver-private-bho1111.sql",
               "dea74f588746af33b963702499b72b36c6517455"
             ],
+            "apk_profile.py": [
+              "b",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/apk_profile.py",
+              "a663348031baa5dbf8eaea09522e7f73032c0b03"
+            ],
             "assets.py": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "scripts/driver-private-production-v1/assets.py",
               "a852e26213734d7633d4451abf497729bff87f1b"
             ],
+            "controller.py": [
+              "b",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/controller.py",
+              "0a3be643dd4e90e7812523ceeb6d8aeafcfafbe8"
+            ],
+            "deliver.py": [
+              "b",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/deliver.py",
+              "b73fac617a3b1558f60e660001a4a760bb024ed7"
+            ],
             "envelope.py": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "scripts/driver-private-production-v1/envelope.py",
               "6d23c296b15ebe6766e06037b7ac745684d28751"
             ],
+            "gateway.py": [
+              "b",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/gateway.py",
+              "798e87648a46641efde43444f4e8a3471420ee0a"
+            ],
             "manifest.py": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "scripts/driver-private-production-v1/manifest.py",
               "85fafc3bbc58e8df80f47f268f5e6d0e762acd64"
             ],
+            "policy.py": [
+              "b",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/policy.py",
+              "b8e59421257ee15a2c08fc171e714a12fd3d6e5d"
+            ],
             "receive.py": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "scripts/driver-private-production-v1/receive.py",
               "9ddd7b0557eb30c0ec9d4ae02e9de65266396cce"
             ],
+            "sign.py": [
+              "b",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/sign.py",
+              "3c5f56a9c4b855067abbc20fc05826ef7355bec0"
+            ],
+            "test_controller.py": [
+              "b",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/test_controller.py",
+              "2b3057ccbdb04f3986139f26b4ad14f64be19be0"
+            ],
             "test_pg17.py": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "scripts/driver-private-production-v1/test_pg17.py",
               "45c0a0497a9b309d78816283f8875950a7d9dca2"
             ],
             "test_private.py": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "scripts/driver-private-production-v1/test_private.py",
               "e114458d9290efaa20fba391d3a5e5907271000a"
             ],
             "verify_allocation.py": [
               "b",
-              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
               "scripts/driver-private-production-v1/verify_allocation.py",
               "100297d48263c2d519c665a967e19c2924cbfa2e"
+            ],
+            "worker.py": [
+              "b",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/worker.py",
+              "713fa0cfe1f1e924fe77fabe064c6d45174544f8"
+            ],
+            "control-bho360.py": [
+              "b",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/bho360-candidate/control-bho360.py",
+              "e1fc44aae859fc792ab2b110f8bd1e5b86888b58"
+            ],
+            "release-control-bho360.py": [
+              "b",
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/bho360-candidate/release-control-bho360.py",
+              "cea24890072f4e237dbe564ed22d8caac1c7095c"
             ]
           }
           def get(repo,suffix):
@@ -150,7 +210,7 @@ jobs:
                       with (d/name).open('xb') as local:need(local.write(raw)==len(raw))
                   del key
                   clean={"PATH":"/usr/bin:/bin","LC_ALL":"C"}
-                  tests={"test_private.py":["BHO1110_PRIVATE_OFFLINE_GUARDS_OK_NO_APK",24],"test_pg17.py":["BHO1111_PG17_FIXTURE_REMOVED_NO_EXTERNAL_DB",230]}
+                  tests={"test_private.py":["BHO1110_PRIVATE_OFFLINE_GUARDS_OK_NO_APK",24],"test_pg17.py":["BHO1111_PG17_FIXTURE_REMOVED_NO_EXTERNAL_DB",230],"test_controller.py":["BHO1112_OFFLINE_MAILBOX_POLICY_JOURNAL_AND_SIGNER_OK_NO_EMISSION",25]}
                   for name,(marker,secs) in tests.items():
                       result=subprocess.run([sys.executable,'-I','-B',str(d/name)],cwd=d,env=clean,text=True,capture_output=True,timeout=secs)
                       for line in result.stdout.splitlines():
