@@ -1,0 +1,130 @@
+name: APOIS Corridas - QA de sessões e cotas cartográficas em PG17 isolado
+on:
+  push:
+    branches: [hml/vps-cartography-apps-20261201]
+    paths: [.github/workflows/cartografia-producao-bho1125.yml]
+permissions: {}
+jobs:
+  isolated-prod-maps-contracts:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false && !contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]') && !contains(github.event.head_commit.message, '[apois-corridas-hml-lab]') && !contains(github.event.head_commit.message, '[apois-corridas-isolated-qa]') && github.event.created == false && github.actor_id == '341550645' && github.event.after == github.sha && github.event.head_commit.id == github.sha && !contains(github.event.head_commit.message, '[apois-parity-cash-qa]') && contains(github.event.head_commit.message, '[apois-prod-edge-sql-qa]') }}
+    environment: apois-public-qa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    permissions:
+      contents: read
+    steps:
+      - name: Check immutable inputs, offline gateway and disposable PostgreSQL 17
+        shell: bash
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -I -B - <<'PY'
+          import hashlib,re,json,os,pathlib,subprocess,sys,tempfile,urllib.request
+          class Closed(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):return None
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),Closed())
+          def need(value):
+              if not value: raise ValueError('input')
+          root=pathlib.Path(os.environ['RUNNER_TEMP']).resolve(strict=True)
+          need(os.environ['RUNNER_ENVIRONMENT']=='github-hosted' and os.geteuid()!=0)
+          key=os.environ.pop('QA_READ')
+          repos={'b':'apois-build-center','s':'apois-superapp'}
+          pins={
+            "index.ts": [
+              "b",
+              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "scripts/cartography-production-v1/index.ts",
+              "0175c6f3ebd1471a9e60b93657a4a942f961abbf"
+            ],
+            "cartography-access-bootstrap.mjs": [
+              "b",
+              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "scripts/cartography-production-v1/cartography-access-bootstrap.mjs",
+              "c82a169a890b84897ef5c97da596bf6900716d9d"
+            ],
+            "cartography-access-edge.mjs": [
+              "b",
+              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "scripts/cartography-production-v1/cartography-access-edge.mjs",
+              "9184c8189da248b3ab5850a3d039115ce0740853"
+            ],
+            "cartography-edge-session.mjs": [
+              "b",
+              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "scripts/cartography-production-v1/cartography-edge-session.mjs",
+              "b879697a92576ab9055b39883efa63d72cc3ce70"
+            ],
+            "quota.sql": [
+              "b",
+              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "scripts/cartography-production-v1/quota.sql",
+              "32d53fec63ad40654ddd40c95966d9d397b0344b"
+            ],
+            "quota.test.sql": [
+              "b",
+              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "scripts/cartography-production-v1/quota.test.sql",
+              "17b7133d62e570c6c561dd3e151368a6927d59db"
+            ],
+            "quota.down.sql": [
+              "b",
+              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "scripts/cartography-production-v1/quota.down.sql",
+              "4dd5576a39d579aaf6a433dd569f34bcf8121aac"
+            ],
+            "fixture.sql": [
+              "b",
+              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "scripts/cartography-production-v1/fixture.sql",
+              "da3736e5bfe0771a1b3cea909cf837199d284f43"
+            ],
+            "qa.sh": [
+              "b",
+              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "scripts/cartography-production-v1/qa.sh",
+              "6c16ceff67014abb5c392858ee069e80066caefe"
+            ],
+            "access.test.mjs": [
+              "b",
+              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "scripts/cartography-production-v1/access.test.mjs",
+              "e66735a087938f63fbfe276123c11dbee7984eab"
+            ]
+          }
+          def get(repo,suffix):
+              url='https://api.github.com/repos/apoistecnologia-gif/'+repos[repo]+suffix
+              headers={'User-Agent':'APOIS-read-only','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}
+              if repo=='b':headers['Authorization']='Bearer '+key
+              with op.open(urllib.request.Request(url,headers=headers),timeout=25) as resp:
+                  need(resp.geturl()==url and resp.status==200)
+                  return json.loads(resp.read(950000))
+          try:
+              with tempfile.TemporaryDirectory(prefix='bho1125-',dir=root) as dest:
+                  import base64
+                  d=pathlib.Path(dest);need(d.parent==root and not d.is_symlink())
+                  for k,id in [('b',1487144629),('s',1338599783)]:
+                      repo=get(k,'');need(repo['id']==id and repo['private']==(k=='b') and repo['full_name']=='apoistecnologia-gif/'+repos[k])
+                  for name,(k,rev,path,blob) in pins.items():
+                      j=get(k,'/contents/'+path+'?ref='+rev)
+                      need(j['type']=='file' and j['encoding']=='base64' and j['path']==path and j['sha']==blob)
+                      raw=base64.b64decode(''.join(j['content'].split()),validate=True)
+                      need(0<len(raw)==j['size']<=750000 and hashlib.sha1(b'blob '+str(len(raw)).encode()+bytes(1)+raw).hexdigest()==blob)
+                      with (d/name).open('xb') as local:need(local.write(raw)==len(raw))
+                  del key
+                  clean={"PATH":"/usr/bin:/bin","LC_ALL":"C"}
+                  import shutil
+                  node=shutil.which('node');need(node is not None and pathlib.Path(node).is_absolute())
+                  clean['PATH']=str(pathlib.Path(node).parent)+':/usr/bin:/bin'
+                  print('BHO1125_IMMUTABLE_INPUTS_OK',len(pins),flush=True)
+                  result=subprocess.run(['/bin/bash','--noprofile','--norc','qa.sh'],cwd=d,env=clean,text=True,capture_output=True,timeout=120)
+                  for line in result.stdout.splitlines():
+                      if re.fullmatch(r'BHO1124_[A-Z_0-9]+(?: [a-z.]+)?|# (?:pass|fail|tests|cancelled) [0-9]+',line):print(line,flush=True)
+                  for line in result.stderr.splitlines():
+                      diag=re.search(r'(?:psql:)?([a-z.]+[.]sql):([0-9]+):.*(?:ERROR|FATAL)',line)
+                      if diag:print('SQL_CHECK_FAILED',diag.group(1),diag.group(2),flush=True)
+                  need(result.returncode==0 and 'BHO1124_EDGE_SESSIONS_AND_QUOTA_PG17_OK' in result.stdout.splitlines())
+              need(not d.exists());print('BHO1125_ISOLATED_MAPS_INPUTS_REMOVED_NO_RELEASE')
+          except Exception: raise SystemExit('BHO1125_ISOLATED_QA_FAILED') from None
+          PY
