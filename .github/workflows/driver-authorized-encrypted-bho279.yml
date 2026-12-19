@@ -317,7 +317,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = f23d24105bd4042f93d286fa78e421640aff8a4b
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = ea47d2d2c34a853b202bb324f8052f4978287359
           test "$(git hash-object scripts/diagnose-driver-gradle-bho956.py)" = 9945ffc3f03d8000c7f74dd4451652d4749bc0cd
           python3 -I scripts/diagnose-driver-gradle-bho956.py --self-test
           node --test "$RUNNER_TEMP/pay609-private/pay630-release-gate.test.mjs"

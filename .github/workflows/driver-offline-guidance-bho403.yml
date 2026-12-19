@@ -51,7 +51,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = 94a2fe1355742d26d8af2c3b84c789380b94558b
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = 293e81bb6912b89fa071a8216c8062f01b81d2a8
           test "$(git hash-object scripts/insert-driver-refinement-bho300.py)" = faac5ce4df0c3e96fad4f9b59ba85d29c3a267fb
           test "$(git hash-object scripts/apply-driver-menu-bho381.candidate.mjs)" = f952fb504d89d15bcf7ff768facfa14bd592db69
           node --check scripts/apply-driver-menu-bho381.candidate.mjs
@@ -96,11 +96,12 @@ jobs:
           test "$(git hash-object scripts/verify-refined-private-shell-bho318.candidate.py)" = 9a65bb3d52ed79d584ca29d7d748cb668b111efc
           python3 -B scripts/verify-refined-private-shell-bho318.candidate.py --self-test
           bash -n scripts/compose-driver-hud-bho324.qa.sh
-          test "$(git hash-object scripts/verify-driver-hud-geometry-bho324.candidate.py)" = ea92bb834f387449656ee6f0331911534f3fdbd0
+          test "$(git hash-object scripts/verify-driver-hud-geometry-bho324.candidate.py)" = 9e1bcaee8e5417b3d894dbad749b91477d9994d7
           python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("scripts/verify-driver-hud-geometry-bho324.candidate.py").read_text())'
+          python3 -B scripts/verify-driver-hud-geometry-bho324.candidate.py --test-discovery
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = f23d24105bd4042f93d286fa78e421640aff8a4b
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = dd6ce5dbb3ca7d4ee54101b0d9e3bc76cf6b771e
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = ea47d2d2c34a853b202bb324f8052f4978287359
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = ff5851374807e1bb5a9516a216a19aaeb01829f5
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
           test "$(git hash-object scripts/diagnose-driver-gradle-bho956.py)" = 9945ffc3f03d8000c7f74dd4451652d4749bc0cd
           python3 -I scripts/diagnose-driver-gradle-bho956.py --self-test
@@ -517,14 +518,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = 94a2fe1355742d26d8af2c3b84c789380b94558b
+          test "$(git hash-object scripts/compose-driver-hud-bho324.qa.sh)" = 293e81bb6912b89fa071a8216c8062f01b81d2a8
           test "$(git hash-object scripts/hml-navigation/apply-driver-history-duration.mjs)" = 5deec4ecbdea1d9da1c07aebae7a9eadbe78b8c3
           test "$(git hash-object scripts/hml-navigation/driver-history-duration.ts)" = c4318eaf66288d68260e850032ae4b766563adee
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           # Work only from an exact verified copy of the historical web QA recipe.
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = dd6ce5dbb3ca7d4ee54101b0d9e3bc76cf6b771e
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = f23d24105bd4042f93d286fa78e421640aff8a4b
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = ff5851374807e1bb5a9516a216a19aaeb01829f5
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = ea47d2d2c34a853b202bb324f8052f4978287359
           test ! -e release/driver-build-request.json
           for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org pay-hml.apoisbrasil.com.br; do
             printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
