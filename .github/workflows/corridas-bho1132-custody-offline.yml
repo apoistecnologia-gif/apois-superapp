@@ -1,0 +1,214 @@
+name: APOIS Corridas - BHO1131/32 offline administrative contracts
+on:
+  push:
+    branches: [qa/public-driver-route-contract-20261207]
+    paths: [.github/workflows/corridas-bho1132-custody-offline.yml]
+permissions: {}
+jobs:
+  custody-contracts-offline:
+    if: ${{ github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.event.repository.private == false && github.ref == 'refs/heads/qa/public-driver-route-contract-20261207' && github.event.forced == false && github.event.created == false && github.event.deleted == false && github.actor_id == '341550645' && github.event.sender.id == 341550645 && github.run_attempt == 1 && github.event.after == github.sha && github.event.head_commit.id == github.sha && github.event.head_commit.message == '[apois-bho1132-offline] verify bounded custody fixtures' }}
+    environment: apois-public-qa
+    permissions: {contents: read}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Only synthetic checks and pinned protocol bytes in isolated scratch
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          /usr/bin/python3 -I -B - <<'PY'
+          import base64,hashlib,json,os,pathlib,re,subprocess,sys,tempfile,urllib.request
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+          def need(ok):
+              if not ok: raise ValueError('guard')
+          source='apoistecnologia-gif/apois-build-center'
+          pins={
+            "001.sql": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "ledger/neon/001-reservation-ledger.sql",
+              "ebf757ed76ceeee07f122b0df11919bcee15b465"
+            ],
+            "002.sql": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "ledger/neon/002-historical-github-guards.sql",
+              "607e833e770b431f29e00a8490dab8f3292c3a6c"
+            ],
+            "004.sql": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "ledger/neon/004-checkpoint-snapshot-hardening.candidate.sql",
+              "c6876c429979d41b1463b23a99613b830aa2dd6a"
+            ],
+            "005.sql": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "ledger/neon/005-broker-checked-allocation.candidate.sql",
+              "9d86a9b0fb668db486f0437b15f84ca23bdde70f"
+            ],
+            "007.sql": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "ledger/neon/007-release-broker-readonly-bho277.sql",
+              "e432e2af5e4df3872e8db6ca6188e56d0827adf4"
+            ],
+            "008.sql": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "ledger/neon/008-managed-broker-login-bho278.sql",
+              "04e04d85e1f45c0124e49722a11d12c79739fd36"
+            ],
+            "010.sql": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "ledger/neon/010-driver-standing-authorization-bho322.sql",
+              "d9a086ab7d2a4066759d18dc496b591524335433"
+            ],
+            "011.sql": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "ledger/neon/011-driver-private-bho1111.sql",
+              "dea74f588746af33b963702499b72b36c6517455"
+            ],
+            "input/apk_profile.py": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/apk_profile.py",
+              "a663348031baa5dbf8eaea09522e7f73032c0b03"
+            ],
+            "input/assets.py": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/assets.py",
+              "a852e26213734d7633d4451abf497729bff87f1b"
+            ],
+            "input/controller.py": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/controller.py",
+              "0a3be643dd4e90e7812523ceeb6d8aeafcfafbe8"
+            ],
+            "input/deliver.py": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/deliver.py",
+              "b73fac617a3b1558f60e660001a4a760bb024ed7"
+            ],
+            "input/envelope.py": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/envelope.py",
+              "6d23c296b15ebe6766e06037b7ac745684d28751"
+            ],
+            "input/gateway.py": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/gateway.py",
+              "798e87648a46641efde43444f4e8a3471420ee0a"
+            ],
+            "input/manifest.py": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/manifest.py",
+              "85fafc3bbc58e8df80f47f268f5e6d0e762acd64"
+            ],
+            "input/policy.py": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/policy.py",
+              "b8e59421257ee15a2c08fc171e714a12fd3d6e5d"
+            ],
+            "input/receive.py": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/receive.py",
+              "9ddd7b0557eb30c0ec9d4ae02e9de65266396cce"
+            ],
+            "input/sign.py": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/sign.py",
+              "3c5f56a9c4b855067abbc20fc05826ef7355bec0"
+            ],
+            "test_pg17.py": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/test_pg17.py",
+              "45c0a0497a9b309d78816283f8875950a7d9dca2"
+            ],
+            "input/verify_allocation.py": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/verify_allocation.py",
+              "100297d48263c2d519c665a967e19c2924cbfa2e"
+            ],
+            "input/worker.py": [
+              "15e17f31c65c22300e49359fb04205444b5bd309",
+              "scripts/driver-private-production-v1/worker.py",
+              "713fa0cfe1f1e924fe77fabe064c6d45174544f8"
+            ],
+            "input/BHO1127-inventario-v1.json": [
+              "c3b3f054e7d11de10c529c708c30b3d1c3be14a0",
+              "docs/BHO1127-inventario-v1.json",
+              "1cc332c5dbf5f5bc13560cf0d9e0d087e971aa48"
+            ],
+            "checkpoint-bho1131.py": [
+              "719ca80b772e2cef99a7745ea327980a9d990075",
+              "scripts/custody-bho1132/checkpoint-bho1131.py",
+              "464d874437511315e6ee6936d48e1e68810d4dc9"
+            ],
+            "stage-bho1132.py": [
+              "719ca80b772e2cef99a7745ea327980a9d990075",
+              "scripts/custody-bho1132/stage-bho1132.py",
+              "f706ec764ba07eb99ae1d4a8e53efdd9f997f6b0"
+            ],
+            "test-checkpoint-bho1131.py": [
+              "719ca80b772e2cef99a7745ea327980a9d990075",
+              "scripts/custody-bho1132/test-checkpoint-bho1131.py",
+              "2b8524b7bc921e0756086cc05266cb5e8d637aa3"
+            ],
+            "test-stage-bho1132.py": [
+              "719ca80b772e2cef99a7745ea327980a9d990075",
+              "scripts/custody-bho1132/test-stage-bho1132.py",
+              "c9631dfc8f8a34b87d8b614f1950efb6343eba2c"
+            ]
+          }
+          def get(suffix):
+              url='https://api.github.com/repos/'+source+suffix
+              headers={'User-Agent':'APOIS-pinned-readonly','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Authorization':'Bearer '+key}
+              with op.open(urllib.request.Request(url,headers=headers),timeout=25) as resp:
+                  need(resp.geturl()==url and resp.status==200)
+                  return json.loads(resp.read(500000))
+          def probe(marker,args,timeout=30,successful=True):
+              p=subprocess.run([sys.executable,'-I','-B',*args],cwd=d,text=True,env={'PATH':'/usr/bin:/bin','LC_ALL':'C'},capture_output=True,timeout=timeout)
+              if successful:
+                  need(p.returncode==0 and not p.stderr and marker in p.stdout.splitlines())
+              else:
+                  need(p.returncode!=0 and not p.stdout and p.stderr.strip()==marker)
+              print(marker,flush=True)
+          phase='INPUTS'
+          try:
+              need(os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted' and os.geteuid()!=0 and len(pins)==26)
+              key=os.environ.pop('QA_READ')
+              root=pathlib.Path(os.environ['RUNNER_TEMP']).resolve(strict=True)
+              with tempfile.TemporaryDirectory(prefix='bho1132-',dir=root) as tmp:
+                  d=pathlib.Path(tmp); need(d.parent==root and not d.is_symlink())
+                  src=d/'input';src.mkdir(mode=0o700)
+                  identity=get(''); need(identity['id']==1487144629 and identity['private'] is True and identity['full_name']==source)
+                  for leaf,(rev,path,pin) in pins.items():
+                      need(re.fullmatch(r'(input/)?[A-Za-z0-9_.-]+',leaf) and re.fullmatch('[a-f0-9]{40}',rev))
+                      item=get('/contents/'+path+'?ref='+rev)
+                      need(item['type']=='file' and item['encoding']=='base64' and item['path']==path and item['sha']==pin)
+                      raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+                      need(0<len(raw)==item['size']<=300000 and hashlib.sha1(b'blob '+str(len(raw)).encode()+bytes(1)+raw).hexdigest()==pin)
+                      with (d/leaf).open('xb') as f:need(f.write(raw)==len(raw))
+                  del key
+                  print('BHO1132_IMMUTABLE_INPUTS_OK 26',flush=True)
+                  phase='CHECKPOINT'
+                  probe('BHO1131_OFFLINE_OK 13 NO_NETWORK_NO_DB_NO_EMISSION',['test-checkpoint-bho1131.py'])
+                  phase='SYNTHETIC'
+                  probe('BHO1132_OFFLINE_OK 13 SKIP 0 SYNTHETIC NO_ACTIVATION_NO_EMISSION',['test-stage-bho1132.py'])
+                  phase='PINNED'
+                  probe('BHO1132_OFFLINE_OK 13 SKIP 0 PINNED NO_ACTIVATION_NO_EMISSION',['test-stage-bho1132.py','--input',str(src)])
+                  phase='NEGATIVE'
+                  bad=d/'incomplete';bad.mkdir(mode=0o700)
+                  for obj in src.iterdir():
+                      if obj.name!='controller.py':
+                          with (bad/obj.name).open('xb') as out:out.write(obj.read_bytes())
+                  need(len(list(bad.iterdir()))==12)
+                  probe('BHO1132_TEST_BAD_INPUT_SET',['test-stage-bho1132.py','--input',str(bad)],successful=False)
+                  print('BHO1132_INCOMPLETE_PACKAGE_REJECTED',flush=True)
+                  phase='CATALOG'
+                  pg="import importlib.util, pathlib, re, time\nbase = pathlib.Path.cwd()\ndef module(tag, filename):\n    spec = importlib.util.spec_from_file_location(tag, base / filename)\n    mod = importlib.util.module_from_spec(spec)\n    spec.loader.exec_module(mod)\n    return mod\n\np = module('pgfixture', 'test_pg17.py')\nc = module('probe', 'checkpoint-bho1131.py')\np.container = None\ntry:\n    p.container = p.docker('run', '--detach', '--pull=missing', '--rm', '--network=none',\n        '--tmpfs', '/var/lib/postgresql/data:rw,nosuid,nodev,noexec,size=256m',\n        '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_USER=' + p.ADMIN,\n        '-e', 'POSTGRES_DB=' + p.DB, p.IMAGE, 'postgres', '-c', 'listen_addresses=', '-c', 'timezone=UTC', timeout=110)\n    p.need(re.fullmatch('[0-9a-f]{64}', p.container),'container_identity')\n    for _ in range(45):\n        info = p.docker('inspect','--format','{{.State.Running}} {{.HostConfig.NetworkMode}}',p.container)\n        p.need(info == 'true none','docker_isolation')\n        try:\n            if p.docker('exec',p.container,'head','-n','1','/proc/1/comm') == 'postgres' and p.sql('SELECT 1;') == '1': break\n        except RuntimeError: pass\n        time.sleep(1)\n    else: raise ValueError('startup')\n    before = p.fixture()\n    p.sql(p.load('011.sql'))\n    sql = 'BEGIN READ ONLY;\\n' + c.CATALOG + 'ROLLBACK;\\n'\n    p.need(p.sql(sql,p.BROKER) == 't','expected_allowed')\n    p.need(p.sql(sql,p.ADMIN) == 'f','admin_not_broker')\n    p.need(p.sql('SELECT count(*) FROM ledger.driver_private_approval;') == '0' and p.state() == before,'no_changes')\n    print('BHO1131_PG17_READ_ONLY_CATALOG_OK_ADMIN_REJECTED_NO_GRANT')\nfinally:\n    if p.container and re.fullmatch('[0-9a-f]{64}', p.container):\n        p.docker('stop','-t','3',p.container)\n"
+                  probe('BHO1131_PG17_READ_ONLY_CATALOG_OK_ADMIN_REJECTED_NO_GRANT',['-c',pg],timeout=220)
+                  phase='CLEANUP'
+              need(not d.exists())
+              print('BHO1132_PRIVATE_INPUTS_REMOVED_NO_ARTIFACT')
+          except Exception:raise SystemExit('BHO1132_QA_FAILED_'+phase) from None
+          PY
