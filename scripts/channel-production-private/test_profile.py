@@ -132,10 +132,22 @@ class ProfileTest(unittest.TestCase):
                     raise urllib.error.HTTPError('https://example.invalid', self.code, 'Denied',
                                                  {'X-RateLimit-Remaining':self.remaining},
                                                  io.BytesIO(json.dumps({'message':self.message}).encode()))
+                if key.startswith('/events?'):
+                    return self.events
                 return super().get(key)
         api = Limited(data)
         api.message = 'Resource not accessible by personal access token'
         api.remaining = '7'; api.code = 403
+        # Neither a verified signature nor a self-declared author permits standalone issuance.
+        event = {'type':'PushEvent','actor':{'id':pr.OWNER},'repo':{'id':pr.BID,'name':pr.PRIVATE},
+                 'payload':{'ref':'refs/heads/'+pr.PRIVATE_BRANCH,'head':sha}}
+        for rejected in ([], [{**event,'actor':{'id':0}}], [{**event,'repo':{'id':pr.RID}}],
+                         [{**event,'payload':{**event['payload'],'head':'f'*40}}],
+                         [{**event,'payload':{**event['payload'],'ref':'refs/heads/main'}}]):
+            api.events = rejected
+            with self.assertRaises(ValueError):
+                pr.review(api, sha)
+        api.events = [event]
         self.assertEqual(pr.review(api, sha), [])
         for field, bad in [('code', 401), ('code', 404), ('code', 429), ('code', 503),
                            ('remaining', '0'), ('message', 'unverified')]:

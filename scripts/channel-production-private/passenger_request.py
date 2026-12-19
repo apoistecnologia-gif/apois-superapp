@@ -147,20 +147,39 @@ def signed_merge(bc, at):
     return item['files']
 
 
+def owner_push(bc, at):
+    # Author emails are self-declared; require the private server-side actor for the actual ref movement.
+    for page in range(1, 4):
+        listing = bc.get('/events?per_page=100&page=' + str(page))
+        print('BHO1116_EVENT_METADATA_READ_OK', flush=True)
+        need(isinstance(listing, list))
+        for event in listing:
+            payload = event.get('payload', {})
+            if (event.get('type') == 'PushEvent' and event.get('actor', {}).get('id') == OWNER and
+                    event.get('repo', {}).get('id') == BID and event['repo'].get('name') == PRIVATE and
+                    payload.get('ref') == 'refs/heads/' + PRIVATE_BRANCH and payload.get('head') == at):
+                return
+        if len(listing) < 100:
+            break
+    raise ValueError('PUSH_EVENT_NOT_ATTESTED')
+
+
 def review(bc, latest):
-    # The verified private merge is mandatory, independent of optional pull request visibility.
+    # A signed merge is necessary, never sufficient: require a GitHub-authenticated actor as well.
     # Do not rely on claimed e-mail, a string in the message, copies of a signature or a public nonce.
     files = signed_merge(bc, latest)
     print('BHO1116_VERIFIED_OWNER_TWO_PARENT_MERGE_OK', flush=True)
     try:
         pulls = bc.get('/commits/' + latest + '/pulls?per_page=100')
     except urllib.error.HTTPError as exc:
-        # No wider permission needed if only the PR endpoint is forbidden. Fail on rate limiting,
+        # Require the matching actor at the private ref if PRs are forbidden. Fail on rate limiting,
         # redirects, service errors and all other HTTP failures. The signed merge did verify above.
         need(exc.code == 403 and exc.headers.get('X-RateLimit-Remaining') != '0')
         body = json.loads(exc.read(4096))
         need(body.get('message') in {'Resource not accessible by integration', 'Resource not accessible by personal access token'})
-        print('BHO1116_PR_READ_FORBIDDEN_SIGNED_OWNER_MERGE_REQUIRED', flush=True)
+        print('BHO1116_PR_READ_FORBIDDEN_CHECK_PUSH_ACTOR', flush=True)
+        owner_push(bc, latest)
+        print('BHO1116_PRIVATE_PUSH_ACTOR_VERIFIED', flush=True)
         return files
     print('BHO1116_PRIVATE_PR_READ_OK', flush=True)
     eligible = [pr for pr in pulls if pr['merged_at'] and pr['merge_commit_sha'] == latest and pr['base']['ref'] == PRIVATE_BRANCH and pr['base']['repo']['id'] == BID]
@@ -227,8 +246,18 @@ def preflight():
     need(sha(bc.get('/git/ref/heads/' + PRIVATE_BRANCH)['object']['sha'], 40))
     print('BHO1116_PRIVATE_REF_READ_OK', flush=True)
     checked = bc.get('/git/ref/heads/' + PRIVATE_BRANCH)['object']['sha']
-    files = review(bc, checked)
-    need(len(files) > 0)
+    # This diagnostic cannot produce a release proof or export version metadata.
+    # An inaccessible event blocks issue; functional QA still exercises Java and Firebase.
+    try:
+        files = review(bc, checked)
+        need(len(files) > 0)
+    except urllib.error.HTTPError as error:
+        code = error.code if error.code in (401,403,404,429,500,502,503,504) else 0
+        print('BHO1116_ISSUE_BLOCKED_ACTOR_HTTP_' + str(code))
+        return
+    except (KeyError, TypeError, ValueError):
+        print('BHO1116_ISSUE_BLOCKED_ACTOR_NOT_ATTESTED')
+        return
     print('BHO1116_PRIVATE_REVIEW_READ_OK_NO_NEW_APPROVAL')
 
 
