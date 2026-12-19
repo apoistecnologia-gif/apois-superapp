@@ -1,0 +1,161 @@
+name: APOIS Corridas - QA privada de contratos e PG17 isolado
+on:
+  push:
+    branches: [hml/vps-cartography-apps-20261201]
+    paths: [.github/workflows/corridas-driver-private-bho1112.yml]
+permissions: {}
+jobs:
+  isolated-driver-private-contracts:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false && !contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]') && !contains(github.event.head_commit.message, '[apois-corridas-hml-lab]') && !contains(github.event.head_commit.message, '[apois-corridas-isolated-qa]') && github.event.created == false && github.actor_id == '341550645' && github.event.after == github.sha && github.event.head_commit.id == github.sha && !contains(github.event.head_commit.message, '[apois-parity-cash-qa]') && contains(github.event.head_commit.message, '[apois-driver-private-ledger-qa]') }}
+    environment: apois-public-qa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    permissions:
+      contents: read
+    steps:
+      - name: Check immutable inputs, offline protocol and disposable PostgreSQL 17
+        shell: bash
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -I -B - <<'PY'
+          import hashlib,re,json,os,pathlib,subprocess,sys,tempfile,urllib.request
+          class Closed(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):return None
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),Closed())
+          def need(value):
+              if not value: raise ValueError('input')
+          root=pathlib.Path(os.environ['RUNNER_TEMP']).resolve(strict=True)
+          need(os.environ['RUNNER_ENVIRONMENT']=='github-hosted' and os.geteuid()!=0)
+          key=os.environ.pop('QA_READ')
+          repos={'b':'apois-build-center','s':'apois-superapp'}
+          pins={
+            "001.sql": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "ledger/neon/001-reservation-ledger.sql",
+              "ebf757ed76ceeee07f122b0df11919bcee15b465"
+            ],
+            "002.sql": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "ledger/neon/002-historical-github-guards.sql",
+              "607e833e770b431f29e00a8490dab8f3292c3a6c"
+            ],
+            "004.sql": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "ledger/neon/004-checkpoint-snapshot-hardening.candidate.sql",
+              "c6876c429979d41b1463b23a99613b830aa2dd6a"
+            ],
+            "005.sql": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "ledger/neon/005-broker-checked-allocation.candidate.sql",
+              "9d86a9b0fb668db486f0437b15f84ca23bdde70f"
+            ],
+            "007.sql": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "ledger/neon/007-release-broker-readonly-bho277.sql",
+              "e432e2af5e4df3872e8db6ca6188e56d0827adf4"
+            ],
+            "008.sql": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "ledger/neon/008-managed-broker-login-bho278.sql",
+              "04e04d85e1f45c0124e49722a11d12c79739fd36"
+            ],
+            "010.sql": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "ledger/neon/010-driver-standing-authorization-bho322.sql",
+              "d9a086ab7d2a4066759d18dc496b591524335433"
+            ],
+            "011.down.sql": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "ledger/neon/011-driver-private-bho1111.down.sql",
+              "77e2426e7d8beb734ef44dcc40658861bdda662f"
+            ],
+            "011.sql": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "ledger/neon/011-driver-private-bho1111.sql",
+              "dea74f588746af33b963702499b72b36c6517455"
+            ],
+            "assets.py": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "scripts/driver-private-production-v1/assets.py",
+              "a852e26213734d7633d4451abf497729bff87f1b"
+            ],
+            "envelope.py": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "scripts/driver-private-production-v1/envelope.py",
+              "6d23c296b15ebe6766e06037b7ac745684d28751"
+            ],
+            "manifest.py": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "scripts/driver-private-production-v1/manifest.py",
+              "85fafc3bbc58e8df80f47f268f5e6d0e762acd64"
+            ],
+            "receive.py": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "scripts/driver-private-production-v1/receive.py",
+              "9ddd7b0557eb30c0ec9d4ae02e9de65266396cce"
+            ],
+            "test_pg17.py": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "scripts/driver-private-production-v1/test_pg17.py",
+              "45c0a0497a9b309d78816283f8875950a7d9dca2"
+            ],
+            "test_private.py": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "scripts/driver-private-production-v1/test_private.py",
+              "e114458d9290efaa20fba391d3a5e5907271000a"
+            ],
+            "verify_allocation.py": [
+              "b",
+              "2f759cebab99d6a7c3daed58a7dc138a4db7af77",
+              "scripts/driver-private-production-v1/verify_allocation.py",
+              "100297d48263c2d519c665a967e19c2924cbfa2e"
+            ]
+          }
+          def get(repo,suffix):
+              url='https://api.github.com/repos/apoistecnologia-gif/'+repos[repo]+suffix
+              headers={'User-Agent':'APOIS-read-only','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}
+              if repo=='b':headers['Authorization']='Bearer '+key
+              with op.open(urllib.request.Request(url,headers=headers),timeout=25) as resp:
+                  need(resp.geturl()==url and resp.status==200)
+                  return json.loads(resp.read(950000))
+          try:
+              with tempfile.TemporaryDirectory(prefix='bho1112-',dir=root) as dest:
+                  import base64
+                  d=pathlib.Path(dest);need(d.parent==root and not d.is_symlink())
+                  for k,id in [('b',1487144629),('s',1338599783)]:
+                      repo=get(k,'');need(repo['id']==id and repo['private']==(k=='b') and repo['full_name']=='apoistecnologia-gif/'+repos[k])
+                  for name,(k,rev,path,blob) in pins.items():
+                      j=get(k,'/contents/'+path+'?ref='+rev)
+                      need(j['type']=='file' and j['encoding']=='base64' and j['path']==path and j['sha']==blob)
+                      raw=base64.b64decode(''.join(j['content'].split()),validate=True)
+                      need(0<len(raw)==j['size']<=750000 and hashlib.sha1(b'blob '+str(len(raw)).encode()+bytes(1)+raw).hexdigest()==blob)
+                      with (d/name).open('xb') as local:need(local.write(raw)==len(raw))
+                  del key
+                  clean={"PATH":"/usr/bin:/bin","LC_ALL":"C"}
+                  tests={"test_private.py":["BHO1110_PRIVATE_OFFLINE_GUARDS_OK_NO_APK",24],"test_pg17.py":["BHO1111_PG17_FIXTURE_REMOVED_NO_EXTERNAL_DB",230]}
+                  for name,(marker,secs) in tests.items():
+                      result=subprocess.run([sys.executable,'-I','-B',str(d/name)],cwd=d,env=clean,text=True,capture_output=True,timeout=secs)
+                      for line in result.stdout.splitlines():
+                          if re.fullmatch(r'BHO1111_DEFINITION_PINS(?: [0-9a-f]{64}){3}|BHO111[012]_[A-Z0-9_]{1,120}(?: [A-Za-z0-9_,]{1,90})?',line):print(line,flush=True)
+                      need(result.returncode==0 and not result.stderr and marker in result.stdout.splitlines())
+              need(not d.exists());print('BHO1112_PRIVATE_INPUTS_REMOVED_NO_RELEASE')
+          except Exception: raise SystemExit('BHO1112_ISOLATED_QA_FAILED') from None
+          PY
