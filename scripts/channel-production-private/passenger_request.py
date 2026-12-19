@@ -133,6 +133,7 @@ def signed_merge(bc, at):
          meta['owner']['type'] == 'User' and meta['owner']['id'] == OWNER)
     need(sha(at, 40))
     item = bc.get('/commits/' + at)
+    print('BHO1116_PRIVATE_COMMIT_READ_OK', flush=True)
     need(item['sha'] == at and item['author']['id'] == OWNER and item['author']['login'] == meta['owner']['login'])
     need(item['committer']['id'] == 19864447 and item['committer']['login'] == 'web-flow')
     commit = item['commit']; attestation = commit['verification']
@@ -146,35 +147,22 @@ def signed_merge(bc, at):
     return item['files']
 
 
-def owner_push(bc, at):
-    # Author emails are self-declared; require the private server-side actor for the actual ref movement.
-    for page in range(1, 4):
-        listing = bc.get('/events?per_page=100&page=' + str(page))
-        need(isinstance(listing, list))
-        for event in listing:
-            payload = event.get('payload', {})
-            if (event.get('type') == 'PushEvent' and event.get('actor', {}).get('id') == OWNER and
-                    event.get('repo', {}).get('id') == BID and event['repo'].get('name') == PRIVATE and
-                    payload.get('ref') == 'refs/heads/' + PRIVATE_BRANCH and payload.get('head') == at):
-                return
-        if len(listing) < 100:
-            break
-    raise ValueError('PUSH_EVENT_NOT_ATTESTED')
-
-
 def review(bc, latest):
+    # The verified private merge is mandatory, independent of optional pull request visibility.
+    # Do not rely on claimed e-mail, a string in the message, copies of a signature or a public nonce.
     files = signed_merge(bc, latest)
+    print('BHO1116_VERIFIED_OWNER_TWO_PARENT_MERGE_OK', flush=True)
     try:
         pulls = bc.get('/commits/' + latest + '/pulls?per_page=100')
     except urllib.error.HTTPError as exc:
-        # Only the documented permission refusal may use the verified owner merge on its own.
-        # Fail closed on missing object, redirection, server failure or rate limiting.
-        denied = exc.code == 403 and exc.headers.get('X-RateLimit-Remaining') != '0'
-        info = json.loads(exc.read(4096)) if denied else {}
-        need(info.get('message') in {'Resource not accessible by integration', 'Resource not accessible by personal access token'})
-        owner_push(bc, latest)
-        print('BHO1116_VERIFIED_OWNER_MERGE_AND_PRIVATE_PUSH')
+        # No wider permission needed if only the PR endpoint is forbidden. Fail on rate limiting,
+        # redirects, service errors and all other HTTP failures. The signed merge did verify above.
+        need(exc.code == 403 and exc.headers.get('X-RateLimit-Remaining') != '0')
+        body = json.loads(exc.read(4096))
+        need(body.get('message') in {'Resource not accessible by integration', 'Resource not accessible by personal access token'})
+        print('BHO1116_PR_READ_FORBIDDEN_SIGNED_OWNER_MERGE_REQUIRED', flush=True)
         return files
+    print('BHO1116_PRIVATE_PR_READ_OK', flush=True)
     eligible = [pr for pr in pulls if pr['merged_at'] and pr['merge_commit_sha'] == latest and pr['base']['ref'] == PRIVATE_BRANCH and pr['base']['repo']['id'] == BID]
     need(len(eligible) == 1)
     approval_pr = bc.get('/pulls/' + str(eligible[0]['number']))
@@ -266,5 +254,8 @@ def main():
 if __name__ == '__main__':
     try:
         main()
+    except urllib.error.HTTPError as error:
+        status = error.code if error.code in (401, 403, 404, 429, 500, 502, 503, 504) else 0
+        sys.exit('BHO1116_PASSENGER_REVIEW_HTTP_' + str(status))
     except Exception:
         sys.exit('BHO1116_PASSENGER_APPROVAL_REJECTED')

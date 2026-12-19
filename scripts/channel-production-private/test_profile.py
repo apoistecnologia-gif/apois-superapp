@@ -124,6 +124,26 @@ class ProfileTest(unittest.TestCase):
                                               'verified_at':'test',
                                               'payload':'tree '+sha+'\nparent '+parent[0]+'\nparent '+parent[1]+'\nauthor example\ncommitter GitHub <noreply@github.com>\n'}}}}
         pr.signed_merge(data,sha)
+        import io
+        import urllib.error
+        class Limited(dict):
+            def get(self, key):
+                if key.endswith('/pulls?per_page=100'):
+                    raise urllib.error.HTTPError('https://example.invalid', self.code, 'Denied',
+                                                 {'X-RateLimit-Remaining':self.remaining},
+                                                 io.BytesIO(json.dumps({'message':self.message}).encode()))
+                return super().get(key)
+        api = Limited(data)
+        api.message = 'Resource not accessible by personal access token'
+        api.remaining = '7'; api.code = 403
+        self.assertEqual(pr.review(api, sha), [])
+        for field, bad in [('code', 401), ('code', 404), ('code', 429), ('code', 503),
+                           ('remaining', '0'), ('message', 'unverified')]:
+            before = getattr(api, field)
+            setattr(api, field, bad)
+            with self.assertRaises(ValueError):
+                pr.review(api, sha)
+            setattr(api, field, before)
         for name in ('actor','signature','parents','tree','repo','committer'):
             changed = copy.deepcopy(data)
             item = changed['/commits/' + sha]

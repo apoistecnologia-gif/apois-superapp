@@ -1,7 +1,7 @@
 name: APOIS Passageiro — QA de produção privada sem emissão
 on:
   push:
-    branches: [hml/vps-cartography-apps-20261201, codex/bho1116b-passenger-preflight-tip]
+    branches: [hml/vps-cartography-apps-20261201, codex/bho1116c-passenger-signed-owner-proof]
     paths:
       - .github/workflows/passenger-production-qa-v1.yml
       - .github/workflows/passenger-production-private-v1.yml
