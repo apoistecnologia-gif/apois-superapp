@@ -1,0 +1,53 @@
+// BHO1093: scoped to the ephemeral Partner host. The private BHO208 init still
+// validates the allocation on the authorized path; QA cannot request an APK.
+def root = new File(System.getenv('RUNNER_TEMP'), 'apois-qa307-official/superapp/partner-shell/android')
+def code = System.getenv('PARTNER_VERSION_CODE')
+def version = System.getenv('PARTNER_VERSION_NAME')
+def fixture = code == '1' && version == '0.0.0-qa'
+def requested = gradle.startParameter.taskNames
+if (!root.isAbsolute() || !root.isDirectory() || root.canonicalFile != root ||
+        System.getenv('RUNNER_ENVIRONMENT') != 'github-hosted' ||
+        System.getenv('GITHUB_REPOSITORY') != 'apoistecnologia-gif/apois-superapp' ||
+        System.getenv('GITHUB_REF') != 'refs/heads/hml/superapp-driver-public-build-20261209') {
+    throw new GradleException('BHO1093: unexpected release environment')
+}
+def compileOnly = [':app:checkReleaseAarMetadata', ':app:processReleaseMainManifest',
+    ':app:processReleaseManifest', ':app:compileReleaseJavaWithJavac',
+    ':navigation-probe:testReleaseUnitTest', ':app:mergeReleaseAssets']
+if (requested != compileOnly && (fixture || requested != [':app:assembleRelease'])) {
+    throw new GradleException('BHO1093: unexpected task set')
+}
+if (!fixture && (System.getenv('APOIS_DRIVER_ANDROID_ROOT') != root.path ||
+        !gradle.startParameter.initScripts.any { it.name == 'android-unsigned-driver.candidate.init.gradle' })) {
+    throw new GradleException('BHO1093: the allocation guard is required')
+}
+gradle.beforeProject { p ->
+    p.pluginManager.withPlugin('com.android.application') {
+        if (p.path != ':app' || p.rootProject.projectDir.canonicalFile != root) {
+            throw new GradleException('BHO1093: unexpected host')
+        }
+        p.extensions.getByName('androidComponents').finalizeDsl { dsl ->
+            def release = dsl.buildTypes.getByName('release')
+            if (dsl.defaultConfig.applicationId != 'br.com.apois.parceiro' || !dsl.productFlavors.isEmpty() ||
+                    release.applicationIdSuffix || release.versionNameSuffix || release.signingConfig != null ||
+                    release.debuggable || release.jniDebuggable) {
+                throw new GradleException('BHO1093: expected an unsigned non-debuggable release')
+            }
+            if (fixture) {
+                // Only the non-distributable BHO140 compile fixture uses these values.
+                dsl.defaultConfig.versionCode = 1
+                dsl.defaultConfig.versionName = '0.0.0-qa'
+            }
+            if (dsl.defaultConfig.versionCode.toString() != code || dsl.defaultConfig.versionName != version) {
+                throw new GradleException('BHO1093: version mismatch')
+            }
+        }
+    }
+}
+if (requested == compileOnly) {
+    gradle.taskGraph.whenReady { graph ->
+        if (graph.allTasks.any { it.path ==~ /:app:(assemble|bundle|package|sign|install|validateSigning)(Debug|Release)(Bundle)?/ }) {
+            throw new GradleException('BHO1093: no packaging or signing in the preflight')
+        }
+    }
+}

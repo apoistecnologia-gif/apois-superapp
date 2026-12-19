@@ -317,8 +317,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = ea47d2d2c34a853b202bb324f8052f4978287359
-          test "$(git hash-object scripts/diagnose-driver-gradle-bho956.py)" = 9945ffc3f03d8000c7f74dd4451652d4749bc0cd
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = a5dc6e3dbc7f9216c62d2ea5ec0184b2912a0730
+          test "$(git hash-object scripts/diagnose-driver-gradle-bho956.py)" = 95e34f527a6949432303b69711581e18458994f2
+          test "$(git hash-object scripts/driver-release-bho1093.init.gradle)" = 87fd99b91c923774ed4187bedd8d351026a08eca
+          test "$(git hash-object scripts/verify-driver-release-bho1093.py)" = 85fafc3bbc58e8df80f47f268f5e6d0e762acd64
+          python3 -I -B scripts/verify-driver-release-bho1093.py --self-test
           python3 -I scripts/diagnose-driver-gradle-bho956.py --self-test
           node --test "$RUNNER_TEMP/pay609-private/pay630-release-gate.test.mjs"
           env -i PATH="$PATH" python3 -I -B "$RUNNER_TEMP/bho447-private/verify-corridas-origin-bho993.py" --mode assembly --role driver --package "$PARTNER_APP_PACKAGE" --origin "$CORRIDAS_VITE_SUPABASE_URL" --original official-qa307/sources/apois-corridas-motorista-admin/src

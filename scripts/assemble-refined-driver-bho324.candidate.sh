@@ -496,30 +496,7 @@ test "$(git hash-object "$inputs/apply-driver-location-generation-bho979.candida
 env -i PATH="$PATH" RUNNER_TEMP="$RUNNER_TEMP" GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REF="$GITHUB_REF" GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" node "$inputs/apply-driver-location-generation-bho979.candidate.mjs" "$stage"
 echo BHO979_DRIVER_GENERATION_COMPOSED >&3
 unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64
-phase=native-gradle
-native_log=$(mktemp "$RUNNER_TEMP/apois-native-gradle.XXXXXXXX")
-if gradle -p superapp/partner-shell/android :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace --console=plain >"$native_log" 2>&1; then
-  rm -f -- "$native_log"
-  echo BHO956_NATIVE_GRADLE_OK >&3
-else
-  rc=$?
-  python3 -I "$GITHUB_WORKSPACE/scripts/diagnose-driver-gradle-bho956.py" "$native_log" >&3
-  rm -f -- "$native_log"
-  exit "$rc"
-fi
-phase=bho543-native-class-verification
-build="$stage/superapp/partner-shell/android/app/build"
-test -n "$(find "$build" -type f -name 'DriverLocationService$Command979.class' -print -quit)"
-test -n "$(find "$build" -type f -name 'DriverLocationService$Request979.class' -print -quit)"
-echo BHO979_NATIVE_GENERATION_COMPILE_OK_NO_APK >&3
-for name in OfflineInstallationWire OfflineInstallationKeyStore 'OfflineInstallationWire$Controller'; do
-  test -n "$(find "$build" -type f -name "$name.class" -print -quit)"
-done
-test "$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)" = "$main_before"
-phase=native-asset-validation
-python3 "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation/cartography/verify_merged_assets.py" superapp/partner-shell/android/navigation-probe/src/main/assets/apois-regional superapp/partner-shell/android/app/build
-test -z "$(find superapp/partner-shell/android -name '*.apk' -print -quit)"
-phase=authorized-final-assembly
+phase=release-preflight
 # Apply the exact reserved version to the already composed original Android host.
 export APOIS_DRIVER_ANDROID_ROOT="$stage/superapp/partner-shell/android"
 python3 -B - <<'PY'
@@ -533,12 +510,42 @@ assert n==1
 p.write_text(s)
 PY
 test "$(git hash-object "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle")" = bdd5e9bde7c97da7b97fe3a6844a2d174a0eb0fe
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/driver-release-bho1093.init.gradle")" = 87fd99b91c923774ed4187bedd8d351026a08eca
+test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-driver-release-bho1093.py")" = 85fafc3bbc58e8df80f47f268f5e6d0e762acd64
+phase=native-gradle
+native_log=$(mktemp "$RUNNER_TEMP/apois-native-gradle.XXXXXXXX")
+if gradle -I "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle" -I "$GITHUB_WORKSPACE/scripts/driver-release-bho1093.init.gradle" -p "$APOIS_DRIVER_ANDROID_ROOT" :app:checkReleaseAarMetadata :app:processReleaseMainManifest :app:processReleaseManifest :app:compileReleaseJavaWithJavac :navigation-probe:testReleaseUnitTest :app:mergeReleaseAssets --no-daemon --stacktrace --console=plain >"$native_log" 2>&1; then
+  rm -f -- "$native_log"
+  echo BHO956_NATIVE_GRADLE_OK >&3
+else
+  rc=$?
+  python3 -I "$GITHUB_WORKSPACE/scripts/diagnose-driver-gradle-bho956.py" "$native_log" >&3
+  rm -f -- "$native_log"
+  exit "$rc"
+fi
+phase=bho543-native-class-verification
+build="$stage/superapp/partner-shell/android/app/build"
+python3 -I -B "$GITHUB_WORKSPACE/scripts/verify-driver-release-bho1093.py" merged "$build" "$PARTNER_VERSION_CODE" "$PARTNER_VERSION_NAME" >&3
+test -n "$(find "$build" -type f -name 'DriverLocationService$Command979.class' -print -quit)"
+test -n "$(find "$build" -type f -name 'DriverLocationService$Request979.class' -print -quit)"
+echo BHO979_NATIVE_GENERATION_COMPILE_OK_NO_APK >&3
+for name in OfflineInstallationWire OfflineInstallationKeyStore 'OfflineInstallationWire$Controller'; do
+  test -n "$(find "$build" -type f -name "$name.class" -print -quit)"
+done
+test "$(sha256sum "$j/MainActivity.java" | cut -d' ' -f1)" = "$main_before"
+phase=native-asset-validation
+python3 "$GITHUB_WORKSPACE/pinned-navigation-lab/labs/apois-navigation/cartography/verify_merged_assets.py" superapp/partner-shell/android/navigation-probe/src/main/assets/apois-regional superapp/partner-shell/android/app/build
+test -z "$(find superapp/partner-shell/android \( -name '*.apk' -o -name '*.aab' \) -print -quit)"
+phase=authorized-final-assembly
 test "$(git hash-object "$GITHUB_WORKSPACE/build-center/scripts/verify-final-driver-corrections-bho349.candidate.py")" = 7f13977050a6de0e473bdc8dad171833b0984e3e
-gradle -I "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle" -p "$APOIS_DRIVER_ANDROID_ROOT" :app:assembleDebug --no-daemon --stacktrace
-mapfile -t apks < <(find "$APOIS_DRIVER_ANDROID_ROOT/app/build/outputs/apk/debug" -maxdepth 1 -type f -name '*.apk')
-test "${#apks[@]}" = 1
-apk="${apks[0]}"
+gradle -I "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle" -I "$GITHUB_WORKSPACE/scripts/driver-release-bho1093.init.gradle" -p "$APOIS_DRIVER_ANDROID_ROOT" :app:assembleRelease --no-daemon --stacktrace
+apk="$APOIS_DRIVER_ANDROID_ROOT/app/build/outputs/apk/release/app-release-unsigned.apk"
+test -f "$apk"
 test -s "$apk"
+test ! -L "$apk"
+test "$(realpath "$apk")" = "$apk"
+outputs=$(find "$APOIS_DRIVER_ANDROID_ROOT/app/build/outputs" \( -name '*.apk' -o -name '*.aab' \) -print)
+test "$outputs" = "$apk"
 signer="$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
 aapt="$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt"
 if "$signer" verify --verbose "$apk"; then exit 1; else test "$?" = 1; fi
@@ -548,12 +555,15 @@ phase=final-refined-asset-guard
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-driver-bho308.candidate.py" "$apk"
 python3 -B "$GITHUB_WORKSPACE/scripts/verify-driver-hud-geometry-bho324.candidate.py" "$apk" >&3
 echo BHO324_FINAL_APK_HUD_GEOMETRY_OK >&3
-"$aapt" dump badging "$apk" | node scripts/qa/verify-android-apk-badging-v1.mjs br.com.apois.parceiro "$PARTNER_VERSION_CODE" "$PARTNER_VERSION_NAME"
+badging=$("$aapt" dump badging "$apk")
+printf '%s\n' "$badging" | node scripts/qa/verify-android-apk-badging-v1.mjs br.com.apois.parceiro "$PARTNER_VERSION_CODE" "$PARTNER_VERSION_NAME"
+if grep -Eq '^application-(debuggable|testOnly)(:|[[:space:]]|$)' <<<"$badging"; then exit 1; fi
 "$aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/partner-final-manifest.txt"
+python3 -I -B "$GITHUB_WORKSPACE/scripts/verify-driver-release-bho1093.py" xmltree "$RUNNER_TEMP/partner-final-manifest.txt" >&3
 grep -Fq 'br.com.apois.navigation.lab.ConfirmedLiveNavigationActivity' "$RUNNER_TEMP/partner-final-manifest.txt"
 grep -Fq 'br.com.apois.parceiro.DriverLocationService' "$RUNNER_TEMP/partner-final-manifest.txt"
 grep -Fq 'br.com.apois.parceiro.CourierLocationService' "$RUNNER_TEMP/partner-final-manifest.txt"
-! grep -Fq 'br.com.apois.navigation.lab.LabNavigationActivity' "$RUNNER_TEMP/partner-final-manifest.txt"
+if grep -Fq 'br.com.apois.navigation.lab.LabNavigationActivity' "$RUNNER_TEMP/partner-final-manifest.txt"; then exit 1; fi
 phase=refined-shell-final-verification
 test "$(git hash-object "$GITHUB_WORKSPACE/scripts/verify-refined-private-shell-bho318.candidate.py")" = 9a65bb3d52ed79d584ca29d7d748cb668b111efc
 if python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-private-shell-bho318.candidate.py" verify "$RUNNER_TEMP/partner-original-private" "$apk"; then
@@ -585,6 +595,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assert len([n for n in names if n.endswith('/ic_launcher.png')])>=5
     cfg=json.loads(z.read('assets/capacitor.config.json'))
     assert not cfg.get('server',{}).get('url')
+    assert cfg.get('android',{}).get('webContentsDebuggingEnabled',False) is False
 print('UNSIGNED_APK_ORIGINAL_PACKAGE_AND_CARTOGRAPHY_MARKERS_OK')
 PY
 

@@ -100,12 +100,15 @@ jobs:
           python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("scripts/verify-driver-hud-geometry-bho324.candidate.py").read_text())'
           python3 -B scripts/verify-driver-hud-geometry-bho324.candidate.py --test-discovery
           # BHO407: attest the exact synchronized official recipe, never execute it in QA.
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = ea47d2d2c34a853b202bb324f8052f4978287359
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 3c62b2686fc05d891abaa0cdddd25e94316e6c3a
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = a5dc6e3dbc7f9216c62d2ea5ec0184b2912a0730
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = abab81d3c08e452e47b0950a637c94d445d8ce42
+          test "$(git hash-object scripts/driver-release-bho1093.init.gradle)" = 87fd99b91c923774ed4187bedd8d351026a08eca
+          test "$(git hash-object scripts/verify-driver-release-bho1093.py)" = 85fafc3bbc58e8df80f47f268f5e6d0e762acd64
+          python3 -I -B scripts/verify-driver-release-bho1093.py --self-test
           bash -n scripts/assemble-refined-driver-bho324.candidate.sh
-          test "$(git hash-object scripts/diagnose-driver-gradle-bho956.py)" = 9945ffc3f03d8000c7f74dd4451652d4749bc0cd
+          test "$(git hash-object scripts/diagnose-driver-gradle-bho956.py)" = 95e34f527a6949432303b69711581e18458994f2
           python3 -I scripts/diagnose-driver-gradle-bho956.py --self-test
-          test "$(git hash-object scripts/diagnose-driver-gradle-bho982.qa.mjs)" = ac8b5bac606c8c4ad3b7e13eac6fe60eb917fb86
+          test "$(git hash-object scripts/diagnose-driver-gradle-bho982.qa.mjs)" = f7a065b2f4f63d5d08d713d14c310e54a04f2903
           node scripts/diagnose-driver-gradle-bho982.qa.mjs --self-test
           echo BHO407_OFFICIAL_RECIPE_PINS_AND_SYNTAX_OK_NO_EMISSION
           test ! -e release/driver-build-request.json
@@ -524,8 +527,8 @@ jobs:
           bash -n scripts/compose-driver-hud-bho324.qa.sh
           # Work only from an exact verified copy of the historical web QA recipe.
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = 3c62b2686fc05d891abaa0cdddd25e94316e6c3a
-          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = ea47d2d2c34a853b202bb324f8052f4978287359
+          test "$(git hash-object .github/workflows/driver-authorized-encrypted-bho279.yml)" = abab81d3c08e452e47b0950a637c94d445d8ce42
+          test "$(git hash-object scripts/assemble-refined-driver-bho324.candidate.sh)" = a5dc6e3dbc7f9216c62d2ea5ec0184b2912a0730
           test ! -e release/driver-build-request.json
           for host in tbbzkrfupmqdywnzgnms.supabase.co ptgkwyyolrdgnqketkjj.supabase.co cartografia-hml.apoisbrasil.com.br maps.googleapis.com routes.googleapis.com places.googleapis.com router.project-osrm.org pay-hml.apoisbrasil.com.br; do
             printf '127.0.0.1 %s\n::1 %s\n' "$host" "$host" | sudo tee -a /etc/hosts >/dev/null
@@ -628,8 +631,13 @@ jobs:
           native=native.replace("unset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64",install+"\nunset FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64")
           gradle_line="gradle -p superapp/partner-shell/android :app:checkDebugAarMetadata :app:processDebugMainManifest :app:compileDebugJavaWithJavac :navigation-probe:testDebugUnitTest :app:mergeDebugAssets --no-daemon --stacktrace"
           assert native.count(gradle_line)==1
+          # BHO1093: replace exactly the pinned historical compile command, never invoke the emission script.
+          release_line='gradle -I "$GITHUB_WORKSPACE/scripts/driver-release-bho1093.init.gradle" -p superapp/partner-shell/android :app:checkReleaseAarMetadata :app:processReleaseMainManifest :app:processReleaseManifest :app:compileReleaseJavaWithJavac :navigation-probe:testReleaseUnitTest :app:mergeReleaseAssets --no-daemon --stacktrace'
+          release_tasks=release_line.split(' :app:',1)[1]
+          assembly=(root/'scripts/assemble-refined-driver-bho324.candidate.sh').read_text()
+          assert assembly.count(' :app:'+release_tasks+' --console=plain')==1
           qa982=r'''diag982="$GITHUB_WORKSPACE/scripts/diagnose-driver-gradle-bho982.qa.mjs"
-          test "$(git hash-object "$diag982")" = ac8b5bac606c8c4ad3b7e13eac6fe60eb917fb86
+          test "$(git hash-object "$diag982")" = f7a065b2f4f63d5d08d713d14c310e54a04f2903
           for attempt982 in 1 2; do
             native_log=$(mktemp "$RUNNER_TEMP/apois-native-gradle.XXXXXXXX")
             if @GRADLE_982@ --console=plain >"$native_log" 2>&1; then
@@ -654,10 +662,12 @@ jobs:
             sleep 5
           done'''
           assert qa982.count('@GRADLE_982@')==1
-          native=native.replace(gradle_line,qa982.replace('@GRADLE_982@',gradle_line))
+          native=native.replace(gradle_line,qa982.replace('@GRADLE_982@',release_line))
+          assert native.count(release_line)==1 and gradle_line not in native
           verify=r'''
           phase=bho543-native-class-verification
           build="$stage/superapp/partner-shell/android/app/build"
+          python3 -I -B "$GITHUB_WORKSPACE/scripts/verify-driver-release-bho1093.py" merged "$build" "$PARTNER_VERSION_CODE" "$PARTNER_VERSION_NAME" >&3
           test -n "$(find "$build" -type f -name 'DriverLocationService$Command979.class' -print -quit)"
           test -n "$(find "$build" -type f -name 'DriverLocationService$Request979.class' -print -quit)"
           echo BHO979_NATIVE_GENERATION_COMPILE_OK_NO_APK >&3

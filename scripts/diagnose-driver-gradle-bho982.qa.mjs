@@ -14,7 +14,7 @@ const blockers = [
   ['CONFIG',/could not (?:compile|evaluate|create task|find method)|no matching variant|version conflict|inconsistent JVM|incompatible with|unsupported class file|SDK location not found|requires [^\n]{0,160}compileSdk|plugin [^\n]{0,256} was not found|build file [^\n]{1,256} line:/i],
   ['COMPILE',/compilation (?:failed|error)|cannot find symbol|\.java:\d+: error:|\.kt:\d+|incompatible types|(?:compile\w*(?:JavaWithJavac|Kotlin))['"]? FAILED/i],
   ['ANDROID',/manifest merger|resource linking failed|aar metadata issues|aapt2[^\n]{0,128}error|failed to process resources/i],
-  ['TEST',/there were failing tests|tests completed, [1-9]\d* failed|testDebugUnitTest FAILED/i],
+  ['TEST',/there were failing tests|tests completed, [1-9]\d* failed|test(?:Debug|Release)UnitTest FAILED/i],
   ['RUNNER',/daemon disappeared|daemon build cancelled|outofmemory|no space left|permission denied|could not lock|cannot lock|cache .* corrupt/i],
   ['MULTIPLE',/build completed with (?:[2-9]|\d\d+) failures|multiple build operations failed/i],
 ];
@@ -74,7 +74,7 @@ function selfTest(){
     'HTTP 500','HTTP/1.1 502','HTTP 503','HTTP 504'];
   const blocked=['HTTP 401','HTTP 403','HTTP 404','HTTP 407','HTTP 501','HTTP 599','Connection refused',
     'SSLHandshakeException','PKIX path building failed','checksum does not match','Could not find group:artifact:1',
-    'No matching variant','Manifest merger failed','A.java:9: error:','There were failing tests',
+    'No matching variant','Manifest merger failed','A.java:9: error:','There were failing tests','testReleaseUnitTest FAILED',
     'No space left on device','Gradle daemon disappeared','Build completed with 2 failures',
     'No repositories are defined','Unable to authenticate: Forbidden','Dependency verification failed',
     'Offline mode','UnknownHostException'];
@@ -95,7 +95,7 @@ function selfTest(){
     source+"HTTP 429. Could not GET 'https://example.invalid/secret'",'Exception: unable to resolve private text',
     'Read timed out. '+source,source+'\n> Task :other FAILED\nConnection timed out',
     source.replace('a/b?private=example','a/b?text=SocketTimeoutException'),source+' '.repeat(2100)+'HTTP 503'])verify(raw,false);
-  if(count!==52)throw Error('count');
+  if(count!==53)throw Error('count');
   return count;
 }
 function main(){
