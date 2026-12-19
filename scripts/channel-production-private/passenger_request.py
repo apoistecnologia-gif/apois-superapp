@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 PUBLIC = 'apoistecnologia-gif/apois-superapp'
@@ -144,30 +145,30 @@ def signed_merge(bc, at):
     prefix = 'tree ' + commit['tree']['sha'] + '\n' + ''.join('parent ' + p + '\n' for p in parents)
     need(attestation['payload'].startswith(prefix + 'author ') and '\ncommitter ' in attestation['payload'] and
          '<noreply@github.com>' in attestation['payload'].split('\n\n', 1)[0])
-    return item['files']
+    return item['files'], parents[0]
 
 
-def owner_push(bc, at):
-    # Author emails are self-declared; require the private server-side actor for the actual ref movement.
-    for page in range(1, 4):
-        listing = bc.get('/events?per_page=100&page=' + str(page))
-        print('BHO1116_EVENT_METADATA_READ_OK', flush=True)
-        need(isinstance(listing, list))
-        for event in listing:
-            payload = event.get('payload', {})
-            if (event.get('type') == 'PushEvent' and event.get('actor', {}).get('id') == OWNER and
-                    event.get('repo', {}).get('id') == BID and event['repo'].get('name') == PRIVATE and
-                    payload.get('ref') == 'refs/heads/' + PRIVATE_BRANCH and payload.get('head') == at):
-                return
-        if len(listing) < 100:
-            break
-    raise ValueError('PUSH_EVENT_NOT_ATTESTED')
+def owner_activity(bc, at, first_parent):
+    # One server-side, repository-scoped window. A signed commit alone never identifies the merger.
+    ref = 'refs/heads/' + PRIVATE_BRANCH
+    need(sha(at, 40) and sha(first_parent, 40) and first_parent != at)
+    rows = bc.get('/activity?ref=' + urllib.parse.quote(ref, safe='') + '&per_page=20')
+    need(isinstance(rows, list) and 1 <= len(rows) <= 20)
+    need(all(isinstance(row, dict) and row.get('ref') == ref for row in rows))
+    # The approved merge must be the current transition on this ref, not an older replay.
+    matches = [row for row in rows if row.get('after') == at]
+    need(len(matches) == 1 and matches[0] is rows[0])
+    event = matches[0]
+    need(event.get('activity_type') == 'pr_merge' and event.get('before') == first_parent)
+    actor = event.get('actor')
+    need(isinstance(actor, dict) and type(actor.get('id')) is int and actor['id'] == OWNER)
+    print('BHO1128_PRIVATE_MERGE_ACTIVITY_ACTOR_OK', flush=True)
 
 
 def review(bc, latest):
     # A signed merge is necessary, never sufficient: require a GitHub-authenticated actor as well.
     # Do not rely on claimed e-mail, a string in the message, copies of a signature or a public nonce.
-    files = signed_merge(bc, latest)
+    files, first_parent = signed_merge(bc, latest)
     print('BHO1116_VERIFIED_OWNER_TWO_PARENT_MERGE_OK', flush=True)
     try:
         pulls = bc.get('/commits/' + latest + '/pulls?per_page=100')
@@ -177,9 +178,8 @@ def review(bc, latest):
         need(exc.code == 403 and exc.headers.get('X-RateLimit-Remaining') != '0')
         body = json.loads(exc.read(4096))
         need(body.get('message') in {'Resource not accessible by integration', 'Resource not accessible by personal access token'})
-        print('BHO1116_PR_READ_FORBIDDEN_CHECK_PUSH_ACTOR', flush=True)
-        owner_push(bc, latest)
-        print('BHO1116_PRIVATE_PUSH_ACTOR_VERIFIED', flush=True)
+        print('BHO1128_PR_READ_FORBIDDEN_CHECK_MERGE_ACTIVITY', flush=True)
+        owner_activity(bc, latest, first_parent)
         return files
     print('BHO1116_PRIVATE_PR_READ_OK', flush=True)
     eligible = [pr for pr in pulls if pr['merged_at'] and pr['merge_commit_sha'] == latest and pr['base']['ref'] == PRIVATE_BRANCH and pr['base']['repo']['id'] == BID]

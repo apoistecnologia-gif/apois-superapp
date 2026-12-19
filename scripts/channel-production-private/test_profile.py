@@ -132,23 +132,36 @@ class ProfileTest(unittest.TestCase):
                     raise urllib.error.HTTPError('https://example.invalid', self.code, 'Denied',
                                                  {'X-RateLimit-Remaining':self.remaining},
                                                  io.BytesIO(json.dumps({'message':self.message}).encode()))
-                if key.startswith('/events?'):
-                    return self.events
+                if key == '/activity?ref=refs%2Fheads%2Fhml%2Fbho953-address-presentation-20261217&per_page=20':
+                    if self.deny_activity:
+                        raise urllib.error.HTTPError('https://example.invalid', 403, 'Denied', {}, io.BytesIO(b'{}'))
+                    return self.activity
                 return super().get(key)
         api = Limited(data)
         api.message = 'Resource not accessible by personal access token'
         api.remaining = '7'; api.code = 403
         # Neither a verified signature nor a self-declared author permits standalone issuance.
-        event = {'type':'PushEvent','actor':{'id':pr.OWNER},'repo':{'id':pr.BID,'name':pr.PRIVATE},
-                 'payload':{'ref':'refs/heads/'+pr.PRIVATE_BRANCH,'head':sha}}
-        for rejected in ([], [{**event,'actor':{'id':0}}], [{**event,'repo':{'id':pr.RID}}],
-                         [{**event,'payload':{**event['payload'],'head':'f'*40}}],
-                         [{**event,'payload':{**event['payload'],'ref':'refs/heads/main'}}]):
-            api.events = rejected
+        ref = 'refs/heads/' + pr.PRIVATE_BRANCH
+        event = {'activity_type':'pr_merge','ref':ref,'after':sha,'before':parent[0],'actor':{'id':pr.OWNER}}
+        api.deny_activity = False
+        other = {**event, 'after':parent[0], 'before':'d'*40}
+        malformed = [[], {}, [{'after':sha}], [None], [event] * 21, [event,event], [other,event],
+                     [{**event, 'activity_type':'push'}], [{**event, 'activity_type':'force_push'}],
+                     [{**event, 'after':'d'*40}], [{**event, 'before':parent[1]}], [{**event, 'ref':'refs/heads/main'}],
+                     [{**event, 'actor':{'id':0}}], [{**event, 'actor':{'id':str(pr.OWNER)}}], [{**event, 'actor':None}]]
+        for key in event:
+            malformed.append([{k:v for k,v in event.items() if k != key}])
+        for rejected in malformed:
+            api.activity = rejected
             with self.assertRaises(ValueError):
                 pr.review(api, sha)
-        api.events = [event]
+        api.activity = [event,other]
         self.assertEqual(pr.review(api, sha), [])
+        api.deny_activity = True
+        # Neither missing actor read permission nor a signed Git merge alone is an approval.
+        with self.assertRaises(urllib.error.HTTPError):
+            pr.review(api, sha)
+        api.deny_activity = False
         for field, bad in [('code', 401), ('code', 404), ('code', 429), ('code', 503),
                            ('remaining', '0'), ('message', 'unverified')]:
             before = getattr(api, field)
