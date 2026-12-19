@@ -1394,7 +1394,7 @@ jobs:
               with op.open(req,timeout=35) as r:
                   need(r.status==200 and r.geturl()==url)
                   return json.loads(r.read(1500000))
-          revision="12d3c81d4c2f9d5f87943a13362d77ca9b351424"
+          revision="7886ad160e2024ffb2c4772586894ec0eced9005"
           pins={
             "bho1047-drive.py": "44ff3b945db04817a9e8dc8a638405c974ad2b79",
             "bho1047-driver.sql": "444ac24bd2a4b702b104c4715bfcaf97945acc40",
@@ -1404,7 +1404,7 @@ jobs:
             "bho1053-edge.ts": "9e542eb2bddd685ecf976a89c507269cf7b1f280",
             "bho1055-bootstrap.sql": "5d724e69c4e27449df2395e89c53ea6edaedfa1f",
             "bho1055-auth.sql": "a63ce77538e0bf7acdf9984449fd52eb3c910620",
-            "bho1055-run.py": "bdeb763c2508ac2c2fafe3d257d286879dd9907e",
+            "bho1055-run.py": "f9b503c34d0cf06883ae9f517eeae6dea6cd51f2",
             "passenger-pricing-estimate.ts": "9974a8cf2a9bc8346360873c280de0fad20b66d0",
             "cartography-edge-session.mjs": "388724f2dc0e7fa5ef800dc7847a27056f2167d6",
             "request-ride-bho969.candidate.ts": "70ddd1c6d9be3a32c22541de201088e5395f672e",
@@ -1428,7 +1428,7 @@ jobs:
             "bho990_preflight.py": "5d0a41555996459b17e198c05f5178161e36f08f",
             "bho1071_origin_test.py": "47c93912d63aee61ae41b9bbbe29447672249f2b",
             "bho1072-paired.py": "a886ab7840bdcd1190cee3fb60ac0aedb0002fa5",
-            "bho1069-realtime.py": "0d1b7abfdeaf41ca673057378fd3c614770cdb27",
+            "bho1069-realtime.py": "7eece30410156d618bfe7d12a44425e271cdbb65",
             "bho1069-realtime.sql": "1bcc84aad4a31d1c802801f4e8aeabd5c864ecde",
             "bho1074-passenger.sql": "471d01643f9a97d26122dd2f7326a17037cb16a7",
             "bho1074-passenger.ts": "59ff23c33076d3c8713506cb162ac2972883fade",
