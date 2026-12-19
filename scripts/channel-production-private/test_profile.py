@@ -89,6 +89,10 @@ class ProfileTest(unittest.TestCase):
             # Parse only. Never invoke any command from the issue recipe.
             issue = module.build('issue')
             recipe.stage(issue, Path(tmp) / 'issue')
+            if role == 'driver':
+                self.assertTrue('prepare-pay630-official-hml.mjs' not in text and 'pay609-private' not in text)
+                self.assertTrue('PAY630_WEB_FINANCIAL_MARKER_REJECTED' in text and 'PAY630_APK_FINANCIAL_MARKER_REJECTED' in issue['assemble'])
+                self.assertTrue('VITE_APOIS_MONTHLY_PAY_ENABLED' in text and 'test ! -e "$MOTORISTA/src/components/monthly-pay"' in text)
             self.assertTrue('openssl cms' in '\n'.join(issue.values()), 'MISSING_PRIVATE_HANDOFF')
 
 
