@@ -87,7 +87,12 @@ export PARTNER_VERSION_CODE=1 PARTNER_VERSION_NAME=0.0.0-qa
     code = one(code, 'unset BHO219_STAGE\n', 'unset BHO219_STAGE\n' + web_overlay())
     code = one(code, 'phase=shell-validation\n', 'phase=shell-validation\npython3 -I -B ' + PROFILE + ' bundle driver superapp/partner-shell/dist/modules/motorista >&3\n')
     code = one(code, '--compile-enabled\n', '--disabled\npython3 -I -B ' + PROFILE + ' native driver superapp/partner-shell/android >&3\n')
-    code = one(code, ':app:compileReleaseJavaWithJavac ', ':app:processReleaseGoogleServices :app:compileReleaseJavaWithJavac ')
+    # BHO1093 admits exactly its six compile tasks. Release Google Services is a resource dependency.
+    # The BHO208 version gate is mandatory only for a real allocation, never a synthetic QA fixture.
+    if not issue:
+        code = one(code, 'if gradle -I "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle" ', 'if gradle ')
+        need('if gradle -I "$GITHUB_WORKSPACE/scripts/driver-release-bho1093.init.gradle" ' in code)
+    need((':app:processReleaseManifest :app:compileReleaseJavaWithJavac ' in code) and ':app:processReleaseGoogleServices' not in code)
     code = one(code, 'phase=native-asset-validation\n', 'phase=native-asset-validation\npython3 -I -B ' + PROFILE + ' resources driver "$APOIS_DRIVER_ANDROID_ROOT/app" >&3\n')
     need(code.count('7f13977050a6de0e473bdc8dad171833b0984e3e') == (2 if issue else 1))
     code = code.replace('7f13977050a6de0e473bdc8dad171833b0984e3e', ASSETS).replace('verify-final-driver-corrections-bho349.candidate.py', 'assets.py')

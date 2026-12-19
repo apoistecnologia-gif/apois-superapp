@@ -85,11 +85,14 @@ class ProfileTest(unittest.TestCase):
                         'verify_allocation.py\n', 'QA_CERT_EXPECTED_SHA256', 'upload-artifact@'):
                 self.assertTrue(bad not in text, 'CRITICAL_QA_CAPABILITY')
             self.assertTrue(':app:compileReleaseJavaWithJavac' in text, 'COMPILE_REQUIRED')
-            self.assertTrue(':app:processReleaseGoogleServices' in text, 'FIREBASE_REQUIRED')
+            self.assertTrue('resources driver' in text and ':app:processReleaseGoogleServices' not in text, 'FIREBASE_RESOURCE_VERIFICATION')
+            self.assertTrue('if gradle -I "$GITHUB_WORKSPACE/scripts/driver-release-bho1093.init.gradle" ' in text)
+            self.assertTrue('if gradle -I "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle" ' not in text)
             # Parse only. Never invoke any command from the issue recipe.
             issue = module.build('issue')
             recipe.stage(issue, Path(tmp) / 'issue')
             if role == 'driver':
+                self.assertEqual(issue['assemble'].count('gradle -I "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle" '), 2)
                 self.assertTrue('prepare-pay630-official-hml.mjs' not in text and 'pay609-private' not in text)
                 self.assertTrue('PAY630_WEB_FINANCIAL_MARKER_REJECTED' in text and 'PAY630_APK_FINANCIAL_MARKER_REJECTED' in issue['assemble'])
                 self.assertTrue('VITE_APOIS_MONTHLY_PAY_ENABLED' in text and 'test ! -e "$MOTORISTA/src/components/monthly-pay"' in text)

@@ -1,7 +1,7 @@
 name: APOIS Motorista — QA de produção privada sem emissão
 on:
   push:
-    branches: [hml/superapp-driver-public-build-20261209, codex/bho1117-driver-private-no-hml-payment]
+    branches: [hml/superapp-driver-public-build-20261209, codex/bho1118-driver-compile-guard]
     paths:
       - .github/workflows/driver-production-qa-v1.yml
       - .github/workflows/driver-production-private-v1.yml
