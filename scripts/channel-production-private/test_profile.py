@@ -1,0 +1,101 @@
+"""Pure tests and syntax checks only. No repository credential, APK, or network request."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import profile as p
+import gateway
+import recipe
+
+
+class ProfileTest(unittest.TestCase):
+    def fixture(self, role):
+        return {'project_info': {'project_id': p.PROJECT, 'project_number': '1234567'},
+                'client': [{'client_info': {'android_client_info': {'package_name': p.PKG[role]},
+                                            'mobilesdk_app_id': '1:1234567:android:0123456789abcdef'},
+                            'api_key': [{'current_key': 'not-a-real-api-key-for-fixture'}]}]}
+
+    def test_firebase(self):
+        for role in p.PKG:
+            data = self.fixture(role)
+            value = json.dumps(data)
+            p.firebase(role, value)
+            for wrong in (value.replace(p.PROJECT, 'another-project'), value.replace(p.PKG[role], 'example.invalid'),
+                          value.replace('1:1234567:', '1:0000000:'), value.replace('android:', 'ios:'),
+                          json.dumps({**data, 'client': data['client'] * 2}), json.dumps({**data, 'private_key': ''}),
+                          value.replace('not-a-real-api-key-for-fixture', ''), '{}'):
+                with self.assertRaises((ValueError, KeyError)):
+                    p.firebase(role, wrong)
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / 'google-services.json').write_text(value)
+                folder = root / 'build/generated/res/google-services/release/values'
+                folder.mkdir(parents=True)
+                values = folder / 'values.xml'
+                xml = ('<resources><string name="google_app_id">1:1234567:android:0123456789abcdef</string>'
+                       '<string name="gcm_defaultSenderId">1234567</string>'
+                       '<string name="google_api_key">not-a-real-api-key-for-fixture</string>'
+                       '<string name="project_id">' + p.PROJECT + '</string></resources>')
+                values.write_text(xml)
+                p.resources(role, root)
+                values.write_text(xml.replace('1234567', '1234999'))
+                with self.assertRaises(ValueError):
+                    p.resources(role, root)
+
+    def test_bundle(self):
+        for role in p.PKG:
+            value = (' '.join([p.ORIGIN, p.AUTH, 'data-apois-regional-provider', '/maps/v1/nordeste.pmtiles',
+                               '/maps/v1/route', 'Bearer ', 'Continuar com Google', '/maps/v2/search',
+                               '/maps/v2/street-search', '/maps/v3/reverse', 'request-ride',
+                               'passenger-pricing-estimate', 'PushNotifications'])).encode()
+            p.check_bundle(role, [value])
+            for bad in [p.OLD, p.LEGACY[0], 'x' * 20 + '.supabase.co', p.ORIGIN + '.invalid',
+                        'http://' + p.HOST, '/functions/v1/apois-cartography-access', 'AIza' + 'x'*35,
+                        'sb_publishable_OFFLINE_BASELINE_QA_DO_NOT_DISTRIBUTE']:
+                with self.assertRaises(ValueError):
+                    p.check_bundle(role, [value, bad.encode()])
+            with self.assertRaises(ValueError):
+                p.check_bundle(role, [value.replace(b'Bearer ', b'')])
+            with self.assertRaises(ValueError):
+                p.check_bundle(role, [value.replace(p.ORIGIN.encode(), b'')])
+
+    def test_https_gate(self):
+        meta = {'x-apois-map-profile': gateway.PROFILE}
+        cors = {**meta, 'access-control-allow-origin': gateway.APP,
+                'access-control-allow-headers': 'authorization, Range'}
+        gateway.check(401, meta, 401)
+        gateway.check(204, cors, 204, preflight=True)
+        for status, headers, expected in [(200, meta, 401), (302, meta, 401), (401, {}, 401),
+                                           (401, {**meta, 'location': 'elsewhere'}, 401), (403, cors, 403)]:
+            with self.assertRaises(ValueError):
+                gateway.check(status, headers, expected)
+        with self.assertRaises(ValueError):
+            gateway.check(204, {**cors, 'access-control-allow-origin': '*'}, 204, preflight=True)
+
+    def test_recipe_separation(self):
+        role = sys.argv[1]
+        module = __import__(role)
+        with tempfile.TemporaryDirectory() as tmp:
+            qa = module.build('qa')
+            recipe.stage(qa, Path(tmp) / 'qa')
+            text = '\n'.join(qa.values())
+            for bad in (':app:assembleRelease', ':app:packageRelease', 'openssl cms', 'sign --ks',
+                        'verify_allocation.py\n', 'QA_CERT_EXPECTED_SHA256', 'upload-artifact@'):
+                self.assertTrue(bad not in text, 'CRITICAL_QA_CAPABILITY')
+            self.assertTrue(':app:compileReleaseJavaWithJavac' in text, 'COMPILE_REQUIRED')
+            self.assertTrue(':app:processReleaseGoogleServices' in text, 'FIREBASE_REQUIRED')
+            # Parse only. Never invoke any command from the issue recipe.
+            issue = module.build('issue')
+            recipe.stage(issue, Path(tmp) / 'issue')
+            self.assertTrue('openssl cms' in '\n'.join(issue.values()), 'MISSING_PRIVATE_HANDOFF')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2 or sys.argv[1] not in p.PKG:
+        raise SystemExit('ROLE')
+    result = unittest.TextTestRunner(stream=sys.stderr).run(unittest.defaultTestLoader.loadTestsFromTestCase(ProfileTest))
+    if not result.wasSuccessful():
+        raise SystemExit(1)
+    print('BHO1115_OFFLINE_CHECKS_OK_SYNTHETIC')

@@ -1,0 +1,111 @@
+name: APOIS Motorista — produção privada autorizada
+on:
+  push:
+    branches: [hml/superapp-driver-public-build-20261209]
+    paths: [release/driver-production-request.json]
+permissions: {contents: read}
+concurrency:
+  group: apois-private-driver-assembly
+  cancel-in-progress: false
+jobs:
+  authorized-unsigned:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.event.sender.id == 341550645 && github.actor_id == '341550645' && github.event.forced == false && github.event.deleted == false && github.run_attempt == 1 && github.event.after == github.sha && github.event.head_commit.id == github.sha && github.ref == 'refs/heads/hml/superapp-driver-public-build-20261209' && github.event.created == false && startsWith(github.event.head_commit.message, 'APOIS private production Driver request ') }}
+    runs-on: ubuntu-24.04
+    environment: apois-public-qa
+    timeout-minutes: 55
+    env:
+      PARTNER_APP_PACKAGE: br.com.apois.parceiro
+      PARTNER_APP_LABEL: APOIS Parceiro
+      PARTNER_FIREBASE_PROJECT_ID: movvi-4d041
+      CORRIDAS_VITE_SUPABASE_URL: https://tbbzkrfupmqdywnzgnms.supabase.co
+      VITE_APOIS_PARTNER_VECTOR_MAP_ID: 1af3628136c58ef870ba9d1a
+      VITE_APOIS_PARTNER_CLOUD_STYLE_VERIFIED: 'true'
+      VITE_APOIS_DRIVER_NAVIGATION_PILOT: '0'
+      VITE_APOIS_PROFILE_MUNICIPALITY_HML: 'false'
+      VITE_APOIS_MONTHLY_PAY_ENABLED: 'false'
+      VITE_APOIS_NAVIGATION_PILOT: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Prepare read-only pinned recipes
+        run: python3 -I -B scripts/channel-production-private/driver.py issue
+      - name: Verify request-only change and release HTTPS before protected inputs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git diff-tree --no-commit-id --name-status -r HEAD^ HEAD)" = "$(printf 'A\trelease/driver-production-request.json')"
+          test -f release/driver-production-request.json && test ! -L release/driver-production-request.json
+          python3 -I -B scripts/channel-production-private/gateway.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.3.14'
+      - name: Retrieve allowlisted private inputs through read-only REST
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+          BACKUP_COMMIT: 22e5edd8dbc328f77acf3fbbd7dc261123592e91
+        run: bash "$RUNNER_TEMP/profile-issue/ingredients.sh"
+      - name: Stage only pinned reviewed Motorista contract files
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        run: bash "$RUNNER_TEMP/profile-issue/overlays.sh"
+      - name: Checkout exact public sources
+        run: bash "$RUNNER_TEMP/profile-issue/sources.sh"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.14.3'
+          cache-disabled: true
+      - name: Prepare Android host
+        run: bash build-center/scripts/prepare-android-host.sh
+      - name: Assemble corrected Motorista with original shell and encrypt unsigned APK
+        env:
+          CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.CORRIDAS_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          python3 -I -B scripts/channel-production-private/profile.py mobile driver
+          node --test "$RUNNER_TEMP/pay609-private/pay630-release-gate.test.mjs"
+          python3 -I -B scripts/verify-driver-release-bho1093.py --self-test
+          python3 -I scripts/diagnose-driver-gradle-bho956.py --self-test
+          test "$CORRIDAS_VITE_SUPABASE_URL" = https://tbbzkrfupmqdywnzgnms.supabase.co
+          env -i PATH="$PATH" python3 -I -B "$RUNNER_TEMP/bho447-private/verify-corridas-origin-bho993.py" --mode assembly --role driver --package "$PARTNER_APP_PACKAGE" --origin "$CORRIDAS_VITE_SUPABASE_URL" --original official-qa307/sources/apois-corridas-motorista-admin/src
+          VITE_SUPABASE_PROJECT_ID=tbbzkrfupmqdywnzgnms bash "$RUNNER_TEMP/profile-issue/assemble.sh"
+      - name: Verify encrypted handoff only
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/apois-driver-production-private-encrypted"
+          test "$(find . -maxdepth 1 -type f | wc -l)" = 2
+          test -s driver.cms && test ! -L driver.cms
+          test -s receipt.txt && test ! -L receipt.txt
+          grep -Fxq "scope=official-driver-production-private-unsigned" receipt.txt
+          grep -Fxq "version_code=$PARTNER_VERSION_CODE" receipt.txt
+          grep -Fxq "version_name=$PARTNER_VERSION_NAME" receipt.txt
+          grep -Fxq "request=$APOIS_DRIVER_REQUEST" receipt.txt
+          grep -Fxq "run=$GITHUB_RUN_ID" receipt.txt
+          grep -Fxq "commit=$GITHUB_SHA" receipt.txt
+          grep -Fxq "cms_sha256=$(sha256sum driver.cms | cut -d' ' -f1)" receipt.txt
+          grep -Fxq "recipient_sha256=479f65af988a903919acad74eef77351f40454633ac9c688f3501fbaf5e04086" receipt.txt
+          openssl cms -cmsout -inform DER -in driver.cms -noout
+          echo BHO279_ENCRYPTED_ONLY_HANDOFF_OK
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: apois-driver-production-private-${{ env.PARTNER_VERSION_CODE }}-cms-v3
+          path: |
+            ${{ runner.temp }}/apois-driver-production-private-encrypted/driver.cms
+            ${{ runner.temp }}/apois-driver-production-private-encrypted/receipt.txt
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+      - name: Remove staged inputs and generated files
+        if: ${{ always() }}
+        run: |
+          rm -rf -- "$GITHUB_WORKSPACE/build-center" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/pinned-navigation-lab" "$GITHUB_WORKSPACE/official-qa307" "$GITHUB_WORKSPACE/transport" "$RUNNER_TEMP/app15-bho93" "$RUNNER_TEMP/app15-seed" "$RUNNER_TEMP/app15-reviewed" "$RUNNER_TEMP/apois-vale-runtime-assets" "$RUNNER_TEMP/apois-qa307-official" "$RUNNER_TEMP/partner-original-private" "$RUNNER_TEMP/qa307-web-tools" "$RUNNER_TEMP/qa307-confirmed-tools" "$RUNNER_TEMP/partner-original-cert-proof.txt" "$RUNNER_TEMP/partner-final-manifest.txt" "$RUNNER_TEMP/official-driver-production-private-allocation.json" "$RUNNER_TEMP/apois-driver-production-private-encrypted" "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/pay609-private" "$RUNNER_TEMP/driver-profile-tests" "$RUNNER_TEMP/profile-issue"
