@@ -34,61 +34,61 @@ jobs:
           pins={
             "index.ts": [
               "b",
-              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "a9e65e9d02bd25888f723f717dd7623a2e33165e",
               "scripts/cartography-production-v1/index.ts",
               "0175c6f3ebd1471a9e60b93657a4a942f961abbf"
             ],
             "cartography-access-bootstrap.mjs": [
               "b",
-              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "a9e65e9d02bd25888f723f717dd7623a2e33165e",
               "scripts/cartography-production-v1/cartography-access-bootstrap.mjs",
               "c82a169a890b84897ef5c97da596bf6900716d9d"
             ],
             "cartography-access-edge.mjs": [
               "b",
-              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "a9e65e9d02bd25888f723f717dd7623a2e33165e",
               "scripts/cartography-production-v1/cartography-access-edge.mjs",
               "9184c8189da248b3ab5850a3d039115ce0740853"
             ],
             "cartography-edge-session.mjs": [
               "b",
-              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "a9e65e9d02bd25888f723f717dd7623a2e33165e",
               "scripts/cartography-production-v1/cartography-edge-session.mjs",
               "b879697a92576ab9055b39883efa63d72cc3ce70"
             ],
             "quota.sql": [
               "b",
-              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "a9e65e9d02bd25888f723f717dd7623a2e33165e",
               "scripts/cartography-production-v1/quota.sql",
               "32d53fec63ad40654ddd40c95966d9d397b0344b"
             ],
             "quota.test.sql": [
               "b",
-              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "a9e65e9d02bd25888f723f717dd7623a2e33165e",
               "scripts/cartography-production-v1/quota.test.sql",
               "17b7133d62e570c6c561dd3e151368a6927d59db"
             ],
             "quota.down.sql": [
               "b",
-              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "a9e65e9d02bd25888f723f717dd7623a2e33165e",
               "scripts/cartography-production-v1/quota.down.sql",
               "4dd5576a39d579aaf6a433dd569f34bcf8121aac"
             ],
             "fixture.sql": [
               "b",
-              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "a9e65e9d02bd25888f723f717dd7623a2e33165e",
               "scripts/cartography-production-v1/fixture.sql",
               "da3736e5bfe0771a1b3cea909cf837199d284f43"
             ],
             "qa.sh": [
               "b",
-              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "a9e65e9d02bd25888f723f717dd7623a2e33165e",
               "scripts/cartography-production-v1/qa.sh",
-              "6c16ceff67014abb5c392858ee069e80066caefe"
+              "2c1a1854a0325af5fb72d5742edd6258e7063787"
             ],
             "access.test.mjs": [
               "b",
-              "43d756334d6e9f1480a9584727ddc038d590deb3",
+              "a9e65e9d02bd25888f723f717dd7623a2e33165e",
               "scripts/cartography-production-v1/access.test.mjs",
               "e66735a087938f63fbfe276123c11dbee7984eab"
             ]
@@ -126,7 +126,7 @@ jobs:
                   for line in result.stdout.splitlines():
                       if re.fullmatch(r'BHO1124_[A-Z_0-9]+(?: [a-z.]+)?|# (?:pass|fail|tests|cancelled) [0-9]+',line):print(line,flush=True)
                   for line in result.stderr.splitlines():
-                      diag=re.search(r'(?:psql:)?([a-z.]+[.]sql):([0-9]+):.*(?:ERROR|FATAL)',line)
+                      diag=re.search(r'(?:psql:)?([a-z.]+[.]sql|<stdin>|-):([0-9]+):.*(?:ERROR|FATAL)',line)
                       if diag:print('SQL_CHECK_FAILED',diag.group(1),diag.group(2),flush=True)
                   need(result.returncode==0 and 'BHO1124_EDGE_SESSIONS_AND_QUOTA_PG17_OK' in result.stdout.splitlines())
               need(not d.exists());print('BHO1125_ISOLATED_MAPS_INPUTS_REMOVED_NO_RELEASE')
