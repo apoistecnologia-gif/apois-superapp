@@ -338,7 +338,7 @@ jobs:
           files['passenger-search-bho987.mjs']='8451463e9d180803af5e1744846a345bf255e054'
           files['passenger-search-bho987.d.mts']='108aee9649147abeae1175a4c471c4d633b93366'
           files['apply-passenger-search-bho987.candidate.mjs']='bfe3d546da429c981ea86108c8da3c287a1d5f7a'
-          files['apply-shared-map-bho988.candidate.mjs']='c73f55c13388c9cf41fa2ce553829dc1bf181afe'
+          files['apply-shared-map-bho988.candidate.mjs']='c0870cc8ad20ea7f0486cd88f1c84c2eb38330b6'
           files['apply-passenger-pin-bho1012.candidate.mjs']='583b6e4b0157a3ffcdb88b165483a22533322905'
           if os.environ.get('APOIS_BHO809_QA')=='true':
               files['passenger-pin-bho1012.test.mjs']='15508fce912b464d40195ef048f1e618238c71e0'
@@ -400,9 +400,9 @@ jobs:
                   if name=='passenger-search-bho987.mjs': file_pin='faa62789ecd6bd7d7638b630b8b658b31c9af3ca'
                   if name=='passenger-search-bho987.d.mts': file_pin='faa62789ecd6bd7d7638b630b8b658b31c9af3ca'
                   if name=='apply-passenger-search-bho987.candidate.mjs': file_pin='faa62789ecd6bd7d7638b630b8b658b31c9af3ca'
-                  if name=='shared-map-bho988.test.mjs': file_pin='a4f811356703b9902253c1492998d46f41e4515c'
+                  if name=='shared-map-bho988.test.mjs': file_pin='35bd9a9f18ba7be2ca53890569f83808ee9e74d1'
                   if name=='verify-passenger-drive-rural-bho874.qa.mjs': file_pin='dcf82a3fbf8b28c18c34bfa1b80c66ceef9bb6d5'
-                  if name=='apply-shared-map-bho988.candidate.mjs': file_pin='a4f811356703b9902253c1492998d46f41e4515c'
+                  if name=='apply-shared-map-bho988.candidate.mjs': file_pin='35bd9a9f18ba7be2ca53890569f83808ee9e74d1'
                   if name=='verify-themes-bho1010.mjs': file_pin='b6791be77aac48c2b134b22d21a69de1d97ee41b'
                   if name=='verify-passenger-search-bho1007.qa.mjs': file_pin='f17898369ea2dafabf7b97318ed8f16c8320a5d2'
                   if name=='apply-passenger-pin-bho1012.candidate.mjs': file_pin='6ebd5172481270f247057f7eda24c0d280b53235'
@@ -1078,8 +1078,8 @@ jobs:
           test -s "$GRADLE_FILE"
           # Keep installable QA above historical 1.0.11-qa.1001 test builds.
           QA_VERSION_CODE="$((12000 + GITHUB_RUN_NUMBER))"
-          # Last verified delivered Passenger: 12200 (BHO753, run 49396821046).
-          test "$QA_VERSION_CODE" -gt 12200 || { echo "::error::Non-increasing passenger versionCode"; exit 1; }
+          # Last verified delivered Passenger: 12267 (BHO961, run 50305081586).
+          test "$QA_VERSION_CODE" -gt 12267 || { echo "::error::Non-increasing passenger versionCode"; exit 1; }
           sed -i -E "s/(versionCode[[:space:]]+)[0-9]+/\\1${QA_VERSION_CODE}/" "$GRADLE_FILE"
           sed -i -E "s/(versionName[[:space:]]+)\"[^\"]*\"/\\1\"1.0.11-corridas.${GITHUB_RUN_NUMBER}\"/" "$GRADLE_FILE"
           grep -Fq "versionCode ${QA_VERSION_CODE}" "$GRADLE_FILE"
