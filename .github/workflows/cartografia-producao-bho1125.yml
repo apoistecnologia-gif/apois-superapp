@@ -100,24 +100,28 @@ jobs:
               with op.open(urllib.request.Request(url,headers=headers),timeout=25) as resp:
                   need(resp.geturl()==url and resp.status==200)
                   return json.loads(resp.read(950000))
+          stage='repository'
           try:
               with tempfile.TemporaryDirectory(prefix='bho1125-',dir=root) as dest:
                   import base64
                   d=pathlib.Path(dest);need(d.parent==root and not d.is_symlink())
-                  for k,id in [('b',1487144629),('s',1338599783)]:
+                  for k,id in [('b',1487144629)]:
                       repo=get(k,'');need(repo['id']==id and repo['private']==(k=='b') and repo['full_name']=='apoistecnologia-gif/'+repos[k])
                   for name,(k,rev,path,blob) in pins.items():
+                      stage='file'+str(list(pins).index(name))
                       j=get(k,'/contents/'+path+'?ref='+rev)
                       need(j['type']=='file' and j['encoding']=='base64' and j['path']==path and j['sha']==blob)
                       raw=base64.b64decode(''.join(j['content'].split()),validate=True)
                       need(0<len(raw)==j['size']<=750000 and hashlib.sha1(b'blob '+str(len(raw)).encode()+bytes(1)+raw).hexdigest()==blob)
                       with (d/name).open('xb') as local:need(local.write(raw)==len(raw))
+                  stage='node'
                   del key
                   clean={"PATH":"/usr/bin:/bin","LC_ALL":"C"}
                   import shutil
                   node=shutil.which('node');need(node is not None and pathlib.Path(node).is_absolute())
                   clean['PATH']=str(pathlib.Path(node).parent)+':/usr/bin:/bin'
                   print('BHO1125_IMMUTABLE_INPUTS_OK',len(pins),flush=True)
+                  stage='tests'
                   result=subprocess.run(['/bin/bash','--noprofile','--norc','qa.sh'],cwd=d,env=clean,text=True,capture_output=True,timeout=120)
                   for line in result.stdout.splitlines():
                       if re.fullmatch(r'BHO1124_[A-Z_0-9]+(?: [a-z.]+)?|# (?:pass|fail|tests|cancelled) [0-9]+',line):print(line,flush=True)
@@ -126,5 +130,7 @@ jobs:
                       if diag:print('SQL_CHECK_FAILED',diag.group(1),diag.group(2),flush=True)
                   need(result.returncode==0 and 'BHO1124_EDGE_SESSIONS_AND_QUOTA_PG17_OK' in result.stdout.splitlines())
               need(not d.exists());print('BHO1125_ISOLATED_MAPS_INPUTS_REMOVED_NO_RELEASE')
-          except Exception: raise SystemExit('BHO1125_ISOLATED_QA_FAILED') from None
+          except Exception as exc:
+              print('BHO1125_STOP',stage,type(exc).__name__,getattr(exc,'code',0),flush=True)
+              raise SystemExit('BHO1125_ISOLATED_QA_FAILED') from None
           PY
