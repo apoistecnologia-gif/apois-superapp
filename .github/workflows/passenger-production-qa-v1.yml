@@ -1,12 +1,12 @@
 name: APOIS Passageiro — QA de produção privada sem emissão
 on:
   push:
-    branches: [hml/vps-cartography-apps-20261201, codex/bho1116-passenger-production-private]
+    branches: [hml/vps-cartography-apps-20261201, codex/bho1116b-passenger-preflight-tip]
     paths:
       - .github/workflows/passenger-production-qa-v1.yml
       - .github/workflows/passenger-production-private-v1.yml
       - scripts/channel-production-private/**
-permissions: {contents: read}
+permissions: {contents: read, actions: read}
 concurrency:
   group: apois-passenger-production-preflight-${{ github.ref }}
   cancel-in-progress: false
@@ -54,6 +54,11 @@ jobs:
           fetch-depth: 2
       - name: Prepare immutable recipe in isolated staging directory
         run: python3 -I -B scripts/channel-production-private/passenger.py qa
+      - name: Verify read-only metadata needed by the private approval gate
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+          GITHUB_READ: ${{ github.token }}
+        run: python3 -I -B scripts/channel-production-private/passenger_request.py preflight
       - name: Validate mobile Firebase and package without exposing values
         env:
           FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_SUPERAPP_GOOGLE_SERVICES_JSON_BASE64 }}

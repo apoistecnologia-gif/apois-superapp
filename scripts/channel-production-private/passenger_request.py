@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 
 PUBLIC = 'apoistecnologia-gif/apois-superapp'
@@ -18,7 +19,7 @@ PUSH = 'release/passenger-production-request.json'
 APPROVAL = 'approvals/passenger-production-private/active.json'
 BASE = 'c96395de164e78109c0153d33b1276560a506771'
 QA = '.github/workflows/passenger-production-qa-v1.yml'
-OLD = 'cartography-original-passenger-android.yml'
+OLD = '434264780'  # Immutable Actions workflow ID for the historical Passenger release recipe.
 OWNER = 341550645
 RID, BID = 1338599783, 1487144629
 
@@ -117,10 +118,72 @@ def qa_passed(remote, recipe, number):
 def release_floor(public):
     listing = public.get('/actions/workflows/' + OLD + '/runs?per_page=1&branch=' + BRANCH + '&event=push')
     runs = listing['workflow_runs']
-    need(runs and type(runs[0]['run_number']) is int and runs[0]['run_number'] >= 267 and
+    need(runs and type(runs[0]['run_number']) is int and runs[0]['run_number'] >= 308 and runs[0]['workflow_id'] == int(OLD) and
          runs[0]['head_branch'] == BRANCH and runs[0]['repository']['id'] == RID)
     # Conservatively count every previous HML invocation, including checks which did not issue.
-    return max(12267, 12000 + runs[0]['run_number'])
+    return max(12308, 12000 + runs[0]['run_number'])
+
+
+
+def signed_merge(bc, at):
+    # A private PR may be invisible to a read-only Contents token. The GitHub-signed merge itself
+    # must bind the repo owner, the entire tree and two parents regardless of review API access.
+    meta = bc.get('')
+    need(meta['id'] == BID and meta['full_name'] == PRIVATE and meta['private'] is True and
+         meta['owner']['type'] == 'User' and meta['owner']['id'] == OWNER)
+    need(sha(at, 40))
+    item = bc.get('/commits/' + at)
+    need(item['sha'] == at and item['author']['id'] == OWNER and item['author']['login'] == meta['owner']['login'])
+    need(item['committer']['id'] == 19864447 and item['committer']['login'] == 'web-flow')
+    commit = item['commit']; attestation = commit['verification']
+    need(attestation['verified'] is True and attestation['reason'] == 'valid' and attestation['signature'] and attestation['verified_at'])
+    need(commit['committer']['email'] == 'noreply@github.com' and sha(commit['tree']['sha'], 40))
+    parents = [p['sha'] for p in item['parents']]
+    need(len(parents) == len(set(parents)) == 2 and all(sha(p, 40) for p in parents))
+    prefix = 'tree ' + commit['tree']['sha'] + '\n' + ''.join('parent ' + p + '\n' for p in parents)
+    need(attestation['payload'].startswith(prefix + 'author ') and '\ncommitter ' in attestation['payload'] and
+         '<noreply@github.com>' in attestation['payload'].split('\n\n', 1)[0])
+    return item['files']
+
+
+def owner_push(bc, at):
+    # Author emails are self-declared; require the private server-side actor for the actual ref movement.
+    for page in range(1, 4):
+        listing = bc.get('/events?per_page=100&page=' + str(page))
+        need(isinstance(listing, list))
+        for event in listing:
+            payload = event.get('payload', {})
+            if (event.get('type') == 'PushEvent' and event.get('actor', {}).get('id') == OWNER and
+                    event.get('repo', {}).get('id') == BID and event['repo'].get('name') == PRIVATE and
+                    payload.get('ref') == 'refs/heads/' + PRIVATE_BRANCH and payload.get('head') == at):
+                return
+        if len(listing) < 100:
+            break
+    raise ValueError('PUSH_EVENT_NOT_ATTESTED')
+
+
+def review(bc, latest):
+    files = signed_merge(bc, latest)
+    try:
+        pulls = bc.get('/commits/' + latest + '/pulls?per_page=100')
+    except urllib.error.HTTPError as exc:
+        # Only the documented permission refusal may use the verified owner merge on its own.
+        # Fail closed on missing object, redirection, server failure or rate limiting.
+        denied = exc.code == 403 and exc.headers.get('X-RateLimit-Remaining') != '0'
+        info = json.loads(exc.read(4096)) if denied else {}
+        need(info.get('message') in {'Resource not accessible by integration', 'Resource not accessible by personal access token'})
+        owner_push(bc, latest)
+        print('BHO1116_VERIFIED_OWNER_MERGE_AND_PRIVATE_PUSH')
+        return files
+    eligible = [pr for pr in pulls if pr['merged_at'] and pr['merge_commit_sha'] == latest and pr['base']['ref'] == PRIVATE_BRANCH and pr['base']['repo']['id'] == BID]
+    need(len(eligible) == 1)
+    approval_pr = bc.get('/pulls/' + str(eligible[0]['number']))
+    need(approval_pr['merged'] is True and approval_pr['merged_by']['id'] == OWNER and approval_pr['merge_commit_sha'] == latest)
+    changed = bc.get('/pulls/' + str(approval_pr['number']) + '/files?per_page=100')
+    need(approval_pr['changed_files'] == len(files) == len(changed))
+    need(sorted((i['filename'], i['sha'], i['status']) for i in files) == sorted((i['filename'], i['sha'], i['status']) for i in changed))
+    print('BHO1116_GITHUB_VERIFIED_OWNER_MERGE_AND_REVIEW')
+    return files
 
 
 def private_approval(req, head):
@@ -133,15 +196,9 @@ def private_approval(req, head):
     at = bc.get(refpath)['object']['sha']; need(sha(at, 40))
     prefix = 'approvals/passenger-production-private/'
     # New approval must itself be the private technical head, not merely an ancestor.
-    latest = at
-    pulls = bc.get('/commits/' + latest + '/pulls?per_page=100')
-    eligible = [pr for pr in pulls if pr['merged_at'] and pr['merge_commit_sha'] == latest and pr['base']['ref'] == PRIVATE_BRANCH and pr['base']['repo']['id'] == BID]
-    need(len(eligible) == 1)
-    approval_pr = bc.get('/pulls/' + str(eligible[0]['number']))
-    need(approval_pr['merged'] is True and approval_pr['merged_by']['id'] == OWNER and approval_pr['merge_commit_sha'] == latest)
+    files = review(bc, at)
     required = {APPROVAL, prefix + str(req['version_code']) + '.json'}
-    files = bc.get('/pulls/' + str(approval_pr['number']) + '/files?per_page=100')
-    need(approval_pr['changed_files'] == 2 and len(files) == 2 and {i['filename'] for i in files} == required and
+    need(len(files) == 2 and {i['filename'] for i in files} == required and
          all(i['status'] in ('added','modified') for i in files) and
          all(i['status'] == 'added' for i in files if i['filename'] != APPROVAL))
     obj = None
@@ -149,7 +206,7 @@ def private_approval(req, head):
         content = bc.get('/contents/' + path + '?ref=' + at)
         need(content['encoding'] == 'base64' and content['type'] == 'file' and 0 < content['size'] < 4096)
         data = base64.b64decode(''.join(content['content'].split()), validate=True)
-        need(len(data) == content['size'])
+        need(len(data) == content['size'] and content['sha'] == next(i['sha'] for i in files if i['filename'] == path))
         parsed = parse(data)
         need(obj is None or obj == parsed)
         obj = parsed
@@ -167,7 +224,29 @@ def private_approval(req, head):
     need(at == bc.get(refpath)['object']['sha'])
 
 
+
+
+def preflight():
+    # Existing closed evidence, not an approval. No request, allocation, Android key, or user data.
+    pub = ReadOnly(PUBLIC, os.environ.pop('GITHUB_READ'))
+    bc = ReadOnly(PRIVATE, os.environ.pop('QA_READ'))
+    floor = release_floor(pub)
+    need(floor >= 12308)
+    qa_passed(pub, 'bba8d32b9d960c86f8c6837e645f0f933ddd7856', 50442287545)
+    print('BHO1116_PUBLIC_QA_METADATA_OK', flush=True)
+    meta = bc.get('')
+    need(meta['id'] == BID and meta['private'] is True and meta['full_name'] == PRIVATE)
+    need(sha(bc.get('/git/ref/heads/' + PRIVATE_BRANCH)['object']['sha'], 40))
+    print('BHO1116_PRIVATE_REF_READ_OK', flush=True)
+    checked = bc.get('/git/ref/heads/' + PRIVATE_BRANCH)['object']['sha']
+    files = review(bc, checked)
+    need(len(files) > 0)
+    print('BHO1116_PRIVATE_REVIEW_READ_OK_NO_NEW_APPROVAL')
+
+
 def main():
+    if sys.argv[1:] == ['preflight']:
+        preflight(); return
     if sys.argv[1:] == ['stamp']:
         p = Path('superapp/shell/android/app/build.gradle')
         need(p.resolve(strict=True) == p.absolute() and p.is_file())

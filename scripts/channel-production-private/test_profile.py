@@ -109,6 +109,33 @@ class ProfileTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             pr.parse(b'{"a":0,"a":0}\n')
 
+    def test_approval_requires_owner_and_signature(self):
+        import copy
+        import passenger_request as pr
+        sha = 'a'*40
+        parent = ['b'*40, 'c'*40]
+        data = {'': {'id':pr.BID,'full_name':pr.PRIVATE,'private':True,
+                     'owner':{'id':pr.OWNER,'login':'owner','type':'User'}},
+                '/commits/' + sha: {'sha':sha,'author':{'id':pr.OWNER,'login':'owner'},
+                    'committer':{'login':'web-flow','id':19864447},
+                    'parents':[{'sha':x} for x in parent], 'files':[],
+                    'commit':{'committer':{'email':'noreply@github.com'},'tree':{'sha':sha},
+                              'verification':{'verified':True,'reason':'valid','signature':'synthetic',
+                                              'verified_at':'test',
+                                              'payload':'tree '+sha+'\nparent '+parent[0]+'\nparent '+parent[1]+'\nauthor example\ncommitter GitHub <noreply@github.com>\n'}}}}
+        pr.signed_merge(data,sha)
+        for name in ('actor','signature','parents','tree','repo','committer'):
+            changed = copy.deepcopy(data)
+            item = changed['/commits/' + sha]
+            if name == 'actor': item['author']['id'] = 0
+            if name == 'signature': item['commit']['verification']['verified'] = False
+            if name == 'parents': item['parents'].pop()
+            if name == 'tree': item['commit']['tree']['sha'] = 'e'*40
+            if name == 'repo': changed['']['private'] = False
+            if name == 'committer': item['committer']['id'] = 0
+            with self.assertRaises(ValueError):
+                pr.signed_merge(changed,sha)
+
 
 if __name__ == '__main__':
     if len(sys.argv) != 2 or sys.argv[1] not in p.PKG:
