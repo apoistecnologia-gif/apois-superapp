@@ -1,7 +1,7 @@
 name: APOIS Motorista — QA de produção privada sem emissão
 on:
   push:
-    branches: [hml/superapp-driver-public-build-20261209, codex/bho1115-driver-production-private]
+    branches: [hml/superapp-driver-public-build-20261209, codex/bho1117-driver-private-no-hml-payment]
     paths:
       - .github/workflows/driver-production-qa-v1.yml
       - .github/workflows/driver-production-private-v1.yml
@@ -85,7 +85,6 @@ jobs:
         run: |
           set -euo pipefail
           python3 -I -B scripts/channel-production-private/profile.py mobile driver
-          node --test "$RUNNER_TEMP/pay609-private/pay630-release-gate.test.mjs"
           python3 -I -B scripts/verify-driver-release-bho1093.py --self-test
           python3 -I scripts/diagnose-driver-gradle-bho956.py --self-test
           test "$CORRIDAS_VITE_SUPABASE_URL" = https://tbbzkrfupmqdywnzgnms.supabase.co
@@ -94,4 +93,4 @@ jobs:
       - name: Remove staged inputs and generated files
         if: ${{ always() }}
         run: |
-          rm -rf -- "$GITHUB_WORKSPACE/build-center" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/pinned-navigation-lab" "$GITHUB_WORKSPACE/official-qa307" "$GITHUB_WORKSPACE/transport" "$RUNNER_TEMP/app15-bho93" "$RUNNER_TEMP/app15-seed" "$RUNNER_TEMP/app15-reviewed" "$RUNNER_TEMP/apois-vale-runtime-assets" "$RUNNER_TEMP/apois-qa307-official" "$RUNNER_TEMP/partner-original-private" "$RUNNER_TEMP/qa307-web-tools" "$RUNNER_TEMP/qa307-confirmed-tools" "$RUNNER_TEMP/partner-original-cert-proof.txt" "$RUNNER_TEMP/partner-final-manifest.txt" "$RUNNER_TEMP/official-driver-production-private-allocation.json" "$RUNNER_TEMP/apois-driver-production-private-encrypted" "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/pay609-private" "$RUNNER_TEMP/driver-profile-tests" "$RUNNER_TEMP/profile-qa"
+          rm -rf -- "$GITHUB_WORKSPACE/build-center" "$GITHUB_WORKSPACE/migration" "$GITHUB_WORKSPACE/pinned-navigation-lab" "$GITHUB_WORKSPACE/official-qa307" "$GITHUB_WORKSPACE/transport" "$RUNNER_TEMP/app15-bho93" "$RUNNER_TEMP/app15-seed" "$RUNNER_TEMP/app15-reviewed" "$RUNNER_TEMP/apois-vale-runtime-assets" "$RUNNER_TEMP/apois-qa307-official" "$RUNNER_TEMP/partner-original-private" "$RUNNER_TEMP/qa307-web-tools" "$RUNNER_TEMP/qa307-confirmed-tools" "$RUNNER_TEMP/partner-original-cert-proof.txt" "$RUNNER_TEMP/partner-final-manifest.txt" "$RUNNER_TEMP/official-driver-production-private-allocation.json" "$RUNNER_TEMP/apois-driver-production-private-encrypted" "$RUNNER_TEMP/bho447-private" "$RUNNER_TEMP/driver-profile-tests" "$RUNNER_TEMP/profile-qa"

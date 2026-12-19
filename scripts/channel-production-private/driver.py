@@ -43,7 +43,8 @@ if s.count(anchor) != 2 or s.count(old) != 1 or s.index(old) < s.rindex(anchor):
     raise SystemExit('BHO1115_WEB_ORDER')
 at = s.rindex(anchor)
 add = 'python3 -I -B "$GITHUB_WORKSPACE/scripts/channel-production-private/profile.py" source driver "$MOTORISTA" >&3\n'
-s = s[:at] + add + s[at:]
+guard = 'test "$VITE_APOIS_MONTHLY_PAY_ENABLED" = false\ntest ! -e "$MOTORISTA/src/components/monthly-pay"\ntest "$(git hash-object "$MOTORISTA/src/routes/motorista.assinatura.tsx")" = 49d55dcbbc06f263990f361d8aea707e60ff5d55\n'
+s = s[:at] + guard + add + s[at:]
 p.write_text(s.replace(old, old.replace('cartografia-hml.', 'cartografia.')))
 BHO1115WEB
 '''
@@ -72,6 +73,16 @@ export PARTNER_VERSION_CODE=1 PARTNER_VERSION_NAME=0.0.0-qa
         need(code.count(at) == 1)
         code = code[:code.index(at)] + 'echo BHO1115_DRIVER_PRECHECK_OK_NO_APK >&3\n'
         need(not any(x in code for x in (':app:assemble', ':app:package', 'openssl cms', 'official-driver-allocation', 'driver.cms')))
+    # PAY630 is an HML-only optional copier with an HML-only authenticated journal guard.
+    # Keep its gate unchanged and omit its unreferenced files altogether in this independent channel.
+    # Preserve the original subscription route byte-for-byte and keep both final negative asset scans.
+    code = cut(code, 'python3 -I -B - "$stage/.apois-qa307-vps-web.sh" <<\'PAY609PY\'', '# Reuse only the exact tested transformation')
+    overlays = commands(wf, 'Stage only pinned reviewed Motorista contract files')
+    start = "    pay_dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'pay609-private'"
+    stop = "    print('PAY630_RUNNER_PINNED_INPUTS_OK_12',flush=True)"
+    need(overlays.count(start) == overlays.count(stop) == 1)
+    overlays = overlays[:overlays.index(start)] + overlays[overlays.index(stop) + len(stop):]
+    need('pay609/' not in overlays and 'pay630/' not in overlays)
     code = one(code, OLD + ' maps.googleapis.com', OLD + ' ' + NEW + ' maps.googleapis.com')
     code = one(code, 'unset BHO219_STAGE\n', 'unset BHO219_STAGE\n' + web_overlay())
     code = one(code, 'phase=shell-validation\n', 'phase=shell-validation\npython3 -I -B ' + PROFILE + ' bundle driver superapp/partner-shell/dist/modules/motorista >&3\n')
@@ -82,7 +93,7 @@ export PARTNER_VERSION_CODE=1 PARTNER_VERSION_NAME=0.0.0-qa
     code = code.replace('7f13977050a6de0e473bdc8dad171833b0984e3e', ASSETS).replace('verify-final-driver-corrections-bho349.candidate.py', 'assets.py')
     return {
         'ingredients': ingredients(wf, issue),
-        'overlays': commands(wf, 'Stage only pinned reviewed Motorista contract files'),
+        'overlays': overlays,
         'sources': commands(wf, 'Checkout exact public sources'),
         'assemble': code,
     }
