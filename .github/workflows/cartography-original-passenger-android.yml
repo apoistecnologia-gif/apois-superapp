@@ -772,17 +772,30 @@ jobs:
           }
           private_dir="$RUNNER_TEMP/bho447-private"
           if [[ "$QA_WEB_ONLY_963" == true ]]; then
-            # Preserve only a private, transient source baseline; no source or lint messages leave this job.
-            node --input-type=module - "$private_dir/lint967.before" <<'JS'
-          import {readdirSync,readFileSync,writeFileSync,lstatSync} from 'node:fs';
-          import {resolve} from 'node:path';
-          const root=resolve('.work/corridas/src'), files={};
-          for(const path of readdirSync(root,{recursive:true})){
-            if(!/\.tsx?$/.test(path)||!lstatSync(resolve(root,path)).isFile())continue;
-            files[path]=readFileSync(resolve(root,path),'utf8');
+            # BHO1097: run the identical, full lint scan on both sides of the overlays.
+            # Store only relative paths and diagnostic fingerprints, never raw source.
+            before1097="$private_dir/lint1097.before.json"
+            raw1097="$private_dir/lint1097.raw.json"
+            status1097=0
+            (umask 077 && cd .work/corridas && ./node_modules/.bin/eslint . --format json --output-file "$raw1097") >"$private_dir/lint1097.tool.log" 2>&1 || status1097=$?
+            if [[ "$status1097" -gt 1 || ! -s "$raw1097" ]]; then echo BHO1097_BASELINE_TOOL_ERROR; exit 1; fi
+            (cd .work/corridas && node --input-type=module - "$raw1097" "$before1097" <<'JS'
+          import {readFileSync,writeFileSync,unlinkSync} from 'node:fs';
+          import {relative,resolve,isAbsolute,sep} from 'node:path';
+          import {createHash} from 'node:crypto';
+          const rows=JSON.parse(readFileSync(process.argv[2],'utf8')), byPath=Object.create(null);
+          if(!Array.isArray(rows)||!rows.length)throw Error('BHO1097_BASELINE_EMPTY');
+          const sig=e=>createHash('sha256').update(JSON.stringify([e.severity,e.ruleId,e.nodeType,e.message])).digest('hex');
+          for(const row of rows){
+            const p=relative(resolve('.'),row.filePath);
+            if(!p || isAbsolute(p) || p==='..' || p.startsWith('..'+sep) || Object.hasOwn(byPath,p) || !Array.isArray(row.messages) || row.fatalErrorCount)throw Error('BHO1097_BASELINE_INVALID');
+            byPath[p]=row.messages.map(sig);
           }
-          writeFileSync(process.argv[2],JSON.stringify(files),{mode:0o600,flag:'wx'});
+          if(!Object.keys(byPath).some(p=>p.startsWith('src/'))||!Object.keys(byPath).some(p=>!p.startsWith('src/')))throw Error('BHO1097_BASELINE_SCOPE');
+          writeFileSync(process.argv[3],JSON.stringify(byPath),{mode:0o600,flag:'wx'});unlinkSync(process.argv[2]);
           JS
+            )
+            echo BHO1097_FULL_LINT_BASELINE_OK
           fi
           verified_overlay node "$private_dir/apply-passenger-request-bho967.candidate.mjs" .work/corridas
           grep -Fx BHO967_PASSENGER_REQUEST_COMPOSED "$log"
@@ -891,36 +904,32 @@ jobs:
             lint_result=0
             ./node_modules/.bin/eslint . --format json --output-file "$report963" >"$RUNNER_TEMP/bho963-eslint.log" 2>&1 || lint_result=$?
             if [[ "$lint_result" -gt 1 || ! -s "$report963" ]]; then echo BHO963_LINT_TOOL_ERROR; exit 1; fi
-            node --input-type=module - "$report963" "$private_dir/lint967.before" <<'JS'
+            node --input-type=module - "$report963" "$private_dir/lint1097.before.json" <<'JS'
           import {readFileSync,unlinkSync} from 'node:fs';
-          import {resolve,relative,basename} from 'node:path';
-          import {ESLint} from 'eslint';
+          import {resolve,relative,basename,isAbsolute,sep} from 'node:path';
           import {createHash} from 'node:crypto';
-          const files=JSON.parse(readFileSync(process.argv[2],'utf8'));
+          const rows=JSON.parse(readFileSync(process.argv[2],'utf8'));
           const before=JSON.parse(readFileSync(process.argv[3],'utf8'));
           unlinkSync(process.argv[3]);
-          const totals=[0,0], carried=[0,0],introduced=[0,0], rules=new Map();
-          const eslint=new ESLint(), key=e=>JSON.stringify([e.severity,e.ruleId,e.message]);
-          let touched=0;
-          for(const f of files){
-            totals[0]+=f.errorCount;totals[1]+=f.warningCount;
-            const path=relative(resolve('src'),f.filePath),prior=before[path];
-            const dirty=typeof prior==='string'&&prior!==readFileSync(f.filePath,'utf8');
-            if(dirty)touched++;
-            const prev=dirty?(await eslint.lintText(prior,{filePath:f.filePath}))[0]:typeof prior==='string'?f:null;
-            const available=(prev?.messages||[]).map(key);
+          const sig=e=>createHash('sha256').update(JSON.stringify([e.severity,e.ruleId,e.nodeType,e.message])).digest('hex');
+          const totals=[0,0], carried=[0,0],introduced=[0,0],seen=new Set();
+          for(const f of rows){
+            const p=relative(resolve('.'),f.filePath);
+            if(!p||isAbsolute(p)||p==='..'||p.startsWith('..'+sep)||seen.has(p)||!Array.isArray(f.messages)||f.fatalErrorCount)throw Error('BHO1097_RESULT_INVALID');
+            seen.add(p);totals[0]+=f.errorCount;totals[1]+=f.warningCount;
+            const available=Object.hasOwn(before,p)?before[p].slice():[];
             for(const e of f.messages){
-              let idx=available.indexOf(key(e));
-              if(idx>=0)available.splice(idx,1);
-              (idx>=0?carried:introduced)[e.severity===2?0:1]++;
-              const name=basename(f.filePath).replace(/[^a-zA-Z_.$0-9-]/g,''),rule=(e.ruleId||'parse').replace(/[^a-zA-Z0-9@/_-]/g,'');
-              const fp=createHash('sha256').update(String(e.message)).digest('hex').slice(0,10);
-              const loc=[name,e.line,e.column,e.nodeType||'n/a',rule,fp].join(':');
-              if(e.severity===2||dirty)rules.set(loc,[idx>=0?'base':'new',dirty?'changed':'unchanged',e.severity]);
+              const fp=sig(e), i=available.indexOf(fp);
+              if(i>=0)available.splice(i,1);
+              (i>=0?carried:introduced)[e.severity===2?0:1]++;
+              if(i<0){
+                const name=basename(f.filePath).replace(/[^a-zA-Z_.$0-9-]/g,''),rule=(e.ruleId||'parse').replace(/[^a-zA-Z0-9@/_-]/g,'');
+                console.log('BHO1097_LINT_NEW',name+':'+e.line+':'+e.column,rule,fp.slice(0,10));
+              }
             }
           }
-          console.log('BHO963_LINT_SUMMARY',files.length,...totals,'touched',touched,'carried',...carried,'introduced',...introduced);
-          for(const [loc,category] of rules)console.log('BHO967_LINT',...category,loc);
+          if(Object.keys(before).some(p=>!seen.has(p)))throw Error('BHO1097_REPORT_COVERAGE');
+          console.log('BHO963_LINT_SUMMARY',rows.length,...totals,'carried',...carried,'introduced',...introduced);
           if(introduced.some(Boolean)){console.log('BHO976_LINT_REGRESSION');process.exitCode=1;}
           JS
           fi
