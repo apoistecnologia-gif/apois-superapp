@@ -1,0 +1,112 @@
+name: APOIS Corridas - preflight de proveniencia sem emissao
+on:
+  push:
+    branches: [hml/vps-cartography-apps-20261201]
+    paths: [.github/workflows/corridas-producao-preflight-bho1106.yml]
+permissions: {}
+jobs:
+  production-preflight-audit:
+    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false && !contains(github.event.head_commit.message, '[apois-passenger-official-release]') && !contains(github.event.head_commit.message, '[apois-integrated-qa]') && !contains(github.event.head_commit.message, '[apois-corridas-hml-lab]') && !contains(github.event.head_commit.message, '[apois-corridas-isolated-qa]') && github.event.created == false && github.actor_id == '341550645' && github.event.after == github.sha && github.event.head_commit.id == github.sha && !contains(github.event.head_commit.message, '[apois-parity-cash-qa]') && contains(github.event.head_commit.message, '[apois-release-classifier-qa]') }}
+    environment: apois-public-qa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - name: Verify and classify seven immutable files without running recipes
+        shell: bash
+        env:
+          QA_READ: ${{ secrets.APOIS_PUBLIC_QA_READONLY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -I -B - <<'PY'
+          import hashlib,json,os,pathlib,subprocess,sys,tempfile,urllib.request
+          class Closed(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):return None
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),Closed())
+          def need(value):
+              if not value: raise ValueError('input')
+          root=pathlib.Path(os.environ['RUNNER_TEMP']).resolve(strict=True)
+          need(os.environ['RUNNER_ENVIRONMENT']=='github-hosted' and os.geteuid()!=0)
+          key=os.environ.pop('QA_READ')
+          repos={'b':'apois-build-center','s':'apois-superapp'}
+          pins={
+            "audit.py": [
+              "b",
+              "444981329852a43e821312faacc2934aa623c6b9",
+              "scripts/bho435-candidate/bho1105-release-readiness.py",
+              "a6f7f3bc93f8dd147ed252a7346f1cecaa862a6c"
+            ],
+            "passenger": [
+              "s",
+              "c8e565dbf81dc35e88aaf0ed5f54792805ca4a32",
+              ".github/workflows/cartography-original-passenger-android.yml",
+              "8f0ac54db944fae505b768ef64a8657fb113f4b9"
+            ],
+            "driver": [
+              "s",
+              "faf7dc35da7af9fb5d229cc2890168be456a346e",
+              "scripts/assemble-refined-driver-bho324.candidate.sh",
+              "a5dc6e3dbc7f9216c62d2ea5ec0184b2912a0730"
+            ],
+            "inspector": [
+              "b",
+              "444981329852a43e821312faacc2934aa623c6b9",
+              "scripts/bho360-candidate/verificar-apk-bho349.py",
+              "7f13977050a6de0e473bdc8dad171833b0984e3e"
+            ],
+            "controller": [
+              "b",
+              "444981329852a43e821312faacc2934aa623c6b9",
+              "scripts/bho360-candidate/release-control-bho360.py",
+              "cea24890072f4e237dbe564ed22d8caac1c7095c"
+            ],
+            "allocator": [
+              "b",
+              "444981329852a43e821312faacc2934aa623c6b9",
+              "ledger/neon/010-driver-standing-authorization-bho322.sql",
+              "d9a086ab7d2a4066759d18dc496b591524335433"
+            ],
+            "provenance": [
+              "b",
+              "444981329852a43e821312faacc2934aa623c6b9",
+              "scripts/source-lock.json",
+              "d35c7a60e22de1b475bef7795ec1ff9e60e485fb"
+            ]
+          }
+          def get(repo,suffix):
+              url='https://api.github.com/repos/apoistecnologia-gif/'+repos[repo]+suffix
+              headers={'User-Agent':'APOIS-read-only','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}
+              if repo=='b':headers['Authorization']='Bearer '+key
+              with op.open(urllib.request.Request(url,headers=headers),timeout=25) as resp:
+                  need(resp.geturl()==url and resp.status==200)
+                  return json.loads(resp.read(950000))
+          try:
+              with tempfile.TemporaryDirectory(prefix='bho1106-',dir=root) as dest:
+                  import base64
+                  d=pathlib.Path(dest);need(d.parent==root and not d.is_symlink())
+                  for k,id in [('b',1487144629),('s',1338599783)]:
+                      repo=get(k,'');need(repo['id']==id and repo['private']==(k=='b') and repo['full_name']=='apoistecnologia-gif/'+repos[k])
+                  for name,(k,rev,path,blob) in pins.items():
+                      j=get(k,'/contents/'+path+'?ref='+rev)
+                      need(j['type']=='file' and j['encoding']=='base64' and j['path']==path and j['sha']==blob)
+                      raw=base64.b64decode(''.join(j['content'].split()),validate=True)
+                      need(0<len(raw)==j['size']<=750000 and hashlib.sha1(b'blob '+str(len(raw)).encode()+bytes(1)+raw).hexdigest()==blob)
+                      with (d/name).open('xb') as local:need(local.write(raw)==len(raw))
+                  del key
+                  # No secret injection to diagnose availability. This is a snapshot of the
+                  # independently verified Android secret NAMES, not an enumeration capability.
+                  (d/'names.json').write_text('["FIREBASE_PARTNER_GOOGLE_SERVICES_JSON_BASE64"]',encoding='utf-8')
+                  args=[sys.executable,'-I','-B',str(d/'audit.py')]
+                  for name in ('passenger','driver','inspector','controller','allocator','provenance'):
+                      args.extend(['--'+name,str(d/name)])
+                  args.extend(['--available-names',str(d/'names.json')]);clean={'PATH':'/usr/bin:/bin','LC_ALL':'C'}
+                  for extra,rc in [([],3),(['--verify-hml-baseline'],0)]:
+                      result=subprocess.run(args+extra,cwd=d,env=clean,text=True,capture_output=True,timeout=10)
+                      need(result.returncode==rc and not result.stderr and 'BHO1105_PRODUCTION_NOT_AUTHORIZED 10' in result.stdout.splitlines())
+                      if extra:need('BHO1105_BASELINE_CLASSIFIED_NOT_A_RELEASE_DECISION' in result.stdout.splitlines())
+                  print('BHO1106_SEVEN_IMMUTABLE_INPUTS_TEN_INDICATORS_DEFAULT_REJECTED_3')
+              need(not d.exists());print('BHO1106_PRIVATE_INPUTS_REMOVED_NO_RELEASE')
+          except Exception: raise SystemExit('BHO1106_PREFLIGHT_FAILED') from None
+          PY
