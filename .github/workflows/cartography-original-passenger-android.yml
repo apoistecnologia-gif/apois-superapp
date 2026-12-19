@@ -1394,7 +1394,7 @@ jobs:
               with op.open(req,timeout=35) as r:
                   need(r.status==200 and r.geturl()==url)
                   return json.loads(r.read(1500000))
-          revision="2caff30a665128a5362dcf3f6b70f4e295501841"
+          revision="d913fdbb8b7000cfda9b53579fe948901e0f7033"
           pins={
             "bho1047-drive.py": "44ff3b945db04817a9e8dc8a638405c974ad2b79",
             "bho1047-driver.sql": "444ac24bd2a4b702b104c4715bfcaf97945acc40",
@@ -1402,10 +1402,9 @@ jobs:
             "bho1048-terminal.sql": "16fdfbe7408b16a926989b8024cc412432f68e8c",
             "bho1053-edge.py": "c9789da3639b5c6732648ed995e223a5879a2f3d",
             "bho1053-edge.ts": "9e542eb2bddd685ecf976a89c507269cf7b1f280",
-            "bho1054-gateway.mjs": "f8fe375a830909f5f59b1472ad7ad7c7fc0fff5a",
             "bho1055-bootstrap.sql": "5d724e69c4e27449df2395e89c53ea6edaedfa1f",
             "bho1055-auth.sql": "a63ce77538e0bf7acdf9984449fd52eb3c910620",
-            "bho1055-run.py": "fad5b1c65ec9c90eb27099b85c0a4c9be46f0945",
+            "bho1055-run.py": "c22990bf59e050222b78e06dea50fb1cea95f62a",
             "passenger-pricing-estimate.ts": "9974a8cf2a9bc8346360873c280de0fad20b66d0",
             "cartography-edge-session.mjs": "388724f2dc0e7fa5ef800dc7847a27056f2167d6",
             "request-ride-bho969.candidate.ts": "70ddd1c6d9be3a32c22541de201088e5395f672e",
@@ -1418,7 +1417,13 @@ jobs:
             "bho1065-finish.py": "acc720961c40a1558a6252d3db921eab3a49be4a",
             "bho1065-session.sql": "6ddbee6f641ba61bad00e776e308fb61ac81af16",
             "bho1065-driver-contract.sql": "a2b230c97b97be7f62b9c4da0f22284dc1f8717d",
-            "bho1065-driver-edge.ts": "273cc5167dd1f10988e1ca44cf9109c80100c791"
+            "bho1065-driver-edge.ts": "273cc5167dd1f10988e1ca44cf9109c80100c791",
+            "bho1067-gateway.mjs": "b4f5e5676be772fb6f5d078efd9faeacc303df22",
+            "cartography-access-bootstrap.mjs": "93bee5625636961f50f97b4e091981fdfe22048a",
+            "cartography-access-client.mjs": "cae0e09596719151a39b922711a3f06c1931e18a",
+            "cartography-access-edge.mjs": "078e2bb183f1874d5daf3da61d56d48048d5020d",
+            "cartography-quota-gate.mjs": "f78e48c21ad08cae0a1e28b7168dc3b07dbda0a3",
+            "cartography-quota-lab.sql": "063821b86910b80996bb0236872269ed1ff4d0fb"
           }
           try:
               repo=get('')
