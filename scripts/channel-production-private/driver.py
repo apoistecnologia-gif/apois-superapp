@@ -43,6 +43,7 @@ if s.count(anchor) != 2 or s.count(old) != 1 or s.index(old) < s.rindex(anchor):
     raise SystemExit('BHO1115_WEB_ORDER')
 at = s.rindex(anchor)
 add = 'python3 -I -B "$GITHUB_WORKSPACE/scripts/channel-production-private/profile.py" source driver "$MOTORISTA" >&3\n'
+add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-gps.mjs" "$MOTORISTA" >&3\n'
 guard = 'test "$VITE_APOIS_MONTHLY_PAY_ENABLED" = false\ntest ! -e "$MOTORISTA/src/components/monthly-pay"\ntest "$(git hash-object "$MOTORISTA/src/routes/motorista.assinatura.tsx")" = 49d55dcbbc06f263990f361d8aea707e60ff5d55\n'
 s = s[:at] + guard + add + s[at:]
 p.write_text(s.replace(old, old.replace('cartografia-hml.', 'cartografia.')))

@@ -114,6 +114,9 @@ class ProfileTest(unittest.TestCase):
             self.assertNotIn("n.endswith('/ic_launcher.png')", '\n'.join(issue.values()))
             recipe.stage(issue, Path(tmp) / 'issue')
             if role == 'driver':
+                for build in (qa, issue):
+                    self.assertEqual(build['assemble'].count('driver-gps.mjs'), 1)
+                    self.assertIn('s = s[:at] + guard + add + s[at:]', build['assemble'])
                 self.assertEqual(issue['assemble'].count('gradle -I "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle" '), 2)
                 self.assertTrue('prepare-pay630-official-hml.mjs' not in text and 'pay609-private' not in text)
                 self.assertTrue('PAY630_WEB_FINANCIAL_MARKER_REJECTED' in text and 'PAY630_APK_FINANCIAL_MARKER_REJECTED' in issue['assemble'])
