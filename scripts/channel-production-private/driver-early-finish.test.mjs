@@ -99,7 +99,10 @@ test('displays the actual reason as text; only affirmative action can request ea
   const [title,body,actions]=doc.modal.children;
   assert.equal(title.textContent,'Encerrar a corrida aqui?');
   assert.equal(body.textContent,'<no HTML>');
-  assert.match(body.children[0].textContent,/passageiro pediu.*parado em segurança/);
+  // BHO318 must find the real, visible question in the web and packaged JS.
+  const question='O passageiro solicitou desembarque neste local?';
+  assert.equal(body.children[0].textContent,question+' Só encerre com o veículo parado em segurança.');
+  assert.equal(sample.route.split(question).length,2);
   assert.equal(doc.modal.attributes['aria-labelledby'],title.id);
   assert.equal(doc.modal.attributes['aria-describedby'],body.id);
   const [decline,accept]=actions.children;

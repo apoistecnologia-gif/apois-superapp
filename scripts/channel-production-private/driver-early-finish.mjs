@@ -70,7 +70,7 @@ const changes = [
       } catch { /* Match the device when the map preference is unavailable. */ }
       dialog.setAttribute("${attribute}",theme);
       const hint=document.createElement("span");
-      hint.textContent="Só encerre se o passageiro pediu para descer aqui e o veículo já está parado em segurança.";
+      hint.textContent="O passageiro solicitou desembarque neste local? Só encerre com o veículo parado em segurança.";
       body.append(hint);
     }`],
   ['const confirmed=await confirmMotoristaAction("Finalizar fora do destino?",message+" O passageiro solicitou desembarque neste local? Pare em um local seguro.","Encerrar corrida","Manter viagem");',
