@@ -29,9 +29,9 @@ def ingredients(recipe, issue):
     return code
 
 
-def web_overlay():
+def web_overlay(*, issue):
     # Executed at the very end of the generated web recipe after its two-pass integrity checks.
-    return r'''phase=private-map-source
+    overlay = r'''phase=private-map-source
 python3 -I -B - "$stage/.apois-qa307-vps-web.sh" <<'BHO1115WEB'
 from pathlib import Path
 import sys
@@ -43,12 +43,19 @@ if s.count(anchor) != 2 or s.count(old) != 1 or s.index(old) < s.rindex(anchor):
     raise SystemExit('BHO1115_WEB_ORDER')
 at = s.rindex(anchor)
 add = 'python3 -I -B "$GITHUB_WORKSPACE/scripts/channel-production-private/profile.py" source driver "$MOTORISTA" >&3\n'
+# GPS_BEFORE_FINAL_PASS
 add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-gps.mjs" "$MOTORISTA" >&3\n'
+add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-early-finish.mjs" "$MOTORISTA" >&3\n'
+add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-map-space.mjs" "$MOTORISTA" >&3\n'
+add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-navigation-voice.mjs" "$MOTORISTA" >&3\n'
 guard = 'test "$VITE_APOIS_MONTHLY_PAY_ENABLED" = false\ntest ! -e "$MOTORISTA/src/components/monthly-pay"\ntest "$(git hash-object "$MOTORISTA/src/routes/motorista.assinatura.tsx")" = 49d55dcbbc06f263990f361d8aea707e60ff5d55\n'
 s = s[:at] + guard + add + s[at:]
 p.write_text(s.replace(old, old.replace('cartografia-hml.', 'cartografia.')))
 BHO1115WEB
 '''
+    # This fixture needs the generated sources, before driver-gps.mjs transforms them.
+    gps_check = r'''add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-gps.test.mjs" "$MOTORISTA" >&3\n' '''
+    return one(overlay, '# GPS_BEFORE_FINAL_PASS', '' if issue else gps_check.strip())
 
 
 def build(mode):
@@ -87,7 +94,7 @@ export PARTNER_VERSION_CODE=1 PARTNER_VERSION_NAME=0.0.0-qa
     overlays = overlays[:overlays.index(start)] + overlays[overlays.index(stop) + len(stop):]
     need('pay609/' not in overlays and 'pay630/' not in overlays)
     code = one(code, OLD + ' maps.googleapis.com', OLD + ' ' + NEW + ' maps.googleapis.com')
-    code = one(code, 'unset BHO219_STAGE\n', 'unset BHO219_STAGE\n' + web_overlay())
+    code = one(code, 'unset BHO219_STAGE\n', 'unset BHO219_STAGE\n' + web_overlay(issue=issue))
     code = one(code, 'phase=shell-validation\n', 'phase=shell-validation\npython3 -I -B ' + PROFILE + ' bundle driver superapp/partner-shell/dist/modules/motorista >&3\n')
     code = one(code, '--compile-enabled\n', '--disabled\npython3 -I -B ' + PROFILE + ' native driver superapp/partner-shell/android >&3\n')
     # BHO1093 admits exactly its six compile tasks. Release Google Services is a resource dependency.
