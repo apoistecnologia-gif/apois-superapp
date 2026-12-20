@@ -103,6 +103,13 @@ class ProfileTest(unittest.TestCase):
     def test_private_claim(self):
         import hashlib
         import passenger_request as pr
+        # The terminal attempt must remain auditable after the slot is retired.
+        archived = (recipe.ROOT / 'release/history/passenger-production-12309.json').read_bytes()
+        self.assertEqual(hashlib.sha1(b'blob %d\0' % len(archived) + archived).hexdigest(),
+                         '2698c5a0a6a7a00732f60ba5a5a6e6e2186fb345')
+        prior = pr.parse(archived)
+        pr.commit_request(prior)
+        self.assertEqual(prior['version_code'], 12309)
         req = {'schema':1,'channel':'production-private','role':'passenger','source_commit':pr.BASE,
                'recipe_commit':'a'*40,'nonce':'b'*32,'version_name':'1.0.0','version_code':12268}
         req['request_id'] = 'passenger-prod-' + hashlib.sha256(pr.wire(req)).hexdigest()
