@@ -114,7 +114,9 @@ class ProfileTest(unittest.TestCase):
             self.assertTrue('openssl cms' in '\n'.join(issue.values()), 'MISSING_PRIVATE_HANDOFF')
             if role == 'passenger':
                 for build in (qa, issue):
-                    self.assertIn('BHO1158_SEARCH_41_OK_NO_APK', build['compose'])
+                    self.assertIn('BHO1159_SEARCH_50_OK_NO_APK', build['compose'])
+                    self.assertIn('searchMemory.consumeReview(next)', build['compose'])
+                    self.assertIn('data-apois-outside-coverage', build['compose'])
                     self.assertLess(build['compose'].index('BHO1158_DESTINATION_SCOPE_COMPOSED'),
                                     build['compose'].index('bun run typecheck'))
                     self.assertIn('alternateSpelling(region987,context)', build['compose'])
