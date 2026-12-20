@@ -95,6 +95,8 @@ class ProfileTest(unittest.TestCase):
         import hashlib
         archived = (recipe.ROOT / 'release/history/driver-production-14049.json').read_bytes()
         self.assertEqual(hashlib.sha1(b'blob %d\0' % len(archived) + archived).hexdigest(), 'd6fd7dc61ff04f89450ec3160b2a5fa54181412d')
+        archived = (recipe.ROOT / 'release/history/driver-production-14050.json').read_bytes()
+        self.assertEqual(hashlib.sha1(b'blob %d\0' % len(archived) + archived).hexdigest(), 'ae24507751b1dcb033481e9d5c40a9aacbb23d13')
         role = sys.argv[1]
         module = __import__(role)
         with tempfile.TemporaryDirectory() as tmp:
