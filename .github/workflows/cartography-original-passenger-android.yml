@@ -334,15 +334,15 @@ jobs:
           files['passenger-session-bho963.mjs']='ea3acb96831bbd2640e242e02f231610e5b680f9'
           files['passenger-session-bho963.d.mts']='153ca02e6b41c52283e66cf6dd2cb18d5f34cf96'
           files['passenger-session-bho963.test.mjs']='b2bcc8ef6a8c12fc2489dd1f253819748852ba6e'
-          files['apply-passenger-ride-ui-bho966.candidate.mjs']='a4a20f4c4ec577b784c275b0e8f49d7de69d4d92'
+          files['apply-passenger-ride-ui-bho966.candidate.mjs']='ba20d774e280ff7a9acb3b94f8f592f1102714b5'
           files['apply-passenger-request-bho967.candidate.mjs']='bb34d4d7986e5a4fe6549b9906a5ce188b530dd6'
           files['apply-passenger-cancel-bho980.candidate.mjs']='4c7c7b15ad7a341c029fd1233240344b6ead8818'
           files['apply-passenger-entrance-bho984.candidate.mjs']='9ab21718de135e861b1cb52a4d9334f169d24659'
           files['passenger-request-bho967.test.mjs']='1bcfd070676cc7a7b2d00843072b7bbe2a34445e'
           files['verify-corridas-origin-bho993.py']='e2f3fcd08999a3ab79a80ea872931918385e8aba'
-          files['passenger-search-bho987.mjs']='8451463e9d180803af5e1744846a345bf255e054'
-          files['passenger-search-bho987.d.mts']='108aee9649147abeae1175a4c471c4d633b93366'
-          files['apply-passenger-search-bho987.candidate.mjs']='bfe3d546da429c981ea86108c8da3c287a1d5f7a'
+          files['passenger-search-bho987.mjs']='6a8aca00163db2e8b82db7221293ea75aa7e8fde'
+          files['passenger-search-bho987.d.mts']='6d823c4195ff21dbfe9a59b253178b7736196840'
+          files['apply-passenger-search-bho987.candidate.mjs']='fee234df8c59e94655be229d064be805548fd273'
           files['apply-shared-map-bho988.candidate.mjs']='c0870cc8ad20ea7f0486cd88f1c84c2eb38330b6'
           files['apply-passenger-continuity-bho1091.candidate.mjs']='22103bf42307629781d6a1e7445a8f152a1bc6ff'
           files['PassengerShare-bho1092.tsx']='08d0f5fb09c6041454acaf28534994ad48e9ce4b'
@@ -353,10 +353,10 @@ jobs:
               files['passenger-continuity-bho1091.test.mjs']='c10e1aa8176228388be07255d938a5b7f50ce33f'
               files['passenger-share-bho1092.test.mjs']='4cdf9cbffbde6f264702f79c51433d25bdd6a342'
               files['passenger-pin-bho1012.test.mjs']='15508fce912b464d40195ef048f1e618238c71e0'
-              files['verify-passenger-search-bho1007.qa.mjs']='67e63f1f8481337ed9747a3e6797e05eb0eca264'
+              files['verify-passenger-search-bho1007.qa.mjs']='5c152a9754fe8da5df6fea59758288ec0053114f'
               files['verify-themes-bho1010.mjs']='30320f647745b887835095596cb8b82005574f3c'
               files['shared-map-bho988.test.mjs']='993cd81423a2aa5d3dab102cdd7d28e83bac0106'
-              files['passenger-search-bho987.test.mjs']='58933f9d5f163fdde5c37f06178cc63aebf9f168'
+              files['passenger-search-bho987.test.mjs']='20fbbdff14804c1a89d7e610855b0062f5827dfa'
               files['infra-bho990.json']='40cc2d0bafbc8bfbcd4369ec64eb2adcae4fae54'
               files['run-infra-bho990.py']='99509e07637d06c718a4764f0301645369cd785d'
               files['movvi-bho995.fixture.json']='cb7a957082d281607083f5e2fc88d3d55fe7a967'
@@ -389,7 +389,7 @@ jobs:
                   if name=='passenger-session-bho963.mjs': file_pin='3e35ee780b21b8d0f6542bd55e5f28c5bdaf4376'
                   if name=='passenger-session-bho963.d.mts': file_pin='3e35ee780b21b8d0f6542bd55e5f28c5bdaf4376'
                   if name=='passenger-session-bho963.test.mjs': file_pin='22ed3346bb8149e17ead0380147c19e2ceb1199e'
-                  if name=='apply-passenger-ride-ui-bho966.candidate.mjs': file_pin='169aaf8f6894cacefec5290488b825faa2475d4a'
+                  if name=='apply-passenger-ride-ui-bho966.candidate.mjs': file_pin='0c94c7b69514c4de60970b55945393987593b02c'
                   if name=='apply-passenger-request-bho967.candidate.mjs': file_pin='2917151c6f946d0411365be163266fb7d6ce18d6'
                   if name=='apply-passenger-cancel-bho980.candidate.mjs': file_pin='1ebb603e112c684fb01893e1049211c4a84f299f'
                   if name=='apply-passenger-entrance-bho984.candidate.mjs': file_pin='b77b0d8a9bbf40fa4d55cabc987e60174f18babd'
@@ -407,15 +407,12 @@ jobs:
                   if name=='check-movvi-bho996.qa.py': file_pin='cb01a016e1dad58ea8dd0a15252b767308a22a3d'
                   if name=='infra-bho990.json': file_pin='b6791be77aac48c2b134b22d21a69de1d97ee41b'
                   if name=='run-infra-bho990.py': file_pin='b6791be77aac48c2b134b22d21a69de1d97ee41b'
-                  if name=='passenger-search-bho987.test.mjs': file_pin='faa62789ecd6bd7d7638b630b8b658b31c9af3ca'
-                  if name=='passenger-search-bho987.mjs': file_pin='faa62789ecd6bd7d7638b630b8b658b31c9af3ca'
-                  if name=='passenger-search-bho987.d.mts': file_pin='faa62789ecd6bd7d7638b630b8b658b31c9af3ca'
-                  if name=='apply-passenger-search-bho987.candidate.mjs': file_pin='faa62789ecd6bd7d7638b630b8b658b31c9af3ca'
+                  if name in ('passenger-search-bho987.test.mjs', 'passenger-search-bho987.mjs', 'passenger-search-bho987.d.mts', 'apply-passenger-search-bho987.candidate.mjs'): file_pin='0c94c7b69514c4de60970b55945393987593b02c'
                   if name=='shared-map-bho988.test.mjs': file_pin='35bd9a9f18ba7be2ca53890569f83808ee9e74d1'
                   if name=='verify-passenger-drive-rural-bho874.qa.mjs': file_pin='dcf82a3fbf8b28c18c34bfa1b80c66ceef9bb6d5'
                   if name=='apply-shared-map-bho988.candidate.mjs': file_pin='35bd9a9f18ba7be2ca53890569f83808ee9e74d1'
                   if name=='verify-themes-bho1010.mjs': file_pin='b6791be77aac48c2b134b22d21a69de1d97ee41b'
-                  if name=='verify-passenger-search-bho1007.qa.mjs': file_pin='f17898369ea2dafabf7b97318ed8f16c8320a5d2'
+                  if name=='verify-passenger-search-bho1007.qa.mjs': file_pin='0c94c7b69514c4de60970b55945393987593b02c'
                   if name=='apply-passenger-pin-bho1012.candidate.mjs': file_pin='6ebd5172481270f247057f7eda24c0d280b53235'
                   if name in ('apply-passenger-continuity-bho1091.candidate.mjs', 'passenger-continuity-bho1091.test.mjs', 'PassengerShare-bho1092.tsx', 'passenger-share-bho1092.ts', 'passenger-share-bho1092.test.mjs', 'apply-passenger-share-bho1092.candidate.mjs'): file_pin='f44351a6570a153dae8a86348569998785f9a0ab'
                   if name=='passenger-pin-bho1012.test.mjs': file_pin='6ebd5172481270f247057f7eda24c0d280b53235'
@@ -822,6 +819,10 @@ jobs:
           grep -Fx BHO984_PASSENGER_ENTRANCE_COMPOSED_OK "$log"
           verified_overlay env -i PATH="$PATH" node "$private_dir/apply-passenger-search-bho987.candidate.mjs" .work/corridas
           grep -Fx BHO987_SEARCH_COMPOSED_OK "$log"
+          grep -Fq 'regionalSearchScope(q,context)' .work/corridas/src/services/places/automatic-places.mjs
+          grep -Fq 'alternateSpelling(region987,context)' .work/corridas/src/services/places/automatic-places.mjs
+          grep -Fq 'nationalStates.filter(s=>isRegionalCartographyUf(s.uf)).map(' .work/corridas/src/routes/_authenticated.buscar-destino.tsx
+          echo BHO1158_DESTINATION_SCOPE_COMPOSED
           verified_overlay env -i PATH="$PATH" GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" GITHUB_REF="$GITHUB_REF" GITHUB_WORKSPACE="$GITHUB_WORKSPACE" RUNNER_TEMP="$RUNNER_TEMP" node "$private_dir/apply-shared-map-bho988.candidate.mjs" .work/corridas
           grep -Fx BHO988_MAP_MOTION_COMPOSED "$log"
           grep -Fq 'APOIS_BHO988_MAP_MOTION' .work/corridas/src/components/maps/RegionalMapSurface.tsx
@@ -830,9 +831,9 @@ jobs:
           if [[ "$QA_WEB_ONLY_963" == true ]]; then
             verified_overlay env -i PATH="$PATH" node --test --test-reporter=tap "$private_dir/passenger-search-bho987.test.mjs"
             grep -E '^# (pass|fail) [0-9]+$' "$log"
-            grep -Fxq '# pass 32' "$log"
+            grep -Fxq '# pass 41' "$log"
             grep -Fxq '# fail 0' "$log"
-            echo BHO987_SEARCH_32_OK_NO_APK
+            echo BHO1158_SEARCH_41_OK_NO_APK
             verified_overlay env -i PATH="$PATH" node --test --test-reporter=tap "$private_dir/shared-map-bho988.test.mjs"
             grep -Fxq '# pass 17' "$log"
             grep -Fxq '# fail 0' "$log"
