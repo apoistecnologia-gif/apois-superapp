@@ -21,6 +21,19 @@ def build(mode):
     # BHO993 still validates the original source/project and tracker binding. Validate the final production profile independently.
     compose = one(compose, '--bundle superapp/shell/dist/modules/corridas --original', '--original')
     compose = one(compose, 'echo OFFICIAL_ORIGINAL_SHELL_CARTOGRAPHY_VERIFIED', 'python3 -I -B ' + PROFILE + ' bundle passenger superapp/shell/dist/modules/corridas')
+    # Share the pinned final JS contract with the unsigned web QA. BHO987
+    # changed the visible label; keep the independent map-picker selector.
+    encrypt = read('Inspect final package and encrypt for private delivery')
+    encrypt = one(encrypt, "b'" + OLD + "'", "b'" + NEW + "'")
+    encrypt = one(encrypt, "'Selecionar no mapa'.encode()", "'Definir localização no mapa'.encode()")
+    start = encrypt.index('    for marker in (')
+    end = encrypt.index('    assert len([n for n in names', start)
+    compose += """python3 -I -B - <<'PY'
+from pathlib import Path
+root = Path('superapp/shell/dist/modules/corridas')
+if root.is_dir():
+    files = [p.read_bytes() for p in root.rglob('*.js')]
+""" + encrypt[start:end] + "else:\n    raise SystemExit('BHO1152_MISSING_BUNDLE')\nprint('BHO1152_JS_CONTRACT_OK')\nPY\n"
     native = read('Create Android project for release variant (no packaging)').replace('/release-check/scripts/qa/', '/scripts/qa/')
     native = cut(native, '# BHO1101: absent Firebase', 'guard="$GITHUB_WORKSPACE/', '''test -s superapp/shell/android/app/google-services.json
 ''')
@@ -42,8 +55,6 @@ python3 -I -B "$GITHUB_WORKSPACE/scripts/channel-production-private/passenger_re
     sign = one(sign, 'test "$ACTUAL_FINGERPRINT" = "$REQUIRED_FINGERPRINT"', 'test "$REQUIRED_FINGERPRINT" = '+CERT+' && test "$ACTUAL_FINGERPRINT" = "$REQUIRED_FINGERPRINT"')
     verify = read('Verify signed release identity, manifest and payload').replace('/release-check/scripts/qa/', '/scripts/qa/')
     verify = one(verify, '"$((12000 + GITHUB_RUN_NUMBER))" "1.0.11-corridas.${GITHUB_RUN_NUMBER}"', '"$PRIVATE_VERSION_CODE" "$PRIVATE_VERSION_NAME"')
-    encrypt = read('Inspect final package and encrypt for private delivery')
-    encrypt = one(encrypt, "b'" + OLD + "'", "b'" + NEW + "'")
     encrypt = one(encrypt, 'umask 077\n', 'python3 -I -B '+PROFILE+' apk passenger "$apk"\numask 077\n')
     encrypt = one(encrypt, 'mkdir -p "$tmp/package"', 'openssl x509 -in "$tmp/recipient.pem" -checkend 86400 -noout\nmkdir -p "$tmp/package"')
     encrypt = cut(encrypt, "printf '%s\\n' 'ORIGINAL_BASELINE=", 'tar -cf ', r'''printf '%s\n' 'CHANNEL=production-private' 'FIREBASE_PROJECT=movvi-4d041' 'DEVICE_TEST_REQUIRED=true' 'NO_PUBLIC_DISTRIBUTION=true' 'MAP_GATEWAY=cartografia.apoisbrasil.com.br' > TEST-SCOPE.txt

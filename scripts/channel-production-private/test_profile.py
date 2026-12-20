@@ -90,6 +90,14 @@ class ProfileTest(unittest.TestCase):
             issue = module.build('issue')
             recipe.stage(issue, Path(tmp) / 'issue')
             self.assertTrue('openssl cms' in '\n'.join(issue.values()), 'MISSING_PRIVATE_HANDOFF')
+            if role == 'passenger':
+                for script in (qa['compose'], issue['compose'], issue['encrypt']):
+                    self.assertIn("'Definir localização no mapa'.encode()", script)
+                    self.assertIn('data-apois-map-picker-visible', script)
+                    self.assertNotIn("'Selecionar no mapa'.encode()", script)
+                block = qa['compose'].rsplit("python3 -I -B - <<'PY'\n", 1)[1].removesuffix('PY\n')
+                compile(block, 'bundle-qa', 'exec')
+                self.assertIn(block[block.index('    for marker in ('):block.index('else:\n')], issue['encrypt'])
 
     @unittest.skipUnless(sys.argv[1] == 'passenger', 'Passenger only')
     def test_private_claim(self):
