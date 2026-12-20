@@ -9,6 +9,10 @@ const guideStart='  const spokenGuidanceRef=useRef<{phase:string;keys:Set<string
 const guideEnd='  },[activeRouteKey,active?.status,roadGuidance,previewTargetKey]);';
 const statusStart='  const lastSpokenStatusRef = useRef<string | null>(null);';
 const statusEnd='    return () => clearTimeout(t);\n  }, [active?.id, active?.status]);';
+// BHO908 installs the speed-aware BHO544 caller AFTER the offline BHO400 pass.
+// This is an invariant of the generated route. Never replace its GPS/voice guard.
+const roadCue='// APOIS_BHO544_ROAD_CUE\n    const cue=guidanceVoiceCue(roadGuidance,previewTargetKey,'+
+  'document.visibilityState==="visible",roadFixIsCurrent(position,roadFix,Date.now())?position?.speed:null);';
 const cue='keys.add(cue.key);void speak(cue.text,{dedupKey:cue.key,guidance:true});';
 const ready='    guidanceOwnsStatus.current=true;\n    '+cue;
 const marker='  const guidanceOwnsStatus=useRef(false);';
@@ -34,27 +38,28 @@ const changes=[
    '        void speak("Corrida iniciada.", { interrupt: true });'],
 ];
 
-function offset(source,token) {
+function offset(source,token,code='STRUCTURE') {
   const i=source.indexOf(token);
-  assert.ok(i>=0 && i===source.lastIndexOf(token),'driver voice: missing or ambiguous anchor');
+  assert.ok(i>=0 && i===source.lastIndexOf(token),'APOIS_DRIVER_VOICE_'+code);
   return i;
 }
 
 export function patchNavigationVoice(route) {
   const applied=route.includes(marker);
-  for(const token of ['APOIS_BHO964_DRIVER','startRideRingtone();','stopRideRingtone();',
+  for(const [i,token] of ['APOIS_BHO964_DRIVER','startRideRingtone();','stopRideRingtone();',
     'void speak(offerVoice, { dedupKey: `${ride.id}:new-offer`, interrupt: true });',
-    'const cue=guidanceVoiceCue(roadGuidance,previewTargetKey,document.visibilityState==="visible");',
-    'if(keys.has(cue.key)||keys.size>=2000)return;',cue])offset(route,token);
-  for(const [before,after] of changes){
-    offset(route,applied?after:before);
+    'const cue=guidanceVoiceCue(',
+    'if(keys.has(cue.key)||keys.size>=2000)return;',cue].entries())offset(route,token,'CONTRACT_'+i);
+  for(const [i,[before,after]] of changes.entries()){
+    offset(route,applied?after:before,'ANNOUNCEMENT_'+i);
     if(!applied)route=route.replace(before,()=>after);
   }
   assert.ok(!/\b(?:pickupVoice|destinationVoice)\b/.test(route),'driver voice: unreviewed announcement');
-  const a=offset(route,guideStart),b=offset(route,guideEnd)+guideEnd.length;
-  const c=offset(route,statusStart),d=offset(route,statusEnd)+statusEnd.length;
+  const a=offset(route,guideStart,'GUIDE_START'),b=offset(route,guideEnd,'GUIDE_END')+guideEnd.length;
+  const c=offset(route,statusStart,'STATUS_START'),d=offset(route,statusEnd,'STATUS_END')+statusEnd.length;
   assert.ok(a<b && b-a<2200 && c<d && d-c<3000 && (applied?d<a:b<c),'driver voice: effect order');
   const guide=route.slice(a,b),status=route.slice(c,d);
+  offset(guide,roadCue,'BHO544_SPEED_GUARD');
   const reset='    resetSpokenCache();',timer='    const t = setTimeout(() => {';
   const resetPhase='    guidanceOwnsStatus.current=false;\n'+reset;
   const skip=timer+'\n      if (guidanceOwnsStatus.current) return;';
@@ -80,7 +85,15 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   assert.ok(basename(root)==='partner-motorista' && basename(dirname(root))==='.work');
   const path=join(root,'src','routes','motorista.app.tsx'),stat=lstatSync(path);
   assert.ok(stat.isFile() && stat.nlink===1 && stat.size<4*1024*1024 && realpathSync(path)===path);
-  const input=readFileSync(path,'utf8'),out=patchNavigationVoice(input);
-  if(out!==input)writeFileSync(path,out,'utf8');
-  console.log('APOIS_DRIVER_GUIDANCE_PRIORITY_OK');
+  try {
+    const input=readFileSync(path,'utf8'),out=patchNavigationVoice(input);
+    if(out!==input)writeFileSync(path,out,'utf8');
+    console.log('APOIS_DRIVER_GUIDANCE_PRIORITY_OK');
+  } catch(error) {
+    // Only stdout is visible in the private recipe. Report a stable code,
+    // never an exception, path, source fragment or driver's data.
+    const label=error?.message;
+    console.log(/^APOIS_DRIVER_VOICE_[A-Z0-9_]{1,40}$/.test(label)?label:'APOIS_DRIVER_VOICE_REJECTED');
+    process.exitCode=1;
+  }
 }

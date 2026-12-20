@@ -20,8 +20,14 @@ const start=fragment(voiceScript,'const destinationVoice');
 const incoming=fragment('harden-motorista-voice-dedup.mjs','const pickupVoice = String((ride as any)');
 const preview=source('hml-navigation/apply-driver-road-preview.mjs');
 const section=preview.slice(preview.indexOf(" '  const spokenGuidanceRef="),preview.indexOf(" '  // Voz de navegação'"));
-const guidance=section.trimEnd().split('\n').map(line=>line.slice(2,-2)).join('\n')
+const offline=section.trimEnd().split('\n').map(line=>line.slice(2,-2)).join('\n')
   .replace('document.visibilityState==="visible"&&navigator.onLine','document.visibilityState==="visible"');
+// The private composition replaces BHO400's three-argument call. Use the
+// exact final interface while leaving the private provider out of the fixture.
+const guidance=offline.replace('const cue=guidanceVoiceCue(',
+    '// APOIS_BHO544_ROAD_CUE\n    const cue=guidanceVoiceCue(')
+  .replace('document.visibilityState==="visible");',
+    'document.visibilityState==="visible",roadFixIsCurrent(position,roadFix,Date.now())?position?.speed:null);');
 const guidanceVoiceCue=runInNewContext(stripTypeScriptTypes(source('hml-navigation/driver-road-guidance.ts')
   .replace(/^export /gm,''))+'\n;guidanceVoiceCue',{}, {timeout:1000});
 
@@ -55,9 +61,12 @@ ${incoming}
 const fixed=patchNavigationVoice(input);
 const turn={stepKey:'one',instruction:'Vire à esquerda.',distanceMeters:15};
 const ride={id:'one',status:'em_viagem',origin_name:'Ponto · origem aproximada',destination_name:'Clínica · Nº informado: s/n'};
-function clock({patched=true,muted=false,visible=true,external=false}={}){
+function clock({patched=true,muted=false,visible=true,external=false,fresh=true}={}){
   const events=[],slots=[],timers=new Set();let ix;
-  const hooks={guidanceVoiceCue,document:{visibilityState:visible?'visible':'hidden'},
+  const speeds=[];
+  const hooks={document:{visibilityState:visible?'visible':'hidden'},
+    position:{speed:20},roadFix:{},roadFixIsCurrent:()=>fresh,
+    guidanceVoiceCue(g,phase,shown,speed){speeds.push(speed);return guidanceVoiceCue(g,phase,shown);},
     useRef:value=>slots[ix++]??={current:value},
     useEffect(fn,deps){
       const i=ix++,old=slots[i];
@@ -71,7 +80,7 @@ function clock({patched=true,muted=false,visible=true,external=false}={}){
   };
   const ts=(patched?fixed:input).replaceAll('import.meta.env["VITE_APOIS_DRIVER_NAVIGATION_PILOT"]',external?'"1"':'"0"');
   const app=runInNewContext(stripTypeScriptTypes(ts)+'\n;({screen,offer})',hooks,{timeout:1000});
-  return {events,render(active,guide=null){ix=0;app.screen(active,guide);},
+  return {events,speeds,render(active,guide=null){ix=0;app.screen(active,guide);},
     offer(row){ix=0;app.offer(row);},close(){slots.forEach(slot=>slot.cleanup?.());},
     fire(){for(const timer of timers){timers.delete(timer);timer();}}};
 }
@@ -90,6 +99,18 @@ test('a cue arriving before the timer wins; the same cue works on a new ride',()
   const c=clock();c.render(ride);c.render(ride,turn);c.fire();
   c.render({...ride,id:'another'},turn);c.fire();
   assert.deepEqual(c.events.map(e=>e.text??e),['reset',turn.instruction,'reset',turn.instruction]);
+});
+
+test('uses the final speed-aware caller; stale fixes never pass speed, and pre-BHO544 routes fail',()=>{
+  for(const fresh of [true,false]){
+    const c=clock({fresh});c.render(ride,turn);c.fire();
+    assert.deepEqual(c.speeds,[fresh?20:null]);
+    assert.equal(c.events[1].text,turn.instruction);
+  }
+  for(const old of [input.replace(guidance,offline),input.replace('position?.speed:null','position?.speed:20'),
+    input.replace('APOIS_BHO544_ROAD_CUE','DRIFT')]){
+    assert.throws(()=>patchNavigationVoice(old),/APOIS_DRIVER_VOICE_BHO544_SPEED_GUARD/);
+  }
 });
 
 test('no validated turn: short operational phrases, no address or invented maneuver',()=>{
