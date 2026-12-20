@@ -56,6 +56,8 @@ def build(mode):
     code = pinned('scripts/assemble-refined-driver-bho324.candidate.sh', 'a5dc6e3dbc7f9216c62d2ea5ec0184b2912a0730')
     if issue:
         code = one(code, 'official-driver-allocation.json', PROOF)
+        code = one(code, "    assert len([n for n in names if n.endswith('/ic_launcher.png')])>=5", '')
+        code = one(code, 'phase=final-apk-contract\n', 'phase=launcher-resources\npython3 -I -B "$GITHUB_WORKSPACE/scripts/channel-production-private/launcher.py" "$apk" >&3\nphase=final-apk-contract\n')
         code = one(code, 'official-driver-hml-allocation-verified', 'official-driver-production-private-allocation-verified')
         code = one(code, '14035<a["version_code"]', '14048<a["version_code"]')
         code = one(code, "b'" + OLD + "'", "b'" + NEW + "'")
