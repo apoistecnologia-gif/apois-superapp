@@ -92,6 +92,9 @@ class ProfileTest(unittest.TestCase):
                     launcher.verify(bad, z)
 
     def test_recipe_separation(self):
+        import hashlib
+        archived = (recipe.ROOT / 'release/history/passenger-production-12310.json').read_bytes()
+        self.assertEqual(hashlib.sha1(b'blob %d\0' % len(archived) + archived).hexdigest(), '9ba36fd37a4aa7623b49a43db29e5d2c384eb90b')
         role = sys.argv[1]
         module = __import__(role)
         with tempfile.TemporaryDirectory() as tmp:
