@@ -21,6 +21,12 @@ jobs:
           persist-credentials: false
       - name: Test synthetic profiles and parse both recipes without execution
         run: python3 -I -B scripts/channel-production-private/test_profile.py driver
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Exercise the in-ride map, narration and early finish without packaging
+        working-directory: scripts/channel-production-private
+        run: node --test driver-map-space.test.mjs driver-navigation-voice.test.mjs driver-early-finish.test.mjs
   release-preflight:
     needs: offline-contract
     if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.event.sender.id == 341550645 && github.actor_id == '341550645' && github.event.forced == false && github.event.deleted == false && github.run_attempt == 1 && github.event.after == github.sha && github.event.head_commit.id == github.sha && github.ref == 'refs/heads/hml/superapp-driver-public-build-20261209' && github.event.created == false }}

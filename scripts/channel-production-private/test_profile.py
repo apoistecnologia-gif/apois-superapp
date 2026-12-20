@@ -116,8 +116,16 @@ class ProfileTest(unittest.TestCase):
             self.assertNotIn("n.endswith('/ic_launcher.png')", '\n'.join(issue.values()))
             recipe.stage(issue, Path(tmp) / 'issue')
             if role == 'driver':
+                self.assertLess(qa['assemble'].index('driver-gps.test.mjs'), qa['assemble'].index('driver-gps.mjs'))
+                self.assertNotIn('driver-gps.test.mjs', issue['assemble'])
                 for build in (qa, issue):
                     self.assertEqual(build['assemble'].count('driver-gps.mjs'), 1)
+                    for overlay in ('driver-early-finish', 'driver-map-space', 'driver-navigation-voice'):
+                        script = 'scripts/channel-production-private/' + overlay + '.mjs'
+                        self.assertTrue((recipe.ROOT / script).is_file())
+                        self.assertEqual(build['assemble'].count(script + '" "$MOTORISTA" >&3'), 1)
+                        self.assertLess(build['assemble'].index('driver-gps.mjs'), build['assemble'].index(script))
+                        self.assertLess(build['assemble'].index(script), build['assemble'].index('s = s[:at] + guard + add + s[at:]'))
                     self.assertIn('s = s[:at] + guard + add + s[at:]', build['assemble'])
                 self.assertEqual(issue['assemble'].count('gradle -I "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle" '), 2)
                 self.assertTrue('prepare-pay630-official-hml.mjs' not in text and 'pay609-private' not in text)
