@@ -113,6 +113,12 @@ class ProfileTest(unittest.TestCase):
             recipe.stage(issue, Path(tmp) / 'issue')
             self.assertTrue('openssl cms' in '\n'.join(issue.values()), 'MISSING_PRIVATE_HANDOFF')
             if role == 'passenger':
+                for build in (qa, issue):
+                    self.assertIn('BHO1158_SEARCH_41_OK_NO_APK', build['compose'])
+                    self.assertLess(build['compose'].index('BHO1158_DESTINATION_SCOPE_COMPOSED'),
+                                    build['compose'].index('bun run typecheck'))
+                    self.assertIn('alternateSpelling(region987,context)', build['compose'])
+                self.assertEqual(qa['private'], issue['private'])
                 for script in (qa['compose'], issue['compose'], issue['encrypt']):
                     self.assertIn("'Definir localização no mapa'.encode()", script)
                     self.assertIn('data-apois-map-picker-visible', script)
