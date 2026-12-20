@@ -74,6 +74,23 @@ class ProfileTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             gateway.check(204, {**cors, 'access-control-allow-origin': '*'}, 204, preflight=True)
 
+    def test_launcher(self):
+        import launcher
+        import io
+        import zipfile
+        header = 'resource 0x7f010000 mipmap/ic_launcher\n'
+        rows = ['  (' + den + '-v4) (file) res/' + str(i) + '.png type=PNG\n'
+                for i, den in enumerate(launcher.DENSITIES)]
+        with zipfile.ZipFile(io.BytesIO(), 'w') as z:
+            for i in range(5):
+                z.writestr('res/' + str(i) + '.png', b'\x89PNG\r\n\x1a\n' + bytes(64))
+            launcher.verify(header + ''.join(rows), z)
+            for bad in (header + ''.join(rows[1:]), header + ''.join(rows + rows),
+                        header.replace('ic_launcher', 'other') + ''.join(rows),
+                        header + ''.join(rows).replace('1.png', '0.png')):
+                with self.assertRaises(ValueError):
+                    launcher.verify(bad, z)
+
     def test_recipe_separation(self):
         role = sys.argv[1]
         module = __import__(role)
@@ -88,6 +105,8 @@ class ProfileTest(unittest.TestCase):
             self.assertTrue(':app:processReleaseGoogleServices' in text, 'FIREBASE_REQUIRED')
             # Parse only. Never invoke any command from the issue recipe.
             issue = module.build('issue')
+            self.assertIn('launcher.py', '\n'.join(issue.values()))
+            self.assertNotIn("n.endswith('/ic_launcher.png')", '\n'.join(issue.values()))
             recipe.stage(issue, Path(tmp) / 'issue')
             self.assertTrue('openssl cms' in '\n'.join(issue.values()), 'MISSING_PRIVATE_HANDOFF')
             if role == 'passenger':

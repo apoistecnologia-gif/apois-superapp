@@ -61,6 +61,8 @@ python3 -I -B "$GITHUB_WORKSPACE/scripts/channel-production-private/passenger_re
 printf 'REQUEST=%s\nRECIPE=%s\nVERSION_CODE=%s\nVERSION_NAME=%s\n' "$PRIVATE_REQUEST" "$PRIVATE_RECIPE" "$PRIVATE_VERSION_CODE" "$PRIVATE_VERSION_NAME" >> TEST-SCOPE.txt
 ''')
     encrypt = encrypt.replace('cartography-encrypted', 'passenger-production-private-encrypted')
+    encrypt = one(encrypt, "    assert len([n for n in names if n.endswith('/ic_launcher.png')])>=5", '')
+    encrypt = one(encrypt, 'test -s "$apk"\n', 'test -s "$apk"\npython3 -I -B "$GITHUB_WORKSPACE/scripts/channel-production-private/launcher.py" "$apk"\n')
     steps.update(stamp=stamp, package=package, sign=sign, verify=verify,
                  smoke=read('Verify native Android startup on isolated offline emulator'), encrypt=encrypt)
     return steps
