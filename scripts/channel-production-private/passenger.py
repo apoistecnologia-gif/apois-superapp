@@ -4,7 +4,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from recipe import NEW, OLD, PROFILE, commands, cut, main, one, pinned
 
-PIN = 'c4856aabce12a3237935df1150278227e22554cc'
+PIN = 'd0ef535709c28f287d0e5ff36d2e1d8890793a96'
 GUARD = 'scripts/qa/verify-passenger-release-bho1094.py'
 CERT = '3f7e522f8aacc663843714225077087c5ffd6c1c81a81866383ef8a12fde4609'
 
