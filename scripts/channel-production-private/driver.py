@@ -1,6 +1,7 @@
 """Re-use BHO279/BHO324 checked inputs; separate preflight from the issue-only tail."""
 from pathlib import Path
 import sys
+from textwrap import indent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from recipe import NEW, OLD, PROFILE, commands, cut, main, need, one, pinned
 
@@ -10,6 +11,87 @@ ALLOC = '100297d48263c2d519c665a967e19c2924cbfa2e'
 PROOF = 'official-driver-production-private-allocation.json'
 PREFIX = 'apois-driver-production-private-'
 RECEIPT = 'official-driver-production-private-unsigned'
+
+# Use the same JavaScript-only check on the restored web module and on the final
+# packaged module. A selector in styles.css is not proof of an executable control.
+MENU_JS = r'''import re
+missing = {b'data-apois-driver-menu93', b'data-driver-today93', b'data-driver-logout93'}
+for chunk in menu_chunks:
+    if b'trocar perfil de parceiro' in chunk.lower():
+        raise SystemExit('BHO1193_RETIRED_DRIVER_SWITCH')
+    for key in tuple(missing):
+        if re.search(rb"[\"']" + key + rb"[\"']\s*:", chunk):
+            missing.remove(key)
+if missing:
+    raise SystemExit('BHO1193_MISSING_MENU_JS')
+print('BHO1193_DRIVER_MENU_JS_OK')
+'''
+
+
+# The pinned QA307 build script requires the former Back toast even for the
+# exclusive channel. Generate a checked sibling in the temporary stage only;
+# never edit the shared script, its courier assertion or any packaged asset.
+MENU_SHELL = r'''import hashlib, os
+from pathlib import Path
+temp = Path(os.environ['RUNNER_TEMP']).resolve(strict=True)
+stage = temp / 'apois-qa307-official'
+shell = stage / 'superapp/partner-shell'
+source = shell / 'build.mjs'
+if (Path.cwd() != stage or source.resolve(strict=True) != source or
+        not source.is_file() or source.stat().st_nlink != 1):
+    raise SystemExit('BHO1193_SHELL_STAGE')
+before = source.read_bytes()
+if hashlib.sha256(before).hexdigest() != 'b6b42a83b29be2ce210abcc795129960ccabb59b6c826c1d1eaeaa3c1044b41e':
+    raise SystemExit('BHO1193_SHELL_SOURCE')
+old = "requireMarker(driverBundle, 'Fique offline ou use Trocar perfil de parceiro',"
+new = ("forbidMarker(driverBundle, 'Trocar perfil de parceiro', 'Motorista não oferece o seletor de parceiro');\n"
+       "requireMarker(driverBundle, 'Fique offline antes de sair do modo Motorista.',")
+after = before.decode('utf-8').replace(old, new, 1).encode('utf-8')
+if hashlib.sha256(after).hexdigest() != '870654c74594a55f21b64bcb5b703774eaa425ac6ca685b8ac5521353348dcfd':
+    raise SystemExit('BHO1193_SHELL_TRANSFORM')
+with (shell / 'build.menu93.mjs').open('xb') as target:
+    target.write(after)
+'''
+
+
+def menu_guard(script, *, issue):
+    # Replace only the retired source markers in the pinned BHO381 contract.
+    # In particular, the map switch, header, calls/status handlers, three menu
+    # groups and home controls are still checked by the original assembly.
+    old = "'profile?.rating','profile?.total_ratings','handleSwitchPartnerProfile'"
+    script = one(script, old, "'driverMenuRating(profile)','useMenuLogout93(','<DriverIdentity93','<MovviLogo',"
+                 "'data-apois-driver-menu93','<DriverToday93','data-driver-logout93'")
+    end = "assert 'APOIS_DRIVER_MENU_BHO381' in css"
+    script = one(script, end, end + '''
+for path in ('app','corridas','ganhos','notificacoes','perfil','seguranca','status','suporte','configuracoes'):
+    assert '/motorista/' + path + '"' in menu, 'BHO1193_MENU_DESTINATION'
+presentation=(root/'src/components/DriverMenu93.tsx').read_text(encoding='utf-8')
+for marker in ('className="dm93-avatar"','src={account.photo}','loadOwnProfilePhotoUrl()',
+               'function DriverIdentity93','function DriverToday93','data-driver-today93',
+               'function useMenuLogout93','loadDriverMenuToday('):
+    assert marker in presentation, 'BHO1193_MENU_HELPER'
+for retired in ('Trocar perfil de parceiro','handleSwitchPartnerProfile','driver_set_presence','stopNativeDriverLocation'):
+    assert retired not in menu and retired not in presentation, 'BHO1193_RETIRED_MENU_ACTION'
+assert 'Trocar perfil de parceiro' not in route, 'BHO1193_RETIRED_MENU_HINT'
+assert 'import "./driver-menu93.css"' in (root/'src/mobile.tsx').read_text(encoding='utf-8')
+assert '[data-apois-driver-menu93]' in (root/'src/driver-menu93.css').read_text(encoding='utf-8'), 'BHO1193_MENU_STYLES'
+''')
+    shell = 'phase=shell-build\nnode superapp/partner-shell/build.mjs\n'
+    script = one(script, shell, "phase=shell-build\npython3 -I -B - <<'BHO1193SHELL'\n" + MENU_SHELL +
+                 'BHO1193SHELL\nnode superapp/partner-shell/build.menu93.mjs\n')
+    web = 'phase=shell-validation\n'
+    script = one(script, web, web + '''python3 -I -B - "$GITHUB_WORKSPACE/scripts/channel-production-private" superapp/partner-shell/dist/modules/motorista <<'BHO1193WEB'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from profile import files
+menu_chunks = (file.read_bytes() for file in files(Path(sys.argv[2])) if file.suffix == '.js')
+''' + MENU_JS + 'BHO1193WEB\n')
+    if issue:
+        # BHO324 already collected only assets/public/modules/motorista/*.js.
+        packed = "    files=[z.read(n) for n in names if n.startswith(module) and n.endswith('.js')]\n"
+        script = one(script, packed, packed + '    menu_chunks = files\n' + indent(MENU_JS, '    '))
+    return script
 
 
 def contact_guard(script):
@@ -74,6 +156,8 @@ add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-camera
 add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-flow86.mjs" "$MOTORISTA" >&3\n'
 add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/ride-chat86.mjs" driver "$MOTORISTA" >&3\n'
 add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-pix88.mjs" "$MOTORISTA" >&3\n'
+add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-menu93.mjs" "$MOTORISTA" >&3\n'
+# MENU_AFTER_FINAL_OVERLAY
 guard = 'test "$VITE_APOIS_MONTHLY_PAY_ENABLED" = false\ntest ! -e "$MOTORISTA/src/components/monthly-pay"\ntest "$(git hash-object "$MOTORISTA/src/routes/motorista.assinatura.tsx")" = 49d55dcbbc06f263990f361d8aea707e60ff5d55\n'
 s = s[:at] + guard + add + s[at:]
 p.write_text(s.replace(old, old.replace('cartografia-hml.', 'cartografia.')))
@@ -81,7 +165,12 @@ BHO1115WEB
 '''
     # This fixture needs the generated sources, before driver-gps.mjs transforms them.
     gps_check = r'''add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-gps.test.mjs" "$MOTORISTA" >&3\n' '''
-    return one(overlay, '# GPS_BEFORE_FINAL_PASS', '' if issue else gps_check.strip())
+    overlay = one(overlay, '# GPS_BEFORE_FINAL_PASS', '' if issue else gps_check.strip())
+    # Both checks run in QA on the fully composed, canonical Motorista tree.
+    menu_checks = r'''add += 'menu_root93="$(realpath -e -- "$MOTORISTA")"\n'
+add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-menu93-data.test.mjs" "$menu_root93" >&3\n'
+add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-menu93-source.test.mjs" "$menu_root93" >&3\n' '''
+    return one(overlay, '# MENU_AFTER_FINAL_OVERLAY', '' if issue else menu_checks.strip())
 
 
 def build(mode):
@@ -122,6 +211,7 @@ export PARTNER_VERSION_CODE=1 PARTNER_VERSION_NAME=0.0.0-qa
     code = one(code, OLD + ' maps.googleapis.com', OLD + ' ' + NEW + ' maps.googleapis.com')
     code = one(code, 'unset BHO219_STAGE\n', 'unset BHO219_STAGE\n' + web_overlay(issue=issue))
     code = contact_guard(code)
+    code = menu_guard(code, issue=issue)
     code = one(code, 'phase=shell-validation\n', 'phase=shell-validation\npython3 -I -B ' + PROFILE + ' bundle driver superapp/partner-shell/dist/modules/motorista >&3\n')
     # Restore first; the original shell remains the immutable reference. Recompute
     # the only two authorized HTML deltas after sync and at final verification.
