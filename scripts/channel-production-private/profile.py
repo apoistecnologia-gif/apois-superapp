@@ -39,6 +39,16 @@ def files(folder):
             yield regular(Path(base) / name)
 
 
+def negotiate_catalog(original):
+    # The release composes a pinned migration tree, not the repository's working copy.
+    header = "headers:{authorization:'Bearer '+initial.token},signal:controller.signal"
+    accept = 'application/vnd.apois.address-v1+json, application/json'
+    require(original.count(header) == 1 and accept not in original and
+            "new URL('/maps/v2/search',ORIGIN)" in original and 'readCatalog(data,limit)' in original,
+            'SEARCH_CONTRACT')
+    return original.replace(header, header.replace('},signal:', ",accept:'" + accept + "'},signal:"))
+
+
 def source(role, root):
     leaf = 'corridas' if role == 'passenger' else 'partner-motorista'
     require(root.name == leaf and root.parent.name == '.work' and root.absolute() == root.resolve(strict=True), 'WORKSPACE')
@@ -67,10 +77,14 @@ def source(role, root):
         if OLD not in original:
             continue
         updated = original.replace('https://' + OLD, ORIGIN)
+        if role == 'passenger' and path == src / 'services/places/osm-v2-search-client.mjs':
+            updated = negotiate_catalog(updated)
         require(OLD not in updated and updated.count(ORIGIN) == original.count(OLD), 'AMBIGUOUS_MAP_LITERAL')
         require(not re.search(re.escape(ORIGIN) + r'[a-z0-9.@_:-]', updated, re.I), 'MAP_LITERAL_SUFFIX')
         changes[path] = updated
     require(session in changes and 0 < len(changes) <= 40, 'SOURCE_SCOPE')
+    if role == 'passenger':
+        require(src / 'services/places/osm-v2-search-client.mjs' in changes, 'MISSING_SEARCH_CLIENT')
     for path, updated in changes.items():
         path.write_text(updated)
     print('BHO1113_MAP_SOURCE_OK', role, 'files=' + str(len(changes)))
