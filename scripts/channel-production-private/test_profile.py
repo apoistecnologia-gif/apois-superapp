@@ -106,6 +106,8 @@ class ProfileTest(unittest.TestCase):
 
     def test_recipe_separation(self):
         import hashlib
+        issued = (recipe.ROOT / 'release/history/passenger-production-12311.json').read_bytes()
+        self.assertEqual(hashlib.sha256(issued).hexdigest(), '77ef2062873c980fd9198a3ec5f6d437cbac1e7764a094526a1ab47fe2301729')
         archived = (recipe.ROOT / 'release/history/passenger-production-12310.json').read_bytes()
         self.assertEqual(hashlib.sha1(b'blob %d\0' % len(archived) + archived).hexdigest(), '9ba36fd37a4aa7623b49a43db29e5d2c384eb90b')
         role = sys.argv[1]
