@@ -93,6 +93,8 @@ class ProfileTest(unittest.TestCase):
 
     def test_recipe_separation(self):
         import hashlib
+        issued = (recipe.ROOT / 'release/history/driver-production-14051.json').read_bytes()
+        self.assertEqual(hashlib.sha256(issued).hexdigest(), '10f90cbd2b902e766fea6d2a206a6b925230b01db255f16f53f4b17697f7e027')
         archived = (recipe.ROOT / 'release/history/driver-production-14049.json').read_bytes()
         self.assertEqual(hashlib.sha1(b'blob %d\0' % len(archived) + archived).hexdigest(), 'd6fd7dc61ff04f89450ec3160b2a5fa54181412d')
         archived = (recipe.ROOT / 'release/history/driver-production-14050.json').read_bytes()
