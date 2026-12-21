@@ -83,6 +83,7 @@ node(join(scripts, 'passenger-ride86.mjs'), root);
 node(join(scripts, 'ride-chat86.mjs'), 'passenger', root);
 node(join(scripts, 'passenger-pix88.mjs'), root);
 node(join(scripts, 'passenger-profile89.mjs'), root);
+node(join(scripts, 'passenger-recovery90.mjs'), root);
 node('node_modules/typescript/bin/tsc', '--noEmit', '--pretty', 'false');
 node('node_modules/vite/bin/vite.js', 'build', '--mode', 'capacitor');
 
@@ -98,6 +99,8 @@ const needed = new Set([
   'apois-passenger-fix86', '/maps/v3/reverse', '/maps/v2/search', 'Continuar com Google',
   'UF e código IBGE ainda não confirmados no cadastro.', 'Verificar pedido', 'Definir localização no mapa',
   'data-apois-profile89', 'data-apois-payments89', 'data-apois-tabs89', 'Meu Perfil', 'Meus Pagamentos',
+  'data-apois-recovery90', 'apois-recovery-code', 'apois-confirm-password', 'Já tenho um código', 'Confirmar código',
+  'Esqueci minha senha', 'br.com.apois.app://auth/corridas-reset', 'Link inválido, expirado ou já utilizado',
   'Minhas Corridas', 'Início', 'Corridas', 'Pagamentos', 'Avisos', 'Perfil', '/pagamentos', 'Endereços favoritos',
   env.VITE_SUPABASE_PUBLISHABLE_KEY,
 ]);
@@ -110,6 +113,7 @@ for (const file of chunks) {
   const js = read(join(assets, file));
   for (const marker of needed) if (js.includes(marker)) needed.delete(marker);
   assert.ok(!js.includes('Município residencial (opcional)'), 'BHO1189_SIGNUP_CHANGED');
+  assert.ok(!js.includes('Solicitar link para alterar senha'), 'BHO1190_OLD_REQUEST_ONLY');
   if (!/carteira/i.test(js)) continue;
   const tree = ts.createSourceFile(file, js, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
   function visit(node) {

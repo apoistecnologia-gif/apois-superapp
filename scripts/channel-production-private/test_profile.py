@@ -133,7 +133,10 @@ class ProfileTest(unittest.TestCase):
                     self.assertLess(source.index('passenger-ride86.mjs'), source.index('ride-chat86.mjs'))
                     self.assertLess(source.index('ride-chat86.mjs'), source.index('passenger-pix88.mjs'))
                     self.assertLess(source.index('passenger-pix88.mjs'), source.index('passenger-profile89.mjs'))
-                    self.assertLess(source.index('passenger-profile89.mjs'), source.index('bun run typecheck'))
+                    self.assertLess(source.index('passenger-profile89.mjs'), source.index('passenger-recovery90.mjs'))
+                    self.assertLess(source.index('passenger-recovery90.mjs'), source.index('bun run typecheck'))
+                    for marker in ('data-apois-recovery90', 'apois-recovery-code', 'apois-confirm-password'):
+                        self.assertIn(marker, source)
                     for marker in ('data-apois-tabs89', 'data-apois-profile89', 'data-apois-payments89', 'BHO1189_RETIRED_PRESENTATION'):
                         self.assertIn(marker, source)
                     self.assertLess(source.index('install-passenger-email-return-bridge.mjs'), source.index('corridas-opening.mjs'))

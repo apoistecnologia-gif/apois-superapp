@@ -20,6 +20,7 @@ node "$GITHUB_WORKSPACE/scripts/channel-production-private/passenger-ride86.mjs"
 node "$GITHUB_WORKSPACE/scripts/channel-production-private/ride-chat86.mjs" passenger "$PWD"
 node "$GITHUB_WORKSPACE/scripts/channel-production-private/passenger-pix88.mjs" "$PWD"
 node "$GITHUB_WORKSPACE/scripts/channel-production-private/passenger-profile89.mjs" "$PWD"
+node "$GITHUB_WORKSPACE/scripts/channel-production-private/passenger-recovery90.mjs" "$PWD"
 bun run typecheck
 ''')
     compose = one(compose, 'VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 ', 'VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=1 ')
@@ -38,7 +39,7 @@ grep -RFq 'apois_ride_pix_v1' superapp/shell/dist/modules/corridas/assets
 grep -RFq 'request-ride-pix' superapp/shell/dist/modules/corridas/assets
 grep -RFq 'passenger-pricing-estimate-pix' superapp/shell/dist/modules/corridas/assets
 grep -RFq 'data-apois-passenger-pix88' superapp/shell/dist/modules/corridas/assets
-for ui in data-apois-tabs89 data-apois-profile89 data-apois-payments89; do
+for ui in data-apois-tabs89 data-apois-profile89 data-apois-payments89 data-apois-recovery90 apois-recovery-code apois-confirm-password; do
   grep -RFq "$ui" superapp/shell/dist/modules/corridas/assets
 done
 if grep -REq 'Minha Carteira|Saldo da carteira|Carteira APOIS|Regularize sua carteira' superapp/shell/dist/modules/corridas/assets; then

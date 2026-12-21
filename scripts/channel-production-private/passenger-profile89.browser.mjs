@@ -136,7 +136,8 @@ async function checkProfile(page, qa) {
   assert.deepEqual(await dialog.locator('select').evaluateAll(items => items.map(item => item.value)), ['quiet', 'no', 'yes']);
   await close();
   await open('Segurança da conta');
-  await button(dialog, 'Solicitar link para alterar senha').waitFor();
+  await button(dialog, 'Enviar código').waitFor();
+  await button(dialog, 'Já tenho um código').waitFor();
   await close();
   await open('Termos de uso');
   await button(dialog, 'Política de privacidade').click();
