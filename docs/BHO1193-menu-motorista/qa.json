@@ -1,0 +1,366 @@
+{
+  "target": "Real React DriverSideMenu + Radix + TanStack Router + mobile CSS",
+  "boundary": "Synthetic accounts, Supabase, owner callbacks and destination placeholders; no native or server testing",
+  "drawerSHA256": "b5cd51d5ed2843c901e00cafcdae70c7871a5c055aafc6e6feaadfbb40df62ee",
+  "fixtureSHA256": "b781ec71d1bc05cf112fd9eb271bd1c694545422a3c2aecf41ca69e5e2799f86",
+  "styles": [
+    "styles.css",
+    "apois-motorista-theme.css",
+    "apois-ui-hardening-round4.css",
+    "apois-ui-hardening-round5.css",
+    "apois-ui-hardening-round6.css",
+    "apois-ui-hardening-round7.css",
+    "apois-ui-hardening-round8.css",
+    "apois-ui-hardening-round9.css",
+    "apois-ui-hardening-round10.css",
+    "driver-menu93.css"
+  ],
+  "checks": [
+    "360x640: avatar, rating, daily KPIs, navigation, internal scroll, touch geometry, close, focus, Escape",
+    "390x844: avatar, rating, daily KPIs, navigation, internal scroll, touch geometry, close, focus, Escape",
+    "430x932: avatar, rating, daily KPIs, navigation, internal scroll, touch geometry, close, focus, Escape",
+    "All nine navigation links close and reach the intended hash route",
+    "Profile card and both operational tools: internal route intent vs. home callbacks",
+    "Profile failure, retry and unavailable values never displayed as zero",
+    "Refresh with confirmed zeros; production close effect reacts to a simulated offer",
+    "Auth change, stale delayed dashboard, no leaked account/avatar or unrated score, sign-out",
+    "Logout blocked for online, busy, local presence, active ride, server presence and query error",
+    "Cancelled in-flight logout cannot fire after closure; confirmed offline logout invoked once",
+    "Simulated visibilitychange: hidden profile cleared; stale logout dropped; fresh session, rides and earnings on resume",
+    "360px, unavailable rides and earnings remain inside their own columns, no clipping",
+    "360px, root text size 150%, long unbroken synthetic name wraps and logout remains reachable"
+  ],
+  "captures": [
+    {
+      "file": "360x640-topo.png",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "sha256": "01922821dee1d96e3d4b3f503c924afef386a78fe35ad97f7893edfe7ae0b52e"
+    },
+    {
+      "file": "360x640-rodape.png",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "sha256": "6a799eabd57a0430acc093bbb8df5dc3596fd6368a6b7f575b61de072585e235"
+    },
+    {
+      "file": "360x896-inteiro.png",
+      "viewport": {
+        "width": 360,
+        "height": 896
+      },
+      "sha256": "1c859ab2ae548e67a5ebd7ace1ba9c42df84a2bf2c4edb8299ab2e645fdb799c"
+    },
+    {
+      "file": "390x844-topo.png",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "218fc62b52575131ee7d40e89cad69e562306388861eefc6ec0ae620edac7900"
+    },
+    {
+      "file": "390x844-rodape.png",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "302f8080e50050cd73ed750fa26d8aafbc4a7fc679232eea6ff2832f38a78a53"
+    },
+    {
+      "file": "390x903-inteiro.png",
+      "viewport": {
+        "width": 390,
+        "height": 903
+      },
+      "sha256": "048e1ee5dd4f43c75191d4d951f7eba58ceb48bafff801d591556c78644be9e3"
+    },
+    {
+      "file": "430x932-topo.png",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "sha256": "da4f001dac122e6efac7b4043ac37fc71a39c7ad28770e05eb7fae4e377538f6"
+    },
+    {
+      "file": "430x932-rodape.png",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "sha256": "f84756d040a41dcec342590067f99ee65e58773991beb88efda89901aff88574"
+    },
+    {
+      "file": "360x640-indisponivel.png",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "sha256": "10c95e288bb24ceb405f5de29015d6bfe8c06950593370ddf79ae6ca4f0f2f14"
+    }
+  ],
+  "runs": [
+    {
+      "scenario": "layout",
+      "width": 360,
+      "height": 640,
+      "blocked": 0,
+      "exceptions": 0,
+      "metrics": {
+        "width": 360,
+        "height": 640,
+        "content": 844,
+        "visible": 590,
+        "horizontalOverflow": 0,
+        "minTouch": 44,
+        "overflow": "auto",
+        "top": 0,
+        "header": 50
+      },
+      "calls": [
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "avatar:a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "avatar:a"
+      ]
+    },
+    {
+      "scenario": "layout",
+      "width": 390,
+      "height": 844,
+      "blocked": 0,
+      "exceptions": 0,
+      "metrics": {
+        "width": 390,
+        "height": 844,
+        "content": 851,
+        "visible": 794,
+        "horizontalOverflow": 0,
+        "minTouch": 44,
+        "overflow": "auto",
+        "top": 0,
+        "header": 50
+      },
+      "calls": [
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "avatar:a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "avatar:a"
+      ]
+    },
+    {
+      "scenario": "layout",
+      "width": 430,
+      "height": 932,
+      "blocked": 0,
+      "exceptions": 0,
+      "metrics": {
+        "width": 430,
+        "height": 932,
+        "content": 882,
+        "visible": 882,
+        "horizontalOverflow": 0,
+        "minTouch": 44,
+        "overflow": "auto",
+        "top": 0,
+        "header": 50
+      },
+      "calls": [
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "avatar:a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "avatar:a"
+      ]
+    },
+    {
+      "scenario": "navigation",
+      "width": 390,
+      "height": 844,
+      "blocked": 0,
+      "exceptions": 0,
+      "calls": [
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "calls",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "status"
+      ]
+    },
+    {
+      "scenario": "accounts",
+      "width": 390,
+      "height": 844,
+      "blocked": 0,
+      "exceptions": 0,
+      "calls": [
+        "driver_get_profile:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "avatar:a",
+        "driver_get_profile:driver-b",
+        "rides:head:b",
+        "get_driver_financial_dashboard:driver-b"
+      ]
+    },
+    {
+      "scenario": "logoutChecks",
+      "width": 390,
+      "height": 844,
+      "blocked": 0,
+      "exceptions": 0,
+      "calls": [
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "rides:active",
+        "driver_get_profile:driver-a",
+        "rides:active",
+        "driver_get_profile:driver-a",
+        "rides:active",
+        "driver_get_profile:driver-a",
+        "rides:active",
+        "driver_get_profile:driver-a",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "rides:active",
+        "driver_get_profile:driver-a",
+        "logout"
+      ]
+    },
+    {
+      "scenario": "visibility",
+      "width": 360,
+      "height": 640,
+      "blocked": 0,
+      "exceptions": 0,
+      "unavailable": [
+        {
+          "lines": 1,
+          "clipped": false
+        },
+        {
+          "lines": 1,
+          "clipped": false
+        }
+      ],
+      "calls": [
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a",
+        "avatar:a",
+        "rides:active",
+        "driver_get_profile:driver-a",
+        "driver_get_profile:driver-b",
+        "rides:head:b",
+        "get_driver_financial_dashboard:driver-b",
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a"
+      ]
+    },
+    {
+      "scenario": "accessible",
+      "width": 360,
+      "height": 640,
+      "blocked": 0,
+      "exceptions": 0,
+      "calls": [
+        "driver_get_profile:driver-a",
+        "rides:head:a",
+        "get_driver_financial_dashboard:driver-a"
+      ]
+    }
+  ],
+  "sourceSHA256": {
+    "mobile.tsx": "fbe4118845b8374b9f4bb365d219e644393f1efbb12eaa2de66574e314f17469",
+    "styles.css": "cfb61d5f40724632b94efd8a180dd1d0e696649efcd0119df6e9384684328451",
+    "apois-motorista-theme.css": "2abe74663c9ec8a928beeb94329d8ee5c38b4a1c4c55276af6f81f5c2a56a543",
+    "apois-ui-hardening-round4.css": "5d5544664f490e9a9ee9aab7bdf212aa799ee727f940089dc343b2f0dcdaf6aa",
+    "apois-ui-hardening-round5.css": "9ebb8f5ccbe8c087b242659ef71d6ce5f672d7842b37cdc1101f2c138f416963",
+    "apois-ui-hardening-round6.css": "70c8763dc4a310e14ef022e54dea586b6a8d58f031d581b7b0a131e6e3158716",
+    "apois-ui-hardening-round7.css": "10b50357af49e70261d81aa2f3f9ead8845fbde6b7eeda220bed23699b8a1617",
+    "apois-ui-hardening-round8.css": "111488e0498f38f48e0f0119378de4103b5c7be19a435123b8548d1a0fafb763",
+    "apois-ui-hardening-round9.css": "7e22764314e612c9c04562f40006f4b2b4e7183a1013d67de24da1b98e4d1d19",
+    "apois-ui-hardening-round10.css": "e2ca293940e7802eefe6101bcd8611617c47c1267462da1104607f0cefbfe7b5",
+    "driver-menu93.css": "3bc4a0b5563ef1764e94c132bf948966357a75d09ef97c5a7db44434a9beb21e",
+    "routes/motorista.app.tsx": "7bad980053db987ff7d5db68218b0a37998629f34329af183362b2b9bfb141bd",
+    "components/DriverSideMenu.tsx": "b5cd51d5ed2843c901e00cafcdae70c7871a5c055aafc6e6feaadfbb40df62ee",
+    "components/DriverMenu93.tsx": "8bdddcb4ca8dd3755012ac9a625f6cc21f2f27e9df34c70a172477c1102d48e8",
+    "components/ui/sheet.tsx": "efffc2e4ff8407240971ec824366f2252a9b51998a9a1491c229a34d17bab87c",
+    "lib/driver-menu93-data.ts": "f40dafe8b450f0272d2c1673c442d29a5c2204f220891fb3413cb88a82389b21",
+    "lib/driverProfile.ts": "43bfd64cf129825fbe7b3280679ab025b7b3d25cb6cdcf90b805e4674bb0df5e",
+    "lib/profilePhoto.ts": "1de7ed534093d40d6b2c80e42281e1a809ce9d3e298376bd679dda7c5f4fd4ba",
+    "hooks/useDriverOnlineClock.ts": "9d1d06236def0ea8126700edeabe5e5d1604b58dad97a44a3a0c40dbb5bdaccd"
+  },
+  "harnessSHA256": "40c28c0049c814eed9ad6ac9628194ae809fddaf68263b581ec7b4880b144af9",
+  "cssSHA256": "c92904019284fa2c4598b1e8a1b7b9a0db11818ad4ad9bdc516b965d218f10b3",
+  "testEntrySHA256": "534bf443326836fcd8177f380a3930aff94bff36cd189824317246cffce18208",
+  "browser": "159.0.8154.108",
+  "passed": true
+}

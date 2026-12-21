@@ -116,6 +116,102 @@ class ProfileTest(unittest.TestCase):
         with self.assertRaises(AssertionError):
             verify(pickup='Ver perfil')
 
+    def test_driver_menu_js_contract(self):
+        import driver
+        from unittest.mock import patch
+
+        # Exercise the generated guard with real directory traversal, not the shell.
+        script = driver.build('qa')['assemble']
+        web = script.split("<<'BHO1193WEB'\n")[1].split('\nBHO1193WEB\n')[0]
+        verify = compile(web, 'driver-menu-web', 'exec')
+        drawer = b'jsx(A,{"data-apois-driver-menu93":"true", "data-driver-logout93":!0})'
+        summary = b"jsx(B,{'data-driver-today93':true})"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'modules/motorista'
+            assets = root / 'assets'
+            assets.mkdir(parents=True)
+            other = root.parent / 'entregador'
+            other.mkdir()
+            (other / 'app.js').write_bytes(drawer + summary + b'Trocar perfil de parceiro')
+            (assets / 'style.css').write_bytes(drawer + summary)
+            (assets / 'app.js.map').write_bytes(drawer + summary)
+            (assets / 'menu.js').write_bytes(drawer)
+            with patch.object(sys, 'argv', ['-', str(recipe.HERE), str(root)]):
+                with self.assertRaisesRegex(SystemExit, 'MISSING_MENU_JS'):
+                    exec(verify, {})
+                (assets / 'summary.js').write_bytes(summary)
+                exec(verify, {})
+                for marker in (b'data-apois-driver-menu93', b'data-driver-logout93'):
+                    (assets / 'menu.js').write_bytes(drawer.replace(marker, b'absent') + b'[' + marker + b']')
+                    with self.assertRaisesRegex(SystemExit, 'MISSING_MENU_JS'):
+                        exec(verify, {})
+                (assets / 'menu.js').write_bytes(drawer)
+                (assets / 'another.js').write_bytes(b'"Fique offline ou use TROCAR PERFIL DE PARCEIRO"')
+                with self.assertRaisesRegex(SystemExit, 'RETIRED_DRIVER_SWITCH'):
+                    exec(verify, {})
+
+    def test_driver_menu_qa307_rejects_wrong_stage_or_pin(self):
+        import driver
+        import os
+        from unittest.mock import patch
+
+        code = compile(driver.MENU_SHELL, 'driver-menu-shell', 'exec')
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'RUNNER_TEMP': tmp}):
+            stage = Path(tmp).resolve() / 'apois-qa307-official'
+            shell = stage / 'superapp/partner-shell'
+            shell.mkdir(parents=True)
+            old = shell / 'build.mjs'
+            imitation = b"requireMarker(driverBundle, 'Fique offline ou use Trocar perfil de parceiro', 'incorrect');"
+            old.write_bytes(imitation)
+            with self.assertRaisesRegex(SystemExit, 'BHO1193_SHELL_STAGE'):
+                exec(code, {})
+            with patch.object(Path, 'cwd', return_value=stage):
+                with self.assertRaisesRegex(SystemExit, 'BHO1193_SHELL_SOURCE'):
+                    exec(code, {})
+            self.assertEqual(old.read_bytes(), imitation)
+            self.assertFalse((shell / 'build.menu93.mjs').exists())
+
+    def test_driver_menu_source_contract(self):
+        import driver
+        # Run only the menu-related portion of the immutable BHO381 source check.
+        source = driver.build('qa')['assemble'].split("<<'BHO381PY'\n")[1].split('\nBHO381PY\n')[0]
+        code = compile(source[source.index("assert menu.count('data-apois-driver-menu-group-bho381')"):],
+                       'driver-menu-source', 'exec')
+        menu = '''<Sheet onOpenChange={onOpenChange}><MovviLogo/><div data-apois-driver-menu93>
+            <Link data-apois-driver-sidebar-profile-v3><DriverIdentity93 score={driverMenuRating(profile)}/></Link>
+            <nav>Operação Conta e aplicativo Segurança e suporte Ganhos
+            openOperationalTool("calls") openOperationalTool("status")</nav>
+            {homeControls}<DriverToday93/><button data-driver-logout93/>
+            useMenuLogout93(onLogout)'''
+        menu += ' data-apois-driver-menu-group-bho381' * 3
+        menu += ' '.join('to: "/motorista/' + path + '"' for path in
+                         ('app', 'corridas', 'ganhos', 'notificacoes', 'perfil', 'seguranca', 'status', 'suporte', 'configuracoes'))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            helper = root / 'src/components/DriverMenu93.tsx'
+            helper.parent.mkdir(parents=True)
+            helper.write_bytes((recipe.HERE / helper.name).read_bytes())
+            (root / 'src/driver-menu93.css').write_bytes((recipe.HERE / 'driver-menu93.css').read_bytes())
+            (root / 'src/mobile.tsx').write_text('import "./driver-menu93.css";')
+
+            def verify(value=menu, route=''):
+                exec(code, {'menu': value, 'route': route, 'root': root, 'css': 'APOIS_DRIVER_MENU_BHO381'})
+
+            verify()
+            for bad in ('Trocar perfil de parceiro', 'driver_set_presence', 'stopNativeDriverLocation', 'handleSwitchPartnerProfile'):
+                with self.assertRaises(AssertionError):
+                    verify(menu + bad)
+            for required in ('<MovviLogo', 'data-apois-driver-menu-group-bho381', 'openOperationalTool("status")',
+                             'openOperationalTool("calls")', 'driverMenuRating(profile)', 'useMenuLogout93(',
+                             '{homeControls}', '/motorista/suporte', '<DriverIdentity93', '<DriverToday93', 'data-driver-logout93'):
+                with self.assertRaises(AssertionError):
+                    verify(menu.replace(required, '', 1))
+            with self.assertRaises(AssertionError):
+                verify(route='Fique offline ou use Trocar perfil de parceiro')
+            helper.write_bytes(helper.read_bytes().replace(b'src={account.photo}', b''))
+            with self.assertRaisesRegex(AssertionError, 'MENU_HELPER'):
+                verify()
+
     def test_recipe_separation(self):
         import hashlib
         issued = (recipe.ROOT / 'release/history/driver-production-14051.json').read_bytes()
@@ -145,9 +241,22 @@ class ProfileTest(unittest.TestCase):
             if role == 'driver':
                 self.assertLess(qa['assemble'].index('driver-gps.test.mjs'), qa['assemble'].index('driver-gps.mjs'))
                 self.assertNotIn('driver-gps.test.mjs', issue['assemble'])
+                checks = ('driver-menu93-data.test.mjs', 'driver-menu93-source.test.mjs')
+                canonical = 'menu_root93="$(realpath -e -- "$MOTORISTA")"'
+                self.assertNotIn('menu_root93', issue['assemble'])
+                self.assertEqual(qa['assemble'].count(canonical), 1)
+                for check in checks:
+                    self.assertTrue((recipe.HERE / check).is_file())
+                    self.assertEqual(qa['assemble'].count(check + '" "$menu_root93" >&3'), 1)
+                    self.assertNotIn(check, '\n'.join(issue.values()))
+                order = ('driver-pix88.mjs', 'driver-menu93.mjs', canonical, *checks, 's = s[:at] + guard + add + s[at:]')
+                indices = [qa['assemble'].index(step) for step in order]
+                self.assertEqual(indices, sorted(indices))
+                self.assertIn("anchor = 'bun run typecheck\\n", qa['assemble'])
+                self.assertIn('at = s.rindex(anchor)', qa['assemble'])
                 for build in (qa, issue):
                     self.assertEqual(build['assemble'].count('driver-gps.mjs'), 1)
-                    for overlay in ('driver-early-finish', 'driver-map-space', 'driver-navigation-voice', 'driver-camera86', 'driver-flow86', 'driver-pix88'):
+                    for overlay in ('driver-early-finish', 'driver-map-space', 'driver-navigation-voice', 'driver-camera86', 'driver-flow86', 'driver-pix88', 'driver-menu93'):
                         script = 'scripts/channel-production-private/' + overlay + '.mjs'
                         self.assertTrue((recipe.ROOT / script).is_file())
                         self.assertEqual(build['assemble'].count(script + '" "$MOTORISTA" >&3'), 1)
@@ -156,12 +265,24 @@ class ProfileTest(unittest.TestCase):
                     self.assertIn('s = s[:at] + guard + add + s[at:]', build['assemble'])
                     assembly = build['assemble']
                     steps = ('driver-navigation-voice.mjs', 'driver-camera86.mjs', 'driver-flow86.mjs',
-                             'ride-chat86.mjs', 'driver-pix88.mjs', 'phase=shell-restore', 'driver_shell86.py" --web',
+                             'ride-chat86.mjs', 'driver-pix88.mjs', 'driver-menu93.mjs', 's = s[:at] + guard + add + s[at:]',
+                             'BHO1193_MENU_HELPER', 'phase=shell-build', 'BHO1193SHELL',
+                             'node superapp/partner-shell/build.menu93.mjs', 'phase=shell-restore',
+                             'BHO1193WEB', 'driver_shell86.py" --web',
                              'superapp/partner-shell/dist apply', 'phase=capacitor-sync', 'android/app/src/main/assets/public verify')
                     positions = [assembly.index(step) for step in steps]
                     self.assertEqual(positions, sorted(positions))
                     self.assertIn('BHO1186_RETIRED_FOOTER', assembly)
+                    self.assertEqual(assembly.count(module.MENU_SHELL), 1)
+                    self.assertNotIn('node superapp/partner-shell/build.mjs\n', assembly)
                     self.assertNotIn('"passenger?.phone" in trip', assembly)
+                    self.assertIn('superapp/partner-shell/dist/modules/motorista <<\'BHO1193WEB\'', assembly)
+                    self.assertIn('BHO825_HEADER_ACTIONS', assembly)
+                    self.assertIn('BHO381_COMPILED_MENU_MARKERS_OK', assembly)
+                    self.assertEqual(assembly.count('BHO1193_DRIVER_MENU_JS_OK'), 1 if build is qa else 2)
+                self.assertIn("module='assets/public/modules/motorista/'", issue['assemble'])
+                self.assertIn("if n.startswith(module) and n.endswith('.js')]\n    menu_chunks = files", issue['assemble'])
+                self.assertNotIn('menu_chunks = files', qa['assemble'])
                 self.assertIn('driver_shell86.py" verify', issue['assemble'])
                 self.assertEqual(issue['assemble'].count('gradle -I "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle" '), 2)
                 self.assertTrue('prepare-pay630-official-hml.mjs' not in text and 'pay609-private' not in text)
