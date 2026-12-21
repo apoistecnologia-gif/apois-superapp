@@ -103,6 +103,7 @@ def check_bundle(role, chunks):
         denied.append('/functions/v1/public-ride-tracker')
     else:
         needed.update(('/maps/v2/search', '/maps/v2/street-search', '/maps/v3/reverse',
+                       'application/vnd.apois.address-v1+json',
                        'request-ride', 'passenger-pricing-estimate', 'PushNotifications'))
     refs = set()
     count = 0

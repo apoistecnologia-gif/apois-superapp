@@ -16,7 +16,7 @@ export function createOsmV2SearchClient({origin,session,send=fetch}={}){
   signal?.addEventListener('abort',cancel,{once:true});if(signal?.aborted)cancel();
   const timer=setTimeout(cancel,6500),ensure=()=>{if(controller.signal.aborted)throw Error(signal?.aborted?'places_cancelled':'places_timeout');};
   try{
-   ensure();const res=await send(url.href,{method:'GET',headers:{authorization:'Bearer '+initial.token},signal:controller.signal,redirect:'error',credentials:'omit',cache:'no-store'});ensure();
+   ensure();const res=await send(url.href,{method:'GET',headers:{authorization:'Bearer '+initial.token,accept:'application/vnd.apois.address-v1+json, application/json'},signal:controller.signal,redirect:'error',credentials:'omit',cache:'no-store'});ensure();
    if(res.redirected||res.url&&res.url!==url.href)throw Error('places_invalid_response');
    if(res.status===401||res.status===403)throw Error('places_auth_required');
    if(res.status===429)throw Error('places_rate_limited');
