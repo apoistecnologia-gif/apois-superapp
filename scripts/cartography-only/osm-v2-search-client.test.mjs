@@ -9,6 +9,8 @@ test('V2 real object IDs survive selection, coarse bias and manual pin confirmat
  let identity=id,rows=[row,{...row,osm_type:'way',kind:'street',label:'Rua Exemplo'}];
  const session=async()=>identity;
  const search=createOsmV2SearchClient({origin,session,send:async(url,opts)=>{
+  assert.equal(opts.headers.accept,'application/vnd.apois.address-v1+json, application/json');
+  assert.deepEqual([...new URL(url).searchParams.keys()].sort(),['lat','limit','lng','q']);
   const u=new URL(url);assert.equal(u.pathname,'/maps/v2/search');assert.equal(u.searchParams.get('lat'),'-7.08');assert.equal(opts.headers.authorization,'Bearer '+id.token);return Response.json({source:'OSM_PBF_V2',candidate:true,rows});
  }});
  const regional=createRegionalPlacesCore({session,search});

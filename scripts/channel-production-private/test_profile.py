@@ -50,6 +50,10 @@ class ProfileTest(unittest.TestCase):
                                '/maps/v1/route', 'Bearer ', 'Continuar com Google', '/maps/v2/search',
                                '/maps/v2/street-search', '/maps/v3/reverse', 'request-ride',
                                'passenger-pricing-estimate', 'PushNotifications'])).encode()
+            if role == 'passenger':
+                with self.assertRaises(ValueError):
+                    p.check_bundle(role, [value])
+                value += b' application/vnd.apois.address-v1+json'
             p.check_bundle(role, [value])
             for bad in [p.OLD, p.LEGACY[0], 'x' * 20 + '.supabase.co', p.ORIGIN + '.invalid',
                         'http://' + p.HOST, '/functions/v1/apois-cartography-access', 'AIza' + 'x'*35,
