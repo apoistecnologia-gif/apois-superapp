@@ -129,6 +129,12 @@ class ProfileTest(unittest.TestCase):
             self.assertTrue('openssl cms' in '\n'.join(issue.values()), 'MISSING_PRIVATE_HANDOFF')
             if role == 'passenger':
                 for build in (qa, issue):
+                    source = build['compose']
+                    self.assertLess(source.index('passenger-ride86.mjs'), source.index('ride-chat86.mjs'))
+                    self.assertLess(source.index('ride-chat86.mjs'), source.index('bun run typecheck'))
+                    self.assertLess(source.index('install-passenger-email-return-bridge.mjs'), source.index('corridas-opening.mjs'))
+                    self.assertIn('superapp/shell/dist apply', source)
+                    self.assertIn('superapp/shell/android/app/src/main/assets/public verify', build['native'])
                     self.assertIn('BHO1159_SEARCH_50_OK_NO_APK', build['compose'])
                     self.assertIn('searchMemory.consumeReview(next)', build['compose'])
                     self.assertIn('data-apois-outside-coverage', build['compose'])
@@ -136,6 +142,9 @@ class ProfileTest(unittest.TestCase):
                                     build['compose'].index('bun run typecheck'))
                     self.assertIn('alternateSpelling(region987,context)', build['compose'])
                 self.assertEqual(qa['private'], issue['private'])
+                self.assertNotIn('id="apois-corridas-welcome-enter"', issue['verify'])
+                self.assertIn('"$TEMP_APK_ASSETS/assets/public" verify', issue['verify'])
+                self.assertIn('data-apois-client-login-stable-v2', issue['verify'])
                 for script in (qa['compose'], issue['compose'], issue['encrypt']):
                     self.assertIn("'Definir localização no mapa'.encode()", script)
                     self.assertIn('data-apois-map-picker-visible', script)
