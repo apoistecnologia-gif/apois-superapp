@@ -12,6 +12,28 @@ PREFIX = 'apois-driver-production-private-'
 RECEIPT = 'official-driver-production-private-unsigned'
 
 
+def contact_guard(script):
+    # The phone row was replaced by a single contextual action *inside the map*.
+    # The two HUDs must keep the ride actions, not repeat the passenger details.
+    old = 'assert "data-apois-contextual-passenger-contact" in trip and "passenger?.phone" in trip'
+    check = '''assert 'onConfirm={handleComplete}' in trip
+rail=s.index('data-apois-driver-tools86="true"')
+scope=s.index('{!ratingRide && active && (active.status === "motorista_a_caminho" || active.status === "motorista_chegou" || active.status === "em_viagem") && (',rail)
+contact=s.index('data-apois-driver-chat86="true" data-apois-contextual-passenger-contact={active.id}',scope)
+chat=s.index('<RideChat86 key={active.id} rideId={active.id}/>',contact)
+sos=s.index('<SafetyCard key={active.id} role="driver" compactNavigation rideId={active.id}',chat)
+assert rail<scope<contact<chat<sos and sos-rail<950
+assert s.count('<RideChat86 ')==1 and s.count('data-apois-contextual-passenger-contact')==1'''
+    script = one(script, old, check)
+    anchor = 'assert "confirmMotoristaAction" in pickup'
+    return one(script, anchor, anchor + '''
+assert 'onConfirm={onStartPin}' in pickup
+for footer in (pickup,trip):
+    for retired in ('passenger?.phone','data-apois-contextual-passenger-contact','onClick={onOpenProfile}',
+                    'Ligar para o passageiro','Siga para o embarque','Ver perfil','data-apois-driver-navigation-safety'):
+        assert retired not in footer, 'BHO1186_RETIRED_FOOTER' ''')
+
+
 def ingredients(recipe, issue):
     code = commands(recipe, 'Retrieve allowlisted private inputs through read-only REST')
     old_alloc = "    'verify-official-driver-allocation-bho279.py':'9a61512466ec970a26cfb77ad566896240824ec1',\n"
@@ -98,6 +120,7 @@ export PARTNER_VERSION_CODE=1 PARTNER_VERSION_NAME=0.0.0-qa
     need('pay609/' not in overlays and 'pay630/' not in overlays)
     code = one(code, OLD + ' maps.googleapis.com', OLD + ' ' + NEW + ' maps.googleapis.com')
     code = one(code, 'unset BHO219_STAGE\n', 'unset BHO219_STAGE\n' + web_overlay(issue=issue))
+    code = contact_guard(code)
     code = one(code, 'phase=shell-validation\n', 'phase=shell-validation\npython3 -I -B ' + PROFILE + ' bundle driver superapp/partner-shell/dist/modules/motorista >&3\n')
     # Restore first; the original shell remains the immutable reference. Recompute
     # the only two authorized HTML deltas after sync and at final verification.
