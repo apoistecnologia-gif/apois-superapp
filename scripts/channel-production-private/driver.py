@@ -73,6 +73,7 @@ add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-naviga
 add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-camera86.mjs" "$MOTORISTA" >&3\n'
 add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-flow86.mjs" "$MOTORISTA" >&3\n'
 add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/ride-chat86.mjs" driver "$MOTORISTA" >&3\n'
+add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-pix88.mjs" "$MOTORISTA" >&3\n'
 guard = 'test "$VITE_APOIS_MONTHLY_PAY_ENABLED" = false\ntest ! -e "$MOTORISTA/src/components/monthly-pay"\ntest "$(git hash-object "$MOTORISTA/src/routes/motorista.assinatura.tsx")" = 49d55dcbbc06f263990f361d8aea707e60ff5d55\n'
 s = s[:at] + guard + add + s[at:]
 p.write_text(s.replace(old, old.replace('cartografia-hml.', 'cartografia.')))
