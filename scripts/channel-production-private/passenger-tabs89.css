@@ -1,0 +1,290 @@
+/* The Android safe inset stays outside the five touch targets. */
+.p89-nav {
+  position: relative;
+  isolation: isolate;
+  z-index: 100;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.28fr 1fr 1fr;
+  flex: none;
+  gap: 1px;
+  padding: 5px 7px 4px;
+  border-radius: 23px 23px 0 0;
+  background: #fff;
+  box-shadow: 0 -3px 14px #2213230d, 0 -1px #15152006;
+}
+.p89-nav + [data-apois-android-nav-safe-v1] {
+  background: linear-gradient(174deg,#f30919 35%,#be0009 65%,#e51b23);
+  position: relative;
+}
+.p89-nav + [data-apois-android-nav-safe-v1]::before {
+  content: "";
+  display: block;
+  height: 11px;
+  border-radius: 0 0 52% 48% / 0 0 100% 100%;
+  background: #fff;
+}
+.p89-nav > a {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 52px;
+  color: #42454c;
+  font-size: clamp(10px, 3vw, 12px);
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -.025em;
+  padding-bottom: 3px;
+  overflow-wrap: anywhere;
+}
+.p89-nav > a[aria-current] { color: #e51b23; font-weight: 800; }
+.p89-nav > a[aria-current]::after {
+  content: "";
+  position: absolute;
+  width: 38px;
+  height: 3px;
+  bottom: -2px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* Local scope only. Neither public routes nor an active trip inherit these rules. */
+.p89-page {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: linear-gradient(#fff 12rem, #f6f6f7 80%);
+  color: #101116;
+  scrollbar-width: none;
+}
+.p89-page::-webkit-scrollbar { display: none; }
+.p89-heading { position: relative; padding-top: max(9px,env(safe-area-inset-top)); }
+.p89-waves { position: absolute; inset: 0 0 auto; width: 100%; height: calc(clamp(90px,14dvh,120px) + env(safe-area-inset-top)); pointer-events: none; }
+.p89-brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.p89-brand img { width: clamp(58px,9.35dvh,82px); aspect-ratio: 1; object-fit: contain; }
+.p89-brand > span {
+  color: white;
+  padding: 3px 13px 4px;
+  background: linear-gradient(165deg, #ff1827, #c7000b);
+  font-size: clamp(13px,3.8vw,16px);
+  font-weight: 800;
+  letter-spacing: -.015em;
+  line-height: 1;
+  border-radius: 30px;
+}
+.p89-bell, .p89-title button, .p89-sheet header button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.p89-bell { position: absolute; top: calc(clamp(38px,6.4dvh,66px) + env(safe-area-inset-top)); right: 14px; }
+.p89-badge, .p89-dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  background: #e4000c;
+  color: #fff;
+  font-weight: 800;
+  font-size: 11px;
+  line-height: 1;
+  border: 1.5px solid #fff;
+  border-radius: 16px;
+}
+.p89-badge { top: 0; left: 25px; padding-inline: 4px; height: 21px; min-width: 21px; }
+.p89-dot { right: -5px; top: -2px; width: 11px; height: 11px; }
+.p89-title {
+  position: relative;
+  padding: 6px 20px 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.p89-title button, .p89-sheet header button { color: #cd111b; background: #fff0f1; }
+.p89-title h1 { font-size: clamp(24px,6.9vw,29px); font-weight: 830; line-height: 1.12; letter-spacing: -.04em; }
+.p89-title p { margin-top: 3px; color: #43464e; font-size: clamp(12px,3.6vw,15px); line-height: 1.35; letter-spacing: -.02em; }
+.p89-content { display: flex; flex-direction: column; gap: 10px; padding: 0 clamp(12px,4vw,18px) 24px; }
+.p89-card {
+  background: #fff;
+  border: 1px solid #1215230d;
+  box-shadow: 0 3px 8px #1616230a, 0 1px 3px #1616230e;
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+}
+.p89-row, .p89-payment-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px,3.4vw,15px);
+  width: 100%;
+  min-height: clamp(49px,7dvh,60px);
+  padding: 6px 11px;
+  text-align: left;
+}
+.p89-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 40px;
+  height: 36px;
+  background: #fff0f1;
+  border-radius: 12px;
+  color: #e51b23;
+}
+.p89-row > svg, .p89-contact > svg { color: #464951; flex: none; stroke-width: 2.3; }
+.p89-row-copy, .p89-ride-copy { min-width: 0; flex: auto; }
+.p89-row-copy > strong, .p89-ride-copy > strong {
+  display: block;
+  font-size: clamp(14px,4.05vw,17px);
+  letter-spacing: -.025em;
+  font-weight: 780;
+  line-height: 1.2;
+}
+.p89-row-copy > span, .p89-ride-copy > :not(strong) { display: block; color: #494c56; margin-top: 2px; font-size: clamp(11.5px,3.26vw,14px); line-height: 1.27; }
+.p89-link { display: flex; justify-content: center; align-items: center; gap: 7px; min-height: 44px; font-size: 14px; color: #c80d19; font-weight: 700; }
+:is(.p89-page,.p89-nav,.p89-sheet) :is(button,a,summary):focus-visible { outline: 3px solid #a90a13; outline-offset: -3px; }
+:is(.p89-page,.p89-nav,.p89-sheet) :is(button:enabled,a):active { background-color: #fff0f1; }
+
+.p89-identity { padding: 8px 12px 7px; }
+.p89-identity-top { display: flex; align-items: center; gap: clamp(10px,4vw,18px); }
+.p89-identity-top [data-apois-passenger-profile-photo-qa216] { flex: none; margin: 0; width: clamp(60px,19vw,82px); }
+.p89-identity-top [data-apois-passenger-profile-photo-qa216] > div,
+.p89-identity-top [data-apois-passenger-profile-photo-qa216] > div > div { width: 100%; height: auto; aspect-ratio: 1; }
+.p89-identity-top [data-apois-passenger-profile-photo-qa216] button {
+  width: 44px;
+  height: 44px;
+  bottom: -7px;
+  right: -8px;
+  background: radial-gradient(circle, #e51b23 0 48%, white 49% 54%, transparent 56%);
+  border: 0;
+  box-shadow: none;
+}
+.p89-identity-top [data-apois-passenger-profile-photo-qa216] button svg { width: 16px; }
+.p89-contact { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 3px; text-align: left; }
+.p89-contact > span { min-width: 0; flex: auto; border-left: 1px solid #d3d4d8; padding-left: clamp(9px,3vw,15px); }
+.p89-contact strong { font-weight: 800; font-size: clamp(15px,4.28vw,18px); line-height: 1.2; letter-spacing: -.03em; display: block; }
+.p89-contact span > span { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: clamp(12px,3.36vw,14px); line-height: 1.25; color: #41434a; }
+.p89-contact span svg, .p89-stats svg { flex: none; color: #e51b23; }
+.p89-stats { display: grid; grid-template-columns: 1fr 1.1fr; margin-top: 10px; padding-top: 7px; border-top: 1px solid #dedfe2; text-align: center; }
+.p89-stats > a { border-left: 1px solid #dedfe2; min-height: 44px; }
+.p89-stats strong { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 20px; font-weight: 800; line-height: 1.2; }
+.p89-stats > * > span { display: block; margin-top: 1px; font-size: clamp(11px,3.28vw,14px); color: #494c56; }
+.p89-options { display: grid; gap: clamp(4px,.86dvh,9px); }
+.p89-options .p89-row { min-height: clamp(46px,6.7dvh,60px); padding-block: 4px; }
+.p89-profile-extra { display: grid; justify-items: center; margin-top: 12px; }
+.p89-profile-extra summary { cursor: pointer; color: #565965; font-size: 13px; padding: 14px 6px; text-align: center; }
+.p89-backdrop { position: fixed; inset: 0; z-index: 130; background: #0d101996; }
+.p89-sheet {
+  position: fixed;
+  z-index: 131;
+  inset: auto 0 0;
+  margin-inline: auto;
+  width: min(100%,430px);
+  max-height: min(92dvh,calc(100dvh - env(safe-area-inset-top)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 18px max(26px,env(safe-area-inset-bottom));
+  background: #fff;
+  color: #14161b;
+  border-radius: 25px 25px 0 0;
+  overflow-wrap: anywhere;
+}
+.p89-sheet > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #fff;
+  font-weight: 820;
+  font-size: 20px;
+  letter-spacing: -.02em;
+  padding-block: 13px;
+}
+
+[data-apois-payments89] h2 { font-weight: 770; font-size: 16px; margin: 2px 0 5px 5px; letter-spacing: -.02em; }
+[data-apois-payments89] .p89-row { min-height: 51px; }
+[data-apois-payments89] :is(.p89-row + .p89-row,li + li,.p89-more) { border-top: 1px solid #eff0f2; }
+.p89-payment-row { padding: 9px 12px; gap: 10px; font-size: 13px; }
+.p89-payment-row .p89-icon { min-width: 34px; height: 34px; }
+.p89-ride-copy > strong { font-size: 14px; }
+button.p89-payment-row .p89-ride-copy strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.p89-ride-copy > :not(strong) { font-size: 12px; color: #5d626d; }
+.p89-amount { flex: none; display: grid; justify-items: end; gap: 4px; max-width: 34%; font-weight: 760; font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+.p89-amount svg { color: #616671; }
+.p89-note, .p89-details, .p89-warning { color: #525763; padding: 13px 15px; font-size: 13px; line-height: 1.45; }
+.p89-details, .p89-warning { border-radius: 12px; margin: 0 9px 9px; display: grid; gap: 4px; background: #f7f7f8; }
+.p89-warning { background: #fff1ef; color: #96202c; font-weight: 650; margin: 9px; }
+.p89-more { width: 100%; font-size: 13px; }
+.p89-card ul + .p89-note { border-top: 1px solid #eff0f2; padding-block: 8px; }
+
+/* Keep the map unobstructed. Only the existing home controls and panel change. */
+[data-apois-reference-home-v2] .p89-home-actions :is(button,.p89-bell) {
+  position: relative;
+  inset: auto;
+  width: 44px;
+  height: 44px;
+  background: #fff;
+  border: 1px solid #00000009;
+  box-shadow: 0 2px 9px #12152319;
+}
+.p89-home-actions .p89-bell > svg { width: 22px; }
+.p89-recenter { top: clamp(76px, 24%, 25dvh); }
+.p89-recenter button { width: 44px; height: 44px; color: #c91019; }
+[data-apois-reference-home-v2] [data-apois-map-state]:not([hidden]):not([data-apois-map-state="degraded"]) {
+  right: 70px !important;
+  top: clamp(124px, 25%, 26dvh) !important;
+}
+[data-apois-reference-home-v2] [data-apois-qa217-nearby-label] { z-index: 20; }
+[data-apois-reference-home-v2] > div.pointer-events-none.absolute.inset-x-0 { height: 72px; }
+[data-apois-reference-home-v2] [data-apois-bho435-home-scroll] [data-apois-category-image] { height: 54px; }
+[data-apois-reference-home-v2] .apois-kit-home-panel { box-shadow: 0 -6px 24px #12152318; border-radius: 24px 24px 0 0; }
+.p89-stops { border-radius: 18px; border: 1px solid #ededf0; background: #fff; box-shadow: 0 2px 9px #1516230b; padding-inline: 10px; }
+.p89-stops > button { min-height: 56px; gap: 9px; }
+.p89-stops > button > span:first-child { flex: none; background: #fff0f1; border-radius: 11px; width: 35px; height: 35px; }
+.p89-stops > button:first-child > span:first-child { background: #eff6ff; }
+.p89-stops > button:last-child > span:first-child svg { fill: none; }
+.p89-stops > button > span:nth-child(2) > span:first-child { color: #555b65; }
+@media (max-height: 770px) {
+  .p89-heading { padding-top: max(5px,env(safe-area-inset-top)); }
+  .p89-brand img { width: 62px; }
+  .p89-waves { height: calc(94px + env(safe-area-inset-top)); }
+  .p89-title { padding-block: 4px 8px; }
+  .p89-row, .p89-options .p89-row { padding-block: 4px; min-height: 46px; }
+  .p89-options { gap: 5px; }
+  .p89-stats { padding-top: 5px; margin-top: 7px; }
+  .p89-identity { padding-block: 6px; }
+  .p89-identity-top [data-apois-passenger-profile-photo-qa216] { width: 64px; }
+  [data-apois-payments89] .p89-row { padding-block: 4px; min-height: 46px; }
+  .p89-payment-row { padding-block: 6px; }
+  .p89-page .p89-content { gap: 7px; }
+}
+/* Short Android displays: keep the six shortcuts in reach without shrinking
+   touch targets or clipping the text of a longer name, email or translation. */
+@media (max-height: 680px) {
+  .p89-heading { padding-top: max(3px,env(safe-area-inset-top)); }
+  .p89-brand { gap: 1px; }
+  .p89-brand img { width: 50px; }
+  .p89-waves { height: calc(78px + env(safe-area-inset-top)); }
+  .p89-bell { top: calc(30px + env(safe-area-inset-top)); }
+  .p89-title { padding-block: 3px 6px; }
+  .p89-title p { margin-top: 1px; }
+  .p89-identity-top [data-apois-passenger-profile-photo-qa216] { width: 56px; }
+  .p89-options { gap: 3px; }
+  .p89-options .p89-row { min-height: 44px; padding-block: 3px; }
+  .p89-stats { margin-top: 5px; padding-top: 4px; }
+}
