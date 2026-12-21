@@ -44,6 +44,15 @@ class ProfileTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     p.resources(role, root)
 
+    def test_catalog(self):
+        source = ("new URL('/maps/v2/search',ORIGIN);readCatalog(data,limit);"
+                  "headers:{authorization:'Bearer '+initial.token},signal:controller.signal")
+        result = p.negotiate_catalog(source)
+        self.assertEqual(result.replace(",accept:'application/vnd.apois.address-v1+json, application/json'", ''), source)
+        for invalid in [source*2, result, source.replace('readCatalog','old'), source.replace('v2','v1')]:
+            with self.assertRaises(ValueError):
+                p.negotiate_catalog(invalid)
+
     def test_bundle(self):
         for role in p.PKG:
             value = (' '.join([p.ORIGIN, p.AUTH, 'data-apois-regional-provider', '/maps/v1/nordeste.pmtiles',
