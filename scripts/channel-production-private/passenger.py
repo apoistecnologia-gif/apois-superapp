@@ -15,12 +15,23 @@ def build(mode):
     read = lambda k: commands(wf, k)
     compose = read('Apply tested cartography-only overlays to the exact generated original modules')
     compose = one(compose, OLD + ' maps.googleapis.com', OLD + ' ' + NEW + ' maps.googleapis.com')
-    compose = one(compose, '\nbun run typecheck\n', '\npython3 -I -B ' + PROFILE + ' source passenger "$PWD"\nbun run typecheck\n')
+    compose = one(compose, '\nbun run typecheck\n', '\npython3 -I -B ' + PROFILE + ''' source passenger "$PWD"
+node "$GITHUB_WORKSPACE/scripts/channel-production-private/passenger-ride86.mjs" "$PWD"
+node "$GITHUB_WORKSPACE/scripts/channel-production-private/ride-chat86.mjs" passenger "$PWD"
+bun run typecheck
+''')
     compose = one(compose, 'VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 ', 'VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=1 ')
     compose = one(compose, "grep -R -Fq '" + OLD + "' 'dist/assets'", "grep -R -Fq '" + NEW + "' 'dist/assets'")
     # BHO993 still validates the original source/project and tracker binding. Validate the final production profile independently.
     compose = one(compose, '--bundle superapp/shell/dist/modules/corridas --original', '--original')
     compose = one(compose, 'echo OFFICIAL_ORIGINAL_SHELL_CARTOGRAPHY_VERIFIED', 'python3 -I -B ' + PROFILE + ' bundle passenger superapp/shell/dist/modules/corridas')
+    opening = 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/corridas-opening.mjs" passenger '
+    reference = ' "$RUNNER_TEMP/passenger-shell-original"\n'
+    compose += '''mkdir -m 700 "$RUNNER_TEMP/passenger-shell-original"
+cp superapp/shell/dist/index.html "$RUNNER_TEMP/passenger-shell-original/index.html"
+grep -RFq 'apois_ride_chat_v1' superapp/shell/dist/modules/corridas/assets
+grep -RFq 'data-apois-ride-chat86' superapp/shell/dist/modules/corridas/assets
+''' + opening + 'superapp/shell/dist apply' + reference + opening + 'superapp/shell/dist verify' + reference
     # Share the pinned final JS contract with the unsigned web QA. BHO987
     # changed the visible label; keep the independent map-picker selector.
     encrypt = read('Inspect final package and encrypt for private delivery')
@@ -38,6 +49,7 @@ if root.is_dir():
     native = cut(native, '# BHO1101: absent Firebase', 'guard="$GITHUB_WORKSPACE/', '''test -s superapp/shell/android/app/google-services.json
 ''')
     native = one(native, 'node scripts/configure-superapp-android.mjs', 'python3 -I -B '+PROFILE+' mobile passenger\nnode scripts/validate-rides-push-firebase.mjs >/dev/null 2>&1\nnode scripts/configure-superapp-android.mjs >/dev/null 2>&1')
+    native += opening + 'superapp/shell/android/app/src/main/assets/public verify' + reference
     compile_native = read('Preflight release Java and merged manifest without signing or packaging').replace('/release-check/scripts/qa/', '/scripts/qa/')
     compile_native = one(compile_native, './gradlew :app:processReleaseMainManifest', './gradlew :app:processReleaseGoogleServices :app:processReleaseMainManifest')
     compile_native += 'python3 -I -B ' + PROFILE + ' resources passenger superapp/shell/android/app\necho BHO1116_PASSENGER_PRECHECK_OK_NO_APK\n'
@@ -54,6 +66,14 @@ python3 -I -B "$GITHUB_WORKSPACE/scripts/channel-production-private/passenger_re
     sign = read('Use the pinned original Passenger identity only for this verified release')
     sign = one(sign, 'test "$ACTUAL_FINGERPRINT" = "$REQUIRED_FINGERPRINT"', 'test "$REQUIRED_FINGERPRINT" = '+CERT+' && test "$ACTUAL_FINGERPRINT" = "$REQUIRED_FINGERPRINT"')
     verify = read('Verify signed release identity, manifest and payload').replace('/release-check/scripts/qa/', '/scripts/qa/')
+    # Replace only the retired welcome/car/entry checks, preserving login, OAuth,
+    # viewport, assets and the production-only module allowlist.
+    for marker in ('data-apois-client-welcome-v1', 'data-apois-approved-branded-car-v2',
+                   'data-apois-enter-safe-area-v2', 'id="apois-corridas-welcome-enter"'):
+        line, = [line for line in verify.splitlines() if marker in line and '$TEMP_APK_ASSETS/assets/public/index.html' in line]
+        verify = one(verify, line + '\n', '')
+    login = "grep -R -Fq 'data-apois-client-login-stable-v2'"
+    verify = one(verify, login, opening + '"$TEMP_APK_ASSETS/assets/public" verify' + reference + login)
     verify = one(verify, '"$((12000 + GITHUB_RUN_NUMBER))" "1.0.11-corridas.${GITHUB_RUN_NUMBER}"', '"$PRIVATE_VERSION_CODE" "$PRIVATE_VERSION_NAME"')
     encrypt = one(encrypt, 'umask 077\n', 'python3 -I -B '+PROFILE+' apk passenger "$apk"\numask 077\n')
     encrypt = one(encrypt, 'mkdir -p "$tmp/package"', 'openssl x509 -in "$tmp/recipient.pem" -checkend 86400 -noout\nmkdir -p "$tmp/package"')
