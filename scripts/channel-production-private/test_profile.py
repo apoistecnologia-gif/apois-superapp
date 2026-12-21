@@ -147,7 +147,7 @@ class ProfileTest(unittest.TestCase):
                 self.assertNotIn('driver-gps.test.mjs', issue['assemble'])
                 for build in (qa, issue):
                     self.assertEqual(build['assemble'].count('driver-gps.mjs'), 1)
-                    for overlay in ('driver-early-finish', 'driver-map-space', 'driver-navigation-voice', 'driver-camera86', 'driver-flow86'):
+                    for overlay in ('driver-early-finish', 'driver-map-space', 'driver-navigation-voice', 'driver-camera86', 'driver-flow86', 'driver-pix88'):
                         script = 'scripts/channel-production-private/' + overlay + '.mjs'
                         self.assertTrue((recipe.ROOT / script).is_file())
                         self.assertEqual(build['assemble'].count(script + '" "$MOTORISTA" >&3'), 1)
@@ -156,7 +156,7 @@ class ProfileTest(unittest.TestCase):
                     self.assertIn('s = s[:at] + guard + add + s[at:]', build['assemble'])
                     assembly = build['assemble']
                     steps = ('driver-navigation-voice.mjs', 'driver-camera86.mjs', 'driver-flow86.mjs',
-                             'ride-chat86.mjs', 'phase=shell-restore', 'driver_shell86.py" --web',
+                             'ride-chat86.mjs', 'driver-pix88.mjs', 'phase=shell-restore', 'driver_shell86.py" --web',
                              'superapp/partner-shell/dist apply', 'phase=capacitor-sync', 'android/app/src/main/assets/public verify')
                     positions = [assembly.index(step) for step in steps]
                     self.assertEqual(positions, sorted(positions))

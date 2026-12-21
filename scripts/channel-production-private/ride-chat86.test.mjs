@@ -25,6 +25,11 @@ test('rejeita telas sem prova de continuidade, sem controle correto ou duplicada
 });
 test('a conversa usa o cliente do próprio aplicativo, sem outros transportes ou persistência local',()=>{
   const view=readFileSync(new URL('RideChat86.tsx',import.meta.url),'utf8');
-  assert.match(view,/supabase.rpc\('apois_ride_chat_v1'/);
+  assert.match(view,/supabase.rpc\('apois_ride_chat_v1_with_names'/);
+  assert.match(view,/_scope: scope/);
+  assert.ok(view.includes("firstName(result['peer_name']"));
+  assert.ok(view.includes("firstName(result['self_name']"));
+  assert.match(view,/m\.mine \? names\?\.self : names\?\.peer/);
+  assert.doesNotMatch(view,/driver_name|full_name|auth_user_id|user_metadata/);
   assert.doesNotMatch(view,/localStorage|sessionStorage|https?:|service_role|dangerouslySetInnerHTML|console\.|fetch\(/i);
 });
