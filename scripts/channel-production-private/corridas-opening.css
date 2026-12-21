@@ -1,0 +1,37 @@
+/* The viewBox is the storyboard (720×1480). Only the road and the ring draw;
+   the three pieces of the existing brand and the type move on the compositor. */
+/* The previous welcome was black. Do not expose it during the last 270 ms. */
+html,body{margin:0;background:#fff!important;overflow:hidden!important}
+#apois-start86[hidden]{display:none}
+#apois-start86{position:fixed;inset:0;z-index:2147483646;overflow:hidden;background:#fff;color:#13171a;
+  font-family:system-ui,sans-serif;isolation:isolate;display:block;box-sizing:border-box;opacity:1;
+  animation:a86-exit .27s 3.43s both;pointer-events:none}
+#apois-start86 *{box-sizing:border-box}
+#apois-start86 .scene{position:absolute;width:100%;height:100%;inset:0;animation:a86-in .14s both,a86-fade .55s 1.64s forwards}
+#apois-start86 .path{stroke-dasharray:1;stroke-dashoffset:1;animation:a86-trace .84s .06s cubic-bezier(.29,.51,.48,.99) both}
+#apois-start86 .stop{animation:a86-rise .26s .93s both}
+#apois-start86 .lockup{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);
+  width:min(48vw,23vh,236px);aspect-ratio:1;display:block;user-select:none}
+#apois-start86 .ring{position:absolute;inset:-3%;width:106%;height:106%;animation:a86-fade .42s 1.58s both}
+#apois-start86 .ring circle{stroke-dasharray:1;stroke-dashoffset:1;animation:a86-trace .58s .6s both}
+#apois-start86 .part{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;
+  animation:a86-piece .52s cubic-bezier(.22,.85,.27,1) both}
+#apois-start86 .left{clip-path:inset(0 50% 38% 0);--step:-14%;animation-delay:.92s}
+#apois-start86 .right{clip-path:inset(0 0 38% 49.9%);--step:14%;animation-delay:1.04s}
+#apois-start86 .bottom{clip-path:inset(61.9% 0 0 0);--step:0%;animation-delay:1.13s}
+#apois-start86 .type{position:absolute;top:104%;left:50%;transform:translateX(-50%);text-align:center;
+  line-height:1.15;white-space:nowrap;font-size:min(13vw,6.6vh,68px);font-weight:900;letter-spacing:.025em}
+#apois-start86 .type span{display:inline-block;animation:a86-rise .28s calc(1.74s + var(--i)*.084s) both}
+#apois-start86 .red,#apois-start86 .product{color:#ee1721}
+#apois-start86 .product{font-weight:800;font-size:.32em;letter-spacing:.29em;padding-left:.29em;margin-top:.65em;animation:a86-rise .36s 2.17s both}
+#apois-start86 .slogan{font-size:.46em;letter-spacing:0;font-weight:800;margin-top:2.6em;animation:a86-rise .4s 2.57s both}
+@keyframes a86-in{from{opacity:0}to{opacity:1}}
+@keyframes a86-trace{to{stroke-dashoffset:0}}
+@keyframes a86-piece{from{opacity:0;transform:translate(var(--step),-10%) scale(1.05)}to{opacity:1;transform:none}}
+@keyframes a86-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes a86-fade{to{opacity:0}}
+@keyframes a86-exit{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  #apois-start86,#apois-start86 *{animation:none!important}
+  #apois-start86 .scene,#apois-start86 .ring{display:none}
+}
