@@ -48,6 +48,9 @@ add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-gps.mj
 add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-early-finish.mjs" "$MOTORISTA" >&3\n'
 add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-map-space.mjs" "$MOTORISTA" >&3\n'
 add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-navigation-voice.mjs" "$MOTORISTA" >&3\n'
+add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-camera86.mjs" "$MOTORISTA" >&3\n'
+add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/driver-flow86.mjs" "$MOTORISTA" >&3\n'
+add += 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/ride-chat86.mjs" driver "$MOTORISTA" >&3\n'
 guard = 'test "$VITE_APOIS_MONTHLY_PAY_ENABLED" = false\ntest ! -e "$MOTORISTA/src/components/monthly-pay"\ntest "$(git hash-object "$MOTORISTA/src/routes/motorista.assinatura.tsx")" = 49d55dcbbc06f263990f361d8aea707e60ff5d55\n'
 s = s[:at] + guard + add + s[at:]
 p.write_text(s.replace(old, old.replace('cartografia-hml.', 'cartografia.')))
@@ -96,6 +99,23 @@ export PARTNER_VERSION_CODE=1 PARTNER_VERSION_NAME=0.0.0-qa
     code = one(code, OLD + ' maps.googleapis.com', OLD + ' ' + NEW + ' maps.googleapis.com')
     code = one(code, 'unset BHO219_STAGE\n', 'unset BHO219_STAGE\n' + web_overlay(issue=issue))
     code = one(code, 'phase=shell-validation\n', 'phase=shell-validation\npython3 -I -B ' + PROFILE + ' bundle driver superapp/partner-shell/dist/modules/motorista >&3\n')
+    # Restore first; the original shell remains the immutable reference. Recompute
+    # the only two authorized HTML deltas after sync and at final verification.
+    opening = 'node "$GITHUB_WORKSPACE/scripts/channel-production-private/corridas-opening.mjs" driver '
+    reference = ' "$RUNNER_TEMP/partner-original-private/shell" >&3\n'
+    marker = 'echo EXACT_ORIGINAL_NON_DRIVER_WEB_ASSETS_REUSED\n'
+    code = one(code, marker, marker + opening + 'superapp/partner-shell/dist apply' + reference +
+               opening + 'superapp/partner-shell/dist verify' + reference +
+               'node scripts/qa/verify-partner-static-assets-v1.mjs superapp/partner-shell/dist\n')
+    code = one(code, 'phase=native-config\n', 'phase=native-config\n' + opening +
+               'superapp/partner-shell/android/app/src/main/assets/public verify' + reference)
+    # Keep both BHO318 blob checks. Only its two retired telephone markers and
+    # the two boot pages change; the other module and origin remain byte-pinned.
+    prior = 'python3 -B "$GITHUB_WORKSPACE/scripts/verify-refined-private-shell-bho318.candidate.py" '
+    current = 'python3 -I -B "$GITHUB_WORKSPACE/scripts/channel-production-private/driver_shell86.py" '
+    code = one(code, prior + '--web ', current + '--web ')
+    if issue:
+        code = one(code, prior + 'verify ', current + 'verify ')
     code = one(code, '--compile-enabled\n', '--disabled\npython3 -I -B ' + PROFILE + ' native driver superapp/partner-shell/android >&3\n')
     # BHO1093 admits exactly its six compile tasks. Release Google Services is a resource dependency.
     # The BHO208 version gate is mandatory only for a real allocation, never a synthetic QA fixture.

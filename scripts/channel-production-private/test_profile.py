@@ -122,13 +122,20 @@ class ProfileTest(unittest.TestCase):
                 self.assertNotIn('driver-gps.test.mjs', issue['assemble'])
                 for build in (qa, issue):
                     self.assertEqual(build['assemble'].count('driver-gps.mjs'), 1)
-                    for overlay in ('driver-early-finish', 'driver-map-space', 'driver-navigation-voice'):
+                    for overlay in ('driver-early-finish', 'driver-map-space', 'driver-navigation-voice', 'driver-camera86', 'driver-flow86'):
                         script = 'scripts/channel-production-private/' + overlay + '.mjs'
                         self.assertTrue((recipe.ROOT / script).is_file())
                         self.assertEqual(build['assemble'].count(script + '" "$MOTORISTA" >&3'), 1)
                         self.assertLess(build['assemble'].index('driver-gps.mjs'), build['assemble'].index(script))
                         self.assertLess(build['assemble'].index(script), build['assemble'].index('s = s[:at] + guard + add + s[at:]'))
                     self.assertIn('s = s[:at] + guard + add + s[at:]', build['assemble'])
+                    assembly = build['assemble']
+                    steps = ('driver-navigation-voice.mjs', 'driver-camera86.mjs', 'driver-flow86.mjs',
+                             'ride-chat86.mjs', 'phase=shell-restore', 'driver_shell86.py" --web',
+                             'superapp/partner-shell/dist apply', 'phase=capacitor-sync', 'android/app/src/main/assets/public verify')
+                    positions = [assembly.index(step) for step in steps]
+                    self.assertEqual(positions, sorted(positions))
+                self.assertIn('driver_shell86.py" verify', issue['assemble'])
                 self.assertEqual(issue['assemble'].count('gradle -I "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle" '), 2)
                 self.assertTrue('prepare-pay630-official-hml.mjs' not in text and 'pay609-private' not in text)
                 self.assertTrue('PAY630_WEB_FINANCIAL_MARKER_REJECTED' in text and 'PAY630_APK_FINANCIAL_MARKER_REJECTED' in issue['assemble'])
