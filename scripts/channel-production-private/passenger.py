@@ -18,6 +18,7 @@ def build(mode):
     compose = one(compose, '\nbun run typecheck\n', '\npython3 -I -B ' + PROFILE + ''' source passenger "$PWD"
 node "$GITHUB_WORKSPACE/scripts/channel-production-private/passenger-ride86.mjs" "$PWD"
 node "$GITHUB_WORKSPACE/scripts/channel-production-private/ride-chat86.mjs" passenger "$PWD"
+node "$GITHUB_WORKSPACE/scripts/channel-production-private/passenger-pix88.mjs" "$PWD"
 bun run typecheck
 ''')
     compose = one(compose, 'VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=0 ', 'VITE_APOIS_SUPERAPP_RIDES_PUSH_ENABLED=1 ')
@@ -31,6 +32,12 @@ bun run typecheck
 cp superapp/shell/dist/index.html "$RUNNER_TEMP/passenger-shell-original/index.html"
 grep -RFq 'apois_ride_chat_v1' superapp/shell/dist/modules/corridas/assets
 grep -RFq 'data-apois-ride-chat86' superapp/shell/dist/modules/corridas/assets
+grep -RFq 'apois_ride_pix_enabled_v1' superapp/shell/dist/modules/corridas/assets
+grep -RFq 'apois_ride_pix_v1' superapp/shell/dist/modules/corridas/assets
+grep -RFq 'request-ride-pix' superapp/shell/dist/modules/corridas/assets
+grep -RFq 'passenger-pricing-estimate-pix' superapp/shell/dist/modules/corridas/assets
+grep -RFq 'data-apois-passenger-pix88' superapp/shell/dist/modules/corridas/assets
+cmp "$GITHUB_WORKSPACE/scripts/channel-production-private/vendor/qrcode-generator-2.0.4.LICENSE.txt" superapp/shell/dist/modules/corridas/qrcode-generator-2.0.4.LICENSE.txt
 ''' + opening + 'superapp/shell/dist apply' + reference + opening + 'superapp/shell/dist verify' + reference
     # Share the pinned final JS contract with the unsigned web QA. BHO987
     # changed the visible label; keep the independent map-picker selector.
