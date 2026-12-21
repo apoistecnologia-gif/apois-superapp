@@ -91,6 +91,31 @@ class ProfileTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     launcher.verify(bad, z)
 
+    def test_assigned_chat_replaces_both_phone_rows(self):
+        import driver
+        # Exercise the exact embedded check from the QA assembly. No shell commands run.
+        original = ('assert "data-apois-contextual-passenger-contact" in trip and "passenger?.phone" in trip\n'
+                    'assert "confirmMotoristaAction" in pickup')
+        active = '''<div data-apois-driver-tools86="true">
+{!ratingRide && active && (active.status === "motorista_a_caminho" || active.status === "motorista_chegou" || active.status === "em_viagem") && (
+<div data-apois-driver-chat86="true" data-apois-contextual-passenger-contact={active.id}>
+<RideChat86 key={active.id} rideId={active.id}/></div>
+<SafetyCard key={active.id} role="driver" compactNavigation rideId={active.id}/>'''
+        code = compile(driver.contact_guard(original), 'contact-guard', 'exec')
+        def verify(s=active, pickup='', trip=''):
+            exec(code, {'s': s, 'pickup': 'confirmMotoristaAction onConfirm={onStartPin}' + pickup,
+                        'trip': 'onConfirm={handleComplete}' + trip})
+        verify()
+        for invalid in (active.replace('rideId={active.id}', 'rideId={incoming.id}', 1),
+                        active.replace('<SafetyCard', '<Missing'), active.replace('motorista_chegou', 'cancelada'),
+                        active + '<RideChat86 rideId={active.id}/>'):
+            with self.assertRaises((ValueError, AssertionError)):
+                verify(invalid)
+        with self.assertRaises(AssertionError):
+            verify(trip='passenger?.phone')
+        with self.assertRaises(AssertionError):
+            verify(pickup='Ver perfil')
+
     def test_recipe_separation(self):
         import hashlib
         issued = (recipe.ROOT / 'release/history/driver-production-14051.json').read_bytes()
@@ -135,6 +160,8 @@ class ProfileTest(unittest.TestCase):
                              'superapp/partner-shell/dist apply', 'phase=capacitor-sync', 'android/app/src/main/assets/public verify')
                     positions = [assembly.index(step) for step in steps]
                     self.assertEqual(positions, sorted(positions))
+                    self.assertIn('BHO1186_RETIRED_FOOTER', assembly)
+                    self.assertNotIn('"passenger?.phone" in trip', assembly)
                 self.assertIn('driver_shell86.py" verify', issue['assemble'])
                 self.assertEqual(issue['assemble'].count('gradle -I "$GITHUB_WORKSPACE/build-center/scripts/android-unsigned-driver.candidate.init.gradle" '), 2)
                 self.assertTrue('prepare-pay630-official-hml.mjs' not in text and 'pay609-private' not in text)
