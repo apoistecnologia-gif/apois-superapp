@@ -36,62 +36,70 @@ async function authUser(req: Request) {
   return error ? null : data.user;
 }
 
-async function routeMetrics(origin: any, destination: any, stops: Array<{lat:number;lng:number}> = []) {
-  const key =
-    Deno.env.get("GOOGLE_ROUTES_API_KEY")?.trim() ||
-    Deno.env.get("GOOGLE_MAPS_PLATFORM_API_KEY")?.trim() ||
-    Deno.env.get("GOOGLE_MAPS_API_KEY")?.trim();
 
-  if (key) {
-    try {
-      const response = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
-        method: "POST",
-        headers: {
-          "X-Goog-Api-Key": key,
-          "Content-Type": "application/json",
-          "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline",
-        },
-        body: JSON.stringify({
-          origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
-          destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lng } } },
-          intermediates: stops.map(s => ({ location: { latLng: { latitude: s.lat, longitude: s.lng } } })),
-          travelMode: "DRIVE",
-          routingPreference: "TRAFFIC_AWARE",
-          polylineEncoding: "ENCODED_POLYLINE",
-          languageCode: "pt-BR",
-          regionCode: "BR",
-        }),
-      });
-      if (response.ok) {
-        const payload = await response.json();
-        const route = payload?.routes?.[0];
-        const distanceMeters = Number(route?.distanceMeters);
-        const durationSeconds = Number.parseInt(String(route?.duration ?? "0s").replace("s", ""), 10);
-        if (Number.isFinite(distanceMeters) && distanceMeters > 0 && Number.isFinite(durationSeconds) && durationSeconds > 0) {
-          return {
-            distanceKm: rounded(distanceMeters / 1000),
-            durationMin: Math.max(1, Math.ceil(durationSeconds / 60)),
-            encodedPolyline: String(route?.polyline?.encodedPolyline ?? ""),
-          };
-        }
-      }
-    } catch {}
-  }
+const APOIS_ROUTE_URL="https://cartografia-hml.apoisbrasil.com.br/maps/v1/route";
+type Point={lat:number;lng:number};
+type RegionalRouteRequest={origin:Point;destination:Point;intermediates?:Point[];stops?:Point[]};
+type RegionalRouteResult={distanceMeters:number;durationSeconds:number;encodedPolyline:string;provider:"valhalla";steps:{lat:number;lng:number;distanceMeters:number;instruction:string}[]};
+type Session={access_token:string;user:{id:string}};
+const object=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==="object"&&!Array.isArray(v);
+const routeFinite=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v);
+const point=(v:unknown):v is Point & Record<string,unknown>=>object(v)&&routeFinite(v['lat'])&&routeFinite(v['lng'])&&v['lat']>=-18.6&&v['lat']<=-1&&v['lng']>=-49.0&&v['lng']<=-34.5;
+const positive=(v:unknown):v is number=>routeFinite(v)&&v>0;
+const fail=():never=>{throw Error("regional_route_invalid");};
+const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v);
+const exact=(v:Record<string,unknown>,keys:string[])=>Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+const meters=(a:Point,b:Point)=>{const r=Math.PI/180,x=Math.sin((a.lat-b.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((a.lng-b.lng)*r/2)**2;return 12742017.6*Math.asin(Math.sqrt(Math.min(1,Math.max(0,x))));};
+function normalizeRegionalRequest(v:RegionalRouteRequest):{origin:Point;destination:Point;stops:Point[]}{
+ if(!object(v)||!point(v.origin)||!point(v.destination)||Object.keys(v).some(k=>!["origin","destination","intermediates","stops"].includes(k))||(Object.hasOwn(v,"intermediates")&&Object.hasOwn(v,"stops")))return fail();
+ const stops=Object.hasOwn(v,"intermediates")?v.intermediates:Object.hasOwn(v,"stops")?v.stops:[];
+ if(!Array.isArray(stops)||stops.length>3||!stops.every(point))return fail();
+ const points=[v.origin,...stops,v.destination].map(({lat,lng})=>({lat,lng}));
+ if(points.some((p,i)=>i>0&&meters(p,points[i-1]!)<1))return fail();
+ return {origin:points[0]!,destination:points[points.length-1]!,stops:points.slice(1,-1)};
+}
+function decodeRegionalRoute(value:string):Point[]{
+ if(typeof value!=="string"||value.length<4||value.length>2000000)return fail();
+ let i=0,lat=0,lng=0;const points:Point[]=[];
+ function next(){let n=0,factor=1;for(let j=0;j<7;j++){if(i>=value.length)return fail();const b=value.charCodeAt(i++)-63;if(b<0||b>63)return fail();n+=(b%32)*factor;if(b<32)return n%2?-(n+1)/2:n/2;factor*=32;}return fail();}
+ while(i<value.length){lat+=next();lng+=next();const p={lat:lat/1e5,lng:lng/1e5};if(!point(p)||points.length>=100000)return fail();points.push(p);}
+ if(points.length<2)return fail();return points;
+}
+function parseRegionalRoute(raw:unknown,request:RegionalRouteRequest):RegionalRouteResult{
+ const req=normalizeRegionalRequest(request);
+ if(!object(raw)||!exact(raw,["ok","provider","distanceMeters","distanceKm","durationSeconds","durationMinutes","encodedPolyline","steps"])||raw['ok']!==true||raw['provider']!=="valhalla"||!positive(raw['distanceMeters'])||!positive(raw['distanceKm'])||!positive(raw['durationSeconds'])||!positive(raw['durationMinutes'])||typeof raw['encodedPolyline']!=="string"||!Array.isArray(raw['steps'])||raw['steps'].length>10000)return fail();
+ if(Math.abs(raw['distanceMeters']-raw['distanceKm']*1000)>0.01||Math.abs(raw['durationSeconds']-raw['durationMinutes']*60)>0.01)return fail();
+ const points=decodeRegionalRoute(raw['encodedPolyline']);
+ if(meters(points[0]!,req.origin)>155||meters(points[points.length-1]!,req.destination)>155)return fail();
+ let cursor=0;
+ for(const stop of req.stops){while(cursor<points.length&&meters(points[cursor]!,stop)>155)cursor++;if(cursor>=points.length)return fail();cursor++;}
+ const steps=raw['steps'].map((step:unknown)=>{
+  if(!object(step)||!exact(step,["lat","lng","distanceMeters","instruction"])||!point(step)||!routeFinite(step['distanceMeters'])||step['distanceMeters']<0||typeof step['instruction']!=="string"||!step['instruction'].trim()||step['instruction'].length>1000)return fail();
+  return {lat:step.lat,lng:step.lng,distanceMeters:step['distanceMeters'],instruction:step['instruction']};
+ });
+ return {distanceMeters:raw['distanceMeters'],durationSeconds:raw['durationSeconds'],encodedPolyline:raw['encodedPolyline'],provider:"valhalla",steps};
+}
 
-  const osrmPoints = [origin, ...stops, destination].map(s => `${s.lng},${s.lat}`).join(';');
-  const url = new URL(`https://router.project-osrm.org/route/v1/driving/${osrmPoints}`);
-  url.searchParams.set("overview", "full");
-  url.searchParams.set("geometries", "polyline");
-  const response = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error("route_unavailable");
-  const payload = await response.json();
-  const route = payload?.routes?.[0];
-  if (!route) throw new Error("route_unavailable");
-  return {
-    distanceKm: rounded(Number(route.distance) / 1000),
-    durationMin: Math.max(1, Math.ceil(Number(route.duration) / 60)),
-    encodedPolyline: String(route.geometry ?? ""),
-  };
+async function apoisOfficialRoute(req:Request,origin:Point,destination:Point,stops:Point[]){
+ const authorization=req.headers.get("authorization")??"";
+ if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(authorization)||authorization.length>8192)throw Error("route_unavailable");
+ const body=normalizeRegionalRequest({origin,destination,stops});
+ const signal=AbortSignal.timeout(11000);
+ const response=await fetch(APOIS_ROUTE_URL,{method:"POST",headers:{Authorization:authorization,"Content-Type":"application/json"},body:JSON.stringify(body),redirect:"error",cache:"no-store",signal});
+ if(!response.ok||response.redirected||(response.url&&response.url!==APOIS_ROUTE_URL)||!/^application\/json(?:\s*;|$)/i.test(response.headers.get("content-type")??"")||!response.body)throw Error("route_unavailable");
+ const limit=8*1024*1024,declared=response.headers.get("content-length");
+ if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>limit))throw Error("route_unavailable");
+ const reader=response.body.getReader(),chunks:Uint8Array[]=[];let total=0;
+ try{for(;;){const {value,done}=await reader.read();if(done)break;total+=value.byteLength;if(total>limit){await reader.cancel();throw Error("route_unavailable")}chunks.push(value);}}
+ finally{reader.releaseLock()}
+ const bytes=new Uint8Array(total);let off=0;for(const c of chunks){bytes.set(c,off);off+=c.length}
+ return parseRegionalRoute(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)),body);
+}
+
+async function routeMetrics(req:Request,origin:Point,destination:Point,stops:Point[]=[]){
+ const r=await apoisOfficialRoute(req,origin,destination,stops);
+ // Preserve the established request-ride fare and persisted metric conventions.
+ return {distanceKm:rounded(r.distanceMeters/1000),durationMin:Math.max(1,Math.ceil(r.durationSeconds/60)),encodedPolyline:r.encodedPolyline};
 }
 
 function extraFare(category: string, tariff: Record<string, number>, details: Record<string, unknown>) {
@@ -122,13 +130,8 @@ function extraFare(category: string, tariff: Record<string, number>, details: Re
   return extras;
 }
 
-async function loadFare(admin: any, categoryId: string, category: string, km: number, min: number, details: Record<string, unknown>) {
-  const { data: rules, error } = await admin
-    .from("tariff_rules")
-    .select("*")
-    .eq("category_id", categoryId)
-    .eq("is_active", true);
-  if (error) throw error;
+// BHO695: single official fare calculation; preserve deployed request-ride v34 pricing.
+function officialFare(rules: any[], category: string, km: number, min: number, details: Record<string, unknown>) {
   const candidates = rules ?? [];
   const rule =
     candidates.find((r: any) => String(r.city ?? "").trim().toLowerCase() === "petrolina") ??
@@ -146,76 +149,106 @@ async function loadFare(admin: any, categoryId: string, category: string, km: nu
     const n = Number(rule[key]);
     if (Number.isFinite(n)) tariff[key] = n;
   }
-  const baseRaw = (category === "guincho" ? (tariff.base_fare ?? 0) : (tariff.base_fare ?? 0))
-    + (tariff.per_km ?? 0) * km + (tariff.per_min ?? 0) * min;
+  const baseRaw = (tariff.base_fare ?? 0) + (tariff.per_km ?? 0) * km + (tariff.per_min ?? 0) * min;
   const base = Math.max(tariff.min_fare ?? 0, baseRaw);
-  const total = rounded(base + extraFare(category, tariff, details));
-  if (!(total > 0)) throw new Error("tariff_invalid");
-  return total;
+  const extra = extraFare(category, tariff, details);
+  const total = rounded(base + extra);
+  if (!(total > 0) || !Number.isSafeInteger(Math.round(total*100))) throw new Error("tariff_invalid");
+  return {total,base:rounded(base),extrasTotal:rounded(extra),minimumPriceApplied:base>baseRaw};
 }
 
-async function dispatch(admin: any, ride: any) {
-  const { data: drivers, error } = await admin
-    .from("drivers")
-    .select("id,user_id,category,is_online,approval_status,current_lat,current_lng,last_location_at");
-  if (error) throw error;
-  const origin = { lat: Number(ride.origin_lat), lng: Number(ride.origin_lng) };
-  const now = Date.now();
-  const previouslyOffered = new Set((ride.offered_driver_ids ?? []).map(String));
-  const rejected = new Set((ride.rejected_driver_ids ?? []).map(String));
-  const candidates = (drivers ?? [])
-    .filter((d: any) => d.is_online === true && d.approval_status === "aprovado")
-    .filter((d: any) => String(d.user_id) !== String(ride.passenger_id)) // APOIS_NO_SELF_DISPATCH_V1
-    .filter((d: any) => !previouslyOffered.has(String(d.user_id)) && !rejected.has(String(d.user_id)))
-    .filter((d: any) => String(d.category ?? "").trim().toLowerCase() === String(ride.category).trim().toLowerCase())
-    .filter((d: any) => finite(Number(d.current_lat)) && finite(Number(d.current_lng)))
-    .filter((d: any) => !d.last_location_at || now - new Date(d.last_location_at).getTime() <= 120000)
-    .map((d: any) => ({ id: String(d.user_id), km: haversineKm(origin, { lat: Number(d.current_lat), lng: Number(d.current_lng) }) }))
-    .filter((d: any) => d.km <= 50)
-    .sort((a: any,b: any) => a.km-b.km)
-    .slice(0, 20);
-
-  const ids = candidates.map((d: any) => d.id);
-  if (ids.length) {
-    const { data: savedOffer, error: offerError } = await admin.from("rides").update({
-      candidate_driver_ids: ids,
-      offered_driver_ids: [...previouslyOffered, ...ids],
-      dispatch_attempts: Number(ride.dispatch_attempts ?? 0) + 1,
-      request_expires_at: new Date(Date.now()+60000).toISOString(),
-    })
-    .eq("id", ride.id)
-    .eq("status", "procurar_motorista")
-    .is("driver_id", null)
-    .is("accepted_driver_id", null)
-    .or("request_expires_at.is.null,request_expires_at.lte." + new Date().toISOString())
-    .select("id")
-    .maybeSingle();
-    if (offerError) throw offerError;
-    if (!savedOffer) return [];
-  }
-  return ids;
+async function loadFare(admin: any, categoryId: string, category: string, km: number, min: number, details: Record<string, unknown>) {
+  const {data:rules,error}=await admin.from("tariff_rules").select("*").eq("category_id",categoryId).eq("is_active",true);
+  if(error)throw error;
+  return officialFare(rules??[],category,km,min,details).total;
 }
 
-async function notifyRideCandidates(ride: any, ids: string[]): Promise<void> {
-  if (!ids.length) return;
-  try {
-    const url = Deno.env.get("SUPABASE_URL") ?? "";
-    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    if (!url || !key) return;
-    const response = await fetch(url + "/functions/v1/send-ride-push", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + key, apikey: key, "content-type": "application/json" },
-      body: JSON.stringify({
-        user_ids: ids, event: "driver.new_ride_request",
-        title: "APOIS • Nova corrida disponível",
-        body: String(ride.origin_name ?? "Origem") + " → " + String(ride.destination_name ?? "Destino"),
-        url: "/motorista/app", ride_id: String(ride.id)
-      })
-    });
-    if (!response.ok) console.error("[request-ride] push provider status", response.status);
-  } catch (error) {
-    console.error("[request-ride] push send failed", error instanceof Error ? error.message : "unknown");
+// APOIS_BACKEND_UNIFIED_DISPATCH_V1: all initial and retried offers use the
+// same CAS/eligibility/FCM engine as driver rejection and cron recovery.
+async function dispatch(ride: { id: string; candidate_driver_ids?: unknown }, requestedMode: "initial" | "redispatch" = "initial"): Promise<string[]> {
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!url || !key) throw new Error("dispatch_configuration_missing");
+  const mode = requestedMode === "redispatch" &&
+    Array.isArray(ride.candidate_driver_ids) && ride.candidate_driver_ids.length > 0
+    ? "redispatch" : "initial";
+  const response = await fetch(url + "/functions/v1/dispatch-ride", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + key,
+      apikey: key,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ ride_id: ride.id, mode }),
+  });
+  const payload = await response.json().catch(() => ({})) as {
+    ok?: boolean; offered_user_ids?: unknown;
+  };
+  if (!response.ok || payload.ok !== true) {
+    // Request creation has already committed; recovery scans the same row.
+    throw new Error("dispatch_deferred");
   }
+  // dispatch-ride owns notification delivery; never push this offer twice.
+  return Array.isArray(payload.offered_user_ids)
+    ? payload.offered_user_ids.filter((id): id is string => typeof id === "string").slice(0, 5)
+    : [];
+}
+
+
+// BHO696: signed official quote, bound to verified account/session and canonical intent.
+// The terminal RPC consumes the quote UUID atomically with the real ride insert.
+const quoteUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const qEncoder=new TextEncoder(),qDecoder=new TextDecoder("utf-8",{fatal:true});
+const qEncode=(b:Uint8Array)=>btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const qDecode=(s:string)=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+function qCanonical(v:any,depth=0):any{
+ if(depth>12)throw Error("invalid_details");
+ if(v===null||typeof v==="boolean"||typeof v==="string"||typeof v==="number"&&Number.isFinite(v))return v;
+ if(Array.isArray(v)&&v.length<=64)return v.map(x=>qCanonical(x,depth+1));
+ if(object(v)&&Object.keys(v).length<=64&&!Object.keys(v).some(k=>["__proto__","constructor","prototype"].includes(k)))return Object.fromEntries(Object.keys(v).sort().map(k=>[k,qCanonical(v[k],depth+1)]));
+ throw Error("invalid_details");
+}
+function officialIntent(category:string,origin:Point,destination:Point,stops:Point[],details:Record<string,unknown>){
+ if(!["carros","motos","envios"].includes(category))throw Error("category_unavailable");
+ const normalized=normalizeRegionalRequest({origin,destination,stops});
+ const {ride_comfort_preferences:_comfort,...fareDetails}=details;
+ const value=qCanonical({category,payment_method:"cash",origin:normalized.origin,destination:normalized.destination,intermediates:normalized.stops,service_details:fareDetails});
+ if(JSON.stringify(value).length>16000)throw Error("invalid_details");
+ return value;
+}
+async function officialSession(req:Request,admin:any,actor:string){
+ const token=(req.headers.get("authorization")??"").replace(/^Bearer /,"");
+ if(token.length>8192||!/^[-\w]+\.[-\w]+\.[-\w]+$/.test(token))throw Error("unauthorized");
+ const c=JSON.parse(qDecoder.decode(qDecode(token.split(".")[1])));
+ if(c.sub!==actor||!quoteUuid.test(c.session_id??"")||c.role!=="authenticated"||c.aud!=="authenticated"||c.is_anonymous!==false||!Number.isSafeInteger(c.exp)||c.exp*1000<=Date.now()||c.iss!==(Deno.env.get("SUPABASE_URL")??"")+"/auth/v1")throw Error("unauthorized");
+ const {data,error}=await admin.rpc("apois_cnefe_lab_session_current_v1",{p_actor:actor,p_session:c.session_id});
+ if(error||data!==true)throw Error("unauthorized");
+ return {actor,session:c.session_id as string,expires:c.exp*1000 as number};
+}
+type OfficialSession=Awaited<ReturnType<typeof officialSession>>;
+async function officialSigningKey(){
+ const hex=Deno.env.get("APOIS_OFFICIAL_QUOTE_SECRET")??"";
+ if(!/^[0-9a-f]{64}$/i.test(hex))throw Error("quote_unavailable");
+ return crypto.subtle.importKey("raw",Uint8Array.from(hex.match(/../g)!,x=>parseInt(x,16)),{name:"HMAC",hash:"SHA-256"},false,["sign","verify"]);
+}
+async function officialDigest(session:OfficialSession,intent:unknown,cents:number){
+ return qEncode(new Uint8Array(await crypto.subtle.digest("SHA-256",qEncoder.encode(JSON.stringify(qCanonical({purpose:"APOIS_OFFICIAL_RIDE_V1",actor:session.actor,session:session.session,intent,cents}))))));
+}
+async function issueOfficialQuote(session:OfficialSession,intent:unknown,cents:number){
+ const e=Math.min(Date.now()+55000,session.expires),i=crypto.randomUUID();
+ if(e<=Date.now()+4000||!Number.isSafeInteger(cents)||cents<=0)throw Error("quote_unavailable");
+ const d=await officialDigest(session,intent,cents),body=qEncode(qEncoder.encode(JSON.stringify({v:1,e,i,d})));
+ const sig=qEncode(new Uint8Array(await crypto.subtle.sign("HMAC",await officialSigningKey(),qEncoder.encode(body))));
+ if(body.length>256)throw Error("quote_unavailable");
+ return {quoteToken:body+"."+sig,quoteExpiresAt:e};
+}
+async function verifyOfficialQuote(token:unknown,session:OfficialSession,intent:unknown,cents:number){
+ if(typeof token!=="string"||!/^[A-Za-z0-9_-]{1,256}\.[A-Za-z0-9_-]{43}$/.test(token))throw Error("quote_invalid");
+ const [body,sig]=token.split(".");
+ if(!await crypto.subtle.verify("HMAC",await officialSigningKey(),qDecode(sig),qEncoder.encode(body)))throw Error("quote_invalid");
+ const q=JSON.parse(qDecoder.decode(qDecode(body)));
+ if(q.v!==1||!quoteUuid.test(q.i??"")||!Number.isSafeInteger(q.e)||q.e<=Date.now()||q.e>session.expires||q.e>Date.now()+60000||q.d!==await officialDigest(session,intent,cents))throw Error("quote_invalid");
+ return {id:q.i as string,expires:q.e as number};
 }
 
 Deno.serve(async (req: Request) => {
@@ -248,6 +281,15 @@ Deno.serve(async (req: Request) => {
     if (wallet?.is_blocked) return json({ error: "passenger_debt_block", reason: wallet.blocked_reason }, 403);
 
     const body = await req.json();
+    if(body?.action==="recover"||body?.action==="close_pending"){
+      if(!quoteUuid.test(body.request_key??""))return json({ok:false,error_code:"invalid_request_key"},400);
+      const session=await officialSession(req,admin,auth.id);
+      const {data,error}=await admin.rpc("apois_passenger_request_terminal_v1",{p_action:body.action,p_actor:session.actor,p_session:session.session,p_passenger:userRow.id,p_key:body.request_key});
+      if(error||!data)return json({ok:false,error_code:"request_unverified"},409);
+      return json({ok:true,...data});
+    }
+    const signedRequest=body?.quote_token!==undefined;
+
 
     if (body?.action === "cancel") {
       const rideId = String(body?.ride_id ?? "").trim();
@@ -255,7 +297,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: ride, error: rideError } = await admin
         .from("rides")
-        .select("id,status,passenger_id")
+        .select("id,status,passenger_id,cancellation_fee")
         .eq("id", rideId)
         .eq("passenger_id", userRow.id)
         .maybeSingle();
@@ -264,40 +306,43 @@ Deno.serve(async (req: Request) => {
 
       const status = String(ride.status ?? "");
       if (["finalizada","cancelada_passageiro","cancelada_motorista"].includes(status)) {
-        return json({ ok: true, status, cancellation_fee: 0 });
+        return json({ ok: true, status, cancellation_fee: Number(ride.cancellation_fee ?? 0) });
       }
       if (!["procurar_motorista","motorista_a_caminho","agendada"].includes(status)) {
         return json({ ok: false, error: "cancellation_not_allowed", status }, 409);
       }
 
-      const now = new Date().toISOString();
-      const { data: cancelled, error: cancelError } = await admin
-        .from("rides")
-        .update({
-          status: "cancelada_passageiro",
-          cancelled_by: String(userRow.id),
-          cancellation_reason: "Cancelada pelo passageiro",
-          cancellation_fee: 0,
-          cancelled_at: now,
-          updated_at: now,
-          candidate_driver_ids: [],
-          offered_driver_ids: [],
-          request_expires_at: null,
-          search_expires_at: null,
-        })
-        .eq("id", rideId)
-        .eq("passenger_id", userRow.id)
-        .in("status", ["procurar_motorista","motorista_a_caminho","agendada"])
-        .select("id,status,cancellation_fee")
-        .maybeSingle();
+      // BHO1230: delegate the passenger cancellation to the official
+      // authenticated RPC so cancelled_by='passenger' satisfies the state
+      // machine and fee/Pix/wallet rules remain in service_cancel_passenger_ride.
+      const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+      const authorization = req.headers.get("authorization") ?? "";
+      if (!anonKey || !authorization) throw new Error("cancel_configuration_missing");
+      const passengerClient = createClient(url, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { headers: { Authorization: authorization } },
+      });
+      const { data: cancelledRows, error: cancelError } = await passengerClient.rpc(
+        "cancel_own_ride",
+        { p_ride_id: rideId },
+      );
       if (cancelError) throw cancelError;
-      if (!cancelled) return json({ ok: false, error: "ride_status_changed" }, 409);
+      const cancelled = Array.isArray(cancelledRows) ? cancelledRows[0] : cancelledRows;
+      if (!cancelled) throw new Error("ride_cancel_unavailable");
+      if (cancelled.ok !== true) {
+        const code = String(cancelled.status ?? "ride_cancel_failed");
+        if (code === "ride_not_found") return json({ ok: false, error: "ride_not_found" }, 404);
+        if (code === "cancellation_not_allowed") {
+          return json({ ok: false, error: "cancellation_not_allowed", status: String(ride.status ?? "") }, 409);
+        }
+        return json({ ok: false, error: code, status: String(ride.status ?? "") }, 409);
+      }
 
       return json({
         ok: true,
-        status: "cancelada_passageiro",
-        cancellation_fee: 0,
-        message: "Corrida cancelada sem taxa.",
+        status: cancelled.status,
+        cancellation_fee: Number(cancelled.cancellation_fee ?? 0),
+        ...(cancelled.message ? { message: String(cancelled.message) } : {}),
       });
     }
 
@@ -314,8 +359,7 @@ Deno.serve(async (req: Request) => {
       if (ride.request_expires_at && new Date(ride.request_expires_at).getTime() > Date.now()) {
         return json({ ok: true, rideId: ride.id, candidates: (ride.candidate_driver_ids ?? []).length, status: ride.status, skipped: "offer_active" });
       }
-      const ids = await dispatch(admin, ride);
-      if (ids.length) EdgeRuntime.waitUntil(notifyRideCandidates(ride, ids));
+      const ids = await dispatch(ride, "redispatch");
       return json({ ok: true, rideId: ride.id, candidates: ids.length, status: ride.status });
     }
 
@@ -364,7 +408,7 @@ Deno.serve(async (req: Request) => {
 
     const requestKey = /^[0-9a-f-]{36}$/i.test(String(body?.request_key ?? "")) ? String(body.request_key) : crypto.randomUUID();
     const { data: existing } = await admin.from("rides").select("id,status,estimated_price").eq("passenger_id", userRow.id).eq("request_key", requestKey).maybeSingle();
-    if (existing) return json({ ok: true, reused: true, rideId: existing.id, status: existing.status, estimated_price: existing.estimated_price });
+    if (existing && !signedRequest) return json({ ok: true, reused: true, rideId: existing.id, status: existing.status, estimated_price: existing.estimated_price, fare_amount_cents:Math.round(Number(existing.estimated_price)*100),request_key:requestKey });
 
     const { data: categoryRow, error: categoryError } = await admin.from("ride_categories").select("id,code").eq("code", category).eq("is_active", true).maybeSingle();
     if (categoryError) throw categoryError;
@@ -374,11 +418,35 @@ Deno.serve(async (req: Request) => {
     if (!Array.isArray(intermediates) || intermediates.length > 3 || !intermediates.every(validPoint)) {
       return json({ ok: false, error: 'invalid_intermediates', message: 'Paradas inválidas. Confira os endereços.' }, 422);
     }
-    const metrics = await routeMetrics(body.origin, body.destination, intermediates);
+    const metrics = await routeMetrics(req, body.origin, body.destination, intermediates);
     const details = body?.service_details && typeof body.service_details === "object" && !Array.isArray(body.service_details) ? body.service_details : {};
     const estimatedPrice = await loadFare(admin, categoryRow.id, category, metrics.distanceKm, metrics.durationMin, details);
+    // APOIS_PASSENGER_AUDIT_PRICE_V1: server recomputes fare; client quote is only a comparison.
+    // Keep optional for legacy APK compatibility until a coordinated deployment.
+    const expectedPriceCents = body?.expected_price_cents;
+    const authoritativePriceCents = Math.round(estimatedPrice * 100);
+    if (expectedPriceCents !== undefined) {
+      if (
+        typeof expectedPriceCents !== "number" ||
+        !Number.isSafeInteger(expectedPriceCents) ||
+        expectedPriceCents <= 0
+      ) {
+        return json({
+          ok: false, error_code: "invalid_expected_price",
+          message: "Valor de confirmação inválido.",
+        }, 422);
+      }
+      if (expectedPriceCents !== authoritativePriceCents) {
+        return json({
+          ok: false, error_code: "price_changed",
+          message: "O valor da corrida mudou. Revise o preço antes de confirmar.",
+          estimated_price: estimatedPrice,
+          fare_amount_cents: authoritativePriceCents,
+        }, 409);
+      }
+    }
 
-    const { data: ride, error: insertError } = await admin.from("rides").insert({
+    const ridePayload = {
       passenger_id: userRow.id,
       category,
       status: "procurar_motorista",
@@ -408,11 +476,26 @@ Deno.serve(async (req: Request) => {
       pickup_place_id: body?.pickup_place_id ?? null,
       pickup_source: body?.pickup_source ?? "gps",
       search_expires_at: new Date(Date.now()+180000).toISOString(),
-    }).select("*").single();
+    };
+    if(signedRequest){
+      if(paymentMethod!=="cash"||body.action!=="create"||!quoteUuid.test(body.request_key??"")||!Number.isSafeInteger(expectedPriceCents)||expectedPriceCents!==authoritativePriceCents)return json({ok:false,error_code:"quote_invalid"},409);
+      const session=await officialSession(req,admin,auth.id);
+      // A committed replay is retrieved by recover; never dispatch it again.
+      const quote=await verifyOfficialQuote(body.quote_token,session,officialIntent(category,body.origin,body.destination,intermediates,details),authoritativePriceCents);
+      const {data:result,error:terminalError}=await admin.rpc("apois_passenger_request_terminal_v1",{p_action:"create",p_actor:session.actor,p_session:session.session,p_passenger:userRow.id,p_key:requestKey,p_quote:quote.id,p_expires:quote.expires,p_cents:authoritativePriceCents,p_payload:ridePayload});
+      if(terminalError||result?.state!=="committed"||result.cents!==authoritativePriceCents||!quoteUuid.test(result.rideId??""))return json({ok:false,error_code:"request_unverified"},409);
+      const {data:committed,error:readError}=await admin.from("rides").select("id,status,fare_amount_cents").eq("id",result.rideId).eq("passenger_id",userRow.id).maybeSingle();
+      if(readError||!committed||Number(committed.fare_amount_cents)!==authoritativePriceCents)return json({ok:false,error_code:"request_unverified"},409);
+      const ids=result.reused===true?[]:await dispatch(committed).catch(()=>[]);
+      return json({ok:true,rideId:committed.id,status:committed.status,candidates:ids.length,reused:result.reused===true,estimated_price:authoritativePriceCents/100,fare_amount_cents:authoritativePriceCents,request_key:requestKey,payment_status:"pending"});
+    }
+    const {data:ride,error:insertError}=await admin.from("rides").insert(ridePayload).select("*").single();
 
     if (insertError || !ride) throw insertError ?? new Error("ride_insert_failed");
-    const ids = await dispatch(admin, ride).catch(() => []);
-    if (ids.length) EdgeRuntime.waitUntil(notifyRideCandidates(ride, ids));
+    const ids = await dispatch(ride).catch((error) => {
+      console.error("[request-ride] initial dispatch deferred", error instanceof Error ? error.name : "unknown");
+      return [] as string[];
+    });
 
     return json({
       ok: true,
