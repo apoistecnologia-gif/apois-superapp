@@ -52,4 +52,5 @@ jobs:
           node-version: '24'
       - name: Existing offline map, confirmed pin and fare contracts
         run: |
+          node --check scripts/anti-regression/critical-browser.mjs
           node --test scripts/cartography-only/osm-v2-search-client.test.mjs scripts/hml-map-migration/confirmed-pin-cnefe.test.mjs scripts/cartography-only/pickup-intent.test.mjs scripts/cartography-only/legacy-fare-guard.test.mjs
