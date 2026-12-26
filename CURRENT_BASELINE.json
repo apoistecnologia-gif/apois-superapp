@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "updated_at": "2026-12-25T18:12:00.199Z",
-  "updated_by": "codex",
-  "bho_ref": "BHO1243",
-  "summary": "Proteção anti-regressão candidata; BHO1242 rejeitada em aparelho. SHA aponta para o checkpoint de trabalho, não aprovação de APK.",
+  "updated_by": "codex-bho1250",
+  "bho_ref": "BHO1250",
+  "summary": "BHO1250: espelho informativo reconciliado com a composição BHO1190/BHO1193 do Build Center. Não autoriza emissão; BHO1242 reprovada.",
   "status": "candidate_guardrails",
   "hml_release_status": "blocked_pending_recomposition_and_physical_validation",
   "locked_rules": {
@@ -48,7 +48,7 @@
   "composition": {
     "passenger": {
       "recipe_sha": "a81bd0e1f8ece66abdec72c1d6dbfc4ab688b2f5",
-      "source_sha": "7b047f75a1a919a5336c0df6e0d60b14b02f2618",
+      "source_sha": "7c56c01f759ae7112168994eb83ab02c89d3ac54",
       "ui_marker": [
         "data-apois-client-login-stable-v2",
         "data-apois-tabs89",
@@ -66,11 +66,12 @@
       "qaVersionCode": 12,
       "minimumExclusiveGuard": 12135,
       "official_package": "br.com.apois.app",
-      "hml_package": "br.com.apois.app.hml"
+      "hml_package": "br.com.apois.app.hml",
+      "rejected_bho1242_source_sha": "7b047f75a1a919a5336c0df6e0d60b14b02f2618"
     },
     "driver": {
       "recipe_sha": "89df4f89414afa9d9de8219d54b968e022e21b3b",
-      "source_sha": "9fc171050d8b5703540c49d19a8f1e9f5162775f",
+      "source_sha": "3a86651bafee0cab913dcd1940e12fa63880e385",
       "ui_marker": [
         "data-apois-driver-menu93",
         "data-driver-today93",
@@ -83,7 +84,8 @@
       "qaVersionCode": 335,
       "minimumExclusiveGuard": 14011,
       "official_package": "br.com.apois.parceiro",
-      "hml_package": "br.com.apois.parceiro.hml"
+      "hml_package": "br.com.apois.parceiro.hml",
+      "rejected_bho1242_source_sha": "9fc171050d8b5703540c49d19a8f1e9f5162775f"
     }
   },
   "metadata_policy": "SHA aponta para o commit funcional anterior ao commit de metadados; atualizar em commit separado após QA. Não promover por mera compilação.",
@@ -98,5 +100,10 @@
     "evidence": null
   },
   "mirror_only": true,
-  "canonical": "apoistecnologia-gif/apois-build-center:CURRENT_BASELINE.json"
+  "canonical": "apoistecnologia-gif/apois-build-center:CURRENT_BASELINE.json",
+  "canonical_snapshot": {
+    "repository": "apoistecnologia-gif/apois-build-center",
+    "commit": "91844c5630900f3e6214a07706f54ab1da96ff91",
+    "path": "CURRENT_BASELINE.json"
+  }
 }
