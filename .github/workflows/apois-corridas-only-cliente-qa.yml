@@ -18,7 +18,9 @@ permissions:
 
 jobs:
   build-client-apk:
-    if: github.ref == 'refs/heads/feature/apois-corridas-only-mensalidade-9990-20261123' || github.ref == 'refs/heads/feat/apois-cliente-boas-vindas-login-corridas-20261123'
+    # BHO1253: execução histórica sem gate canônico; preservar receita, bloquear APK.
+    # Previous condition: if: github.ref == 'refs/heads/feature/apois-corridas-only-mensalidade-9990-20261123' || github.ref == 'refs/heads/feat/apois-cliente-boas-vindas-login-corridas-20261123'
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
