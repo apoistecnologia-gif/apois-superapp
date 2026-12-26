@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """APOIS: offline review gates. No build, deployment, credentials or network."""
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -122,7 +123,38 @@ def hygiene_issues(diff, read):
                 findings.append(f"{path}:{line}: fetch novo sem AbortSignal.timeout; usar helper revisado")
     return sorted(set(findings))
 
+# BHO1250: composition receipts identify approved composed sources, not raw clone pins.
+# Updating this contract requires review of the canonical Build Center composition.
+APPROVED_COMPOSITION = {
+    "passenger": ("a81bd0e1f8ece66abdec72c1d6dbfc4ab688b2f5", "7c56c01f759ae7112168994eb83ab02c89d3ac54"),
+    "driver": ("89df4f89414afa9d9de8219d54b968e022e21b3b", "3a86651bafee0cab913dcd1940e12fa63880e385"),
+}
+REJECTED_COMPOSITION = frozenset((
+    "7b047f75a1a919a5336c0df6e0d60b14b02f2618",
+    "9fc171050d8b5703540c49d19a8f1e9f5162775f",
+))
+OFFICIAL_BRAND_SHA256 = "7872cb517b8022bd018108264d3850d8a837d6b4bd278c04b5c581395080640a"
+REQUIRED_RELEASE_EVIDENCE = frozenset((
+    "verified_composed_bundles", "authenticated_ride_contract",
+    "two_role_browser_journey", "native_startup_and_icons", "fcm_real_device",
+))
+
+def composition_check(data):
+    for role, expected in APPROVED_COMPOSITION.items():
+        pin = data["composition"][role]
+        require(pin["source_sha"] not in REJECTED_COMPOSITION,
+                f"{role}: FONTE_REPROVADA_BHO1242")
+        require((pin["recipe_sha"], pin["source_sha"]) == expected,
+                f"{role}: COMPOSICAO_NAO_RECONCILIADA_COM_BUILD_CENTER")
+
+def validate_official_brand(folder, role):
+    logo = folder / "assets" / "apois-brand.png"
+    require(logo.is_file() and not logo.is_symlink(), f"{role}: LOGO_OFICIAL_AUSENTE")
+    require(hashlib.sha256(logo.read_bytes()).hexdigest() == OFFICIAL_BRAND_SHA256,
+            f"{role}: LOGO_OFICIAL_DIVERGENTE")
+
 def validate_bundle(data, role, folder, receipt):
+    composition_check(data)
     rule = data["locked_rules"]
     pin = data["composition"][role]
     require(receipt["recipe_sha"] == pin["recipe_sha"], f"{role}: receita divergente")
@@ -144,6 +176,7 @@ def validate_bundle(data, role, folder, receipt):
             t = p.read_text(encoding="utf-8")
             all_text.append(t)
             if p.suffix.lower() in (".js",".mjs"): js.append(t)
+    validate_official_brand(folder, role)
     require(js, f"{role}: bundle JS ausente")
     executable = "\n".join(js)
     text = "\n".join(all_text)
@@ -160,7 +193,10 @@ def validate_bundle(data, role, folder, receipt):
 
 def full_gate(data):
     require(data["hml_release_status"] == "approved", "EMISSAO_BLOQUEADA: BHO1242 reprovada; recompor e homologar")
+    composition_check(data)
+    require(not data.get("mirror_only"), "USE_CANONICAL_BASELINE_FROM_BUILD_CENTER")
     required = data["full_gate"]["required"]
+    require(isinstance(required, list) and REQUIRED_RELEASE_EVIDENCE.issubset(required), "GATE_REQUISITOS_INCOMPLETOS")
     evidence = data["full_gate"]["evidence"]
     require(isinstance(evidence,dict), "GATE_SEM_EVIDENCIA")
     for key in required:
