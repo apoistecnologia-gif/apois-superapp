@@ -1,9 +1,10 @@
 import copy
+import base64
 import json
 import tempfile
 import unittest
 from pathlib import Path
-from guard import baseline_check, scope_issues, hygiene_issues, validate_bundle, full_gate
+from guard import baseline_check, scope_issues, hygiene_issues, validate_bundle, full_gate, composition_check, REJECTED_COMPOSITION
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = json.loads((ROOT / "CURRENT_BASELINE.json").read_text())
@@ -48,12 +49,21 @@ class GuardTests(unittest.TestCase):
             rule=DATA["locked_rules"]
             receipt=dict(recipe_sha=pin["recipe_sha"],source_sha=pin["source_sha"],package=pin["hml_package"],project=rule["hml_project"],auth_origin=rule["hml_auth_origin"],qaVersionCode=pin["qaVersionCode"],android_version_code=1)
             with tempfile.TemporaryDirectory() as folder:
+                assets=Path(folder)/"assets"; assets.mkdir()
+                logo=assets/"apois-brand.png"
+                brand=base64.b64decode((ROOT/"superapp/branding/apois-client-red-logo.b64").read_text().strip())
+                logo.write_bytes(brand)
                 f=Path(folder)/"app.js"
                 f.write_text("const old='legacy';",encoding="utf-8")
                 with self.assertRaisesRegex(ValueError,"marcador"): validate_bundle(DATA,role,folder,receipt)
                 js="const props={"+",".join(json.dumps(m)+":true" for m in pin["ui_marker"])+"}; const origin="+json.dumps(rule["hml_auth_origin"])+";"
                 f.write_text(js,encoding="utf-8")
                 validate_bundle(DATA,role,folder,receipt)
+                logo.write_bytes(b"old-logo")
+                with self.assertRaisesRegex(ValueError,"LOGO_OFICIAL_DIVERGENTE"): validate_bundle(DATA,role,folder,receipt)
+                logo.unlink()
+                with self.assertRaisesRegex(ValueError,"LOGO_OFICIAL_AUSENTE"): validate_bundle(DATA,role,folder,receipt)
+                logo.write_bytes(brand)
                 for bad in [dict(receipt,qaVersionCode=0),dict(receipt,project="wrong"),dict(receipt,recipe_sha="0"*40)]:
                     with self.assertRaises(ValueError): validate_bundle(DATA,role,folder,bad)
                 f.write_text(js+"const host="+json.dumps(rule["forbidden_host"])+";",encoding="utf-8")
@@ -64,7 +74,28 @@ class GuardTests(unittest.TestCase):
         candidate["hml_release_status"]="blocked_pending_recomposition_and_physical_validation"
         with self.assertRaisesRegex(ValueError,"EMISSAO_BLOQUEADA"): full_gate(candidate)
         candidate["hml_release_status"]="approved"
+        candidate.pop("mirror_only",None)
         candidate["full_gate"]["evidence"]=None
         with self.assertRaisesRegex(ValueError,"GATE_SEM_EVIDENCIA"): full_gate(candidate)
+
+    def test_composition_rejects_old_or_unreviewed_pins(self):
+        composition_check(DATA)
+        for role in DATA["composition"]:
+            for rejected in REJECTED_COMPOSITION:
+                candidate=copy.deepcopy(DATA)
+                candidate["composition"][role]["source_sha"]=rejected
+                with self.assertRaisesRegex(ValueError,"FONTE_REPROVADA_BHO1242"): composition_check(candidate)
+            candidate=copy.deepcopy(DATA)
+            candidate["composition"][role]["recipe_sha"]="0"*40
+            with self.assertRaisesRegex(ValueError,"COMPOSICAO_NAO_RECONCILIADA"): composition_check(candidate)
+
+    def test_release_cannot_promote_mirror_or_drop_required_checks(self):
+        candidate=copy.deepcopy(DATA)
+        candidate["hml_release_status"]="approved"
+        candidate["full_gate"]["evidence"]={key:dict(status="passed",sha="a"*40,url="https://github.com/example/test") for key in candidate["full_gate"]["required"]}
+        with self.assertRaisesRegex(ValueError,"USE_CANONICAL_BASELINE"): full_gate(candidate)
+        candidate.pop("mirror_only",None)
+        candidate["full_gate"]["required"]=[]
+        with self.assertRaisesRegex(ValueError,"GATE_REQUISITOS_INCOMPLETOS"): full_gate(candidate)
 
 if __name__=="__main__": unittest.main()
