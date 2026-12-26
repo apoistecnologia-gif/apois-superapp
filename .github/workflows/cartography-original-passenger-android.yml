@@ -16,7 +16,9 @@ permissions:
 jobs:
   build:
     # BHO701: Passenger-only release gate. No APK from preparation commits.
-    if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false && (contains(github.event.head_commit.message, '[apois-passenger-official-release]') || contains(github.event.head_commit.message, '[apois-integrated-qa]')) }}
+    # BHO1252: historical emitter quarantined until canonical gates and owner authorization are integrated.
+    # Previous condition: if: ${{ github.event.repository.private == false && github.repository == 'apoistecnologia-gif/apois-superapp' && github.event.repository.id == 1338599783 && github.ref == 'refs/heads/hml/vps-cartography-apps-20261201' && github.run_attempt == 1 && github.event.sender.id == 341550645 && github.event.forced == false && github.event.deleted == false && (contains(github.event.head_commit.message, '[apois-passenger-official-release]') || contains(github.event.head_commit.message, '[apois-integrated-qa]')) }}
+    if: ${{ false }}
     environment: apois-public-qa
     runs-on: ubuntu-latest
     timeout-minutes: 60
