@@ -3,7 +3,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
-    branches: ['codex/bho1243-anti-regressao']
+    branches: ['codex/bho1243-anti-regressao', 'codex/bho1249-trava-executores']
 permissions:
   contents: read
 concurrency:

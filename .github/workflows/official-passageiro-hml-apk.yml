@@ -24,6 +24,17 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          path: guard-head
+      - name: Enforce BHO1248/BHO1249 anti-regression and release gate (fail-closed)
+        working-directory: guard-head
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/anti-regression/guard.py release --baseline CURRENT_BASELINE.json
+          python3 -m unittest discover -s scripts/anti-regression -v
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
           ref: 654bc5ad8ff741d59cec838d2fff5c10af013046
           path: migration
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

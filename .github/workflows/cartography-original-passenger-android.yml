@@ -65,6 +65,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Enforce BHO1248/BHO1249 anti-regression and release gate (fail-closed)
+        working-directory: migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/anti-regression/guard.py release --baseline CURRENT_BASELINE.json
+          python3 -m unittest discover -s scripts/anti-regression -v
+          node --test scripts/cartography-only/osm-v2-search-client.test.mjs scripts/hml-map-migration/confirmed-pin-cnefe.test.mjs scripts/cartography-only/pickup-intent.test.mjs scripts/cartography-only/legacy-fare-guard.test.mjs
       - name: Require live consolidated gateway before private signed QA build
         shell: bash
         run: |
