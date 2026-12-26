@@ -11,7 +11,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   package:
-    if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/restore-official-build-baselines-20261128'
+    # BHO1252: historical emitter quarantined until canonical gates and owner authorization are integrated.
+    # Previous condition: if: github.repository == 'apoistecnologia-gif/apois-superapp' && github.ref == 'refs/heads/hml/restore-official-build-baselines-20261128'
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 55
     env:
