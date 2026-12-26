@@ -18,6 +18,8 @@ concurrency:
 
 jobs:
   build-partner-test-apk:
+    # BHO1253: execução histórica sem gate canônico; preservar receita, bloquear APK.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
